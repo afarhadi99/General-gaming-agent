@@ -53,15 +53,18 @@ an action the competition would refuse. Rejected versions stay in `versions/`.
 Gauntlet, Floppy Bird, Astray, Tiny Platformer, Tetris and T-Rex Runner. Path to Glory still scores 0 in one minute, because its tutorial takes
 that long, but passes its target in 10. [GAMES.md](GAMES.md) has them all.
 
-Points on seeds 100 to 107, averaged over 8 one-minute runs. These were measured with version 7, before a fix to the runner on 29
-December 2026 that changed some Pacman games, and are being measured again:
+Confirmed on seeds 100 to 107, which were never used to build or judge a version. Points, averaged over 8 one-minute runs:
 
-| Game | Baseline | Version 7 |
-|---|---|---|
-| Pacman | 73 | 1,104 |
-| Tetris | 105 | 1,243 |
-| Snakes | 0 | 2,340 |
-| Boulder Dash | 0 | 55 |
+| Game | Baseline | Version 8 | Gain |
+|---|---|---|---|
+| Pacman | 73 | 1,072 | 14.8 times |
+| Tetris | 105 | 1,243 | 11.8 times |
+| Snakes | 0 | 2,340 | from 0 |
+| Boulder Dash | 0 | 55 | from 0 |
+
+Two runs of each were played twice, and gave exactly the same score.
+
+On the real Kaggle game Off Line, a new skill scores 1,030 against Kaggle's reference of 781. It is in `harness/` and not judged yet.
 
 On 6 games it was never tuned on, version 7 averaged 0.13, against 0.03 at baseline.
 

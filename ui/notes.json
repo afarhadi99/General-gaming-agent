@@ -1,5 +1,4 @@
 {
- "notice": "The table of fresh runs was measured with version 7, before a fix to the test setup that changed some Pacman games. It is being measured again.",
  "unjudged": [],
  "kaggle": {
   "submissions": [
@@ -37,7 +36,7 @@
     "type": "Arcade",
     "goal": "Stay on the line, collect blue, avoid orange",
     "score": "Time on the line",
-    "state": "An agent is building a follow-the-line skill"
+    "state": "Beaten: 1,030 against Kaggle's reference of 781. Goes into the next submission"
    }
   ]
  }

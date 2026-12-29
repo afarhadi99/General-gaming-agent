@@ -6,8 +6,8 @@
    "title": "Baseline",
    "why": "The starter agent: tries start keys, then random programs from the keys in the brief",
    "at": 1798560551.735086,
-   "mean": 0.0823,
-   "run": "v00-4ab265645c",
+   "mean": 0.0821,
+   "run": "v00-e17e2b58b4",
    "games": {
     "pacman": {
      "score": 0.0583,
@@ -138,11 +138,11 @@
      ]
     },
     "trex": {
-     "score": 0.1147,
+     "score": 0.1113,
      "raw": [
-      58,
-      57,
-      57
+      62,
+      54,
+      51
      ]
     },
     "astray": {
@@ -1769,7 +1769,7 @@
  "best": "v08",
  "confirmed": {
   "pacman": {
-   "version": "v07",
+   "version": "v08",
    "seeds": [
     100,
     101,
@@ -1781,14 +1781,14 @@
     107
    ],
    "raw": [
-    1190,
-    1140,
-    660,
-    1210,
-    840,
-    1560,
     1710,
-    520
+    790,
+    1500,
+    780,
+    510,
+    1550,
+    570,
+    1170
    ],
    "baseline_raw": [
     110,
@@ -1800,24 +1800,24 @@
     50,
     50
    ],
-   "mean": 1103.75,
+   "mean": 1072.5,
    "base": 72.5,
-   "low": 520,
+   "low": 510,
    "high": 1710,
    "runs": 8,
    "same_seed_twice": [
     [
-     1190,
-     1190
+     1710,
+     1710
     ],
     [
-     1140,
-     1140
+     790,
+     790
     ]
    ]
   },
   "snakes": {
-   "version": "v07",
+   "version": "v08",
    "seeds": [
     100,
     101,
@@ -1865,7 +1865,7 @@
    ]
   },
   "boulder": {
-   "version": "v07",
+   "version": "v08",
    "seeds": [
     100,
     101,
@@ -1913,7 +1913,7 @@
    ]
   },
   "tetris": {
-   "version": "v07",
+   "version": "v08",
    "seeds": [
     100,
     101,

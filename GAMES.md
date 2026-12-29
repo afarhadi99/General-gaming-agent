@@ -18,7 +18,7 @@ Average score: 0.08 at baseline, 0.65 now, with v08.
 | [Tiny Platformer](https://github.com/jakesgordon/javascript-tiny-platformer) | Platformer | Left and right arrows move, Space jumps. | 2 | 16 | 8.0 times | 1.00 |
 | [Floppy Bird](https://github.com/nebez/floppybird) | Arcade | Click or press Space to flap; click replay after a crash. | 0 | 37 | From 0 | 1.00 |
 | [Astray](https://github.com/wwwtyro/Astray) | Puzzle | Use the arrow keys to move the ball. | 0 | 4 | From 0 | 1.00 |
-| [T-Rex Runner](https://github.com/wayou/t-rex-runner) | Runner | Press Space to start, to jump and to restart after a crash. Down arrow ducks. | 57 | 653 | 11.4 times | 0.98 |
+| [T-Rex Runner](https://github.com/wayou/t-rex-runner) | Runner | Press Space to start, to jump and to restart after a crash. Down arrow ducks. | 56 | 653 | 11.7 times | 0.98 |
 | [Tower Building](https://github.com/iamkun/tower_game) | Arcade | Click Start, then click to drop a block. | 100 | 475 | 4.8 times | 0.90 |
 | [Snakes](https://github.com/jakesgordon/javascript-snakes) | Arcade | Arrow keys and Enter choose in the menu; arrow keys steer the snake. | 0 | 840 | From 0 | 0.89 |
 | [HTML5 Pacman](https://github.com/daleharvey/pacman) | Arcade | Press N to start a new game. Arrow keys steer. | 70 | 1,080 | 15.4 times | 0.78 |
@@ -48,7 +48,7 @@ The competition's own files aren't here: download them from its Data tab after j
 | Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | aim |
 | Blarglike | Dungeon | Arrows move one square at a time, R restarts | Collect nutrients and take the stairs before the battery runs out | Floor number times nutrients | dungeon |
 | Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | poke |
-| Off Line | Arcade | Space starts, arrows steer | Stay on the line, collect blue, avoid orange | Time on the line | none yet |
+| Off Line | Arcade | Space starts, arrows steer | Stay on the line, collect blue, avoid orange | Time on the line | follow (1030 against a reference of 781) |
 
 ## Held out
 
