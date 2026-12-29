@@ -327,6 +327,24 @@ class Fight(Skill):
         return p.hold(keys, 100, at, "left").hold(keys, 100, at)
 
 def route():
-    import maze, puzzles
-    import dig, flap
-    return {"dig": dig.Dig, "paddle": Paddle, "race": Race, "slide": puzzles.Tiles, "runner": Runner, "flap": flap.Flap, "shooter": Shooter, "aim": Aim, "drop": Drop, "maze": maze.Maze, "snake": puzzles.Snake, "defense": puzzles.Poke, "platform": Platform, "fight": Fight, "falling": puzzles.Falling, "mines": puzzles.Mines}
+    """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
+    import dig, dungeon, flap, maze, puzzles
+    return {
+        "aim": Aim,
+        "defense": puzzles.Poke,
+        "dig": dig.Dig,
+        "drop": Drop,
+        "dungeon": dungeon.Dungeon,
+        "falling": puzzles.Falling,
+        "fight": Fight,
+        "flap": flap.Flap,
+        "maze": maze.Maze,
+        "mines": puzzles.Mines,
+        "paddle": Paddle,
+        "platform": Platform,
+        "race": Race,
+        "runner": Runner,
+        "shooter": Shooter,
+        "slide": puzzles.Tiles,
+        "snake": puzzles.Snake,
+    }
