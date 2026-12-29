@@ -49,9 +49,24 @@ an action the competition would refuse. Rejected versions stay in `versions/`.
 
 ## Results so far
 
-Version 7 is the best. Average over the 20 starting games: 0.08 at baseline, 0.48 now.
+**Version 7 is the best judged version.** Average over the 20 starting games: 0.08 at baseline, 0.48 with version 7.
 
-Confirmed on seeds 100 to 107, which were never used to build or judge a version. Points, averaged over 8 one-minute runs:
+`harness/` is ahead of it. It has three new skills that **have not been judged yet**. These are average points on practice seeds 10 to
+17, the seeds they were built on, so expect them to change:
+
+| Game | Before | With the new skill |
+|---|---|---|
+| Gauntlet | 70 | 2,095 |
+| Floppy Bird | about 3 | 37 |
+| Astray | 0.25 | 4.25 |
+
+### Scores being measured again
+
+On 29 December 2026 we found that loading could change what a game did on a very busy computer. Pacman was affected: one seed gave
+1,740 points in most copies and 490 in another. The runner is fixed. **The scores for version 7 and earlier, including the ones below
+and in [GAMES.md](GAMES.md), come from before the fix** and are being measured again.
+
+Points on seeds 100 to 107, averaged over 8 one-minute runs, before the fix:
 
 | Game | Baseline | Version 7 |
 |---|---|---|
@@ -68,7 +83,8 @@ On 6 games it was never tuned on, the average went from 0.03 to 0.13. Four of th
     python lab/evaluate.py v00 --games pacman --seeds 100,101,102,103,104,105,106,107
     python lab/repeat.py v07 pacman,tetris 4     # plays the same seed 4 times at once and compares every picture
 
-The same version and seed give the same game, even on a busy computer, because the game runs on its own clock. A different
+The same version and seed should give the same game, even on a busy computer, because the game runs on its own clock. If you ever see
+one that doesn't, please open an issue. `LAB_SLOW=0.1` in front of the last command adds random loading delays, as a harder test. A different
 browser build or operating system can draw letters or curves slightly differently, which may change some runs.
 
 | Seeds | Used for |
