@@ -1373,15 +1373,15 @@
    "title": "Turn a falling piece once, look, then place it in one move",
    "why": "The agent pressed turn, looked at a picture from before the turn had landed, and turned again. Pieces ended up over-turned and badly placed, and it almost never cleared a row.",
    "at": 1798570938.5043573,
-   "mean": 0.4757,
-   "run": "v07-a31d208db6",
+   "mean": 0.4848,
+   "run": "v07-06c40db2a5",
    "games": {
     "pacman": {
-     "score": 0.6528,
+     "score": 0.7806,
      "raw": [
       410,
-      740,
-      1350
+      1460,
+      1370
      ]
     },
     "invaders": {
@@ -1441,11 +1441,11 @@
      ]
     },
     "gauntlet": {
-     "score": 0.08,
+     "score": 0.06,
      "raw": [
-      100,
-      120,
-      140
+      30,
+      140,
+      100
      ]
     },
     "pong": {
@@ -1497,19 +1497,19 @@
      ]
     },
     "floppy": {
-     "score": 0.1389,
+     "score": 0.1944,
      "raw": [
       3,
       1,
-      1
+      3
      ]
     },
     "trex": {
-     "score": 0.958,
+     "score": 0.976,
      "raw": [
-      777,
-      776,
-      437
+      639,
+      464,
+      855
      ]
     },
     "astray": {

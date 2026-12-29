@@ -306,29 +306,9 @@ class Platform(Skill):
         k = b.dirs.get(self.dir); self.j += 1; self.why = f"heading {self.dir}"; p = self.prog()
         return p.hold([k, b.jump], 200) if self.j % 5 < 3 else p.hold(k, 200)
 
-class Fight(Skill):
-    """Walk up to whoever is nearest and strike in rhythm. Every few seconds use each other control too: tutorials wait for that."""
-    name = "fight"
-    def __init__(self, a): super().__init__(a); self.me, self.push, self.n, self.k = Self(a.eye), (0, 0), 0, 0; self.extra = [k for k in self.b.other if k not in (self.b.fire,)]
-    def step(self):
-        e, b, d = self.eye, self.b, self.b.dirs; self.me.update(self.push); x, y = self.me.pos or (e.W / 2, e.H / 2); self.n += 1; p = self.prog()
-        foes = [o for o in self.me.old if o.h > .03 * e.H and .05 * e.W < abs(o.x - x) + abs(o.y - y) < .5 * e.W and o.area < .06 * e.W * e.H]; keys = []; at = (x + .2 * e.W, y); self.push = (1, 0)
-        if foes:
-            o = max(foes, key=lambda o: o.area / (abs(o.x - x) + abs(o.y - y) + 40)); at = (o.x, o.y); dx, dy = o.x - x, o.y - y; self.why = f"{len(foes)} moving things near"; self.push = (int(dx > .05 * e.W) - int(dx < -.05 * e.W), int(dy > .05 * e.H) - int(dy < -.05 * e.H))
-        else: self.why = "advancing"
-        if self.push[0]: keys.append(d.get("right" if self.push[0] > 0 else "left"))
-        if self.push[1]: keys.append(d.get("down" if self.push[1] > 0 else "up"))
-        if self.n % 8 == 0:                                                      # go round the other controls
-            uses = [("key", k) for k in self.extra] + ([("long", None), ("right", None)] if b.mouse else []); how, k = uses[self.k % len(uses)] if uses else ("key", None); self.k += 1; self.why = f"trying {k or how + ' click'}"; p.commit = True
-            if how == "key": return p.hold(keys + [k], 150, at).hold(keys, 150, at)
-            if how == "long": return p.hold(keys, 1300, at, "left").hold(keys, 100, at)
-            return p.hold((), 500, at, "right").hold((), 100, at)
-        if b.fire: return p.hold(keys + [b.fire], 100, at).hold(keys, 100, at)
-        return p.hold(keys, 100, at, "left").hold(keys, 100, at)
-
 def route():
     """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
-    import ballmaze, dig, dungeon, flap, maze, puzzles
+    import ballmaze, dig, dungeon, fight, flap, maze, puzzles
     return {
         "aim": Aim,
         "defense": puzzles.Poke,
@@ -336,7 +316,7 @@ def route():
         "drop": Drop,
         "dungeon": dungeon.Dungeon,
         "falling": puzzles.Falling,
-        "fight": Fight,
+        "fight": fight.Arena,
         "flap": flap.Flap,
         "maze": maze.Maze,
         "mines": puzzles.Mines,
