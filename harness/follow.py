@@ -53,11 +53,11 @@ class Follow(Skill):
     def __init__(self, a):
         super().__init__(a); self.words = colour_words(self.b.text); self.turn = None; self.votes = {False: 0, True: 0}
         self.feeds = bool(re.search(r"\bheal|\bhealth|\benergy|\bfuel|\blife\b|\blives\b", self.b.text.lower()))      # good things mend us, so they are worth nothing while we are whole
-        self.size = self.home = self.cell = None; self.moves, self.fits = [], []; self.fresh()
+        self.size = self.home = self.cell = None; self.late, self.fits = 0.0, []; self.fresh()
 
     def fresh(self):
         """A new life: the places are new, but our size, our speed and the keys are still true."""
-        self.me = None; self.line = self.v = self.old = self.still = None; self.gone = self.lost_line = self.harm = self.probe = 0; self.sent = [(0, 0)] * 8; self.cands = []; self.trust = 0
+        self.me = None; self.line0 = self.line = self.v = self.old = self.still = None; self.gone = self.lost_line = self.harm = self.probe = 0; self.sent = [(0, 0)] * 8; self.cands = []; self.trust = 0
 
     # --- what is in the picture ---
     def look(self):
@@ -80,7 +80,8 @@ class Follow(Skill):
         self.turned = turn; img, fg = (cv2.transpose(img), cv2.transpose(fg)) if turn else (img, fg); self.H, self.W = fg.shape
         # take the line away, but only where it is itself: things lying on it stay whole
         r = np.arange(self.H); near = np.abs(np.arange(self.W)[None] - self.centre[:, None]) <= self.half + 3; own = ink[r, np.clip(self.centre.astype(int), 0, self.W - 1)] > 0
-        self.fg = fg; self.fg[near & own[:, None]] = 0; self.hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV); return True
+        gone = near & own[:, None] if self.half < 5 else near & (cv2.dilate(ink, np.ones((3, 3), np.uint8)) > 0)      # a thin one is smeared by the picture's compression
+        self.fg = fg; self.fg[gone] = 0; self.hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV); return True
 
     def find_line(self, img, fg):
         """The colour that forms one narrow unbroken band through most rows: (score, middle of every row, half width, its pixels)."""
@@ -120,7 +121,7 @@ class Follow(Skill):
                     if abs(old[2] - b[2]) < 4 and abs(old[3] - b[3]) < 4 and abs(old[1] - b[1]) < 4 and carry[0] * (b[0] - old[0]) > .012 * self.W and abs(b[0] - old[0]) < .3 * self.W:
                         self.me, self.size, self.gone = b[:2], b[2:], 0; self.home = self.home or (b[0] - (b[0] - old[0]), b[1]); return True
             self.cands = clear; return False
-        guess = self.predict(self.me, [carry]); c = [b for b in clear if self.alike(b) and abs(b[0] - guess[0]) + abs(b[1] - guess[1]) < .1 * self.W + 2 * (self.cell or 0)]
+        guess = self.predict(self.me, [carry], [self.sent[-3]]); c = [b for b in clear if self.alike(b) and abs(b[0] - guess[0]) + abs(b[1] - guess[1]) < (.15 * self.W if len(self.fits) < 6 else max(.02 * self.W, 2.5 * (self.cell or 0)) * min(4, 1 + .5 * self.gone))]      # a shower of sparks can look like us
         if c:
             b = min(c, key=lambda b: abs(b[0] - guess[0]) + abs(b[1] - guess[1])); self.learn(b[0] - self.me[0], b[1] - self.me[1]) if not self.gone else None
             self.off = (b[0] - guess[0], b[1] - guess[1]); self.me, self.gone = b[:2], 0
@@ -128,8 +129,10 @@ class Follow(Skill):
         if self.gone > 10: self.me = None; self.size = self.home = None; self.cands = []; return False
         return True
     def alike(self, b): return abs(b[2] - self.size[0]) <= .3 * self.size[0] + 2 and abs(b[3] - self.size[1]) <= .3 * self.size[1] + 2
-    def predict(self, at, pushes):
+    def predict(self, at, pushes, before=()):
+        """Where these pushes take us. If we coast, part of each push only shows during the next one."""
         x, y = at; s = self.cell or .02 * self.W; w, h = self.size
+        pushes = [(px * (1 - self.late / s) + qx * self.late / s, py * (1 - self.late / s) + qy * self.late / s) for (px, py), (qx, qy) in zip(pushes, before)] if self.late else pushes
         for px, py in pushes: x = min(max(x + px * s, w / 2), self.W - w / 2); y = min(max(y + py * s, h / 2), self.H - h / 2)
         return x, y
     def learn(self, dx, dy):
@@ -137,16 +140,20 @@ class Follow(Skill):
         (px, py), (qx, qy) = self.sent[-2], self.sent[-3]; w, h = self.size; x, y = self.me
         for d, p, q, room in ((dx, px, qx, min(x - w / 2, self.W - w / 2 - x)), (dy, py, qy, min(y - h / 2, self.H - h / 2 - y))):
             if (p or q) and room > abs(d) + 6: self.fits = (self.fits + [(p, q, d)])[-40:]
-        if len(self.fits) >= 2:
-            f = np.array(self.fits); one = float((f[:, 0] * f[:, 2]).sum() / max(1e-6, (f[:, 0] ** 2).sum()))
-            A = f[:, :2].T @ f[:, :2] + np.diag([.5, 6.0]); a, b = np.linalg.solve(A, f[:, :2].T @ f[:, 2] + np.array([.5 * one, 0])); self.late = b if b > .15 * a and len(f) > 8 else 0.0
-            c = a + self.late if self.late else one
-            if c > .002 * self.W: self.cell = float(np.clip(c, .004 * self.W, .12 * self.W))
+        f = np.array([t for t in self.fits if abs(t[0]) >= 2]).reshape(-1, 3)
+        if len(f) < 1: return
+        one = float(np.median(f[:, 2] / f[:, 0])); self.late = 0.0
+        if len(self.fits) > 12:                                                # is a line with "the push before" much closer? Then we coast
+            f = np.array(self.fits); two = np.linalg.solve(f[:, :2].T @ f[:, :2] + .5 * np.eye(2), f[:, :2].T @ f[:, 2]); miss = lambda a, b: float(np.median(np.abs(f[:, 2] - f[:, 0] * a - f[:, 1] * b)))
+            if two[1] > .1 * two[0] > 0 and miss(*two) < .6 * miss(one, 0): one, self.late = float(two.sum()), float(two[1])
+        if one > .002 * self.W: self.cell = float(np.clip(one, .004 * self.W, .12 * self.W))
 
     # --- how things come ---
     def pace(self, found):
         """Pixels a second at which things come down the picture (up if negative), from pairs of alike things in two pictures."""
-        old, self.old = self.old, found; dt = self.eye.dt; H = self.H
+        old, self.old = self.old, found; dt = self.eye.dt; H = self.H; d = self.bend()
+        if d is not None:                                                      # the line's own bends came down this far: the surest measure
+            self.v = d / dt if self.trust < 2 or abs(d / dt - self.v) > .2 * abs(self.v) else self.v + .5 * (d / dt - self.v); self.trust = 6; return
         if not old: return
         votes = []
         for kind, x, y, w, h in found:
@@ -163,6 +170,15 @@ class Follow(Skill):
             return
         like = lambda v: sum(abs(v - u) < 30 for u in votes) + (abs(v - self.v) < 40 if self.v is not None else 0); n = max(votes, key=lambda v: (like(v), -abs(v)))
         self.trust = self.trust + 1 if self.v is not None and abs(n - self.v) < 40 or like(n) > 2 else 1; self.v = n
+    def bend(self):
+        """How far the shape of a winding line has moved down since the last picture, if that is clear."""
+        now, was = self.line, self.line0; H = self.H
+        if was is None or len(was) != H or np.std(now) < .01 * self.W: return None
+        now, was = now[::3], was[::3]; n = len(now); far = int(.55 * n); cost = {}
+        for d in range(-far, far + 1): cost[d] = float(np.abs(now[max(0, d):n + min(0, d)] - was[max(0, -d):n - max(0, d)]).mean())
+        d = min(cost, key=lambda d: (cost[d], abs(d)))
+        if d == 0 or abs(d) == far or cost[d] > max(1.5, .004 * self.W) or cost[d] > .3 * cost[0]: return None
+        a, b, c = cost[d - 1], cost[d], cost[d + 1]; return 3 * (d + .5 * (a - c) / max(1e-6, a + c - 2 * b))
     def genuine(self, mask, last):
         """Keep only what was one step further up in the last picture, or has just come in at the edge."""
         if self.trust < 2 or last is None or last.shape != mask.shape: return mask
@@ -179,7 +195,7 @@ class Follow(Skill):
             return p.tap(b.start[0], 100, 100) if b.start and self.lost_line % 3 == 2 else p.hold((), 200)
         self.lost_line = 0
         if self.line is not None and self.line.shape != self.centre.shape: self.fresh()
-        self.line = self.centre; fg, good, bad = self.things()
+        self.line0, self.line = self.line, self.centre; fg, good, bad = self.things()
         # what never moves is scenery (a score, a border), except ourselves
         self.still = np.zeros(fg.shape, np.float32) if self.still is None or self.still.shape != fg.shape else self.still; cv2.accumulateWeighted((fg > 0).astype(np.float32), self.still, .15); self.still[self.still < .001] = 0
         found = self.find_me(fg, bad); fixed = (cv2.dilate(self.still, np.ones((9, 9))) > .7).astype(np.uint8) * 255
@@ -205,7 +221,7 @@ class Follow(Skill):
     # --- the plan ---
     def drive(self, p, bad):
         P, W, H = self.p, self.W, self.H; mw, mh = self.size; cell = self.cell or .02 * W; v = self.v if self.trust >= 2 else 0.0
-        x, y = self.predict(self.me, [self.sent[-1]])                          # where we are when this reply lands: the last one is still being played
+        x, y = self.predict(self.me, [self.sent[-1], (0, 0)], [self.sent[-2], self.sent[-1]]) if self.late else self.predict(self.me, [self.sent[-1]])                          # where we are when this reply lands: the last one is still being played
         grid = lambda c, half, full: c + cell * np.arange(-min(AHEAD, int(max(0, c - half) // cell)), min(AHEAD, int(max(0, full - half - c) // cell)) + 1)      # every place we could get to
         xs, ys = grid(x, mw / 2, W), grid(y, mh / 2, H); i0, j0 = int(np.abs(xs - x).argmin()), int(np.abs(ys - y).argmin()); nx, ny = len(xs), len(ys); X, Y = np.clip(xs.round().astype(int), 0, W - 1), ys
         touch = cv2.dilate(bad, np.ones((max(1, int(mh) | 1), max(1, int(mw) | 1)), np.uint8)); close = cv2.dilate(touch, np.ones((13, 13), np.uint8))
@@ -237,6 +253,6 @@ class Follow(Skill):
             m = ways[plan[i][j0, i0]]; todo.append(m); was = meet[i - 1][j0, i0] if i else 0; i0, j0 = min(max(i0 + m[0], 0), nx - 1), min(max(j0 + m[1], 0), ny - 1)
             self.harm = max(0.0, self.harm + STEP * (float(hits[i][0][j0, i0]) + .2 * (not hits[i][1][j0, i0])) - P["follow_mend"] * max(0, float(meet[i][j0, i0] - was)))      # what this will cost or mend
         self.sent = (self.sent + [(sum(m[0] for m in todo), sum(m[1] for m in todo))])[-8:]
-        self.why = f"speed {v:.0f}, mine {cell / STEP:.0f}, off by {self.me[0] - self.line[int(np.clip(self.me[1], 0, H - 1))]:+.0f}, {len(self.items)} good, harm {self.harm:.1f}" + (", hidden" if self.gone else "")
+        self.why = f"speed {v:.0f}, mine {cell / STEP:.0f}, off by {self.me[0] - self.line[int(np.clip(self.me[1], 0, H - 1))]:+.0f}, {len(self.items)} good, harm {self.harm:.1f}" + (", hidden" if self.gone else "") + (f", coasting {self.late / cell:.2f}" if self.late else "")
         for m in todo: p.hold(self.key(*m), 50)
-        return p
+        return p.hold((), 50)                                                  # let go if the next reply is late
