@@ -22,5 +22,8 @@
  "flap_tail": 0.03,
  "flap_nose": 0.02,
  "flap_edge": 0.04,
- "flap_fear": 15
+ "flap_fear": 15,
+ "roll_push": 15.0,
+ "roll_drag": 3.08,
+ "roll_trust": 0.6
 }
