@@ -328,7 +328,7 @@ class Fight(Skill):
 
 def route():
     """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
-    import dig, dungeon, flap, maze, puzzles
+    import ballmaze, dig, dungeon, flap, maze, puzzles
     return {
         "aim": Aim,
         "defense": puzzles.Poke,
@@ -343,6 +343,7 @@ def route():
         "paddle": Paddle,
         "platform": Platform,
         "race": Race,
+        "roll": ballmaze.Roll,
         "runner": Runner,
         "shooter": Shooter,
         "slide": puzzles.Tiles,
