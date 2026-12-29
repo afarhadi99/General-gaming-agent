@@ -164,6 +164,8 @@ Only the maintainer runs `loop.py round`, after merging.
 
 ## If something goes wrong
 
+- `Playwright does not support chromium on ...`: that system is too new for this Playwright. Install Chrome or Chromium another way
+  and set `CHROMIUM=/path/to/chrome`.
 - `HOST` or `needs access`: this computer isn't allowed to open that site. Tell the student which one.
 - Scores differ between two runs of the same seed: run `python lab/repeat.py v07 <name> 4`, and report the game as an issue.
 - `entry page missing` or `score hook found 0 times`: delete that game's folder in `games/files/` and run `python games/fetch.py` again.
