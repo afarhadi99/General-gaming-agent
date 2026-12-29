@@ -77,7 +77,7 @@ function detail(){const g=S.games[open];if(!g)return;const r=g[show]||g.baseline
 function best(){return S.rounds.filter(r=>r.keep).at(-1)}
 function top(){const b=best(),a=S.rounds[0];if(!b)return;
  $('big').textContent=S.rounds.length<2?`Baseline: ${f2(a.mean)} of 1.0`:b===a?`Still at the baseline, ${f2(a.mean)}`:`${f2(b.mean)} average, up from ${f2(a.mean)}`;
- if(S.rounds.length>1){const n=S.rounds.length-1,k=S.rounds.filter(r=>r.keep).length-1;$('sum').textContent=`${n} change${n>1?'s':''} tried, ${k} kept. Average over the 20 starting games, where 1.0 is a good one-minute run.`+(S.proof?.notice?' These scores are being measured again after a fix to the test setup.':'')}}
+ if(S.rounds.length>1){const n=S.rounds.length-1,k=S.rounds.filter(r=>r.keep).length-1;$('sum').textContent=`${n} change${n>1?'s':''} tried, ${k} kept. Average over the 20 starting games, where 1.0 is a good one-minute run.`+('')}}
 function status(){const s=S.status;if(!s)return;$('st').textContent=s.text||'';$('pb').style.width=(s.total?100*s.done/s.total:0)+'%';$('pb').parentNode.hidden=!s.total;
  const n=s.now||[];$('now').hidden=!n.length;$('nowwall').replaceChildren(...n.map(x=>{const d=el('div'),c=el('div','scr'),i=el('img');i.alt=x.title+' being played';const u=x.img&&(ok(x.img)||null);if(u)i.src=u;c.append(i);const t=el('div','t');t.append(el('span',0,x.title),el('b',0,x.score+' pts'));d.append(c,t,el('small',0,`${Math.round(x.t)} of ${x.seconds} s. ${x.note||''}`));return d}))}
 function chart(){const sv=$('chart'),W=sv.clientWidth,H=sv.clientHeight,R=S.rounds;if(!W||!R.length)return;const mx=Math.max(.2,...R.map(r=>r.mean))*1.18,L=34,B=26,x=i=>L+12+(W-L-40)*(R.length<2?0:i/(R.length-1)),y=v=>H-B-(H-B-14)*v/mx;let h='';

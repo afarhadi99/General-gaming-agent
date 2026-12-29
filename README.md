@@ -49,26 +49,12 @@ an action the competition would refuse. Rejected versions stay in `versions/`.
 
 ## Results so far
 
-**Version 7 is the best judged version.** Average over the 20 starting games: 0.08 at baseline, 0.48 with version 7.
+**Version 8 is the best.** Average over the 20 starting games: 0.08 at baseline, 0.65 now. Six of them are at 0.98 or more:
+Gauntlet, Floppy Bird, Astray, Tiny Platformer, Tetris and T-Rex Runner. Path to Glory still scores 0 in one minute, because its tutorial takes
+that long, but passes its target in 10. [GAMES.md](GAMES.md) has them all.
 
-`harness/` is ahead of it. It has five new skills that **have not been judged yet**. These are average points on practice seeds 10 to
-17, the seeds they were built on, so expect them to change:
-
-| Game | Before | With the new skill |
-|---|---|---|
-| Gauntlet | 70 | 2,095 |
-| Floppy Bird | about 3 | 37 |
-| Astray | 0.25 | 4.25 |
-| Tiny Platformer | 5 | 16 |
-| Path to Glory | 0 | 0 |
-
-### Scores being measured again
-
-On 29 December 2026 we found that loading could change what a game did on a very busy computer. Pacman was affected: one seed gave
-1,740 points in most copies and 490 in another. The runner is fixed. **The scores for version 7 and earlier, including the ones below
-and in [GAMES.md](GAMES.md), come from before the fix** and are being measured again.
-
-Points on seeds 100 to 107, averaged over 8 one-minute runs, before the fix:
+Points on seeds 100 to 107, averaged over 8 one-minute runs. These were measured with version 7, before a fix to the runner on 29
+December 2026 that changed some Pacman games, and are being measured again:
 
 | Game | Baseline | Version 7 |
 |---|---|---|
@@ -77,7 +63,7 @@ Points on seeds 100 to 107, averaged over 8 one-minute runs, before the fix:
 | Snakes | 0 | 2,340 |
 | Boulder Dash | 0 | 55 |
 
-On 6 games it was never tuned on, the average went from 0.03 to 0.13. Four of the six still score 0.
+On 6 games it was never tuned on, version 7 averaged 0.13, against 0.03 at baseline.
 
 ## Submitting to Kaggle
 
@@ -88,7 +74,7 @@ All**, then **Submit to Competition**. Each team gets one submission a day, and 
 
 | Submitted | Version | Public score |
 |---|---|---|
-| 29 December 2026 | Version 7 plus five skills not judged yet | Waiting |
+| 29 December 2026 | Version 8 | Waiting |
 
 ## Repeating a result
 

@@ -1565,9 +1565,208 @@
     "tower": 0.0,
     "trex": 0.0
    }
+  },
+  {
+   "n": 8,
+   "version": "v08",
+   "title": "Five new skills: a dungeon map, a rolling ball, measured flight, planned jumps, and fighting",
+   "why": "Five agents each worked on one weak game: map a dungeon while it scrolls and shoot from afar, steer a ball through a maze with its momentum, measure how we fly and plan three seconds ahead, plan jumps from ledge to ledge, and learn a tutorial by trying each control.",
+   "at": 1798585136.9484923,
+   "mean": 0.6501,
+   "run": "v08-8498d1e3c4",
+   "games": {
+    "pacman": {
+     "score": 0.7806,
+     "raw": [
+      410,
+      1460,
+      1370
+     ]
+    },
+    "invaders": {
+     "score": 0.5667,
+     "raw": [
+      215,
+      255,
+      210
+     ]
+    },
+    "g2048": {
+     "score": 0.5576,
+     "raw": [
+      4488,
+      2796,
+      1080
+     ]
+    },
+    "tower": {
+     "score": 0.9,
+     "raw": [
+      350,
+      550,
+      525
+     ]
+    },
+    "elematter": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "radius": {
+     "score": 0.4789,
+     "raw": [
+      855,
+      755,
+      545
+     ]
+    },
+    "boulder": {
+     "score": 0.3111,
+     "raw": [
+      40,
+      50,
+      50
+     ]
+    },
+    "breakout": {
+     "score": 0.5972,
+     "raw": [
+      2015,
+      1680,
+      1680
+     ]
+    },
+    "gauntlet": {
+     "score": 1.0,
+     "raw": [
+      2030,
+      2080,
+      2180
+     ]
+    },
+    "pong": {
+     "score": 0.4167,
+     "raw": [
+      2,
+      1,
+      2
+     ]
+    },
+    "racer": {
+     "score": 0.4797,
+     "raw": [
+      3084,
+      1487,
+      2625
+     ]
+    },
+    "snakes": {
+     "score": 0.889,
+     "raw": [
+      1030,
+      1024,
+      467
+     ]
+    },
+    "tetris": {
+     "score": 1.0,
+     "raw": [
+      1300,
+      1620,
+      1410
+     ]
+    },
+    "platformer": {
+     "score": 1.0,
+     "raw": [
+      16,
+      16,
+      16
+     ]
+    },
+    "minesweeper": {
+     "score": 0.2978,
+     "raw": [
+      67,
+      0.0,
+      0.0
+     ]
+    },
+    "floppy": {
+     "score": 1.0,
+     "raw": [
+      37,
+      37,
+      37
+     ]
+    },
+    "trex": {
+     "score": 0.976,
+     "raw": [
+      639,
+      464,
+      855
+     ]
+    },
+    "astray": {
+     "score": 1.0,
+     "raw": [
+      4,
+      4,
+      4
+     ]
+    },
+    "glory": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "claw": {
+     "score": 0.75,
+     "raw": [
+      1830,
+      1138,
+      150
+     ]
+    }
+   },
+   "keep": true,
+   "why_kept": "gain holds up",
+   "gain": 0.1664,
+   "low": 0.0467,
+   "high": 0.3011,
+   "against": "v07",
+   "delta": {
+    "astray": 1.0,
+    "boulder": 0.0,
+    "breakout": 0.0,
+    "claw": 0.0,
+    "elematter": 0.0,
+    "floppy": 0.8056,
+    "g2048": 0.0,
+    "gauntlet": 0.94,
+    "glory": 0.0,
+    "invaders": 0.0,
+    "minesweeper": 0.0,
+    "pacman": 0.0,
+    "platformer": 0.5833,
+    "pong": 0.0,
+    "racer": 0.0,
+    "radius": 0.0,
+    "snakes": 0.0,
+    "tetris": 0.0,
+    "tower": 0.0,
+    "trex": 0.0
+   }
   }
  ],
- "best": "v07",
+ "best": "v08",
  "confirmed": {
   "pacman": {
    "version": "v07",
