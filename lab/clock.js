@@ -72,7 +72,12 @@
   // always reach the game at the same moment of the game's clock.
   const refresh = () => new Promise(r => { let done = false; const end = () => { if (!done) { done = true; r(); } }; native.raf(() => native.setTimeout(end, 0)); native.setTimeout(end, 250); });
   let place = '0,0,0,0'; const where = () => `${scrollX},${scrollY},${innerWidth},${innerHeight}`;
-  const shifted = async () => { for (let i = 0; i < 5 && where() !== place; i++) { place = where(); await refresh(); } };
+  let mouse = null, over = null; addEventListener('mousemove', e => { if (e.isTrusted) mouse = [e.clientX, e.clientY]; }, true);
+  // Something new under a still mouse lights up when the browser's own timer says so. So the runner stops at that tick and nudges the
+  // mouse on the spot, which makes the browser look at once.
+  const under = () => mouse && document.elementFromPoint(mouse[0], mouse[1]);
+  const shifted = async () => { let stir = false; for (let i = 0; i < 5 && (where() !== place || under() !== over); i++) { stir ||= under() !== over; place = where(); over = under(); await refresh(); css(0); } return stir; };
+  const heed = async () => { await refresh(); css(0); const stir = await shifted(); await refresh(); css(0); return stir; };      // after a key or the mouse: let the page finish reacting before the clock moves on
   // links lead out of the game (stores, share buttons): the runner keeps the player inside
   addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && !/^(#|javascript:)/i.test(a.getAttribute('href'))) e.preventDefault(); }, true);
   window.open = () => null;
@@ -103,8 +108,8 @@
   }
   const watched = {}; let looks = 0;
   const watch = names => { if (looks++ % 3 === 0) for (const [k, v] of Object.entries(scan(names))) if (Number.isFinite(v)) { const w = watched[k]; if (w) w[1] = Math.max(w[1], v); else if (Object.keys(watched).length < 400) watched[k] = [v, v]; } return 0; };
-  window.__lab = { settled, refresh, text: readText, scan, watch, watched, heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; tick(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } await shifted(); } paint = true;
-      if (last !== false) for (let i = 0; i < 2; i++) { await refresh(); css(0); }     // things that moved under a still mouse light up now, before the photo
+  window.__lab = { settled, refresh: heed, look: async () => { await refresh(); css(0); }, text: readText, scan, watch, watched, heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { let left = 0, stir = false; for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; tick(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } if (await shifted()) { left = n - 1 - i; stir = true; break; } } paint = true;
+      if (last !== false && !left) for (let i = 0; i < 2; i++) { await refresh(); css(0); }     // things that moved under a still mouse light up now, before the photo
       let score = null; if (read) try { score = Number((0, eval)(read)); } catch (e) { }
-      return { score: Number.isFinite(score) ? score : null, errors: errors.splice(0) }; } };
+      return { score: Number.isFinite(score) ? score : null, errors: errors.splice(0), left, stir }; } };
 })();

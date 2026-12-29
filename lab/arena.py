@@ -75,19 +75,31 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
     page = cx.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)[:160]) if len(errors) < 5 else None)
     page.on("dialog", lambda d: d.dismiss())
+    cdp = cx.new_cdp_session(page); cdp.send("Animation.enable"); cdp.send("Animation.setPlaybackRate", {"playbackRate": 0})      # fades stand still unless our clock moves them
     page.goto(start, wait_until="load", timeout=30000)
-    cdp = cx.new_cdp_session(page)
     shot = lambda: base64.b64decode(cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 75, "optimizeForSpeed": True})["data"])
+    held = (frozenset(), frozenset(), w // 2, h // 2)
+    def nudge():
+        """Move the mouse to where it already is, so that the browser notices what is under it now."""
+        try: page.mouse.move(held[2], held[3]); page.evaluate("__lab.look()")
+        except PlaywrightError: pass
     reloads = 0
     def advance(n, last=True):
         """Move the game n ticks. A game that reloads itself (some do on "play again") is waited for, not failed."""
         nonlocal reloads
-        try: return page.evaluate("a => __lab.advance(a[0], a[1], a[2])", [n, g["read"], last])
+        try:
+            bad = []
+            while True:
+                r = page.evaluate("a => __lab.advance(a[0], a[1], a[2])", [n, g["read"], last]); bad += r["errors"]
+                if r["stir"]: nudge()
+                if not r["left"]: return {**r, "errors": bad}
+                n = r["left"]
         except PlaywrightError as e:
             if "context was destroyed" not in str(e) and "navigat" not in str(e): raise
             reloads += 1
             if reloads > 20: raise
             page.wait_for_load_state("load")
+            cdp.send("Animation.setPlaybackRate", {"playbackRate": 0})
             for _ in range(8): settle(); page.evaluate("__lab.advance(5)")
             return {"score": None, "errors": []}
     busy = [0]; page.on("request", lambda r: busy.__setitem__(0, busy[0] + 1))
@@ -116,7 +128,11 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         for k in k1 - k0: page.keyboard.down(k)
         for b in b1 - b0: page.mouse.down(button=b)
         if new != held:
-            try: page.evaluate("__lab.refresh()")
+            try:
+                held = new
+                for _ in range(3):
+                    if not page.evaluate("__lab.refresh()"): break
+                    nudge()
             except PlaywrightError: pass         # the page is reloading; advance() deals with that
         held = new
 
