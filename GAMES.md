@@ -117,4 +117,7 @@ don't point the agent at the real servers: it would be playing against real peop
 | [Shell Shockers](https://shellshock.io/) | Shooter | First-person shooter with eggs |
 | [Krunker.io](https://krunker.io/) | Shooter | Fast pixel shooter with quick matches |
 | [Diep.io](https://diep.io/) | Shooter | Upgrade a tank by shooting shapes and players |
+| [Venge.io](https://venge.io/) | Shooter | 3D shooter with hero abilities |
+| [ZombsRoyale.io](https://zombsroyale.io/) | Shooter | 2D battle royale for 100 players |
+| [Deeeep.io](https://deeeep.io/) | Arena | Eat and evolve from a tiny fish |
 | [Hole.io](https://hole-io.com/) | Arena | Swallow a city with a growing hole |
