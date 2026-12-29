@@ -54,7 +54,7 @@ The agent was never tuned on these. They show how well it copes with a game it h
 
 ## Waiting to be tested
 
-38 games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to
+44 games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to
 [games/waiting.csv](games/waiting.csv). A game leaves this list by itself once it is added.
 
 | Game | Type | Controls | What it is |
@@ -91,9 +91,15 @@ The agent was never tuned on these. They show how well it copes with a game it h
 | [Cork7](https://cork7.com/) | Sports | Not checked yet | Skiing, alone or against others |
 | [Daily Holes](https://dailyholes.com/) | Not checked yet | Not checked yet | Not checked yet |
 | [Retro Bowl](https://retrobowlfree.io/) | Sports | Not checked yet | American football with retro graphics |
-| [Cookie Clicker](https://cookieclicker.com/) | Clicker | Not checked yet | Click to bake cookies and buy upgrades |
+| [Cookie Clicker](https://orteil.dashnet.org/cookieclicker/) | Clicker | Not checked yet | Click to bake cookies and buy upgrades |
 | [OpenGuessr](https://openguessr.com/) | Geography | Not checked yet | Guess where a street view was taken |
 | [Wordle](https://www.nytimes.com/games/wordle/index.html) | Word | Not checked yet | Guess the five-letter word |
+| [Newyorkcillion](https://newyorkcillion.com/) | Not checked yet | Not checked yet | A daily descent game |
+| [Kvellion](https://kvellion.losttribe.gg/) | Trivia | Not checked yet | Free daily Jewish trivia |
+| [Fermi](https://fermi.gg/) | Not checked yet | Not checked yet | Not checked yet |
+| [Quizzara](https://quizzara.com/) | Trivia | Not checked yet | Daily and endless game for Krillion fans |
+| [Fermi Estimation Game](https://www.tradermath.org/market-games/fermi-estimation-game/) | Trivia | Not checked yet | Estimate quantities |
+| [Drift Boss](https://www.coolmathgames.com/0-drift-boss) | Racing | Not checked yet | Drift round corners without falling off |
 | [PolyTrack](https://www.kodub.com/apps/polytrack) | Racing | Not checked yet | Low-poly racing with loops and jumps |
 | [Hextris](https://github.com/Hextris/hextris) | Puzzle | Left and right arrows | Turn a hexagon to catch falling blocks |
 | [Celeste Classic](https://celesteclassic.github.io/) | Platformer | Arrows move, X and C act | Pixel platformer with hard levels |
