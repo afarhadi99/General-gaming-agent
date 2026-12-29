@@ -97,3 +97,18 @@ The agent was never tuned on these. They show how well it copes with a game it h
 | [PolyTrack](https://www.kodub.com/apps/polytrack) | Racing | Not checked yet | Low-poly racing with loops and jumps |
 | [Hextris](https://github.com/Hextris/hextris) | Puzzle | Left and right arrows | Turn a hexagon to catch falling blocks |
 | [Celeste Classic](https://celesteclassic.github.io/) | Platformer | Arrows move, X and C act | Pixel platformer with hard levels |
+
+## Suggested, but can't be tested here
+
+These are live multiplayer games. The lab plays a private offline copy of each game, and these need a server and other players. Please
+don't point the agent at the real servers: it would be playing against real people, and many such sites don't allow bots.
+
+| Game | Type | What it is |
+|---|---|---|
+| [Slither.io](https://slither.io/) | Arena | Grow a snake and cut off other players |
+| [Bloxd.io](https://bloxd.io/) | Sandbox | Block-building modes, parkour and Bedwars |
+| [Agar.io](https://agar.io/) | Arena | Absorb smaller cells and dodge bigger ones |
+| [Shell Shockers](https://shellshock.io/) | Shooter | First-person shooter with eggs |
+| [Krunker.io](https://krunker.io/) | Shooter | Fast pixel shooter with quick matches |
+| [Diep.io](https://diep.io/) | Shooter | Upgrade a tank by shooting shapes and players |
+| [Hole.io](https://hole-io.com/) | Arena | Swallow a city with a growing hole |

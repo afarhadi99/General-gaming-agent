@@ -53,9 +53,11 @@ def write():
          "## The starting 20", "", f"Average score: {first:.2f} at baseline, {last:.2f} now, with {s['best']}.", "", *table(by("Starting 20")), "", "## Added by students", ""]
     L += table(by("Added")) if by("Added") else ["None yet. [Add the first one](CONTRIBUTING.md#add-a-game)."]
     if by("Held out"): L += ["", "## Held out", "", "The agent was never tuned on these. They show how well it copes with a game it hasn't met.", "", *table(by("Held out"))]
-    wait = waiting()
-    if wait: L += ["", "## Waiting to be tested", "", f"{len(wait)} games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to", "[games/waiting.csv](games/waiting.csv). A game leaves this list by itself once it is added.", "",
-                   "| Game | Type | Controls | What it is |", "|---|---|---|---|"] + [f"| [{md(r['game'])}]({r['link']}) | {md(r['type']) or 'Not checked yet'} | {md(r['controls']) or 'Not checked yet'} | {md(r['about']) or 'Not checked yet'} |" for r in wait]
+    wait = waiting(); can, live = [r for r in wait if not r.get("cannot_test")], [r for r in wait if r.get("cannot_test")]; or_not = lambda t: md(t) or "Not checked yet"
+    if can: L += ["", "## Waiting to be tested", "", f"{len(can)} games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to",
+                  "[games/waiting.csv](games/waiting.csv). A game leaves this list by itself once it is added.", "", "| Game | Type | Controls | What it is |", "|---|---|---|---|"] + [f"| [{md(r['game'])}]({r['link']}) | {or_not(r['type'])} | {or_not(r['controls'])} | {or_not(r['about'])} |" for r in can]
+    if live: L += ["", "## Suggested, but can't be tested here", "", "These are live multiplayer games. The lab plays a private offline copy of each game, and these need a server and other players. Please",
+                   "don't point the agent at the real servers: it would be playing against real people, and many such sites don't allow bots.", "", "| Game | Type | What it is |", "|---|---|---|"] + [f"| [{md(r['game'])}]({r['link']}) | {or_not(r['type'])} | {or_not(r['about'])} |" for r in live]
     (ROOT / "GAMES.md").write_text("\n".join(L) + "\n")
     with open(ROOT / "games/games.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=list(rs[0])); w.writeheader()

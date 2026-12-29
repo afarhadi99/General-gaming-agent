@@ -1,39 +1,46 @@
-game,type,link,controls,about
-Vex 3,Platformer,https://www.crazygames.com/game/vex-3,,Stickman obstacle course
-Vex 4,Platformer,https://www.crazygames.com/game/vex-4,,"Stickman obstacle course, harder"
-Vex 5,Platformer,https://www.crazygames.com/game/vex-5,,More stickman parkour
-Geometry Dash,Runner,https://geometrydash.io/,,Jump over obstacles to the rhythm
-Slope,Racing,https://www.crazygames.com/game/slope,Left and right arrows steer,Roll a ball down a 3D course
-Slope 2,Racing,https://www.crazygames.com/game/slope-2,,Fast 3D ball racing
-Run 2,Runner,https://www.coolmathgames.com/0-run-2,,Run through tunnels and change gravity
-Run 3,Runner,https://run3.io/,"Left and right arrows move, up jumps",Run through space tunnels and jump the gaps
-Bob the Robber,Stealth,https://www.crazygames.com/game/bob-the-robber,,Sneak past guards
-Basketball Legends,Sports,https://www.crazygames.com/game/basketball-legends-2020,,Basketball matches
-Soccer Skills World Cup,Sports,https://www.crazygames.com/game/soccer-skills-world-cup,,Soccer with directional movement
-Rooftop Snipers,Shooter,https://www.crazygames.com/game/rooftop-snipers,,Two-player shooting
-G-Switch 3,Runner,https://www.crazygames.com/game/g-switch-3,,Switch gravity to keep running
-Eggy Car,Racing,https://www.crazygames.com/game/eggy-car,,Drive without dropping the egg
-Happy Wheels,Platformer,https://totaljerkface.com/happy_wheels.tjf,,Physics obstacle courses
-Drive Mad,Racing,https://www.crazygames.com/game/drive-mad,,Tricky vehicle challenges
-Big Tower Tiny Square,Platformer,https://www.crazygames.com/game/big-tower-tiny-square,,Precision jumps up a tower
-Fireboy and Watergirl,Puzzle,https://www.coolmathgames.com/0-fireboy-and-watergirl-forest-temple,Arrow keys move Fireboy,Solve puzzles with two characters
-Fireboy and Watergirl 2,Puzzle,https://www.coolmathgames.com/0-fireboy-and-watergirl-2-light-temple,,More two-character puzzles
-Duck Life,Racing,https://www.crazygames.com/game/duck-life,,Train and race a duck
-World's Hardest Game,Maze,https://www.crazygames.com/game/worlds-hardest-game,,Reach the end without touching a dot
-Wheelie Bike,Racing,https://www.crazygames.com/game/wheelie-bike,,Balance a bike on one wheel
-Super Tunnel Rush,Racing,https://www.crazygames.com/game/super-tunnel-rush,,Dodge walls in a fast tunnel
-Fancy Pants Adventure,Platformer,https://www.crazygames.com/game/fancy-pants-adventure-world-1,,Cartoon platforming
-Getaway Shootout,Racing,https://www.crazygames.com/game/getaway-shootout,,Race to the getaway
-Elastic Man,Toy,https://www.crazygames.com/game/elastic-man,,Stretch a rubbery face
-Moto X3M,Racing,https://moto-x3m.com/,All four arrow keys,Motorcycle stunts against the clock
-Krillion,,https://krillion.io/,,A daily diving game
-LibreCorsa,Racing,https://librecorsa.org/,,"Free, open-source racing simulator"
-Cork7,Sports,https://cork7.com/,,"Skiing, alone or against others"
-Daily Holes,,https://dailyholes.com/,,
-Retro Bowl,Sports,https://retrobowlfree.io/,,American football with retro graphics
-Cookie Clicker,Clicker,https://cookieclicker.com/,,Click to bake cookies and buy upgrades
-OpenGuessr,Geography,https://openguessr.com/,,Guess where a street view was taken
-Wordle,Word,https://www.nytimes.com/games/wordle/index.html,,Guess the five-letter word
-PolyTrack,Racing,https://www.kodub.com/apps/polytrack,,Low-poly racing with loops and jumps
-Hextris,Puzzle,https://github.com/Hextris/hextris,Left and right arrows,Turn a hexagon to catch falling blocks
-Celeste Classic,Platformer,https://celesteclassic.github.io/,"Arrows move, X and C act",Pixel platformer with hard levels
+game,type,link,controls,about,cannot_test
+Vex 3,Platformer,https://www.crazygames.com/game/vex-3,,Stickman obstacle course,
+Vex 4,Platformer,https://www.crazygames.com/game/vex-4,,"Stickman obstacle course, harder",
+Vex 5,Platformer,https://www.crazygames.com/game/vex-5,,More stickman parkour,
+Geometry Dash,Runner,https://geometrydash.io/,,Jump over obstacles to the rhythm,
+Slope,Racing,https://www.crazygames.com/game/slope,Left and right arrows steer,Roll a ball down a 3D course,
+Slope 2,Racing,https://www.crazygames.com/game/slope-2,,Fast 3D ball racing,
+Run 2,Runner,https://www.coolmathgames.com/0-run-2,,Run through tunnels and change gravity,
+Run 3,Runner,https://run3.io/,"Left and right arrows move, up jumps",Run through space tunnels and jump the gaps,
+Bob the Robber,Stealth,https://www.crazygames.com/game/bob-the-robber,,Sneak past guards,
+Basketball Legends,Sports,https://www.crazygames.com/game/basketball-legends-2020,,Basketball matches,
+Soccer Skills World Cup,Sports,https://www.crazygames.com/game/soccer-skills-world-cup,,Soccer with directional movement,
+Rooftop Snipers,Shooter,https://www.crazygames.com/game/rooftop-snipers,,Two-player shooting,
+G-Switch 3,Runner,https://www.crazygames.com/game/g-switch-3,,Switch gravity to keep running,
+Eggy Car,Racing,https://www.crazygames.com/game/eggy-car,,Drive without dropping the egg,
+Happy Wheels,Platformer,https://totaljerkface.com/happy_wheels.tjf,,Physics obstacle courses,
+Drive Mad,Racing,https://www.crazygames.com/game/drive-mad,,Tricky vehicle challenges,
+Big Tower Tiny Square,Platformer,https://www.crazygames.com/game/big-tower-tiny-square,,Precision jumps up a tower,
+Fireboy and Watergirl,Puzzle,https://www.coolmathgames.com/0-fireboy-and-watergirl-forest-temple,Arrow keys move Fireboy,Solve puzzles with two characters,
+Fireboy and Watergirl 2,Puzzle,https://www.coolmathgames.com/0-fireboy-and-watergirl-2-light-temple,,More two-character puzzles,
+Duck Life,Racing,https://www.crazygames.com/game/duck-life,,Train and race a duck,
+World's Hardest Game,Maze,https://www.crazygames.com/game/worlds-hardest-game,,Reach the end without touching a dot,
+Wheelie Bike,Racing,https://www.crazygames.com/game/wheelie-bike,,Balance a bike on one wheel,
+Super Tunnel Rush,Racing,https://www.crazygames.com/game/super-tunnel-rush,,Dodge walls in a fast tunnel,
+Fancy Pants Adventure,Platformer,https://www.crazygames.com/game/fancy-pants-adventure-world-1,,Cartoon platforming,
+Getaway Shootout,Racing,https://www.crazygames.com/game/getaway-shootout,,Race to the getaway,
+Elastic Man,Toy,https://www.crazygames.com/game/elastic-man,,Stretch a rubbery face,
+Moto X3M,Racing,https://moto-x3m.com/,All four arrow keys,Motorcycle stunts against the clock,
+Krillion,,https://krillion.io/,,A daily diving game,
+LibreCorsa,Racing,https://librecorsa.org/,,"Free, open-source racing simulator",
+Cork7,Sports,https://cork7.com/,,"Skiing, alone or against others",
+Daily Holes,,https://dailyholes.com/,,,
+Retro Bowl,Sports,https://retrobowlfree.io/,,American football with retro graphics,
+Cookie Clicker,Clicker,https://cookieclicker.com/,,Click to bake cookies and buy upgrades,
+OpenGuessr,Geography,https://openguessr.com/,,Guess where a street view was taken,
+Wordle,Word,https://www.nytimes.com/games/wordle/index.html,,Guess the five-letter word,
+PolyTrack,Racing,https://www.kodub.com/apps/polytrack,,Low-poly racing with loops and jumps,
+Hextris,Puzzle,https://github.com/Hextris/hextris,Left and right arrows,Turn a hexagon to catch falling blocks,
+Celeste Classic,Platformer,https://celesteclassic.github.io/,"Arrows move, X and C act",Pixel platformer with hard levels,
+Slither.io,Arena,https://slither.io/,,Grow a snake and cut off other players,Live multiplayer
+Bloxd.io,Sandbox,https://bloxd.io/,,"Block-building modes, parkour and Bedwars",Live multiplayer
+Agar.io,Arena,https://agar.io/,,Absorb smaller cells and dodge bigger ones,Live multiplayer
+Shell Shockers,Shooter,https://shellshock.io/,,First-person shooter with eggs,Live multiplayer
+Krunker.io,Shooter,https://krunker.io/,,Fast pixel shooter with quick matches,Live multiplayer
+Diep.io,Shooter,https://diep.io/,,Upgrade a tank by shooting shapes and players,Live multiplayer
+Hole.io,Arena,https://hole-io.com/,,Swallow a city with a growing hole,Live multiplayer
