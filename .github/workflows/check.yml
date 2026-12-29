@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:      # the "Run workflow" button: plays every added game
 permissions:
   contents: read
 jobs:
@@ -19,9 +20,12 @@ jobs:
         run: python tests/test_harness.py
       - name: Which games are new or changed?
         id: games
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         run: |
-          git diff -z --name-only --diff-filter=AMR "origin/$GITHUB_BASE_REF...HEAD" -- 'games/added/*.json' > changed.txt
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]
+          then git diff -z --name-only --diff-filter=AMR "origin/$GITHUB_BASE_REF...HEAD" -- 'games/added/*.json' > changed.txt
+          else git ls-files -z -- 'games/added/*.json' > changed.txt
+          fi
           echo "any=$([ -s changed.txt ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - name: Play the new games
         if: steps.games.outputs.any == 'yes'

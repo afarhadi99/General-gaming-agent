@@ -77,6 +77,9 @@ After merging a change to `harness/`, judge it and commit the result:
 
 If the round is rejected, `harness/` goes back to the best version by itself.
 
+To check every added game again, open the **Actions** tab on GitHub, choose **Check** and press **Run workflow**. **Remake the games
+list** has the same button.
+
 ## Teams and the competition
 
 Kaggle doesn't allow teams to share code privately with each other. Keep a repository that several teams use **public**, and post

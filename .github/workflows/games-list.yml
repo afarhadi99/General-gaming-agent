@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths: ["games/**", "runs/state.json", "lab/catalog.py"]
+  workflow_dispatch:
 permissions:
   contents: write
 concurrency: games-list

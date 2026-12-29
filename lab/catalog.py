@@ -38,6 +38,7 @@ def write():
     L = ["# Games tested", "", f"{len(rs)} games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.", "",
          "- **Baseline** and **Now** are average points over 3 one-minute runs: the first agent, then the best one.",
          "- **Score** puts every game on one scale. 1.00 is our rough guess at a good one-minute run, not a measured human score.",
+         "- The [README](README.md#results-so-far) has the scores that were confirmed on fresh runs.",
          "- This file is made by `python lab/catalog.py`. Please don't edit it by hand.", "",
          "## The starting 20", "", f"Average score: {first:.2f} at baseline, {last:.2f} now, with {s['best']}.", "", *table(by("Starting 20")), "", "## Added by students", ""]
     L += table(by("Added")) if by("Added") else ["None yet. [Add the first one](CONTRIBUTING.md#add-a-game)."]
