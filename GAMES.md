@@ -54,7 +54,7 @@ The agent was never tuned on these. They show how well it copes with a game it h
 
 ## Waiting to be tested
 
-36 games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to
+38 games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to
 [games/waiting.csv](games/waiting.csv). A game leaves this list by itself once it is added.
 
 | Game | Type | Controls | What it is |
@@ -86,7 +86,9 @@ The agent was never tuned on these. They show how well it copes with a game it h
 | [Getaway Shootout](https://www.crazygames.com/game/getaway-shootout) | Racing | Not checked yet | Race to the getaway |
 | [Elastic Man](https://www.crazygames.com/game/elastic-man) | Toy | Not checked yet | Stretch a rubbery face |
 | [Moto X3M](https://moto-x3m.com/) | Racing | All four arrow keys | Motorcycle stunts against the clock |
-| [Krillion](https://krillion.io/) | Not checked yet | Not checked yet | Not checked yet |
+| [Krillion](https://krillion.io/) | Not checked yet | Not checked yet | A daily diving game |
+| [LibreCorsa](https://librecorsa.org/) | Racing | Not checked yet | Free, open-source racing simulator |
+| [Cork7](https://cork7.com/) | Sports | Not checked yet | Skiing, alone or against others |
 | [Daily Holes](https://dailyholes.com/) | Not checked yet | Not checked yet | Not checked yet |
 | [Retro Bowl](https://retrobowlfree.io/) | Sports | Not checked yet | American football with retro graphics |
 | [Cookie Clicker](https://cookieclicker.com/) | Clicker | Not checked yet | Click to bake cookies and buy upgrades |
