@@ -15,11 +15,11 @@ Average score: 0.08 at baseline, 0.48 now, with v07.
 | Game | Type | Controls | Baseline | Now | Gain | Score |
 |---|---|---|--:|--:|---|--:|
 | [Tetris](https://github.com/jakesgordon/javascript-tetris) | Puzzle | Press Space to start, and again after a game ends. Left and right arrows move the piece, up rotates it, down drops it faster. | 97 | 1,443 | 14.9 times | 1.00 |
-| [T-Rex Runner](https://github.com/wayou/t-rex-runner) | Runner | Press Space to start, to jump and to restart after a crash. Down arrow ducks. | 57 | 663 | 11.6 times | 0.96 |
+| [T-Rex Runner](https://github.com/wayou/t-rex-runner) | Runner | Press Space to start, to jump and to restart after a crash. Down arrow ducks. | 57 | 653 | 11.4 times | 0.98 |
 | [Tower Building](https://github.com/iamkun/tower_game) | Arcade | Click Start, then click to drop a block. | 100 | 475 | 4.8 times | 0.90 |
 | [Snakes](https://github.com/jakesgordon/javascript-snakes) | Arcade | Arrow keys and Enter choose in the menu; arrow keys steer the snake. | 0 | 840 | From 0 | 0.89 |
+| [HTML5 Pacman](https://github.com/daleharvey/pacman) | Arcade | Press N to start a new game. Arrow keys steer. | 70 | 1,080 | 15.4 times | 0.78 |
 | [Rainbow Claw](https://github.com/js13kGames/games/tree/b83a9e26601a5b4c03105f7e047465d01d7216b7/games/rainbow-claw) | Arcade | Left and right arrows move the claw. Space or click drops it, and continues on other screens. | 0 | 1,039 | From 0 | 0.75 |
-| [HTML5 Pacman](https://github.com/daleharvey/pacman) | Arcade | Press N to start a new game. Arrow keys steer. | 70 | 833 | 11.9 times | 0.65 |
 | [Breakout](https://github.com/jakesgordon/javascript-breakout) | Arcade | Space to start. Left and right arrows move the paddle. | 415 | 1,792 | 4.3 times | 0.60 |
 | [Space Invaders](https://github.com/dwmkerr/spaceinvaders) | Shooter | Press Space to start, to fire and to play again. Left and right arrows move. | 127 | 227 | 1.8 times | 0.57 |
 | [2048](https://github.com/gabrielecirulli/2048) | Puzzle | Arrow keys slide all tiles. Click Try again after a loss. | 1,432 | 2,788 | 1.9 times | 0.56 |
@@ -29,8 +29,8 @@ Average score: 0.08 at baseline, 0.48 now, with v07.
 | [Tiny Platformer](https://github.com/jakesgordon/javascript-tiny-platformer) | Platformer | Left and right arrows move, Space jumps. | 2 | 5 | 2.5 times | 0.42 |
 | [Boulder Dash](https://github.com/jakesgordon/javascript-boulderdash) | Puzzle | Use the arrow keys to move. | 0 | 47 | From 0 | 0.31 |
 | [Minesweeper](https://github.com/kubowania/minesweeper) | Puzzle | Left-click uncovers a square, right-click flags a mine. | 17 | 22 | 1.3 times | 0.30 |
-| [Floppy Bird](https://github.com/nebez/floppybird) | Arcade | Click or press Space to flap; click replay after a crash. | 0 | 1.7 | From 0 | 0.14 |
-| [Gauntlet](https://github.com/jakesgordon/javascript-gauntlet) | Adventure | Press 1, 2, 3 or 4 to choose a hero. Arrow keys move, hold Space to fire, Enter uses a potion. | 0 | 120 | From 0 | 0.08 |
+| [Floppy Bird](https://github.com/nebez/floppybird) | Arcade | Click or press Space to flap; click replay after a crash. | 0 | 2.3 | From 0 | 0.19 |
+| [Gauntlet](https://github.com/jakesgordon/javascript-gauntlet) | Adventure | Press 1, 2, 3 or 4 to choose a hero. Arrow keys move, hold Space to fire, Enter uses a potion. | 0 | 90 | From 0 | 0.06 |
 | [Elematter](https://github.com/jackrugile/elematter-js13k) | Strategy | Click an empty tile and pick a tower to build it; click a tower to upgrade or sell it. Click Play to start the waves. | 0 | 1 | From 0 | 0.04 |
 | [Astray](https://github.com/wwwtyro/Astray) | Puzzle | Use the arrow keys to move the ball. | 0 | 0 | Not scoring yet | 0.00 |
 | [Path to Glory](https://github.com/js13kGames/games/tree/b83a9e26601a5b4c03105f7e047465d01d7216b7/games/path-to-glory) | Action | Arrow keys or WASD move. Space rolls. Left click strikes, hold left click to charge a heavy attack, right click or Shift blocks. A short tutorial comes first. | 0 | 0 | Not scoring yet | 0.00 |
@@ -51,3 +51,47 @@ The agent was never tuned on these. They show how well it copes with a game it h
 | [Runekeeper](https://github.com/arikwex/runekeeper) | Strategy | Hold the left mouse button and draw a rune shape in the dark area at the bottom: the left half moves the stone up and down, the right half sideways. | 0 | 0 | Not scoring yet | 0.00 |
 | [Black Hole Square](https://github.com/Quinten/black-hole-square) | Puzzle | Drag left to start. Click a square to use it. Drag right to reset the puzzle, drag left to skip it. | 0 | 0 | Not scoring yet | 0.00 |
 | [Monkey Warp](https://github.com/cstoquer/MonkeyWarp) | Platformer | WASD moves, K jumps and confirms, hold L to aim the banana and press L again to warp to it, Enter pauses. | 0 | 0 | Not scoring yet | 0.00 |
+
+## Waiting to be tested
+
+36 games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to
+[games/waiting.csv](games/waiting.csv). A game leaves this list by itself once it is added.
+
+| Game | Type | Controls | What it is |
+|---|---|---|---|
+| [Vex 3](https://www.crazygames.com/game/vex-3) | Platformer | Not checked yet | Stickman obstacle course |
+| [Vex 4](https://www.crazygames.com/game/vex-4) | Platformer | Not checked yet | Stickman obstacle course, harder |
+| [Vex 5](https://www.crazygames.com/game/vex-5) | Platformer | Not checked yet | More stickman parkour |
+| [Geometry Dash](https://geometrydash.io/) | Runner | Not checked yet | Jump over obstacles to the rhythm |
+| [Slope](https://www.crazygames.com/game/slope) | Racing | Left and right arrows steer | Roll a ball down a 3D course |
+| [Slope 2](https://www.crazygames.com/game/slope-2) | Racing | Not checked yet | Fast 3D ball racing |
+| [Run 2](https://www.coolmathgames.com/0-run-2) | Runner | Not checked yet | Run through tunnels and change gravity |
+| [Run 3](https://run3.io/) | Runner | Left and right arrows move, up jumps | Run through space tunnels and jump the gaps |
+| [Bob the Robber](https://www.crazygames.com/game/bob-the-robber) | Stealth | Not checked yet | Sneak past guards |
+| [Basketball Legends](https://www.crazygames.com/game/basketball-legends-2020) | Sports | Not checked yet | Basketball matches |
+| [Soccer Skills World Cup](https://www.crazygames.com/game/soccer-skills-world-cup) | Sports | Not checked yet | Soccer with directional movement |
+| [Rooftop Snipers](https://www.crazygames.com/game/rooftop-snipers) | Shooter | Not checked yet | Two-player shooting |
+| [G-Switch 3](https://www.crazygames.com/game/g-switch-3) | Runner | Not checked yet | Switch gravity to keep running |
+| [Eggy Car](https://www.crazygames.com/game/eggy-car) | Racing | Not checked yet | Drive without dropping the egg |
+| [Happy Wheels](https://totaljerkface.com/happy_wheels.tjf) | Platformer | Not checked yet | Physics obstacle courses |
+| [Drive Mad](https://www.crazygames.com/game/drive-mad) | Racing | Not checked yet | Tricky vehicle challenges |
+| [Big Tower Tiny Square](https://www.crazygames.com/game/big-tower-tiny-square) | Platformer | Not checked yet | Precision jumps up a tower |
+| [Fireboy and Watergirl](https://www.coolmathgames.com/0-fireboy-and-watergirl-forest-temple) | Puzzle | Arrow keys move Fireboy | Solve puzzles with two characters |
+| [Fireboy and Watergirl 2](https://www.coolmathgames.com/0-fireboy-and-watergirl-2-light-temple) | Puzzle | Not checked yet | More two-character puzzles |
+| [Duck Life](https://www.crazygames.com/game/duck-life) | Racing | Not checked yet | Train and race a duck |
+| [World's Hardest Game](https://www.crazygames.com/game/worlds-hardest-game) | Maze | Not checked yet | Reach the end without touching a dot |
+| [Wheelie Bike](https://www.crazygames.com/game/wheelie-bike) | Racing | Not checked yet | Balance a bike on one wheel |
+| [Super Tunnel Rush](https://www.crazygames.com/game/super-tunnel-rush) | Racing | Not checked yet | Dodge walls in a fast tunnel |
+| [Fancy Pants Adventure](https://www.crazygames.com/game/fancy-pants-adventure-world-1) | Platformer | Not checked yet | Cartoon platforming |
+| [Getaway Shootout](https://www.crazygames.com/game/getaway-shootout) | Racing | Not checked yet | Race to the getaway |
+| [Elastic Man](https://www.crazygames.com/game/elastic-man) | Toy | Not checked yet | Stretch a rubbery face |
+| [Moto X3M](https://moto-x3m.com/) | Racing | All four arrow keys | Motorcycle stunts against the clock |
+| [Krillion](https://krillion.io/) | Not checked yet | Not checked yet | Not checked yet |
+| [Daily Holes](https://dailyholes.com/) | Not checked yet | Not checked yet | Not checked yet |
+| [Retro Bowl](https://retrobowlfree.io/) | Sports | Not checked yet | American football with retro graphics |
+| [Cookie Clicker](https://cookieclicker.com/) | Clicker | Not checked yet | Click to bake cookies and buy upgrades |
+| [OpenGuessr](https://openguessr.com/) | Geography | Not checked yet | Guess where a street view was taken |
+| [Wordle](https://www.nytimes.com/games/wordle/index.html) | Word | Not checked yet | Guess the five-letter word |
+| [PolyTrack](https://www.kodub.com/apps/polytrack) | Racing | Not checked yet | Low-poly racing with loops and jumps |
+| [Hextris](https://github.com/Hextris/hextris) | Puzzle | Left and right arrows | Turn a hexagon to catch falling blocks |
+| [Celeste Classic](https://celesteclassic.github.io/) | Platformer | Arrows move, X and C act | Pixel platformer with hard levels |

@@ -23,6 +23,15 @@ def rows():
                     "baseline_score": score(a), "best_score": score(b), "points_for_1.0": g["human"], "best_version": v, "runs_each": len(b)})
     return out, s
 
+def waiting():
+    """Suggested games that are not in the lab yet, by name or by link."""
+    f = ROOT / "games/waiting.csv"
+    if not f.exists(): return []
+    key = lambda t: "".join(c for c in t.lower() if c.isalnum()); bare = lambda u: u.lower().split("?")[0].rstrip("/"); have = games.load().values(); names, links = {key(g["title"]) for g in have}, {bare(link(g)) for g in have}; out = []
+    for r in csv.DictReader(f.open(encoding="utf-8")):
+        if key(r["game"]) not in names and bare(r["link"]) not in links: out.append(r); names.add(key(r["game"])); links.add(bare(r["link"]))
+    return out
+
 def md(t): return str(t).replace("|", "\\|").replace("\n", " ").replace("<", "&lt;").strip()
 def pts(x): return "–" if x is None else f"{x:,.0f}" if x >= 10 or x == int(x) else f"{x:.1f}"
 def gain(r):
@@ -44,6 +53,9 @@ def write():
          "## The starting 20", "", f"Average score: {first:.2f} at baseline, {last:.2f} now, with {s['best']}.", "", *table(by("Starting 20")), "", "## Added by students", ""]
     L += table(by("Added")) if by("Added") else ["None yet. [Add the first one](CONTRIBUTING.md#add-a-game)."]
     if by("Held out"): L += ["", "## Held out", "", "The agent was never tuned on these. They show how well it copes with a game it hasn't met.", "", *table(by("Held out"))]
+    wait = waiting()
+    if wait: L += ["", "## Waiting to be tested", "", f"{len(wait)} games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to", "[games/waiting.csv](games/waiting.csv). A game leaves this list by itself once it is added.", "",
+                   "| Game | Type | Controls | What it is |", "|---|---|---|---|"] + [f"| [{md(r['game'])}]({r['link']}) | {md(r['type']) or 'Not checked yet'} | {md(r['controls']) or 'Not checked yet'} | {md(r['about']) or 'Not checked yet'} |" for r in wait]
     (ROOT / "GAMES.md").write_text("\n".join(L) + "\n")
     with open(ROOT / "games/games.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=list(rs[0])); w.writeheader()
