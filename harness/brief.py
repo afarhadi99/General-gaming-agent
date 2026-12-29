@@ -4,7 +4,7 @@ ARROWS = {"left": "ArrowLeft", "right": "ArrowRight", "up": "ArrowUp", "down": "
 WASD = {"left": "a", "right": "d", "up": "w", "down": "s"}
 START = r"start|begin|new game|play again|restart|retry|replay|try again|after a (?:game|loss|crash)|choose a hero|continue|skip|in the menu"
 KINDS = {   # first match wins; words a brief would use, never a title
-    "follow": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|jump\w*|mouse)\b).*\b(?:stay|keep|remain|follow|stick)\w*(?: \w+){0,4} (?:line|path|trail|ribbon|lane|strip|road|track|rope|beam|route)\b",
+    "follow": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|jump\w*|mouse)\b).*\b(?:stay|keep|remain|follow|stick)\w*(?: \w+){0,7} (?:line|path|trail|ribbon|lane|strip|road|track|rope|beam|route)\b",
     "roll": r"\b(?:ball|marble)\b.*\b(?:maze|labyrinth)\b|\b(?:maze|labyrinth)\b.*\b(?:ball|marble)\b",
     "slide": r"\bslide\b.*\btiles?\b|\btiles?\b.*\bmerge", "falling": r"falling pieces|full rows|clear (?:lines|rows)|stack the falling",
     "mines": r"\bmines?\b|minefield", "race": r"\bdrive\b|\brace\b|\blap\b|\bcar\b|\btrack\b|\broad\b",

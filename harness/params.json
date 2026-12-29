@@ -30,7 +30,7 @@
  "roll_drag": 3.08,
  "roll_trust": 0.6,
  "follow_on": 1.6,
- "follow_hit": 3.0,
+ "follow_hit": 6.0,
  "follow_item": 8.0,
  "follow_mend": 0.13
 }

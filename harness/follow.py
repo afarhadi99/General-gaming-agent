@@ -11,7 +11,8 @@ Then a table over (moment, place) is filled backwards from the horizon with the 
 things picked up, hits taken. The keys for the next 200 ms are read out of it. The work is the same for every picture.
 A line that runs sideways is handled by turning the picture, so the code below always sees one that runs up and down."""
 import re, cv2, numpy as np
-from skills import Skill
+from brief import ARROWS
+from skills import Race, Skill, Wander
 
 STEP, REPLY, AHEAD = .05, .2, 30                                               # seconds a key is held at least, seconds until a reply lands, steps looked ahead
 # colour word: hue ranges in degrees, least saturation, darkest and brightest value
@@ -51,7 +52,9 @@ def boxes(mask, small):
 class Follow(Skill):
     name = "follow"
     def __init__(self, a):
-        super().__init__(a); self.words = colour_words(self.b.text); self.turn = None; self.votes = {False: 0, True: 0}
+        super().__init__(a); self.words = colour_words(self.b.text); self.dirs = self.b.dirs or ARROWS; self.missing = self.blind = 0; self.lost = False; self.other = (Race if re.search(r"\broad|\btrack", self.b.text.lower()) else Wander)(a)
+        low = self.b.text.lower(); self.nice = not self.words["good"] + self.words["bad"] and bool(re.search(GOOD, low)) and not re.search(BAD, low)      # nothing to fear in this brief
+        self.turn = None; self.votes = {False: 0, True: 0}
         self.feeds = bool(re.search(r"\bheal|\bhealth|\benergy|\bfuel|\blife\b|\blives\b", self.b.text.lower()))      # good things mend us, so they are worth nothing while we are whole
         self.size = self.home = self.cell = None; self.late, self.fits = 0.0, []; self.fresh()
 
@@ -106,6 +109,7 @@ class Follow(Skill):
         o = max(3, int(.013 * self.W)); fg = cv2.morphologyEx(self.fg, cv2.MORPH_OPEN, np.ones((o, o), np.uint8)); w = self.words
         good = cv2.morphologyEx(fg & paint(self.hsv, w["good"]), cv2.MORPH_OPEN, np.ones((o, o), np.uint8)) if w["good"] else np.zeros_like(fg)
         bad = cv2.morphologyEx(fg & paint(self.hsv, w["bad"]), cv2.MORPH_OPEN, np.ones((o, o), np.uint8)) if w["bad"] else fg & ~good if w["good"] else fg.copy()
+        if self.nice: good, bad = fg.copy(), np.zeros_like(fg)
         return fg, good, bad
 
     # --- ourselves ---
@@ -192,8 +196,10 @@ class Follow(Skill):
         if not self.look():                                                    # no line: a menu, or we have just died
             self.lost_line += 1; self.sent = (self.sent + [(0, 0)])[-8:]; self.why = "no line to follow"
             if self.lost_line > 1: self.fresh_after()
+            self.missing += 1; self.lost = self.lost_line > 1
+            if self.missing > 40 and self.missing % 50 > 5: return self.other.step()      # we never see one: play as if we knew nothing, and look again now and then
             return p.tap(b.start[0], 100, 100) if b.start and self.lost_line % 3 == 2 else p.hold((), 200)
-        self.lost_line = 0
+        self.lost_line, self.lost = 0, False; self.missing = max(0, self.missing - 3)
         if self.line is not None and self.line.shape != self.centre.shape: self.fresh()
         self.line0, self.line = self.line, self.centre; fg, good, bad = self.things()
         # what never moves is scenery (a score, a border), except ourselves
@@ -205,14 +211,15 @@ class Follow(Skill):
         good &= ~fixed; bad &= ~fixed; small = max(5, .013 * self.W)
         raw = [("g", *t) for t in boxes(good, small)] + [("b", *t) for t in boxes(bad, small)]; self.pace(raw)
         g1, b1 = self.genuine(good, getattr(self, "good0", None)), self.genuine(bad, getattr(self, "bad0", None)); self.good0, self.bad0 = good, bad
-        if not found: return self.wiggle(p)
+        self.blind = 0 if found else self.blind + 1
+        if not found: return self.other.step() if self.blind > 40 and self.blind % 50 > 12 else self.wiggle(p)
         self.items = [b[1:] for b in raw if b[0] == "g" and g1[int(b[2] - b[4] / 2):int(b[2] + b[4] / 2) + 1, int(b[1] - b[3] / 2):int(b[1] + b[3] / 2) + 1].mean() > 128]; return self.drive(p, b1)
     def fresh_after(self):
         if self.me is not None or self.line is not None: self.fresh()
 
     def key(self, dx, dy):
         if self.turned: dx, dy = dy, dx
-        return self.b.dirs.get("left" if dx < 0 else "right" if dx > 0 else "up" if dy < 0 else "down") if dx or dy else None
+        return self.dirs.get("left" if dx < 0 else "right" if dx > 0 else "up" if dy < 0 else "down") if dx or dy else None
     def wiggle(self, p):
         """Push one way and back until something answers."""
         self.probe += 1; d = (0, 1, 0, 0, -1, 0)[self.probe % 6]; self.why = "finding myself"; self.sent = (self.sent + [(2 * d, 0)])[-8:]

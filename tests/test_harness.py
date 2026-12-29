@@ -44,4 +44,8 @@ class T(unittest.TestCase):
         b = Brief("", "Press 1 to start a one-player game. Q moves your left paddle up and A moves it down."); self.assertEqual((b.dirs, b.start), ({"up": "q", "down": "a"}, ["1"]))
         b = Brief("", "Press Space to start, to fire and to play again. Left and right arrows move."); self.assertEqual((b.axis, b.fire, b.start), ("x", "Space", ["Space"]))
         b = Brief("", "Up arrow accelerates, down brakes, left and right steer."); self.assertEqual(b.gas, "ArrowUp"); self.assertIn("left", b.dirs)
+    def test_colour_words(self):
+        from follow import colour_words
+        self.assertEqual(colour_words("Follow the yellow path. Red blocks hurt you and pink hearts heal you."), {"line": ["yellow"], "good": ["pink"], "bad": ["red"]})
+        self.assertEqual(colour_words("Keep to the white road; grab gold coins but dodge purple mines."), {"line": ["white"], "good": ["gold"], "bad": ["purple"]})
 if __name__ == "__main__": unittest.main()
