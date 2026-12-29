@@ -4,6 +4,7 @@
 
 - **Baseline** and **Now** are average points over 3 one-minute runs: the first agent, then the best one.
 - **Score** puts every game on one scale. 1.00 is our rough guess at a good one-minute run, not a measured human score.
+- The [README](README.md#results-so-far) has the scores that were confirmed on fresh runs.
 - This file is made by `python lab/catalog.py`. Please don't edit it by hand.
 
 ## The starting 20
