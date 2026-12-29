@@ -1,0 +1,72 @@
+# Contributing
+
+## Get your own copy
+
+1. Press **Fork** at the top of this page on GitHub.
+2. Clone your fork, then follow **Setup** in the [README](README.md).
+3. Start a branch for your change: `git checkout -b add-my-game`
+
+Your commits show the name and email address set in git. To keep your address private, turn on "Keep my email addresses
+private" in your GitHub email settings, and use the address GitHub gives you there.
+
+## Add a game
+
+1. Give it the link to any web game. A GitHub link works best, because everyone then gets exactly the same version.
+
+       python lab/loop.py add https://github.com/owner/game
+
+   You can also start `python ui/serve.py` and paste the link on the page.
+
+2. It works out the goal, the controls and the score, then plays the baseline and the best version. This takes a few minutes
+   and makes **one file**: `games/added/<name>.json`.
+
+3. Open that file and read it. Fix anything it got wrong, above all:
+
+   | Field | What it should say |
+   |---|---|
+   | `description` | The goal, and what earns points. The agent reads this |
+   | `controls` | Every key or mouse action, and how to start. The agent reads this too |
+   | `read` | JavaScript that gives the score |
+   | `human` | A good one-minute score. This counts as 1.0 |
+
+   Don't put playing tips in `description`. The agent has to work those out, as in the competition.
+
+4. If you changed anything, play it again. Then check it and send only that file:
+
+       python lab/loop.py rescore <name>
+       python lab/check_game.py games/added/<name>.json
+       git add games/added/<name>.json
+       git commit -m "Add <name>"
+       git push -u origin add-my-game
+
+5. Open a pull request from your fork. GitHub plays the game too and shows the result on the pull request.
+
+**If it can't find the score,** look through the game's code for the variable that holds it, such as `game.score`, and put it in
+`read`: `Number(game.score)||0`. Ask in an issue if you get stuck.
+
+**Never add the game's own files.** They belong to whoever made the game.
+
+## Improve the agent
+
+1. Change the code in `harness/`. It must work for *kinds* of game. A test fails if a game's name appears in it.
+2. Practise on seeds 10 to 17, never on 0 to 2, which are for judging:
+
+       python tests/test_harness.py
+       python lab/evaluate.py work --games pacman --seeds 10,11,12,13
+
+3. Open a pull request with your before and after scores. Send only `harness/`, not `versions/` or `runs/state.json`: those are
+   updated when a change is merged, so that two people's rounds never collide.
+
+## For whoever runs the repository
+
+After merging a change to `harness/`, judge it and commit the result:
+
+    python lab/loop.py round "What changed" "Why it should help"
+    git add harness versions runs/state.json && git commit -m "Judge round N"
+
+If the round is rejected, `harness/` goes back to the best version by itself.
+
+## Teams and the competition
+
+Kaggle doesn't allow teams to share code privately with each other. Keep a repository that several teams use **public**, and post
+its link in the competition's discussion forum. Work that only one team should see belongs in that team's own private repository.

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Harness lab</title>
+<meta name="claude:search" content="A live monitor for a game-playing agent that improves itself. It shows replays of the agent playing 20 browser games, each game's score at baseline and now, a chart of the average score by round, and a log of every change with whether it was kept or rejected. A form adds another game by link. Looks like a yellow arcade marquee over a wall of game screens. Also: training dashboard, benchmark tracker, experiment log.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161513);--ink:light-dark(#161513,#f6f3ea);--soft:light-dark(#5c5850,#b3ada0);--line:light-dark(#dcd8cd,#3b3832);--y:#ffd21f;--k:#161513;--red:light-dark(#c8102e,#ff6b7d);--up:light-dark(#0b6e4f,#5fd3a4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,5.4vw,58px);line-height:1.02;font-weight:800;font-stretch:112%;text-wrap:balance}
+h2{font-size:clamp(25px,3vw,34px);line-height:1.1;font-weight:800;font-stretch:108%}
+.top{background:var(--y);color:var(--k)}.top .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px;align-items:end}
+.name{font-weight:700;margin-bottom:14px}.top p.sum{margin-top:14px;max-width:46ch;font-size:17px}
+.stat{margin-top:22px;font-size:15px;font-weight:600}.bar{height:10px;background:#0002;margin-top:8px}.bar i{display:block;height:100%;background:var(--k);width:0;transition:width .5s}
+svg{display:block;width:100%;height:290px;overflow:visible}svg text{font:600 13px Archivo,sans-serif;fill:#161513}
+.head{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between;margin-bottom:20px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg span{display:flex;border:2px solid var(--ink)}
+button{font:700 15px Archivo,sans-serif;min-height:44px;padding:0 14px;border:0;background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,218px),1fr));gap:26px 18px}
+.g{display:block;text-align:left;padding:0;font-weight:400;min-height:0;width:100%}
+.scr{display:block;background:#0b0b0a;aspect-ratio:4/3;border:6px solid #161513;border-radius:10px;overflow:hidden;position:relative}
+:root[data-theme=dark] .scr{border-color:#35322c}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .scr{border-color:#35322c}}
+.scr video,.scr img{width:100%;height:100%;object-fit:contain;display:block}.scr em{position:absolute;inset:0;display:grid;place-items:center;color:#8d877a;font-style:normal;font-size:14px}
+.t{display:flex;justify-content:space-between;gap:8px;font-weight:700;margin-top:9px}.t b{font-variant-numeric:tabular-nums}
+.up{display:block;font-size:14px;font-weight:700;color:var(--up);min-height:21px}.two{display:grid;grid-template-columns:62px minmax(0,1fr);gap:4px 8px;align-items:center;font-size:13px;color:var(--soft);margin-top:4px}
+.two i{display:block;height:9px;background:var(--line);position:relative}.two i::after{content:"";position:absolute;inset:0;width:var(--w);background:var(--soft)}.two i.now::after{background:var(--red)}
+.now{background:var(--k);color:#f6f3ea}.now[hidden]{display:none}.now .wall{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}.now .scr{border-color:#35322c}.now small{display:block;font-size:14px;color:#c9c3b4}
+.r{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,260px);gap:6px 24px;padding:20px 0;border-top:2px solid var(--ink)}
+.r h3{font-size:19px;line-height:1.2}.r p{max-width:64ch;margin-top:4px;color:var(--soft)}.v{font-weight:800}.v.k{color:var(--up)}.v.x{color:var(--soft)}
+.gain{font-size:26px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.r small{font-size:13px;color:var(--soft);display:block;margin-top:4px}
+.ch{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:14px}.ch .u{color:var(--up)}.ch .d{color:var(--red)}
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(760px,calc(100vw - 24px));max-height:92vh}dialog::backdrop{background:#000a}
+dialog .band{padding:22px}dialog .scr{aspect-ratio:auto;max-height:52vh}dialog video{max-height:50vh}dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:16px 0 0}dt{font-weight:700}dd{margin:0}
+.pf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 56px;align-items:start}.pf h3{font-size:19px}.pf p{color:var(--soft);max-width:56ch;margin:4px 0 0}table{border-collapse:collapse;width:100%;margin:14px 0}th,td{text-align:right;padding:9px 0 9px 14px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}thead th{border-top:2px solid var(--ink);font-size:14px}th:first-child,td:first-child{text-align:left;padding-left:0}td:last-child{font-weight:800}
+.notes{border-top:2px solid var(--ink)}.notes .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 40px}.notes h3{font-size:18px}.notes p{color:var(--soft);margin-top:4px}
+.add{background:var(--y);color:var(--k)}.add .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px 40px}.add p{margin-top:10px;max-width:46ch}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}label{display:grid;gap:5px;font-weight:700;font-size:15px}label.w{grid-column:1/-1}label small{font-weight:400;font-size:13px}
+input{font:16px Archivo,sans-serif;min-height:44px;padding:8px 11px;border:2px solid #161513;border-radius:0;background:#fff;color:#161513;width:100%}.go{background:#161513;color:#fff;min-height:48px;padding:0 22px}.go:disabled{opacity:.5}.act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:15px}
+#req{grid-column:1/-1}.q{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) auto;gap:4px 20px;align-items:center;padding:12px 0;border-top:2px solid #161513}.q b,.q span{overflow-wrap:anywhere}.q button{border:2px solid #161513}
+.tag{font-size:13px;font-weight:700;background:var(--y);color:#161513;padding:0 6px;margin-left:6px;white-space:nowrap}
+@media(max-width:820px){.add .in{grid-template-columns:minmax(0,1fr)}.q{grid-template-columns:minmax(0,1fr)}.q button{justify-self:start}.top .in{grid-template-columns:minmax(0,1fr)}svg{height:220px}.r{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.wall{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}.now .wall{grid-template-columns:repeat(2,minmax(0,1fr))}.t{font-size:14px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="band top"><div class="in"><div><p class="name">Harness lab</p><h1 id="big">Waiting for the first scores</h1><p class="sum" id="sum">The agent plays 20 browser games. Its code is changed one idea at a time, and a change stays only if the scores really rise.</p>
+<div class="stat"><span id="st" role="status">Connecting</span><div class="bar"><i id="pb"></i></div></div></div>
+<div><svg id="chart" role="img" aria-label="Average score by round"></svg></div></div></header>
+<section class="band now" id="now" hidden><div class="in"><div class="head"><h2>On screen now</h2></div><div class="wall" id="nowwall"></div></div></section>
+<section class="band add"><div class="in"><div><h2>Add a game</h2><p>Paste a link to any web game. We save a private copy, work out its goal, controls and score, play a baseline, and add it to every later round.</p><p id="how"></p></div>
+<form id="f"><label class="w" for="u">Link to the game<input id="u" type="text" inputmode="url" autocomplete="off" required maxlength="500" placeholder="Paste any web game's address"></label><div class="act"><button class="go" id="send">Add game</button><span id="msg" role="status"></span></div></form><div id="req"></div></div></section>
+<main class="band"><div class="in"><div class="head"><h2>The games</h2><div class="seg"><span role="group" aria-label="Which run to show"><button id="b-best" aria-pressed="true">Best so far</button><button id="b-base" aria-pressed="false">Baseline</button></span><span role="group" aria-label="Replay speed"><button id="s-1" aria-pressed="false">1x</button><button id="s-3" aria-pressed="true">3x</button><button id="s-8" aria-pressed="false">8x</button></span></div></div><div class="wall" id="wall"></div></div></main>
+<section class="band proof" id="proof" hidden><div class="in"><div class="head"><h2>Do the gains hold up?</h2></div><div class="pf"><div><h3>On fresh runs</h3><p>Seeds that were never used to build or judge a version. Each row is the average of 8 one-minute runs.</p><table><thead><tr><th scope="col">Game</th><th scope="col">Baseline</th><th scope="col">Now</th><th scope="col">Gain</th></tr></thead><tbody id="fresh"></tbody></table><p id="same"></p></div><div id="held" hidden><h3>On games it was never tuned on</h3><p id="heldp"></p><table><thead><tr><th scope="col">Game</th><th scope="col">Baseline</th><th scope="col">Now</th></tr></thead><tbody id="heldt"></tbody></table></div></div></div></section>
+<section class="band"><div class="in"><div class="head"><h2>Every change tried</h2></div><div id="log"></div></div></section>
+<section class="band notes"><div class="in"><div><h3>What a score means</h3><p>1.0 is a target we set for each game: a rough guess at a good one-minute run. It puts the games on one scale so versions can be compared. It doesn't predict the Kaggle leaderboard.</p></div><div><h3>How a change is judged</h3><p>Both versions play the same games with the same random seeds. A change is kept if the average rises by at least 0.005, the gain is unlikely to be noise, and nothing crashes.</p></div><div><h3>What the agent sees</h3><p>Only the screen, a short brief and its own past frames, as in the competition. It is never told which game it is playing, and scores are never shown to it.</p></div></div></section>
+<dialog id="dlg" aria-labelledby="dt"><div class="band"><div class="head"><h2 id="dt"></h2><button id="x" style="border:2px solid">Close</button></div><div class="scr"><video id="dv" controls muted loop playsinline></video></div><dl id="dl"></dl></div></dialog>
+<script>{
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const S={status:null,rounds:[],games:{},requests:{}};let save=null,drop=null;let show='best',speed=3,open=null;
+const f2=x=>(+x||0).toFixed(2),sg=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(3),ok=u=>typeof u=='string'&&/^(\/(_blob|runs)\/|v\/[\w-]+\.mp4$|data:image\/jpeg;base64,)/.test(u)?u:null;
+const quiet=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting&&!quiet)v.play().catch(()=>{});else v.pause()}),{rootMargin:'80px'});
+const tiles={};
+function tile(id){const b=el('button','g'),s=el('span','scr'),v=el('video'),m=el('em',0,'No replay yet');v.muted=v.loop=v.playsInline=true;v.preload='metadata';v.onloadeddata=()=>{m.hidden=true;m.style.display='none'};s.append(v,m);
+ const t=el('span','t'),n=el('span'),sc=el('b'),up=el('span','up');t.append(n,sc);const w=el('span','two'),i1=el('i'),i2=el('i','now');w.append(el('span',0,'Baseline'),i1,el('span',0,'Best'),i2);b.append(s,t,up,w);b.onclick=()=>{open=id;detail();$('dlg').showModal();$('dv').play().catch(()=>{})};io.observe(v);$('wall').append(b);return tiles[id]={b,v,n,sc,up,i1,i2}}
+const avg=a=>a?.length?a.reduce((x,y)=>x+y,0)/a.length:0;function times(g){const a=avg(g.baseline?.raw),b=avg(g.best?.raw);if(!b||b<=a*1.05)return'';return a?(b/a>=9.95?Math.round(b/a):(b/a).toFixed(1))+' times baseline':'baseline scored 0'}
+function games(){let i=0;for(const[id,g]of Object.entries(S.games).sort((a,b)=>(b[1].added?1:0)-(a[1].added?1:0)||(a[1].order||0)-(b[1].order||0))){const x=tiles[id]||tile(id),r=g[show]||g.baseline||{},u=ok(r.video);x.b.style.order=i++;
+ x.n.textContent=g.title;if(g.added)x.n.append(el('span','tag','Added'));if(g.confirmed)x.n.append(el('span','tag','Confirmed'));x.sc.textContent=f2(r.score);x.up.textContent=times(g);x.i1.style.setProperty('--w',(g.baseline?.score||0)*100+'%');x.i2.style.setProperty('--w',(g.best?.score??g.baseline?.score??0)*100+'%');
+ if(u&&x.u!==u){x.u=u;x.v.src=u}x.v.playbackRate=x.v.defaultPlaybackRate=speed}if(open)detail()}
+function detail(){const g=S.games[open];if(!g)return;const r=g[show]||g.baseline||{};$('dt').textContent=g.title;const u=ok(r.video);if(u&&$('dv').getAttribute('src')!==u)$('dv').src=u;$('dv').playbackRate=speed;
+ const h=S.rounds.filter(r=>r.games?.[open]).map(r=>f2(r.games[open].score)+(r.keep?'':' (rejected)')).join(', ');
+ $('dl').replaceChildren(...[['Goal',g.description],['Controls',g.controls],['Score',f2(g.baseline?.score)+' at baseline, '+f2(g.best?.score??g.baseline?.score)+' now'],['Points',(g.baseline?.raw||[]).join(', ')+' at baseline; '+((g.best||g.baseline)?.raw||[]).join(', ')+' now'],['Counts as 1.0',g.human?g.human+' points '+(g.added?'(4 times the best score when it was added)':'(our target)'):'not set yet: nothing has scored'],['By round',h],...(g.confirmed?[['Confirmed',`${g.confirmed.version} averaged ${Math.round(g.confirmed.mean)} over ${g.confirmed.runs} fresh runs (${g.confirmed.low} to ${g.confirmed.high}). The baseline averaged ${Math.round(g.confirmed.base)} on the same runs.`]]:[])].flatMap(([a,b])=>[el('dt',0,a),el('dd',0,b)]))}
+function best(){return S.rounds.filter(r=>r.keep).at(-1)}
+function top(){const b=best(),a=S.rounds[0];if(!b)return;
+ $('big').textContent=S.rounds.length<2?`Baseline: ${f2(a.mean)} of 1.0`:b===a?`Still at the baseline, ${f2(a.mean)}`:`${f2(b.mean)} average, up from ${f2(a.mean)}`;
+ if(S.rounds.length>1){const n=S.rounds.length-1,k=S.rounds.filter(r=>r.keep).length-1;$('sum').textContent=`${n} change${n>1?'s':''} tried, ${k} kept. Average over the 20 starting games, where 1.0 is a good one-minute run.`}}
+function status(){const s=S.status;if(!s)return;$('st').textContent=s.text||'';$('pb').style.width=(s.total?100*s.done/s.total:0)+'%';$('pb').parentNode.hidden=!s.total;
+ const n=s.now||[];$('now').hidden=!n.length;$('nowwall').replaceChildren(...n.map(x=>{const d=el('div'),c=el('div','scr'),i=el('img');i.alt=x.title+' being played';const u=x.img&&(ok(x.img)||null);if(u)i.src=u;c.append(i);const t=el('div','t');t.append(el('span',0,x.title),el('b',0,x.score+' pts'));d.append(c,t,el('small',0,`${Math.round(x.t)} of ${x.seconds} s. ${x.note||''}`));return d}))}
+function chart(){const sv=$('chart'),W=sv.clientWidth,H=sv.clientHeight,R=S.rounds;if(!W||!R.length)return;const mx=Math.max(.2,...R.map(r=>r.mean))*1.18,L=34,B=26,x=i=>L+12+(W-L-40)*(R.length<2?0:i/(R.length-1)),y=v=>H-B-(H-B-14)*v/mx;let h='';
+ const step=mx>.6?.2:mx>.3?.1:.05;for(let v=0;v<=mx;v+=step)h+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#161513" stroke-opacity="${v?.18:1}"/><text x="0" y="${y(v)+4}">${v.toFixed(2)}</text>`;
+ let p='',b=0;R.forEach((r,i)=>{if(r.keep){p+=p?`H${x(i)}V${y(r.mean)}`:`M${x(i)} ${y(r.mean)}`;b=r.mean}});if(p)h+=`<path d="${p}H${x(R.length-1)+14}" fill="none" stroke="#161513" stroke-width="4"/>`;
+ R.forEach((r,i)=>{h+=`<circle cx="${x(i)}" cy="${y(r.mean)}" r="7" fill="${r.keep?'#161513':'#ffd21f'}" stroke="#161513" stroke-width="2.5"/>`;if(R.length<16||i%2==0)h+=`<text x="${x(i)}" y="${H-4}" text-anchor="middle">${i||'base'}</text>`});
+ const l=best(),li=R.indexOf(l);h+=`<text x="${Math.min(x(li),W-30)}" y="${y(l.mean)-15}" text-anchor="middle" style="font-size:17px;font-weight:800">${f2(l.mean)}</text>`;if(R.some(r=>!r.keep))h+=`<text x="${W}" y="${y(0)-10}" text-anchor="end">Hollow dots were rejected</text>`;sv.innerHTML=h}
+function log(){$('log').replaceChildren(...S.rounds.slice().reverse().map(r=>{const d=el('article','r'),a=el('div'),m=el('div'),e=el('div');a.append(el('div','v '+(r.keep?'k':'x'),r.n?(r.keep?'Kept':'Rejected'):'Start'),el('small',0,r.n?'Round '+r.n:'Round 0'));m.append(el('h3',0,r.title),el('p',0,r.why));
+ if(r.delta){const c=el('div','ch');Object.entries(r.delta).filter(x=>Math.abs(x[1])>=.02).sort((a,b)=>b[1]-a[1]).forEach(([g,v])=>c.append(el('span',v>0?'u':'d',(S.games[g]?.title||g)+' '+(v>0?'+':'−')+Math.abs(v).toFixed(2))));m.append(c)}
+ e.append(el('div','gain',r.n?sg(r.gain):f2(r.mean)),el('small',0,r.n?`90% range ${sg(r.low)} to ${sg(r.high)}. ${r.keep?'':r.why_kept+'.'}`:'average score'));d.append(a,m,e);return d}))}
+function proof(){const P=S.proof||{},C=Object.entries(P.confirmed||{}),r=x=>Math.round(x).toLocaleString();$('proof').hidden=!C.length;const row=a=>{const t=el('tr');a.forEach(x=>t.append(el('td',0,x)));return t};
+ $('fresh').replaceChildren(...C.map(([g,c])=>row([S.games[g]?.title||g,r(c.base),`${r(c.mean)} (${r(c.low)} to ${r(c.high)})`,c.base?(c.mean/c.base).toFixed(1)+' times':'from 0'])));
+ $('same').textContent=P.repeat||'';const H=P.held;$('held').hidden=!H;if(H){$('heldp').textContent=H.note;$('heldt').replaceChildren(...H.games.map(x=>row([x.title,f2(x.before),f2(x.after)])),row(['Average',f2(H.before),f2(H.after)]))}}
+const STEP={waiting:'Waiting to be picked up',downloading:'Downloading','saving a copy':'Saving a copy','needs access':'Needs access','finding the score':'Playing it to find the score','playing the baseline':'Playing the baseline','in the loop':'In the loop','needs help':'Needs help',"couldn't add it":'Not added'};
+let shown='';function reqs(){const R=Object.entries(S.requests).sort((a,b)=>(b[1].at||0)-(a[1].at||0)),k=JSON.stringify(R);if(k===shown)return;shown=k;$('req').replaceChildren(...R.map(([id,r])=>{const d=el('div','q'),s=el('span');s.append(el('b',0,STEP[r.state]||r.state));if(r.detail)s.append('. '+r.detail);d.append(el('b',0,r.title||r.url),s);if(!['in the loop','downloading','saving a copy','finding the score','playing the baseline'].includes(r.state)){const x=el('button',0,'Remove');x.onclick=()=>drop(id).catch(fail);d.append(x)}return d}))}
+const fail=()=>{$('msg').textContent='That could not be saved. Only the owner of this page can add or remove games.'};
+$('f').onsubmit=async e=>{e.preventDefault();const u=$('u').value.trim();if(!save){$('msg').textContent='Still connecting. Try again in a moment.';return}
+ let link=null;try{link=new URL(/^https?:\/\//i.test(u)?u:'https://'+u)}catch{}if(!link||!link.hostname.includes('.')){$('msg').textContent='That is not a web address.';$('u').focus();return}
+ $('send').disabled=true;$('msg').textContent='Saving';try{await save('r'+Date.now().toString(36),{url:link.href,state:'waiting',at:Date.now()/1000});$('f').reset();$('msg').textContent='Added to the queue'}catch{fail()}$('send').disabled=false};
+function all(){S.rounds.sort((a,b)=>a.n-b.n);top();games();chart();log();status();reqs();proof()}
+const pick=(ids,on)=>ids.forEach(i=>$(i).setAttribute('aria-pressed',i==on));
+for(const k of['best','base'])$('b-'+k).onclick=()=>{show=k=='base'?'baseline':'best';pick(['b-best','b-base'],'b-'+k);games()};
+for(const k of[1,3,8])$('s-'+k).onclick=()=>{speed=k;pick(['s-1','s-3','s-8'],'s-'+k);games()};
+$('x').onclick=()=>$('dlg').close();$('dlg').addEventListener('close',()=>{open=null;$('dv').pause()});
+const ro=new ResizeObserver(chart);ro.observe($('chart'));
+(async()=>{
+ if(window.claude?.use){const late=setTimeout(()=>{if(!S.status)$('st').textContent='No scores have loaded yet. Sign in to claude.ai to see them.'},12000);const db=await claude.use('db');if(!db)return;clearTimeout(late);
+  $('how').textContent='This page can\'t start a run by itself. After adding a link, tell Claude "run the queue" in the chat, or send that as a comment on this page.';save=(id,d)=>db.doc('requests/'+id).set(d);drop=id=>db.doc('requests/'+id).delete();
+  db.collection('requests').onSnapshot(s=>{S.requests=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));reqs()},()=>{});
+  const bad=()=>$('st').textContent='The live scores could not be loaded. Reload to try again.';
+  db.doc('lab/status').onSnapshot(s=>{if(s.exists){S.status=s.data();status()}},bad);
+  db.doc('lab/proof').onSnapshot(s=>{S.proof=s.exists?s.data():null;proof()},()=>{});
+  db.collection('rounds').onSnapshot(s=>{S.rounds=s.docs.map(d=>d.data());all()},bad);
+  db.collection('games').onSnapshot(s=>{S.games=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));all()},bad);
+ }else{const call=(m,b)=>fetch('/api/requests',{method:m,headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw 0});save=(id,d)=>call('POST',{id,...d});drop=id=>call('DELETE',{id});$('how').textContent='Links you add here start on their own.';
+  const tick=async()=>{try{Object.assign(S,await(await fetch('/api/state')).json());all()}catch{$('st').textContent='Start ui/serve.py to see live data.'}setTimeout(tick,1500)};tick()}
+})();
+}</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script></body></html>

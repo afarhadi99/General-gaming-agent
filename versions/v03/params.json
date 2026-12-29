@@ -1,0 +1,22 @@
+{
+ "stuck_s": 3.0,
+ "turn_every_s": 1.2,
+ "restart_wait_s": 1.0,
+ "steer_gain": 3.0,
+ "steer_damp": 4.0,
+ "jump_lead_s": 0.28,
+ "fall_g": 1.6,
+ "flap_v": 0.45,
+ "gap_low": 0.12,
+ "blocked_memory_s": 2.5,
+ "turn_back_cost": 1.5,
+ "one_way_s": 5.0,
+ "cell_contrast": 60.0,
+ "maze_body": 0.42,
+ "danger_cells": 4.0,
+ "danger_cost": 60.0,
+ "keep_goal": 0.0,
+ "race_cells": 10.0,
+ "race_margin": 1.5,
+ "race_cost": 0.0
+}

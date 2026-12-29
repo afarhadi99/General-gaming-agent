@@ -1,0 +1,13 @@
+# Games are other people's work: they are downloaded, never committed
+games/files/
+# Scores and replays stay on your computer, apart from the shared history
+runs/*
+!runs/state.json
+versions/try*/
+versions/again/
+__pycache__/
+*.pyc
+*.zip
+.venv/
+.DS_Store
+changed.txt

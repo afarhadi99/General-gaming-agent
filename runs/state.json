@@ -1,0 +1,1882 @@
+{
+ "rounds": [
+  {
+   "n": 0,
+   "version": "v00",
+   "title": "Baseline",
+   "why": "The starter agent: tries start keys, then random programs from the keys in the brief",
+   "at": 1798560551.735086,
+   "mean": 0.0823,
+   "run": "v00-4ab265645c",
+   "games": {
+    "pacman": {
+     "score": 0.0583,
+     "raw": [
+      110,
+      50,
+      50
+     ]
+    },
+    "invaders": {
+     "score": 0.3167,
+     "raw": [
+      90,
+      170,
+      120
+     ]
+    },
+    "g2048": {
+     "score": 0.2864,
+     "raw": [
+      688,
+      2440,
+      1168
+     ]
+    },
+    "tower": {
+     "score": 0.2,
+     "raw": [
+      125,
+      75,
+      100
+     ]
+    },
+    "elematter": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "radius": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "boulder": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "breakout": {
+     "score": 0.1383,
+     "raw": [
+      470,
+      385,
+      390
+     ]
+    },
+    "gauntlet": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "pong": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "racer": {
+     "score": 0.0572,
+     "raw": [
+      286,
+      286,
+      286
+     ]
+    },
+    "snakes": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "tetris": {
+     "score": 0.0806,
+     "raw": [
+      100,
+      100,
+      90
+     ]
+    },
+    "platformer": {
+     "score": 0.1667,
+     "raw": [
+      2,
+      2,
+      2
+     ]
+    },
+    "minesweeper": {
+     "score": 0.2267,
+     "raw": [
+      50,
+      1,
+      0.0
+     ]
+    },
+    "floppy": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "trex": {
+     "score": 0.1147,
+     "raw": [
+      58,
+      57,
+      57
+     ]
+    },
+    "astray": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "glory": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "claw": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "keep": true,
+   "why_kept": "baseline"
+  },
+  {
+   "n": 1,
+   "version": "v01",
+   "title": "Read the brief, get past menus, use a skill for each kind of game",
+   "why": "The baseline presses random keys. Most games need a menu click first, and then one clear behaviour: follow the ball, steer to the road, jump on time, aim at what moves.",
+   "at": 1798561668.4094312,
+   "mean": 0.2605,
+   "run": "v01-c0c4846500",
+   "games": {
+    "pacman": {
+     "score": 0.0667,
+     "raw": [
+      50,
+      50,
+      140
+     ]
+    },
+    "invaders": {
+     "score": 0.55,
+     "raw": [
+      275,
+      230,
+      155
+     ]
+    },
+    "g2048": {
+     "score": 0.3253,
+     "raw": [
+      1456,
+      1772,
+      1652
+     ]
+    },
+    "tower": {
+     "score": 0.05,
+     "raw": [
+      25,
+      25,
+      25
+     ]
+    },
+    "elematter": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "radius": {
+     "score": 0.2967,
+     "raw": [
+      430,
+      320,
+      585
+     ]
+    },
+    "boulder": {
+     "score": 0.0667,
+     "raw": [
+      10,
+      10,
+      10
+     ]
+    },
+    "breakout": {
+     "score": 0.5483,
+     "raw": [
+      865,
+      2035,
+      2035
+     ]
+    },
+    "gauntlet": {
+     "score": 0.0289,
+     "raw": [
+      0.0,
+      130,
+      0.0
+     ]
+    },
+    "pong": {
+     "score": 0.25,
+     "raw": [
+      0.0,
+      1,
+      2
+     ]
+    },
+    "racer": {
+     "score": 0.4797,
+     "raw": [
+      3084,
+      1487,
+      2625
+     ]
+    },
+    "snakes": {
+     "score": 0.0495,
+     "raw": [
+      0.0,
+      104,
+      0.0
+     ]
+    },
+    "tetris": {
+     "score": 0.1583,
+     "raw": [
+      160,
+      230,
+      180
+     ]
+    },
+    "platformer": {
+     "score": 0.3333,
+     "raw": [
+      4,
+      4,
+      4
+     ]
+    },
+    "minesweeper": {
+     "score": 0.2978,
+     "raw": [
+      67,
+      0.0,
+      0.0
+     ]
+    },
+    "floppy": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "trex": {
+     "score": 0.958,
+     "raw": [
+      777,
+      776,
+      437
+     ]
+    },
+    "astray": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "glory": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "claw": {
+     "score": 0.75,
+     "raw": [
+      1830,
+      1138,
+      150
+     ]
+    }
+   },
+   "keep": true,
+   "why_kept": "gain holds up",
+   "gain": 0.176,
+   "low": 0.0865,
+   "high": 0.2753,
+   "against": "v00",
+   "delta": {
+    "astray": 0.0,
+    "boulder": 0.0,
+    "breakout": 0.41,
+    "claw": 0.75,
+    "elematter": 0.0,
+    "floppy": 0.0278,
+    "g2048": 0.0555,
+    "gauntlet": 0.0,
+    "glory": 0.0,
+    "invaders": 0.2333,
+    "minesweeper": 0.0711,
+    "pacman": 0.0167,
+    "platformer": 0.1667,
+    "pong": 0.25,
+    "racer": 0.4225,
+    "radius": 0.2478,
+    "snakes": 0.0495,
+    "tetris": 0.0722,
+    "tower": -0.1,
+    "trex": 0.8473
+   }
+  },
+  {
+   "n": 2,
+   "version": "v02",
+   "title": "Track our own character, read boards correctly, notice a frozen game",
+   "why": "The footage showed the agent following scenery instead of itself, reading a shadow as blocks, and missing game-over screens because a small counter kept moving.",
+   "at": 1798563047.6147487,
+   "mean": 0.3348,
+   "run": "v02-7cf209a851",
+   "games": {
+    "pacman": {
+     "score": 0.4361,
+     "raw": [
+      390,
+      380,
+      800
+     ]
+    },
+    "invaders": {
+     "score": 0.55,
+     "raw": [
+      275,
+      230,
+      155
+     ]
+    },
+    "g2048": {
+     "score": 0.3253,
+     "raw": [
+      1456,
+      1772,
+      1652
+     ]
+    },
+    "tower": {
+     "score": 0.9,
+     "raw": [
+      350,
+      550,
+      525
+     ]
+    },
+    "elematter": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "radius": {
+     "score": 0.4433,
+     "raw": [
+      795,
+      695,
+      505
+     ]
+    },
+    "boulder": {
+     "score": 0.1111,
+     "raw": [
+      20,
+      10,
+      20
+     ]
+    },
+    "breakout": {
+     "score": 0.5483,
+     "raw": [
+      865,
+      2035,
+      2035
+     ]
+    },
+    "gauntlet": {
+     "score": 0.0333,
+     "raw": [
+      0.0,
+      120,
+      30
+     ]
+    },
+    "pong": {
+     "score": 0.25,
+     "raw": [
+      0.0,
+      1,
+      2
+     ]
+    },
+    "racer": {
+     "score": 0.4797,
+     "raw": [
+      3084,
+      1487,
+      2625
+     ]
+    },
+    "snakes": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "tetris": {
+     "score": 0.2806,
+     "raw": [
+      220,
+      550,
+      240
+     ]
+    },
+    "platformer": {
+     "score": 0.3333,
+     "raw": [
+      4,
+      4,
+      4
+     ]
+    },
+    "minesweeper": {
+     "score": 0.2978,
+     "raw": [
+      67,
+      0.0,
+      0.0
+     ]
+    },
+    "floppy": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "trex": {
+     "score": 0.958,
+     "raw": [
+      777,
+      776,
+      437
+     ]
+    },
+    "astray": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "glory": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "claw": {
+     "score": 0.75,
+     "raw": [
+      1830,
+      1138,
+      150
+     ]
+    }
+   },
+   "keep": true,
+   "why_kept": "gain holds up",
+   "gain": 0.0765,
+   "low": 0.0122,
+   "high": 0.1614,
+   "against": "v01",
+   "delta": {
+    "astray": 0.0,
+    "boulder": 0.0444,
+    "breakout": 0.0,
+    "claw": 0.0,
+    "elematter": 0.0,
+    "floppy": -0.0278,
+    "g2048": 0.0,
+    "gauntlet": 0.0333,
+    "glory": 0.0,
+    "invaders": 0.0,
+    "minesweeper": 0.0,
+    "pacman": 0.3611,
+    "platformer": 0.0,
+    "pong": 0.0,
+    "racer": 0.0,
+    "radius": 0.1956,
+    "snakes": -0.0495,
+    "tetris": 0.1222,
+    "tower": 0.85,
+    "trex": 0.0
+   },
+   "old_runner": true
+  },
+  {
+   "n": 3,
+   "version": "v03",
+   "title": "Plan routes through mazes and test which character is ours",
+   "why": "It wandered and often did not know which character it was. Now it reads the walls as a map, takes the cheapest way to the nearest dots round the ghosts, and finds itself by pushing against each character to see which one turns.",
+   "at": 1798563829.1596622,
+   "mean": 0.3681,
+   "run": "v03-1984249170",
+   "games": {
+    "pacman": {
+     "score": 0.6528,
+     "raw": [
+      410,
+      740,
+      1350
+     ]
+    },
+    "invaders": {
+     "score": 0.5667,
+     "raw": [
+      215,
+      255,
+      210
+     ]
+    },
+    "g2048": {
+     "score": 0.3253,
+     "raw": [
+      1456,
+      1772,
+      1652
+     ]
+    },
+    "tower": {
+     "score": 0.9,
+     "raw": [
+      350,
+      550,
+      525
+     ]
+    },
+    "elematter": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "radius": {
+     "score": 0.4622,
+     "raw": [
+      780,
+      755,
+      545
+     ]
+    },
+    "boulder": {
+     "score": 0.0667,
+     "raw": [
+      10,
+      10,
+      10
+     ]
+    },
+    "breakout": {
+     "score": 0.5972,
+     "raw": [
+      2015,
+      1680,
+      1680
+     ]
+    },
+    "gauntlet": {
+     "score": 0.08,
+     "raw": [
+      100,
+      120,
+      140
+     ]
+    },
+    "pong": {
+     "score": 0.4167,
+     "raw": [
+      2,
+      1,
+      2
+     ]
+    },
+    "racer": {
+     "score": 0.4797,
+     "raw": [
+      3084,
+      1487,
+      2625
+     ]
+    },
+    "snakes": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "tetris": {
+     "score": 0.2806,
+     "raw": [
+      220,
+      550,
+      240
+     ]
+    },
+    "platformer": {
+     "score": 0.4167,
+     "raw": [
+      5,
+      5,
+      5
+     ]
+    },
+    "minesweeper": {
+     "score": 0.2978,
+     "raw": [
+      67,
+      0.0,
+      0.0
+     ]
+    },
+    "floppy": {
+     "score": 0.1111,
+     "raw": [
+      0.0,
+      0.0,
+      4
+     ]
+    },
+    "trex": {
+     "score": 0.958,
+     "raw": [
+      777,
+      776,
+      437
+     ]
+    },
+    "astray": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "glory": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "claw": {
+     "score": 0.75,
+     "raw": [
+      1830,
+      1138,
+      150
+     ]
+    }
+   },
+   "keep": true,
+   "why_kept": "gain holds up",
+   "gain": 0.0314,
+   "low": 0.0046,
+   "high": 0.0646,
+   "against": "v02",
+   "delta": {
+    "astray": 0.0,
+    "boulder": -0.0444,
+    "breakout": 0.0489,
+    "claw": 0.0,
+    "elematter": 0.0,
+    "floppy": 0.0,
+    "g2048": 0.0,
+    "gauntlet": 0.0467,
+    "glory": 0.0,
+    "invaders": 0.0167,
+    "minesweeper": 0.0,
+    "pacman": 0.2167,
+    "platformer": 0.0833,
+    "pong": 0.1667,
+    "racer": 0.0,
+    "radius": 0.0933,
+    "snakes": 0.0,
+    "tetris": 0.0,
+    "tower": 0.0,
+    "trex": 0.0
+   }
+  },
+  {
+   "n": 4,
+   "version": "v04",
+   "title": "Find the snake's head, plan 2048 three moves ahead, restart from menus",
+   "why": "The snake skill steered from the wrong end, 2048 only followed a fixed pattern, and after dying the agent waited in menus. Each now looks ahead before it moves.",
+   "at": 1798565874.9724016,
+   "mean": 0.4104,
+   "run": "v04-32851080bf",
+   "games": {
+    "pacman": {
+     "score": 0.6528,
+     "raw": [
+      410,
+      740,
+      1350
+     ]
+    },
+    "invaders": {
+     "score": 0.5667,
+     "raw": [
+      215,
+      255,
+      210
+     ]
+    },
+    "g2048": {
+     "score": 0.324,
+     "raw": [
+      1232,
+      2424,
+      1204
+     ]
+    },
+    "tower": {
+     "score": 0.9,
+     "raw": [
+      350,
+      550,
+      525
+     ]
+    },
+    "elematter": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "radius": {
+     "score": 0.5289,
+     "raw": [
+      710,
+      775,
+      895
+     ]
+    },
+    "boulder": {
+     "score": 0.0667,
+     "raw": [
+      10,
+      10,
+      10
+     ]
+    },
+    "breakout": {
+     "score": 0.5972,
+     "raw": [
+      2015,
+      1680,
+      1680
+     ]
+    },
+    "gauntlet": {
+     "score": 0.08,
+     "raw": [
+      100,
+      120,
+      140
+     ]
+    },
+    "pong": {
+     "score": 0.4167,
+     "raw": [
+      2,
+      1,
+      2
+     ]
+    },
+    "racer": {
+     "score": 0.4797,
+     "raw": [
+      3084,
+      1487,
+      2625
+     ]
+    },
+    "snakes": {
+     "score": 0.889,
+     "raw": [
+      1030,
+      1024,
+      467
+     ]
+    },
+    "tetris": {
+     "score": 0.2806,
+     "raw": [
+      220,
+      550,
+      240
+     ]
+    },
+    "platformer": {
+     "score": 0.4167,
+     "raw": [
+      5,
+      5,
+      5
+     ]
+    },
+    "minesweeper": {
+     "score": 0.2978,
+     "raw": [
+      67,
+      0.0,
+      0.0
+     ]
+    },
+    "floppy": {
+     "score": 0.0278,
+     "raw": [
+      0.0,
+      1,
+      0.0
+     ]
+    },
+    "trex": {
+     "score": 0.934,
+     "raw": [
+      777,
+      464,
+      437
+     ]
+    },
+    "astray": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "glory": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "claw": {
+     "score": 0.75,
+     "raw": [
+      1830,
+      1138,
+      150
+     ]
+    }
+   },
+   "keep": false,
+   "why_kept": "could be noise (90% range -0.011 to +0.133)",
+   "gain": 0.0439,
+   "low": -0.0109,
+   "high": 0.1331,
+   "against": "v03",
+   "delta": {
+    "astray": 0.0,
+    "boulder": 0.0,
+    "breakout": 0.0,
+    "claw": 0.0,
+    "elematter": 0.0,
+    "floppy": -0.0833,
+    "g2048": -0.0013,
+    "gauntlet": 0.0,
+    "glory": 0.0,
+    "invaders": 0.0,
+    "minesweeper": 0.0,
+    "pacman": 0.0,
+    "platformer": 0.0,
+    "pong": 0.0,
+    "racer": 0.0,
+    "radius": 0.0967,
+    "snakes": 0.889,
+    "tetris": 0.0,
+    "tower": 0.0,
+    "trex": -0.024
+   }
+  },
+  {
+   "n": 5,
+   "version": "v05",
+   "title": "Fly through every opening, plan 2048 by a fixed amount of thinking, act when the rules are unclear",
+   "why": "The flying skill lost sight of itself and only looked at the next opening after passing the last. 2048 planned by the clock, so a busy computer changed its moves. With no idea of the rules, the agent did nothing. The snake fix from round 4 is judged again with these.",
+   "at": 1798569535.5490618,
+   "mean": 0.4255,
+   "run": "v05-e063657ac4",
+   "games": {
+    "pacman": {
+     "score": 0.6528,
+     "raw": [
+      410,
+      740,
+      1350
+     ]
+    },
+    "invaders": {
+     "score": 0.5667,
+     "raw": [
+      215,
+      255,
+      210
+     ]
+    },
+    "g2048": {
+     "score": 0.5576,
+     "raw": [
+      4488,
+      2796,
+      1080
+     ]
+    },
+    "tower": {
+     "score": 0.9,
+     "raw": [
+      350,
+      550,
+      525
+     ]
+    },
+    "elematter": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "radius": {
+     "score": 0.4622,
+     "raw": [
+      780,
+      755,
+      545
+     ]
+    },
+    "boulder": {
+     "score": 0.0667,
+     "raw": [
+      10,
+      10,
+      10
+     ]
+    },
+    "breakout": {
+     "score": 0.5972,
+     "raw": [
+      2015,
+      1680,
+      1680
+     ]
+    },
+    "gauntlet": {
+     "score": 0.08,
+     "raw": [
+      100,
+      120,
+      140
+     ]
+    },
+    "pong": {
+     "score": 0.4167,
+     "raw": [
+      2,
+      1,
+      2
+     ]
+    },
+    "racer": {
+     "score": 0.4797,
+     "raw": [
+      3084,
+      1487,
+      2625
+     ]
+    },
+    "snakes": {
+     "score": 0.889,
+     "raw": [
+      1030,
+      1024,
+      467
+     ]
+    },
+    "tetris": {
+     "score": 0.2806,
+     "raw": [
+      220,
+      550,
+      240
+     ]
+    },
+    "platformer": {
+     "score": 0.4167,
+     "raw": [
+      5,
+      5,
+      5
+     ]
+    },
+    "minesweeper": {
+     "score": 0.2978,
+     "raw": [
+      67,
+      0.0,
+      0.0
+     ]
+    },
+    "floppy": {
+     "score": 0.1389,
+     "raw": [
+      3,
+      1,
+      1
+     ]
+    },
+    "trex": {
+     "score": 0.958,
+     "raw": [
+      777,
+      776,
+      437
+     ]
+    },
+    "astray": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "glory": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "claw": {
+     "score": 0.75,
+     "raw": [
+      1830,
+      1138,
+      150
+     ]
+    }
+   },
+   "keep": true,
+   "why_kept": "gain holds up",
+   "gain": 0.0575,
+   "low": 0.0,
+   "high": 0.145,
+   "against": "v03",
+   "delta": {
+    "astray": 0.0,
+    "boulder": 0.0,
+    "breakout": 0.0,
+    "claw": 0.0,
+    "elematter": 0.0,
+    "floppy": 0.0278,
+    "g2048": 0.2323,
+    "gauntlet": 0.0,
+    "glory": 0.0,
+    "invaders": 0.0,
+    "minesweeper": 0.0,
+    "pacman": 0.0,
+    "platformer": 0.0,
+    "pong": 0.0,
+    "racer": 0.0,
+    "radius": 0.0,
+    "snakes": 0.889,
+    "tetris": 0.0,
+    "tower": 0.0,
+    "trex": 0.0
+   }
+  },
+  {
+   "n": 6,
+   "version": "v06",
+   "title": "Read tile worlds as a map and dig to the jewels; start the waves, then build beside the path",
+   "why": "In the digging game the agent wandered. Now it works out the size of a tile, sorts tiles by look, finds which one is itself, and takes the cheapest way to the rare ones. In the tower game it built before anything moved and far from the path.",
+   "at": 1798570179.0619287,
+   "mean": 0.4397,
+   "run": "v06-0243d98c69",
+   "games": {
+    "pacman": {
+     "score": 0.6528,
+     "raw": [
+      410,
+      740,
+      1350
+     ]
+    },
+    "invaders": {
+     "score": 0.5667,
+     "raw": [
+      215,
+      255,
+      210
+     ]
+    },
+    "g2048": {
+     "score": 0.5576,
+     "raw": [
+      4488,
+      2796,
+      1080
+     ]
+    },
+    "tower": {
+     "score": 0.9,
+     "raw": [
+      350,
+      550,
+      525
+     ]
+    },
+    "elematter": {
+     "score": 0.04,
+     "raw": [
+      1,
+      1,
+      1
+     ]
+    },
+    "radius": {
+     "score": 0.4622,
+     "raw": [
+      780,
+      755,
+      545
+     ]
+    },
+    "boulder": {
+     "score": 0.3111,
+     "raw": [
+      40,
+      50,
+      50
+     ]
+    },
+    "breakout": {
+     "score": 0.5972,
+     "raw": [
+      2015,
+      1680,
+      1680
+     ]
+    },
+    "gauntlet": {
+     "score": 0.08,
+     "raw": [
+      100,
+      120,
+      140
+     ]
+    },
+    "pong": {
+     "score": 0.4167,
+     "raw": [
+      2,
+      1,
+      2
+     ]
+    },
+    "racer": {
+     "score": 0.4797,
+     "raw": [
+      3084,
+      1487,
+      2625
+     ]
+    },
+    "snakes": {
+     "score": 0.889,
+     "raw": [
+      1030,
+      1024,
+      467
+     ]
+    },
+    "tetris": {
+     "score": 0.2806,
+     "raw": [
+      220,
+      550,
+      240
+     ]
+    },
+    "platformer": {
+     "score": 0.4167,
+     "raw": [
+      5,
+      5,
+      5
+     ]
+    },
+    "minesweeper": {
+     "score": 0.2978,
+     "raw": [
+      67,
+      0.0,
+      0.0
+     ]
+    },
+    "floppy": {
+     "score": 0.1389,
+     "raw": [
+      3,
+      1,
+      1
+     ]
+    },
+    "trex": {
+     "score": 0.958,
+     "raw": [
+      777,
+      776,
+      437
+     ]
+    },
+    "astray": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "glory": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "claw": {
+     "score": 0.75,
+     "raw": [
+      1830,
+      1138,
+      150
+     ]
+    }
+   },
+   "keep": true,
+   "why_kept": "gain holds up",
+   "gain": 0.0142,
+   "low": 0.0,
+   "high": 0.0378,
+   "against": "v05",
+   "delta": {
+    "astray": 0.0,
+    "boulder": 0.2444,
+    "breakout": 0.0,
+    "claw": 0.0,
+    "elematter": 0.04,
+    "floppy": 0.0,
+    "g2048": 0.0,
+    "gauntlet": 0.0,
+    "glory": 0.0,
+    "invaders": 0.0,
+    "minesweeper": 0.0,
+    "pacman": 0.0,
+    "platformer": 0.0,
+    "pong": 0.0,
+    "racer": 0.0,
+    "radius": 0.0,
+    "snakes": 0.0,
+    "tetris": 0.0,
+    "tower": 0.0,
+    "trex": 0.0
+   }
+  },
+  {
+   "n": 7,
+   "version": "v07",
+   "title": "Turn a falling piece once, look, then place it in one move",
+   "why": "The agent pressed turn, looked at a picture from before the turn had landed, and turned again. Pieces ended up over-turned and badly placed, and it almost never cleared a row.",
+   "at": 1798570938.5043573,
+   "mean": 0.4757,
+   "run": "v07-a31d208db6",
+   "games": {
+    "pacman": {
+     "score": 0.6528,
+     "raw": [
+      410,
+      740,
+      1350
+     ]
+    },
+    "invaders": {
+     "score": 0.5667,
+     "raw": [
+      215,
+      255,
+      210
+     ]
+    },
+    "g2048": {
+     "score": 0.5576,
+     "raw": [
+      4488,
+      2796,
+      1080
+     ]
+    },
+    "tower": {
+     "score": 0.9,
+     "raw": [
+      350,
+      550,
+      525
+     ]
+    },
+    "elematter": {
+     "score": 0.04,
+     "raw": [
+      1,
+      1,
+      1
+     ]
+    },
+    "radius": {
+     "score": 0.4622,
+     "raw": [
+      780,
+      755,
+      545
+     ]
+    },
+    "boulder": {
+     "score": 0.3111,
+     "raw": [
+      40,
+      50,
+      50
+     ]
+    },
+    "breakout": {
+     "score": 0.5972,
+     "raw": [
+      2015,
+      1680,
+      1680
+     ]
+    },
+    "gauntlet": {
+     "score": 0.08,
+     "raw": [
+      100,
+      120,
+      140
+     ]
+    },
+    "pong": {
+     "score": 0.4167,
+     "raw": [
+      2,
+      1,
+      2
+     ]
+    },
+    "racer": {
+     "score": 0.4797,
+     "raw": [
+      3084,
+      1487,
+      2625
+     ]
+    },
+    "snakes": {
+     "score": 0.889,
+     "raw": [
+      1030,
+      1024,
+      467
+     ]
+    },
+    "tetris": {
+     "score": 1.0,
+     "raw": [
+      1300,
+      1620,
+      1410
+     ]
+    },
+    "platformer": {
+     "score": 0.4167,
+     "raw": [
+      5,
+      5,
+      5
+     ]
+    },
+    "minesweeper": {
+     "score": 0.2978,
+     "raw": [
+      67,
+      0.0,
+      0.0
+     ]
+    },
+    "floppy": {
+     "score": 0.1389,
+     "raw": [
+      3,
+      1,
+      1
+     ]
+    },
+    "trex": {
+     "score": 0.958,
+     "raw": [
+      777,
+      776,
+      437
+     ]
+    },
+    "astray": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "glory": {
+     "score": 0.0,
+     "raw": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "claw": {
+     "score": 0.75,
+     "raw": [
+      1830,
+      1138,
+      150
+     ]
+    }
+   },
+   "keep": true,
+   "why_kept": "gain holds up",
+   "gain": 0.036,
+   "low": 0.0,
+   "high": 0.1079,
+   "against": "v06",
+   "delta": {
+    "astray": 0.0,
+    "boulder": 0.0,
+    "breakout": 0.0,
+    "claw": 0.0,
+    "elematter": 0.0,
+    "floppy": 0.0,
+    "g2048": 0.0,
+    "gauntlet": 0.0,
+    "glory": 0.0,
+    "invaders": 0.0,
+    "minesweeper": 0.0,
+    "pacman": 0.0,
+    "platformer": 0.0,
+    "pong": 0.0,
+    "racer": 0.0,
+    "radius": 0.0,
+    "snakes": 0.0,
+    "tetris": 0.7194,
+    "tower": 0.0,
+    "trex": 0.0
+   }
+  }
+ ],
+ "best": "v07",
+ "confirmed": {
+  "pacman": {
+   "version": "v07",
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107
+   ],
+   "raw": [
+    1190,
+    1140,
+    660,
+    1210,
+    840,
+    1560,
+    1710,
+    520
+   ],
+   "baseline_raw": [
+    110,
+    50,
+    110,
+    110,
+    50,
+    50,
+    50,
+    50
+   ],
+   "mean": 1103.75,
+   "base": 72.5,
+   "low": 520,
+   "high": 1710,
+   "runs": 8,
+   "same_seed_twice": [
+    [
+     1190,
+     1190
+    ],
+    [
+     1140,
+     1140
+    ]
+   ]
+  },
+  "snakes": {
+   "version": "v07",
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107
+   ],
+   "raw": [
+    1782,
+    1786,
+    6006,
+    1775,
+    1383,
+    3284,
+    466,
+    2235
+   ],
+   "baseline_raw": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "mean": 2339.625,
+   "base": 0.0,
+   "low": 466,
+   "high": 6006,
+   "runs": 8,
+   "same_seed_twice": [
+    [
+     1782,
+     1782
+    ],
+    [
+     1786,
+     1786
+    ]
+   ]
+  },
+  "boulder": {
+   "version": "v07",
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107
+   ],
+   "raw": [
+    40,
+    40,
+    50,
+    150,
+    40,
+    40,
+    40,
+    40
+   ],
+   "baseline_raw": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "mean": 55.0,
+   "base": 0.0,
+   "low": 40,
+   "high": 150,
+   "runs": 8,
+   "same_seed_twice": [
+    [
+     40,
+     40
+    ],
+    [
+     40,
+     40
+    ]
+   ]
+  },
+  "tetris": {
+   "version": "v07",
+   "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107
+   ],
+   "raw": [
+    1200,
+    930,
+    1210,
+    1390,
+    1300,
+    1200,
+    1400,
+    1310
+   ],
+   "baseline_raw": [
+    90,
+    150,
+    90,
+    90,
+    130,
+    80,
+    120,
+    90
+   ],
+   "mean": 1242.5,
+   "base": 105.0,
+   "low": 930,
+   "high": 1400,
+   "runs": 8,
+   "same_seed_twice": [
+    [
+     1200,
+     1200
+    ],
+    [
+     930,
+     930
+    ]
+   ]
+  }
+ },
+ "held_out": {
+  "version": "v07",
+  "before": 0.025,
+  "after": 0.125,
+  "games": [
+   {
+    "id": "delta",
+    "title": "Delta",
+    "before": 0.15,
+    "after": 0.19999999999999998,
+    "raw": [
+     [
+      300,
+      0.0,
+      600
+     ],
+     [
+      400,
+      500,
+      300
+     ]
+    ]
+   },
+   {
+    "id": "binding",
+    "title": "The Binding",
+    "before": 0.0,
+    "after": 0.0,
+    "raw": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "id": "runekeeper",
+    "title": "Runekeeper",
+    "before": 0.0,
+    "after": 0.0,
+    "raw": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "id": "blackhole",
+    "title": "Black Hole Square",
+    "before": 0.0,
+    "after": 0.0,
+    "raw": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "id": "kaboom",
+    "title": "Kaboom",
+    "before": 0.0,
+    "after": 0.55,
+    "raw": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      31,
+      25,
+      43
+     ]
+    ]
+   },
+   {
+    "id": "monkeywarp",
+    "title": "Monkey Warp",
+    "before": 0.0,
+    "after": 0.0,
+    "raw": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   }
+  ],
+  "note": "6 other games, 3 runs each. It did better on 2 of them. None of the starting 20 are here."
+ }
+}
