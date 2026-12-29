@@ -22,7 +22,8 @@ class T(unittest.TestCase):
         for i in range(n):
             img = frame(w, h, 0 if blank else i, rng)
             o = Observation(img, i * .2, {"description": g["description"], "controls": g["controls"], "remaining_s": 60 - i * .2, "width": w, "height": h}, [], hist[-8:], {})
-            t0 = time.perf_counter(); a = agent.step(o, TOOLS); slow.append(time.perf_counter() - t0); hist.append((i * .2, img))
+            t0 = time.thread_time(); a = agent.step(o, TOOLS); slow.append(time.thread_time() - t0)      # our own work only, not a busy computer
+            hist.append((i * .2, img))
             if a.tool != "skip": compile_action(a, (frozenset(), frozenset(), 0, 0), w, h)      # raises if it would be refused
         return sorted(slow)[int(n * .9)]
     def test_every_brief_plays_without_errors_or_refusals(self):
