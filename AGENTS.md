@@ -87,7 +87,8 @@ Your number is kept. Set it back to `null` and rescore to have it worked out aga
 | `description` | The goal and what earns points, 10 to 400 characters. The agent sees this |
 | `controls` | Every key and mouse action, and how to start and restart, 5 to 500 characters. The agent sees this |
 | `read` | JavaScript, run in the page, that returns the score as a number |
-| `human` | The target that counts as 1.0: a good one-minute score |
+| `human` | The target that counts as 1.0 in a quick one-minute check |
+| `human10` | The target that counts as 1.0 over 10 minutes, the length the competition plays. 10 times `human` if missing |
 | `viewport` | Window size, two numbers from 200 to 1600 |
 | `load_s` | Optional. Seconds of loading screen to wait through. 1 if missing |
 | `patch` | Optional. Small edits to the game's code: a list of `[file, old text, new text]`. The old text must appear exactly once |
@@ -143,7 +144,8 @@ run `python games/fetch.py --only <name>` and `python lab/loop.py rescore <name>
        python tests/test_harness.py
        python lab/evaluate.py work --games <name> --seeds 10,11,12,13
 
-4. Play two or three other games as well, to be sure nothing else got worse.
+4. Then play full length, because that is what counts: add `--seconds 600`, with at least two seeds, before and after. Many skills start well and
+   then die or get stuck. Play two or three other games as well, to be sure nothing else got worse.
 5. Give the student the before and after for every seed, including the ones that got worse.
 
 Things that catch people out:

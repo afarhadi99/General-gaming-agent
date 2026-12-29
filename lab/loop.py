@@ -17,10 +17,11 @@ All history is in runs/state.json, which the monitoring page reads.
 import argparse, json, random, shutil, subprocess, sys, time
 from pathlib import Path
 import games as listing
-from evaluate import GAMES, ROOT, evaluate, fingerprint, table
+from evaluate import GAMES, ROOT, evaluate as _evaluate, fingerprint, table
 from gate import compare
-STATE = ROOT / "runs/state.json"; SEEDS = (0, 1, 2)
+STATE = ROOT / "runs/state.json"; SEEDS = (0, 1); SECONDS = 600      # judged at the length the competition plays
 
+def evaluate(*a, **k): return _evaluate(*a, **{"seconds": SECONDS, **k})
 def load(): return json.loads(STATE.read_text()) if STATE.exists() else {"rounds": [], "best": None}
 def save(s): STATE.write_text(json.dumps(s, indent=1))
 def mean(t):
@@ -93,7 +94,7 @@ def confirm(name, jobs, runs=8):
 
 def report():
     s = load(); best = next(r for r in s["rounds"] if r["version"] == s["best"]); run = ROOT / "runs" / best["run"]
-    L = [f"Best harness: {s['best']}, mean {best['mean']:.3f} (1.0 = the target for a good one-minute run).", "", "Weakest games first:"]
+    L = [f"Best harness: {s['best']}, mean {best['mean']:.3f} (1.0 = our target for a good 10 minutes).", "", "Weakest games first:"]
     for g, r in sorted(best["games"].items(), key=lambda kv: kv[1]["score"]):
         e = json.loads((run / f"{g}-s0.json").read_text()); G = GAMES[g]
         steps = [json.loads(l) for l in (run / f"{g}-s0.jsonl").read_text().splitlines()]

@@ -49,7 +49,9 @@ an action the competition would refuse. Rejected versions stay in `versions/`.
 
 ## Results so far
 
-**Version 8 is the best.** Average over the 20 starting games: 0.08 at baseline, 0.65 now. Six of them are at 0.98 or more:
+**Version 8 is the best.** In **one-minute** runs, the average over the 20 starting games went from 0.08 at baseline to
+0.65. **We are now switching to 10-minute runs, the length the competition plays.** The first full-length runs show new weak spots: Pacman, 2048
+and Gauntlet start well, then die or get stuck. Six of them are at 0.98 or more:
 Gauntlet, Floppy Bird, Astray, Tiny Platformer, Tetris and T-Rex Runner. Path to Glory still scores 0 in one minute, because its tutorial takes
 that long, but passes its target in 10. [GAMES.md](GAMES.md) has them all.
 
@@ -91,7 +93,7 @@ browser build or operating system can draw letters or curves slightly differentl
 
 | Seeds | Used for |
 |---|---|
-| 0 to 2 | Judging rounds |
+| 0 to 2 | Judging rounds (0 and 1 from now on) |
 | 10 to 17 | Practice while writing a change |
 | 100 to 107 | `confirm` only |
 
@@ -99,8 +101,9 @@ The held-out games (`HELD` in `lab/loop.py`) have now been looked at once. Use n
 
 ## Worth knowing
 
-- **1.0 is a target we set**, a rough guess at a good one-minute run. It is not a measured human score.
-- **Runs last one minute.** The competition plays ten.
+- **1.0 is a target we set**, a rough guess at a good human's 10 minutes (`human10` in `games/games.json`). Nobody measured it. Kaggle has its
+  own targets for its own games.
+- **Rounds are judged on 10-minute runs**, seeds 0 and 1. One-minute runs, against the smaller `human` target, are only for quick checks.
 - **The agent uses no AI model yet.** It is ordinary code that reads the screen. A vision model could take over the games
   where the code has no matching skill.
 - **The agent is never told which game it is playing** and never sees a score. A test fails if a game's name appears in its code.

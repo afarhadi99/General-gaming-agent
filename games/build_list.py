@@ -103,5 +103,8 @@ add("kaboom", "Kaboom", "Puzzle", "pwmarcz/kaboom", "2c5cc170ae7a2ac6faf4da348e1
 add("monkeywarp", "Monkey Warp", "Platformer", "cstoquer/MonkeyWarp", "f24629c3b36fa3d132d5af8714800fb167732683", "index.html", "Guide the monkey through each level to the exit, using a teleporting banana. Score is the number of levels finished.", "WASD moves, K jumps and confirms, hold L to aim the banana and press L again to warp to it, Enter pauses.", "Math.max(0,(globalThis.__levels?globalThis.__levels.size:0)-1)", 3, [("build/index.js", '$.load=function(t){var e=t+"/";', '$.load=function(t){(globalThis.__levels=globalThis.__levels||new Set).add(t);var e=t+"/";')], (800, 640), **H)
 for k in ("racer", "astray", "glory", "claw", "radius", "tower", "platformer", "invaders"): G[k]["lazy"] = True      # these repaint everything every tick
 G["tower"]["load_s"] = 5      # has a loading screen
+# What a good human might score in 10 minutes, the length the competition plays. These are ESTIMATES too: nobody measured them.
+TEN = dict(pacman=8000, invaders=3000, g2048=15000, tower=3000, elematter=200, radius=15000, boulder=1000, breakout=15000, gauntlet=10000, pong=9, racer=50000, snakes=8000, tetris=10000, platformer=16, minesweeper=80, floppy=50, trex=2000, astray=10, glory=15000, claw=5000)
+for k, v in TEN.items(): G[k]["human10"] = v
 Path(__file__).with_name("games.json").write_text(json.dumps(G, indent=1))
 print(len(G), "games")

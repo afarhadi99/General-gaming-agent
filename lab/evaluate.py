@@ -22,6 +22,10 @@ def fingerprint(d):
         if f.suffix in (".py", ".json"): h.update(f.name.encode() + f.read_bytes())
     return h.hexdigest()[:10]
 
+def target(g, seconds):
+    """What counts as 1.0: the 10-minute target for long runs, the one-minute target for quick checks."""
+    return g.get("human10") or 10 * (g["human"] or 0) if seconds >= 300 else g["human"]
+
 def evaluate(version, names=None, seeds=(0, 1, 2), seconds=60, jobs=4, record=False, quiet=False):
     d = harness_dir(version); fp = fingerprint(d); out = ROOT / "runs" / (f"{version}-{fp}" + (f"-{seconds:g}s" if seconds != 60 else ""))      # short runs never replace full ones
     out.mkdir(parents=True, exist_ok=True); (ROOT / "runs/live").mkdir(exist_ok=True)
@@ -47,7 +51,7 @@ def evaluate(version, names=None, seeds=(0, 1, 2), seconds=60, jobs=4, record=Fa
     with ThreadPoolExecutor(jobs) as ex: list(ex.map(one, todo))
     status("idle")
     res = {(g, s): json.loads((out / f"{g}-s{s}.json").read_text()) for g in names for s in seeds}
-    for (g, s), r in res.items(): r["score"] = min(1.0, r["raw"] / (GAMES[g]["human"] or 1e9))       # so a changed reference needs no replay
+    for (g, s), r in res.items(): r["score"] = min(1.0, r["raw"] / (target(GAMES[g], seconds) or 1e9))       # so a changed reference needs no replay
     return res, out
 
 def table(res):

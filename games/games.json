@@ -20,7 +20,8 @@
    640,
    640
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 8000
  },
  "invaders": {
   "title": "Space Invaders",
@@ -38,7 +39,8 @@
    600
   ],
   "group": "dev",
-  "lazy": true
+  "lazy": true,
+  "human10": 3000
  },
  "g2048": {
   "title": "2048",
@@ -55,7 +57,8 @@
    600,
    760
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 15000
  },
  "tower": {
   "title": "Tower Building",
@@ -80,7 +83,8 @@
   ],
   "group": "dev",
   "lazy": true,
-  "load_s": 5
+  "load_s": 5,
+  "human10": 3000
  },
  "elematter": {
   "title": "Elematter",
@@ -103,7 +107,8 @@
    960,
    640
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 200
  },
  "radius": {
   "title": "Radius Raid",
@@ -121,7 +126,8 @@
    600
   ],
   "group": "dev",
-  "lazy": true
+  "lazy": true,
+  "human10": 15000
  },
  "boulder": {
   "title": "Boulder Dash",
@@ -144,7 +150,8 @@
    1000,
    640
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 1000
  },
  "breakout": {
   "title": "Breakout",
@@ -167,7 +174,8 @@
    900,
    760
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 15000
  },
  "gauntlet": {
   "title": "Gauntlet",
@@ -190,7 +198,8 @@
    960,
    640
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 10000
  },
  "pong": {
   "title": "Pong",
@@ -213,7 +222,8 @@
    800,
    640
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 9
  },
  "racer": {
   "title": "Outrun Racer",
@@ -237,7 +247,8 @@
    640
   ],
   "group": "dev",
-  "lazy": true
+  "lazy": true,
+  "human10": 50000
  },
  "snakes": {
   "title": "Snakes",
@@ -254,7 +265,8 @@
    800,
    640
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 8000
  },
  "tetris": {
   "title": "Tetris",
@@ -271,7 +283,8 @@
    800,
    640
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 10000
  },
  "platformer": {
   "title": "Tiny Platformer",
@@ -300,7 +313,8 @@
    700
   ],
   "group": "dev",
-  "lazy": true
+  "lazy": true,
+  "human10": 16
  },
  "minesweeper": {
   "title": "Minesweeper",
@@ -317,7 +331,8 @@
    520,
    560
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 80
  },
  "floppy": {
   "title": "Floppy Bird",
@@ -334,7 +349,8 @@
    600,
    640
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 50
  },
  "trex": {
   "title": "T-Rex Runner",
@@ -351,7 +367,8 @@
    640,
    400
   ],
-  "group": "dev"
+  "group": "dev",
+  "human10": 2000
  },
  "astray": {
   "title": "Astray",
@@ -375,7 +392,8 @@
    480
   ],
   "group": "dev",
-  "lazy": true
+  "lazy": true,
+  "human10": 10
  },
  "glory": {
   "title": "Path to Glory",
@@ -399,7 +417,8 @@
    500
   ],
   "group": "dev",
-  "lazy": true
+  "lazy": true,
+  "human10": 15000
  },
  "claw": {
   "title": "Rainbow Claw",
@@ -423,7 +442,8 @@
    600
   ],
   "group": "dev",
-  "lazy": true
+  "lazy": true,
+  "human10": 5000
  },
  "delta": {
   "title": "Delta",
