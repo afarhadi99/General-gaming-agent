@@ -28,12 +28,13 @@
   const ch = new MessageChannel(); let wake = null; ch.port1.onmessage = () => { const w = wake; wake = null; w && w(); };
   const breathe = () => new Promise(r => { wake = r; ch.port2.postMessage(0); });   // lets promises and loads settle
   const anims = new WeakMap();
+  let ended = false;                                       // the browser announces the end of an animation at its next real refresh, and games start things on it
   function css(dt) {                                       // CSS animations and transitions follow the same clock
     for (const a of document.getAnimations()) try {
       if (!anims.has(a)) { a.pause(); a.currentTime = 0; anims.set(a, 0); }
       if (a.playState === 'finished') continue;
       const end = a.effect.getComputedTiming().endTime, t = anims.get(a) + dt; anims.set(a, t);
-      if (t >= end) a.finish(); else a.currentTime = t;
+      if (t >= end) { a.finish(); ended = true; } else a.currentTime = t;
     } catch (e) { }
   }
   function tick() {
@@ -83,7 +84,7 @@
   }
   const watched = {}; let looks = 0;
   const watch = names => { if (looks++ % 3 === 0) for (const [k, v] of Object.entries(scan(names))) if (Number.isFinite(v)) { const w = watched[k]; if (w) w[1] = Math.max(w[1], v); else if (Object.keys(watched).length < 400) watched[k] = [v, v]; } return 0; };
-  window.__lab = { settled, refresh, text: readText, scan, watch, watched, heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; tick(); await breathe(); await shifted(); } paint = true;
+  window.__lab = { settled, refresh, text: readText, scan, watch, watched, heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; tick(); await breathe(); if (ended) { ended = false; await refresh(); } await shifted(); } paint = true;
       if (last !== false) for (let i = 0; i < 2; i++) { await refresh(); css(0); }     // things that moved under a still mouse light up now, before the photo
       let score = null; if (read) try { score = Number((0, eval)(read)); } catch (e) { }
       return { score: Number.isFinite(score) ? score : null, errors: errors.splice(0) }; } };
