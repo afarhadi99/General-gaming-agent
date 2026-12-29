@@ -10,7 +10,7 @@ KINDS = {   # first match wins; words a brief would use, never a title
     "paddle": r"paddle|table tennis|\bball in play\b", "drop": r"swinging|\bdrops?\b.*\b(?:block|claw|it)\b|\bclaw\b",
     "defense": r"\btowers?\b.*\b(?:waves?|enem)|turrets?", "aim": r"mouse aims|\baim\b", "shooter": r"\bbombs?\b|invaders?|\bshoot\b.*\brows?\b|ship",
     "snake": r"\bsnake\b|longer", "platform": r"\bjumps?\b", "fight": r"\bstrikes?\b|\bknight\b|\battack\b|\bfight\b",
-    "dig": r"\bdig\b", "maze": r"\bmaze\b|\bdots?\b|\bdungeon\b|\bdig\b|\bexit\b"}
+    "dungeon": r"\bdungeons?\b", "dig": r"\bdig\b", "maze": r"\bmaze\b|\bdots?\b|\bdungeon\b|\bdig\b|\bexit\b"}
 
 class Brief:
     def __init__(self, description="", controls=""):
