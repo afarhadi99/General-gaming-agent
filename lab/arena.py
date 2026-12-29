@@ -4,7 +4,7 @@
 decision k+1 (200 ms later), or later still if the agent took more than 150 ms. The game never waits.
 Everything runs on a virtual clock with seeded randomness, so the same actions give the same score.
 """
-import base64, hashlib, json, mimetypes, os, subprocess, time, traceback
+import base64, hashlib, json, mimetypes, os, random, subprocess, time, traceback
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 from playwright.sync_api import Error as PlaywrightError
@@ -57,7 +57,9 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         if not f or "file" not in f: return route.fulfill(status=204 if route.request.is_navigation_request() or route.request.method != "GET" else 404, body="")
         route.fulfill(status=f["status"], body=(base / f["file"]).read_bytes(), headers={"content-type": f["type"], "access-control-allow-origin": "*"})
 
+    slow = float(os.environ.get("LAB_SLOW", 0)); chance = random.Random()      # for lab/repeat.py: random delays that must change nothing
     def serve(route):
+        if slow: time.sleep(chance.random() * slow)
         if snap: return replay(route)
         u = urlparse(route.request.url)
         if u.hostname != "game.localhost":      # "no content" cancels a jump to another site and leaves the game on screen

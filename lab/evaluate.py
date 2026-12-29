@@ -13,7 +13,7 @@ import games
 GAMES = games.load()
 SLOW = ("racer", "astray", "glory", "tower", "claw", "platformer", "radius", "elematter")      # started first, to finish together
 
-RUNNER = "4"      # raise this when a change to the runner can change scores: every version is then measured afresh
+RUNNER = "5"      # raise this when a change to the runner can change scores: every version is then measured afresh
 
 def harness_dir(v): return ROOT / "harness" if v == "work" else ROOT / "versions" / v
 def fingerprint(d):

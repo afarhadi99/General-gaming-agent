@@ -15,16 +15,35 @@
   window.clearTimeout = window.clearInterval = i => { timers.delete(i); };
   window.requestAnimationFrame = window.webkitRequestAnimationFrame = window.mozRequestAnimationFrame = f => { rafs.set(id, f); return id++; };
   window.cancelAnimationFrame = window.webkitCancelAnimationFrame = i => { rafs.delete(i); };
-  // Sound: nothing is played, and a sound "ends" on the game's clock instead of in real time
-  const media = new Set(), M = HTMLMediaElement.prototype, RA = window.Audio;
-  const track = m => { if (!media.has(m)) media.add(m); return m; };
-  window.Audio = function (...a) { return track(new RA(...a)); }; window.Audio.prototype = RA.prototype;
-  const make = document.createElement.bind(document); document.createElement = (t, ...a) => { const e = make(t, ...a); if (/^(audio|video)$/i.test(t)) track(e); return e; };
-  M.play = function () { track(this); clearTimeout(this.__end); if (!this.loop) this.__end = setTimeout(() => this.dispatchEvent(new Event('ended')), 1000 * (isFinite(this.duration) && this.duration ? this.duration : 1)); return Promise.resolve(); };
+  // Loading happens in real time, so nothing the game can notice may depend on how long it takes.
+  // Sound: nothing is played. Every sound is "ready" one tick after the game asks for it, and "ends" on the game's clock. What the
+  // browser itself reports about sounds is kept from the game.
+  const media = new Set(), M = HTMLMediaElement.prototype, RA = window.Audio, told = new WeakMap();
+  const track = m => { media.add(m); return m; };
+  window.Audio = function (...a) { const m = track(new RA(...a)); guard(m); return m; }; window.Audio.prototype = RA.prototype;
+  const MEDIA = ['loadstart', 'progress', 'suspend', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'error', 'stalled', 'abort', 'emptied', 'ended', 'timeupdate', 'play', 'playing', 'pause', 'waiting'];
+  const quietly = e => { if (e.isTrusted && (e.target instanceof HTMLMediaElement || e.target instanceof HTMLSourceElement)) e.stopImmediatePropagation(); };
+  for (const n of MEDIA) addEventListener(n, quietly, true);                        // for sounds that are part of the page
+  const guard = m => { if (!m.__guarded) { m.__guarded = true; for (const n of MEDIA) listen.call(m, n, quietly, true); } }, listen = EventTarget.prototype.addEventListener;
+  Object.defineProperty(M, 'readyState', { get() { return told.has(this) ? 4 : 0; }, configurable: true }); Object.defineProperty(M, 'error', { get: () => null, configurable: true });
+  const source = m => m.getAttribute('src') || m.querySelector('source')?.getAttribute('src') || '';
+  const ready = m => { guard(m); const u = source(m); if (!u || told.get(m) === u) return; told.set(m, u); for (const n of ['loadstart', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough']) m.dispatchEvent(new Event(n)); };
+  const sounds = () => { for (const m of document.querySelectorAll('audio,video')) media.add(m); for (const m of [...media]) run(ready, [m]); };
+  const load = M.load; M.load = function () { track(this); told.delete(this); try { load.call(this); } catch (e) { } };
+  M.play = function () { track(this); clearTimeout(this.__end); if (!this.loop) this.__end = setTimeout(() => this.dispatchEvent(new Event('ended')), 1000); return Promise.resolve(); };
   M.pause = function () { clearTimeout(this.__end); };
+  // Pictures, data and decoded sound: the game's clock stands still until everything asked for has arrived
+  let owed = 0; const pics = new Set(), owe = p => { owed++; const done = () => { owed--; }; Promise.resolve(p).then(done, done); return p; };
+  const RI = window.Image; window.Image = function (...a) { const i = new RI(...a); pics.add(i); return i; }; window.Image.prototype = RI.prototype;
+  const make = document.createElement.bind(document); document.createElement = (t, ...a) => { const e = make(t, ...a); if (/^(audio|video)$/i.test(t)) { track(e); guard(e); } else if (/^img$/i.test(t)) pics.add(e); return e; };
+  if (window.fetch) { const f = window.fetch.bind(window); window.fetch = (...a) => owe(f(...a)); for (const n of ['json', 'text', 'blob', 'arrayBuffer']) { const b = Response.prototype[n]; Response.prototype[n] = function () { return owe(b.call(this)); }; } }
+  const send = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (...a) { owed++; let once = () => { once = () => { }; owed--; }; this.addEventListener('loadend', () => once()); try { return send.apply(this, a); } catch (e) { once(); throw e; } };
+  for (const C of [window.BaseAudioContext, window.webkitAudioContext]) if (C && C.prototype.decodeAudioData && !C.prototype.__lab) { C.prototype.__lab = true; const d = C.prototype.decodeAudioData; C.prototype.decodeAudioData = function (...a) { const p = d.apply(this, a); return p && p.then ? owe(p) : p; }; Object.defineProperty(C.prototype, 'currentTime', { get: () => now / 1000, configurable: true }); }
+  const coming = () => { for (const i of [...pics]) if (i.complete) pics.delete(i); return owed > 0 || [...pics].some(i => i.src); };
+  let patience = 6000;                                     // in all, for things that never arrive
+  const arrived = async () => { while (coming() && patience > 0) { await new Promise(r => native.setTimeout(r, 5)); patience -= 5; if (!coming()) await new Promise(r => native.setTimeout(r, 5)); } };
   // Everything the page has asked for so far has arrived (or failed), and the page has been told
-  const settled = async () => { const pics = [...document.images].filter(i => !i.complete), wait = [...media].filter(m => (m.src || m.currentSrc) && m.readyState < 4 && !m.error && m.networkState === 2);
-    const quiet = !pics.length && !wait.length && document.fonts.status === 'loaded'; await new Promise(r => native.setTimeout(r, quiet ? 15 : 25)); return quiet; };
+  const settled = async () => { const quiet = ![...document.images].some(i => !i.complete) && !coming() && document.fonts.status === 'loaded'; await new Promise(r => native.setTimeout(r, quiet ? 15 : 25)); return quiet; };
   const ch = new MessageChannel(); let wake = null; ch.port1.onmessage = () => { const w = wake; wake = null; w && w(); };
   const breathe = () => new Promise(r => { wake = r; ch.port2.postMessage(0); });   // lets promises and loads settle
   const anims = new WeakMap();
@@ -46,7 +65,7 @@
       if (best.every) best.t += best.every; else timers.delete(best.n);
       run(best.f, best.a);
     }
-    now = target; const q = rafs; rafs = new Map(); for (const [i, f] of q) run(f, [now]);
+    now = target; sounds(); const q = rafs; rafs = new Map(); for (const [i, f] of q) run(f, [now]);
     css(dt);
   }
   // The browser delivers mouse moves, scrolling and resizing at its next real screen refresh. Wait for that refresh, so they
@@ -84,7 +103,7 @@
   }
   const watched = {}; let looks = 0;
   const watch = names => { if (looks++ % 3 === 0) for (const [k, v] of Object.entries(scan(names))) if (Number.isFinite(v)) { const w = watched[k]; if (w) w[1] = Math.max(w[1], v); else if (Object.keys(watched).length < 400) watched[k] = [v, v]; } return 0; };
-  window.__lab = { settled, refresh, text: readText, scan, watch, watched, heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; tick(); await breathe(); if (ended) { ended = false; await refresh(); } await shifted(); } paint = true;
+  window.__lab = { settled, refresh, text: readText, scan, watch, watched, heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; tick(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } await shifted(); } paint = true;
       if (last !== false) for (let i = 0; i < 2; i++) { await refresh(); css(0); }     // things that moved under a still mouse light up now, before the photo
       let score = null; if (read) try { score = Number((0, eval)(read)); } catch (e) { }
       return { score: Number.isFinite(score) ? score : null, errors: errors.splice(0) }; } };
