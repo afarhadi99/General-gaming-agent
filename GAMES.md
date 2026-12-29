@@ -86,7 +86,7 @@ The agent was never tuned on these. They show how well it copes with a game it h
 | [Getaway Shootout](https://www.crazygames.com/game/getaway-shootout) | Racing | Not checked yet | Race to the getaway |
 | [Elastic Man](https://www.crazygames.com/game/elastic-man) | Toy | Not checked yet | Stretch a rubbery face |
 | [Moto X3M](https://moto-x3m.com/) | Racing | All four arrow keys | Motorcycle stunts against the clock |
-| [Krillion](https://krillion.io/) | Not checked yet | Not checked yet | A daily diving game |
+| [Krillion](https://krillion.io/) | Not checked yet | Not checked yet | The daily dive |
 | [LibreCorsa](https://librecorsa.org/) | Racing | Not checked yet | Free, open-source racing simulator |
 | [Cork7](https://cork7.com/) | Sports | Not checked yet | Skiing, alone or against others |
 | [Daily Holes](https://dailyholes.com/) | Not checked yet | Not checked yet | Not checked yet |
@@ -94,10 +94,10 @@ The agent was never tuned on these. They show how well it copes with a game it h
 | [Cookie Clicker](https://orteil.dashnet.org/cookieclicker/) | Clicker | Not checked yet | Click to bake cookies and buy upgrades |
 | [OpenGuessr](https://openguessr.com/) | Geography | Not checked yet | Guess where a street view was taken |
 | [Wordle](https://www.nytimes.com/games/wordle/index.html) | Word | Not checked yet | Guess the five-letter word |
-| [Newyorkcillion](https://newyorkcillion.com/) | Not checked yet | Not checked yet | A daily descent game |
+| [Newyorkcillion](https://newyorkcillion.com/) | Not checked yet | Not checked yet | The daily descent |
 | [Kvellion](https://kvellion.losttribe.gg/) | Trivia | Not checked yet | Free daily Jewish trivia |
 | [Fermi](https://fermi.gg/) | Not checked yet | Not checked yet | Not checked yet |
-| [Quizzara](https://quizzara.com/) | Trivia | Not checked yet | Daily and endless game for Krillion fans |
+| [Quizzara](https://quizzara.com/) | Not checked yet | Not checked yet | Daily and endless game for Krillion fans |
 | [Fermi Estimation Game](https://www.tradermath.org/market-games/fermi-estimation-game/) | Trivia | Not checked yet | Estimate quantities |
 | [Drift Boss](https://www.coolmathgames.com/0-drift-boss) | Racing | Not checked yet | Drift round corners without falling off |
 | [PolyTrack](https://www.kodub.com/apps/polytrack) | Racing | Not checked yet | Low-poly racing with loops and jumps |
