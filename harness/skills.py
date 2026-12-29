@@ -435,5 +435,5 @@ class Fight(Skill):
 
 def route():
     import maze, puzzles
-    import dig
-    return {"dig": dig.Dig, "paddle": Paddle, "race": Race, "slide": puzzles.Tiles, "runner": Runner, "flap": Flap, "shooter": Shooter, "aim": Aim, "drop": Drop, "maze": maze.Maze, "snake": puzzles.Snake, "defense": puzzles.Poke, "platform": Platform, "fight": Fight, "falling": puzzles.Falling, "mines": puzzles.Mines}
+    import dig, fight
+    return {"dig": dig.Dig, "paddle": Paddle, "race": Race, "slide": puzzles.Tiles, "runner": Runner, "flap": Flap, "shooter": Shooter, "aim": Aim, "drop": Drop, "maze": maze.Maze, "snake": puzzles.Snake, "defense": puzzles.Poke, "platform": Platform, "fight": fight.Arena, "falling": puzzles.Falling, "mines": puzzles.Mines}
