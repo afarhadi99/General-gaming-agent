@@ -135,113 +135,6 @@ class Runner(Skill):
                 p.hold((), wait).hold(self.b.jump or self.b.fire or "Space", 200); p.commit = True; return p
         return p.hold((), 200)
 
-class Flap(Skill):
-    """Stay in the air: learn how hard a flap lifts and how fast we fall, then flap to meet the next gap."""
-    name = "flap"
-    PLANS = [(None, None)] + [(a, None) for a in (.2, .3, .4, .5, .6, .7)] + [(a, b) for a in (.2, .3, .4, .5, .6) for b in (.5, .7, .9) if b - a > .15]
-    def marks(self): return [(self.x or 0, self.y or 0, (0, 0, 255))] + [(x, z[2], (255, 0, 0)) for z in getattr(self, "gaps", []) for x in z[:2]]
-    def __init__(self, a): super().__init__(a); self.y = None; self.v = 0; self.flaps = []; self.gap = None; self.g, self.up = None, None; self.x = None; self.t0 = 0; self.votes = {}; self.spread = {}; self.ys = []; self.look = None
-    def learn(self, t, y, H):
-        """Measure gravity and lift from our own flight. Free fall: the bend of three sightings in a row is gravity.
-        After a flap: the speed left over tells how hard it lifted."""
-        S = self.path = (getattr(self, "path", []) + [(t, y)])[-3:] if y is not None and self.look is not None else []
-        F = self.all_flaps = [f for f in getattr(self, "all_flaps", []) if f > t - 3] + [f for f in self.flaps if f not in getattr(self, "all_flaps", [])]
-        if len(S) < 3 or abs(S[2][0] - S[0][0] - .4) > .02: return
-        (t0, y0), (t1, y1), (t2, y2) = S; flew = [f for f in F if t0 - .02 < f < t2 + .02]; self.G, self.U = getattr(self, "G", []), getattr(self, "U", [])
-        if not flew:
-            g = (y2 - 2 * y1 + y0) / .04
-            if .8 * H < g < 3 * H: self.G = (self.G + [g])[-25:]
-        elif len(flew) == 1 and flew[0] < t1 - .02:
-            v1 = (y2 - y1) / .2 - self.g * .1; up = self.g * (t1 - flew[0]) - v1
-            if .25 * H < up < .9 * H: self.U = (self.U + [up])[-25:]
-        mix = lambda guess, seen: guess + (sorted(seen)[len(seen) // 2] - guess) * len(seen) / (len(seen) + 15) if seen else guess      # a few shaky readings must not outweigh a sensible first guess
-        self.g, self.up = mix(self.p["fall_g"] * H, self.G), mix(self.p["flap_v"] * H, self.U)
-    def find(self, e):
-        """We are the small thing that bobs up and down at one x: vote for columns where something small keeps moving."""
-        import cv2, numpy as np
-        lo, hi, k = self.lo_y, self.hi_y, e.k; ok = lambda b: .012 * e.H < b.h < .16 * e.H and .015 * e.W < b.w < .16 * e.W and .05 * e.W < b.x < .55 * e.W and lo < b.y < hi - .02 * e.H
-        look = getattr(self, "look", None)
-        if look is None and getattr(self, "sure", None): self.look, self.x = look, _ = self.sure; self.ys = []        # after a crash we still know what we look like and where we fly
-        if look is not None:                                                   # we know what we look like: search our own column for it
-            x0 = max(0, int(self.x / k - look.shape[1] * 1.1)); strip = e.img[int(lo / k):int(hi / k) + 1, x0:x0 + int(look.shape[1] * 2.2) + 1]
-            if strip.shape[0] > look.shape[0] and strip.shape[1] >= look.shape[1]:
-                if getattr(self, "turned_of", None) is not look:                          # many flyers tilt as they rise and fall
-                    h, w = look.shape[:2]; self.turned_of = look; self.turned = [cv2.warpAffine(look, cv2.getRotationMatrix2D((w / 2, h / 2), -q, 1), (w, h), borderMode=cv2.BORDER_REPLICATE) for q in (0, 25, 50, 80, -25)]
-                v, at = max((cv2.minMaxLoc(cv2.matchTemplate(strip, z, cv2.TM_CCOEFF_NORMED))[1::2] for z in self.turned), key=lambda q: q[0])
-                if v > .62:
-                    from vision import Blob; h, w = look.shape[:2]; self.ys = self.ys[-7:] + [at[1]]
-                    self.proof = getattr(self, "proof", 0) + (len(self.ys) > 1 and .004 * e.H < abs(self.ys[-1] - self.ys[-2]) * k < .3 * e.H)
-                    if len(self.ys) > 3 and max(self.ys[-4:]) - min(self.ys[-4:]) >= 3: self.alive = e.t       # we can see ourselves move, so the game is running
-                    if self.proof > 15: self.sure = (look, self.x)                                             # it has bobbed for three seconds: this is certainly us
-                    if len(self.ys) == 8 and max(self.ys) - min(self.ys) < 2: self.proof = 0; self.look = None; self.votes = {round(self.x / 12) + i: -30 for i in (-1, 0, 1)}; self.x = None; return None      # it never moves, so it is not us
-                    return Blob((x0 + at[0] + w / 2) * k, (lo / k + at[1] + h / 2) * k, w * k, h * k, w * h * k * k, (0, 0, 0))
-        self.born = getattr(self, "born", e.t); small = [b for b in e.movers() if ok(b)] if e.t > self.born + 1.2 else []      # titles fade out in the first second
-        for q in self.votes: self.votes[q] *= .97
-        for b in small: q = round(b.x / 12); self.votes[q] = self.votes.get(q, 0) + 1; self.spread.setdefault(q, []).append(b.y)
-        s = lambda b: sum(self.votes.get(round(b.x / 12) + i, 0) for i in (-1, 0, 1)) - (abs(b.y - self.y) / e.H * 8 if self.y is not None else 0)
-        if not small: return None
-        m = max(small, key=s); self.x = m.x if self.x is None else .85 * self.x + .15 * m.x
-        moved = sum((self.spread.get(round(m.x / 12) + i, [])[-8:] for i in (-1, 0, 1)), [])
-        if s(m) > 4 and len(moved) > 5 and np.std(moved) > .012 * e.H and .6 < m.w / m.h < 2.4 and m.top > lo + .05 * e.H and m.bottom < hi - .1 * e.H:
-            y, x, h, w = int(m.y / k), int(m.x / k), int(m.h / k / 2) + 1, int(m.w / k / 2) + 1; patch = e.img[y - h:y + h, max(0, x - w):x + w]
-            if patch.size and patch.std(axis=(0, 1)).max() > 22: self.look = patch.copy(); self.x = m.x        # a patch of plain sky would match everywhere
-        return m
-    def step(self):
-        import numpy as np
-        e, t = self.eye, self.eye.t; H, W = e.H, e.W; k = e.k; self.g = self.g or self.p["fall_g"] * H; self.up = self.up or self.p["flap_v"] * H
-        fg = e.background(); h, w = fg.shape; full = fg.mean(1) > .7; bands, s = [], None                    # rows that are not floor or ceiling
-        for i, f in enumerate(list(full) + [True]):
-            if not f and s is None: s = i
-            elif f and s is not None: bands.append((i - s, s)); s = None
-        size, r0 = max(bands) if bands else (h, 0); col = fg[r0:r0 + size].mean(0) > .4                        # columns something tall stands in
-        self.g = self.g or self.p["fall_g"] * H; self.up = self.up or self.p["flap_v"] * H; self.lo_y, self.hi_y = r0 * k, (r0 + size) * k; me = self.find(e); seen = me.y if me else None
-        if self.look is None:                                                  # not sure which one is us: hover, so that we bob in place and stand out
-            self.y = None; beat = 2 * self.up / self.g; p = self.prog(); self.why = "hovering until I know which one is me"; nxt = max(getattr(self, "beat", 0), t + .2)
-            if nxt < t + .4 - 1e-6: w = 50 * round((nxt - t - .2) * 20); self.beat = nxt + beat; self.flaps = [t + .2 + w / 1000]; return p.hold((), w).hold(self.b.jump or "Space", 50).hold((), 150 - w)
-            self.beat = nxt; return p.hold((), 200)
-        me_x = self.x or .25 * W; gaps = []; edge = np.flatnonzero(np.diff(np.concatenate([[0], col.astype(int), [0]])))     # every opening on screen: left, right, middle, size
-        for a, z in zip(edge[::2], edge[1::2]):
-            if z - a < .025 * w: continue
-            free = fg[r0:r0 + size, a + (z - a) // 4:max(a + (z - a) // 4 + 1, z - (z - a) // 4)].mean(1) < .4; best = (0, 0); s = None
-            for i, f in enumerate(list(free) + [False]):
-                if f and s is None: s = i
-                elif not f and s is not None: best = max(best, (i - s, s)); s = None
-            if best[0] > .08 * h: gaps.append((a * k, z * k, (r0 + best[1] + best[0] / 2) * k, best[0] * k))
-        for a in gaps:                                                         # how fast they come at us
-            for z in getattr(self, "gaps", []):
-                if abs(a[2] - z[2]) < .012 * H and a[0] > 2 * k and 0 < z[0] - a[0] < .3 * W and e.dt < .3: self.pace = (getattr(self, "pace", []) + [(z[0] - a[0]) / e.dt])[-15:]
-        self.gaps = gaps; pace = sorted(self.pace)[len(self.pace) // 2] if getattr(self, "pace", None) else .25 * W
-        ours = (self.look.shape[1] * k if self.look is not None else .06 * W) / 2; tail = me_x - ours - self.p["flap_tail"] * W; todo = [z for z in gaps if z[1] > tail]; self.gap = (todo[0][2], todo[0][3]) if todo else None
-        rest = (self.lo_y + self.hi_y) / 2; aim = todo[0][2] + self.p["gap_low"] * todo[0][3] if todo else rest
-        # carry the last estimate forward to now, correct it with what we see, then search for the best flap times
-        def sim(y, v, flaps, T0, T1):
-            tt, path = T0, []
-            while tt < T1 - 1e-6:
-                if any(abs(f - tt) < .024 for f in flaps): v = -self.up
-                v += self.g * .05; y += v * .05; tt += .05; path.append((tt, y, v))
-            return path
-        self.learn(t, seen, H); P = sim(self.y, self.v, self.flaps, self.t0, t) if self.y is not None else [(t, .45 * H, 0)]; y, v = (P[-1][1], P[-1][2]) if P else (self.y, self.v)
-        self.off = seen - y if seen is not None else None
-        if seen is not None: err = seen - y; y += .7 * err; v += .8 * err / max(.2, e.dt)
-        v = max(-self.up, min(1.1 * H, v)); self.y, self.v, self.t0 = y, v, t
-        path = sim(y, v, self.flaps, t, t + .2); y1, v1 = path[-1][1], path[-1][2]; best = None
-        def cost(P):
-            c = 0
-            for tt, q, _ in P:
-                gone = pace * (tt - t); z = next((z for z in todo if z[1] - gone > tail), None); c += 40 if q < self.lo_y + .03 * H or q > self.hi_y - .03 * H else 0
-                if z is None: c += .3 * abs(q - rest) / H; continue
-                c += abs(q - z[2] - self.p["gap_low"] * z[3]) / H
-                if z[0] - gone < me_x + ours + self.p["flap_nose"] * W: out = max(z[2] - z[3] / 2 + self.p["flap_edge"] * H - q, q - z[2] - z[3] / 2 + self.p["flap_edge"] * H, 0) / H; c += out * 60 + (self.p["flap_fear"] if out else 0)      # beside an opening its edges are walls
-            return c
-        for f1 in (None, 0, .05, .1, .15):
-            for f2, f3 in self.PLANS:
-                fl = [t + .2 + f for f in (f1, f2, f3) if f is not None]; c = cost(sim(y1, v1, fl, t + .2, t + 1.4))
-                if best is None or c < best[0]: best = (c, f1)
-        f1 = best[1]; self.flaps = [f for f in self.flaps if f > t - .1] + ([t + .2 + f1] if f1 is not None else [])
-        self.why = f"height {y:.0f}, aim {aim:.0f}, gravity {self.g / H:.2f}, lift {self.up / H:.2f}" + ("" if self.gap else ", no gap seen"); p = self.prog()
-        if f1 is None: return p.hold((), 200)
-        return p.hold((), f1 * 1000).hold(self.b.jump or "Space", 50).hold((), 150 - f1 * 1000)
-
 class Shooter(Skill):
     """Ship on a line, targets above: line up with the lowest target, keep firing, step out from under anything falling."""
     name = "shooter"
@@ -435,5 +328,5 @@ class Fight(Skill):
 
 def route():
     import maze, puzzles
-    import dig
-    return {"dig": dig.Dig, "paddle": Paddle, "race": Race, "slide": puzzles.Tiles, "runner": Runner, "flap": Flap, "shooter": Shooter, "aim": Aim, "drop": Drop, "maze": maze.Maze, "snake": puzzles.Snake, "defense": puzzles.Poke, "platform": Platform, "fight": Fight, "falling": puzzles.Falling, "mines": puzzles.Mines}
+    import dig, flap
+    return {"dig": dig.Dig, "paddle": Paddle, "race": Race, "slide": puzzles.Tiles, "runner": Runner, "flap": flap.Flap, "shooter": Shooter, "aim": Aim, "drop": Drop, "maze": maze.Maze, "snake": puzzles.Snake, "defense": puzzles.Poke, "platform": Platform, "fight": Fight, "falling": puzzles.Falling, "mines": puzzles.Mines}
