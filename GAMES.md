@@ -39,6 +39,18 @@ Average score: 0.08 at baseline, 0.48 now, with v07.
 
 None yet. [Add the first one](CONTRIBUTING.md#add-a-game).
 
+## The real Kaggle games
+
+The competition has 32 games. These 4 are published as samples. **The other 28 are secret**, and 16 of those decide the final ranking.
+The competition's own files aren't here: download them from its Data tab after joining, and please don't share them.
+
+| Game | Type | Controls | Goal | Score | Our skill |
+|---|---|---|---|---|---|
+| Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | aim |
+| Blarglike | Dungeon | Arrows move one square at a time, R restarts | Collect nutrients and take the stairs before the battery runs out | Floor number times nutrients | dungeon |
+| Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | poke |
+| Off Line | Arcade | Space starts, arrows steer | Stay on the line, collect blue, avoid orange | Time on the line | none yet |
+
 ## Held out
 
 The agent was never tuned on these. They show how well it copes with a game it hasn't met.

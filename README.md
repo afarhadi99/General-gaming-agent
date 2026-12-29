@@ -51,7 +51,7 @@ an action the competition would refuse. Rejected versions stay in `versions/`.
 
 **Version 7 is the best judged version.** Average over the 20 starting games: 0.08 at baseline, 0.48 with version 7.
 
-`harness/` is ahead of it. It has three new skills that **have not been judged yet**. These are average points on practice seeds 10 to
+`harness/` is ahead of it. It has five new skills that **have not been judged yet**. These are average points on practice seeds 10 to
 17, the seeds they were built on, so expect them to change:
 
 | Game | Before | With the new skill |
@@ -59,6 +59,8 @@ an action the competition would refuse. Rejected versions stay in `versions/`.
 | Gauntlet | 70 | 2,095 |
 | Floppy Bird | about 3 | 37 |
 | Astray | 0.25 | 4.25 |
+| Tiny Platformer | 5 | 16 |
+| Path to Glory | 0 | 0 |
 
 ### Scores being measured again
 
@@ -76,6 +78,17 @@ Points on seeds 100 to 107, averaged over 8 one-minute runs, before the fix:
 | Boulder Dash | 0 | 55 |
 
 On 6 games it was never tuned on, the average went from 0.03 to 0.13. Four of the six still score 0.
+
+## Submitting to Kaggle
+
+    python submit/build_notebook.py              # writes submit/submission.ipynb from harness/
+
+Import that notebook on Kaggle, attach the competition's data, turn the internet off, leave the accelerator on None, press **Save & Run
+All**, then **Submit to Competition**. Each team gets one submission a day, and the score takes about 6 hours.
+
+| Submitted | Version | Public score |
+|---|---|---|
+| 29 December 2026 | Version 7 plus five skills not judged yet | Waiting |
 
 ## Repeating a result
 

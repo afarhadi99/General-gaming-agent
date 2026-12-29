@@ -1,0 +1,5 @@
+game,type,controls,goal,score,skill
+Asteroid Capitalist,Shooter,"WASD or arrows fly, the mouse aims, hold left button to fire",Shoot rival ships and stay alive,Money earned from kills,aim
+Blarglike,Dungeon,"Arrows move one square at a time, R restarts",Collect nutrients and take the stairs before the battery runs out,Floor number times nutrients,dungeon
+Cavebots,Strategy,"Left-click digs, right-click moves the Core, Q W E R build, arrows scroll","Dig, build and hold off attacks",Seconds the Core survives,poke
+Off Line,Arcade,"Space starts, arrows steer","Stay on the line, collect blue, avoid orange",Time on the line,none yet
