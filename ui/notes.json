@@ -1,0 +1,8 @@
+{
+ "notice": "Scores for version 7 and earlier are being measured again. On a very busy computer, loading could change how a game played out: one Pacman seed gave 1,740 points in most copies and 490 in another. That is fixed, but these numbers come from before the fix.",
+ "unjudged": [
+  {"title": "Gauntlet", "before": "70", "after": "2,095", "video": "v/gauntlet-new.mp4"},
+  {"title": "Floppy Bird", "before": "about 3", "after": "37", "video": "v/floppy-new.mp4"},
+  {"title": "Astray", "before": "0.25", "after": "4.25", "video": "v/astray-new.mp4"}
+ ]
+}

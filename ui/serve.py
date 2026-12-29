@@ -15,6 +15,7 @@ class H(SimpleHTTPRequestHandler):
         elif path == "/api/state":
             b = json.dumps(state()).encode(); self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Cache-Control", "no-store")
             self.end_headers(); return self.wfile.write(b)
+        elif path.startswith("/v/"): self.path = "/runs/export" + path
         elif not path.startswith("/runs/"): return self.send_error(404)
         return super().do_GET()
     def do_POST(self): self.change()

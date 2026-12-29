@@ -18,7 +18,11 @@ def state(video=lambda run, g: f"/runs/{run}/{g}-s0.mp4"):
     order = listing.in_loop(GAMES)
     games = {g: {"title": GAMES[g]["title"], "description": GAMES[g]["description"], "controls": GAMES[g]["controls"], "human": GAMES[g]["human"], "added": GAMES[g]["group"] == "added",
                  "order": i, "confirmed": s.get("confirmed", {}).get(g), "baseline": side(base, g), "best": side(best, g)} for i, g in enumerate(order)}
-    return {"rounds": s["rounds"], "games": games, "status": status(), "proof": {"confirmed": s.get("confirmed", {}), "held": s.get("held_out"), "repeat": again(s)}, "requests": json.loads(REQUESTS.read_text()) if REQUESTS.exists() else {}}
+    return {"rounds": s["rounds"], "games": games, "status": status(), "proof": {**notes(), "confirmed": s.get("confirmed", {}), "held": s.get("held_out"), "repeat": again(s)}, "requests": json.loads(REQUESTS.read_text()) if REQUESTS.exists() else {}}
+
+def notes():
+    """What people should know that the scores don't say. Written by hand in ui/notes.json."""
+    f = Path(__file__).with_name("notes.json"); return json.loads(f.read_text()) if f.exists() else {}
 
 def again(s):
     """Did every seed that was played twice give the same score?"""
