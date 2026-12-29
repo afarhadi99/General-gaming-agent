@@ -1,8 +1,69 @@
 {
  "notice": "Scores for version 7 and earlier are being measured again. On a very busy computer, loading could change how a game played out: one Pacman seed gave 1,740 points in most copies and 490 in another. That is fixed, but these numbers come from before the fix.",
  "unjudged": [
-  {"title": "Gauntlet", "before": "70", "after": "2,095", "video": "v/gauntlet-new.mp4"},
-  {"title": "Floppy Bird", "before": "about 3", "after": "37", "video": "v/floppy-new.mp4"},
-  {"title": "Astray", "before": "0.25", "after": "4.25", "video": "v/astray-new.mp4"}
- ]
+  {
+   "title": "Gauntlet",
+   "before": "70",
+   "after": "2,095",
+   "video": "v/gauntlet-new.mp4"
+  },
+  {
+   "title": "Floppy Bird",
+   "before": "about 3",
+   "after": "37",
+   "video": "v/floppy-new.mp4"
+  },
+  {
+   "title": "Astray",
+   "before": "0.25",
+   "after": "4.25",
+   "video": "v/astray-new.mp4"
+  },
+  {
+   "title": "Tiny Platformer",
+   "before": "5",
+   "after": "16",
+   "video": "v/platformer-new.mp4"
+  }
+ ],
+ "kaggle": {
+  "submissions": [
+   {
+    "when": "29 Dec 2026",
+    "what": "Version 7 plus five skills not judged yet",
+    "score": "Waiting",
+    "note": "Due about 05:00 UTC on 30 December"
+   }
+  ],
+  "games": [
+   {
+    "game": "Asteroid Capitalist",
+    "type": "Shooter",
+    "goal": "Shoot rival ships and stay alive",
+    "score": "Money earned from kills",
+    "state": "An agent is improving its aim and dodging"
+   },
+   {
+    "game": "Blarglike",
+    "type": "Dungeon",
+    "goal": "Collect nutrients and take the stairs before the battery runs out",
+    "score": "Floor number times nutrients",
+    "state": "An agent is building a one-step-at-a-time skill"
+   },
+   {
+    "game": "Cavebots",
+    "type": "Strategy",
+    "goal": "Dig, build and hold off attacks",
+    "score": "Seconds the Core survives",
+    "state": "An agent is building a dig, build and defend skill"
+   },
+   {
+    "game": "Off Line",
+    "type": "Arcade",
+    "goal": "Stay on the line, collect blue, avoid orange",
+    "score": "Time on the line",
+    "state": "An agent is building a follow-the-line skill"
+   }
+  ]
+ }
 }
