@@ -133,8 +133,8 @@ if __name__ == "__main__":
     elif a.command == "report": print(report())
     elif a.command == "round": run_round(a.text[0], a.text[1], a.jobs)
     elif a.command == "rescore":
-        import add_game; g = listing.added()[a.text[0]]; g["human"] = None if g.get("first") and not any(map(any, g["first"].values())) else g["human"]
-        add_game.finish(a.text[0], g, lambda: listing.keep(a.text[0], g), a.jobs); print(a.text[0], g["first"], "1.0 means", g["human"])
+        import add_game; g = listing.added().get(a.text[0]) or sys.exit(f"there is no games/added/{a.text[0]}.json")
+        add_game.finish(a.text[0], g, lambda: listing.keep(a.text[0], g), a.jobs); print(a.text[0], g["first"], "1.0 means", g["human"], "\nreplays:", *(evaluate(v, [a.text[0]], quiet=True)[1] for v in g["first"]))
     elif a.command in ("add", "queue"):
         import add_game
         if a.command == "add": add_game.request(a.text[0])

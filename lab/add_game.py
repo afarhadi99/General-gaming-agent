@@ -55,7 +55,7 @@ def page(d, inside):
 KEYS = r"\b(arrows?|wasd|space ?bar|space\b|enter\b|mouse|left[- ]click|right[- ]click|click|tap|swipe|drag|keys?\b|press)\b"
 def explain(texts, code):
     """The brief: what the game itself says about its controls, or failing that, which keys its code listens for."""
-    lines = [re.sub(r"\s+", " ", l).strip(" -|:>") for t in texts for l in re.split(r"\n|(?<=[.!]) ", t)]; bad = r"npm|install|licen[sc]e|https?:|browser|cookie|privacy|download|subscribe|sign ?(in|up)|log ?in|advert|share|donat|comment|keyword"
+    lines = [re.sub(r"\s+", " ", l).strip(" -|:>") for t in texts for l in re.split(r"\n|(?<=[.!]) ", t)]; bad = r"npm|install|licen[sc]e|https?:|browser|cookie|privacy|download|subscribe|sign ?(in|up)|log ?in|advert|share|donat|comment|keyword|shell|terminal|command line|clone|localhost"
     said = [l for l in dict.fromkeys(lines) if 5 < len(l) < 150 and re.search(KEYS, l, re.I) and not re.search(bad, l, re.I) and len(l.split()) > 1]; said.sort(key=lambda l: -len(re.findall(KEYS, l, re.I)))
     controls = ". ".join(l.rstrip(".! ") for l in said[:4]); has = lambda p: re.search(p, code) is not None; found = []
     if not re.search(r"arrow|wasd|\bkeys\b", controls, re.I):
@@ -69,7 +69,7 @@ def tell(texts):
     for t in texts:
         for l in re.split(r"\n|(?<=[.!]) ", t or ""):
             l = re.sub(r"\s+", " ", l).strip()
-            if 15 < len(l) < 220 and re.search(r"\b(you|your|avoid|collect|shoot|destroy|reach|eat|match|build|defend|survive|escape|jump|drive|race|score|catch|solve|clear|help|guide|dodge|fight|play as)\b", l, re.I) and not re.search(r"cookie|privacy|npm|licen[sc]e|browser|https?:|sign ?in", l, re.I): return l
+            if 15 < len(l) < 220 and re.search(r"\b(you (?:must|need|have|are|control|play)|your (?:goal|aim|job|mission|task)|avoid|collect|shoot|destroy|reach|eat|match|build|defend|survive|escape|jump|drive|race|score|catch|solve|clear|help|guide|dodge|fight|play as)\b", l, re.I) and not re.search(r"cookie|privacy|npm|licen[sc]e|browser|https?:|sign ?in|install|shell|terminal|command|clone|folder|localhost|repo\b|pull request|contribut|custom|blog", l, re.I): return l
     return "Score as many points as you can."
 def words(d, entry):
     """Title and readable text of a downloaded repo's page and README."""
@@ -133,10 +133,10 @@ def add(rid, jobs=4):
     while not again and gid in allg: gid = f"{base}{n}"; n += 1
     g.update(title=title[:60], genre="Added", link=r["url"], description=tell(texts), controls="", read="0", human=None, patch=[], viewport=view, group="added"); code = code_of(d, g); g["controls"] = explain(texts, code)
     put(rid, state="finding the score", game=gid, title=g["title"]); read, seen, heard = find_score(gid, g, code)
-    g["controls"] = explain([*texts, "\n".join(heard)], code); g["description"] = tell([*texts, "\n".join(heard)]); read = read or (seen[0] if seen else None); g["read"] = f"Number({read})||0" if read else "0"      # what the game wrote on its canvas counts too
+    g["controls"] = explain([*texts, "\n".join(heard)], code); g["description"] = tell([*texts, "\n".join(heard)]); guess = not read; read = read or (seen[0] if seen else None); g["read"] = f"Number({read})||0" if read else "0"      # what the game wrote on its canvas counts too
     save = lambda: games.keep(gid, g); save()
     if not read: games.drop(gid); put(rid, state="needs help", detail="The game runs, but we couldn't find where it keeps its score." + (f" Parts of it load from {', '.join(missing[:3])}, which we can't reach." if missing else "")); return None
-    put(rid, state="playing the baseline"); finish(gid, g, save, jobs); put(rid, state="in the loop", detail="1.0 means 4 times the best score at the time it was added" if g["human"] else "Nothing has scored a point in it yet"); return gid
+    put(rid, state="playing the baseline"); finish(gid, g, save, jobs); put(rid, state="in the loop", detail="1.0 means 4 times the best score at the time it was added" if g["human"] else f"but nothing has scored a point yet. The score was a guess ({read}), so check 'read' first, then the controls" if guess else "but nothing has scored a point yet. Check the controls"); return gid
 
 def finish(gid, g, save, jobs):
     """Play the baseline and the best version. The first scores are kept in the game's own file, so that adding a game never

@@ -23,7 +23,7 @@ def fingerprint(d):
     return h.hexdigest()[:10]
 
 def evaluate(version, names=None, seeds=(0, 1, 2), seconds=60, jobs=4, record=False, quiet=False):
-    d = harness_dir(version); fp = fingerprint(d); out = ROOT / "runs" / f"{version}-{fp}"
+    d = harness_dir(version); fp = fingerprint(d); out = ROOT / "runs" / (f"{version}-{fp}" + (f"-{seconds:g}s" if seconds != 60 else ""))      # short runs never replace full ones
     out.mkdir(parents=True, exist_ok=True); (ROOT / "runs/live").mkdir(exist_ok=True)
     if version == "work":                       # freeze a copy, so edits made while it plays cannot leak in
         import shutil; shutil.copytree(d, out / "code", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__")); d = out / "code"

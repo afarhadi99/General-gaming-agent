@@ -41,7 +41,8 @@ def play(gid):
         for r in res.values():
             if r.get("failed"): bad.append(f"{v} could not play it: {str(r['failed'])[-200:]}")
             if r.get("page_errors"): warn.append(f"the game reported an error: {r['page_errors'][0]}")
-    if not bad and max(max(x) for x in out.values()) <= 0: warn.append("neither version scored in 30 seconds. Check that 'read' really follows the score")
+    before = [q for x in json.loads((games.ADDED / f"{gid}.json").read_text()).get("first", {}).values() for q in x]
+    if not bad and max([0, *before, *(q for x in out.values() for q in x)]) <= 0: warn.append("nothing has scored yet, in full runs or in these short ones. Check that 'read' really follows the score")
     return bad, warn, out
 
 if __name__ == "__main__":
