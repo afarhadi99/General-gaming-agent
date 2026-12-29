@@ -4,19 +4,206 @@ class Skill:
     def __init__(self, a): self.a, self.eye, self.b, self.rng, self.p = a, a.eye, a.brief, a.rng, a.params
     def prog(self): return self.a.prog()
 
+class Luck:
+    """Which of several things to do, learned by trying: each has an average reward, and what was tried less gets the benefit of the doubt."""
+    def __init__(self, rng, curious=.5): self.rng, self.curious, self.sums, self.n = rng, curious, {}, {}
+    def value(self, k): return self.sums.get(k, 0) / (self.n.get(k, 0) + 1)
+    def pick(self, ks, prior=lambda k: 0):
+        import math
+        total = 1 + sum(self.n.get(k, 0) for k in ks); return max(ks, key=lambda k: self.value(k) + prior(k) + self.curious * math.sqrt(math.log(total + 1) / (self.n.get(k, 0) + 1)) + self.rng.random() * .05)
+    def tell(self, k, reward, fade=.97): self.n[k] = fade * self.n.get(k, 0) + 1; self.sums[k] = fade * self.sums.get(k, 0) + reward
+
+class Counters:
+    """Small places on the screen that change while everything around them stands still: a score, a clock, lives. Each is compared with
+    its own habits, so a clock that ticks on the beat says nothing, and a score that jumps says that something good was just done."""
+    ROWS, COLS = 50, 80
+    def __init__(self): self.busy = None; self.n = 0; self.places, self.rates = None, []
+    def look(self, e):
+        import cv2, numpy as np
+        moved = cv2.resize((e.diff > 25).astype(np.float32), (self.COLS, self.ROWS), interpolation=cv2.INTER_AREA) > .06; self.n += 1
+        if self.busy is None: self.busy = np.zeros(moved.shape, np.float32)
+        if moved.mean() > .3: return 0.0                                          # another screen
+        self.busy += (moved - self.busy) * max(.004, 1 / (self.n + 5))
+        if self.n % 25 == 10:                                                     # look again where the islands of change are
+            m = cv2.morphologyEx((self.busy > .004).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((1, 3), np.uint8)); k, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); old, self.places = self.places, np.zeros_like(lab); rates = []
+            for i in range(1, k):
+                x, y, w, h, a = st[i]
+                if w <= 14 and h <= 4 and len(rates) < 12:
+                    here = lab == i; was = np.bincount(old[here]).argmax() if old is not None else 0; rates.append(self.rates[was - 1] if was else float(self.busy[here].max())); self.places[here] = len(rates)
+            self.rates = rates
+        out = 0.0
+        for i in range(len(self.rates)):
+            hit = float(moved[self.places == i + 1].any()); out += (hit - self.rates[i]) * (1 - self.rates[i]); self.rates[i] += .02 * (hit - self.rates[i])
+        return out
+
 class Wander(Skill):
-    """No idea what this is: keep moving, keep firing, change direction now and then or when nothing happens."""
-    name = "wander"
-    def __init__(self, a): super().__init__(a); self.dir, self.until = None, 0
+    """Nobody wrote a skill for this kind of game. Try everything the brief mentions, notice what changes the picture or a counter
+    on it, do more of that, and do less of whatever came just before the game ended."""
+    name = "wander"; WORDS = "arise count moldy pound crane light bumpy fresh tower blink ghost shape".split()
+    def __init__(self, a):
+        super().__init__(a); b = self.b; self.me, self.counters = Self(a.eye), Counters(); self.plans, self.deeds, self.spots = Luck(self.rng), Luck(self.rng, .8), Luck(self.rng, .35)
+        self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
+        self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
+        self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
+        self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
+    def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
+    def over(self):
+        """The agent says the game just ended: what we were doing did not help."""
+        if self.plan: self.plans.tell(self.plan, self.gain - 1.5); self.plan = None
+        self.gain = 0.0; self.last = None
     def step(self):
-        b, t, p = self.b, self.eye.t, self.prog()
-        if t >= self.until or self.eye.change < .0005:
-            ways = [d for d in b.dirs if d != self.dir] or [None]; self.dir = self.rng.choice(ways); self.until = t + self.p["turn_every_s"] * self.rng.uniform(.5, 1.6)
-        keys = [b.dirs.get(self.dir)]; act = b.act; self.n = getattr(self, "n", 0) + 1
-        at = btn = None
-        if b.clicks_act and (not b.dirs or self.n % 3 == 0): at, btn = (self.rng.uniform(.1, .9) * self.eye.W, self.rng.uniform(.1, .9) * self.eye.H), "left"
-        p.hold(keys + [act], 100, at, btn).hold(keys, 100, at)
-        return p
+        self.n += 1; self.got = self.counters.look(self.eye); self.gain += self.got
+        return self.type() if self.b.types and not self.b.point - {"click"} else self.point() if self.pointing else self.steer() if self.b.dirs else self.press()
+
+    # -- keys and no directions: a timing game, a rhythm game, a tug of war
+    def press(self):
+        t, p, ks = self.eye.t, self.prog(), self.keys
+        if t >= self.until or self.plan is None:
+            if self.plan: self.plans.tell(self.plan, max(-1, min(1, self.gain)))
+            self.gain = 0.0; self.until = t + 3; self.plan = self.plans.pick([("turns", 50), ("turns", 100)] * (len(ks) > 1) + [(k, ms) for k in ks[:6] for ms in (100, 300, 800)], lambda k: .6 if self.b.mash and k[0] == "turns" else 0)
+        k, ms = self.plan; self.why = f"pressing {k} {ms}"
+        if k == "turns":
+            for i in range(4 if ms == 50 else 2): p.hold(ks[(self.n * 2 + i) % len(ks)], ms).hold((), 50 if ms == 50 else 0)
+            return p
+        p.hold(k, ms).hold((), 100 if ms < 300 else 300); p.commit = True; return p
+    def type(self):
+        w = self.WORDS[self.n % len(self.WORDS)]; p = self.prog(); self.why = f"typing {w}"; [p.tap(c, 50, 50) for c in w]; p.tap("Enter", 100, 1500); p.commit = True; return p
+
+    # -- directions: plans of a few seconds, each a simple way to move about
+    def shade(self, o):
+        """The name of a colour, as a brief would say it."""
+        import cv2, numpy as np
+        h, s, v = cv2.cvtColor(np.uint8([[o.color]]), cv2.COLOR_BGR2HSV)[0, 0].astype(int)
+        if s < 60: return "white" if v > 190 else "black" if v < 60 else "grey"
+        return "red" if h < 8 or h > 172 else ("orange" if v > 150 else "brown") if h < 20 else "yellow" if h < 34 else "green" if h < 85 else "cyan" if h < 98 else "blue" if h < 128 else "purple" if h < 150 else "pink"
+    def steer(self):
+        import math
+        e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; self.me.update(self.push); me = self.me.pos; W, H = e.W, e.H
+        shoots = bool(b.fire or b.fire_dirs or b.clicks_act and "click" in b.point | {"hold"} & b.point); ways = [w for w in ("left", "right", "up", "down") if d.get(w)]
+        fx, fy = abs(self.flow[0]), abs(self.flow[1])                                          # do things mostly come from one side? then line up with them
+        if t >= self.until or self.plan is None:
+            if self.plan: self.plans.tell(self.plan, max(-1, min(1, self.gain)))
+            plans = ["sway", "explore", "flee"] + ["level", "under"] * shoots + ["chase"] * (not b.has(r"\bavoid|\bdodge|\bsurvive") or b.fire_dirs != {}) + [("hold", w) for w in ways]
+            self.gain = 0.0; self.until = t + 4; self.plan = self.plans.pick(plans, lambda k: {"sway": .3, "level": .7 if fx > .2 and fx > fy else .3, "under": .7 if fy > .2 and fy > fx else .2, "explore": .6 if self.roomy else .2}.get(k, 0) if isinstance(k, str) else -.25 if self.roomy else -.1); self.turn = 0.0
+        plan = self.plan; near = lambda o: math.hypot(o.x - me[0], o.y - me[1]); things = [o for o in e.track() if o.area < .05 * W * H and o.age] if me or b.likes else []
+        size = self.me.size or .05 * W; others = [o for o in things if not me or near(o) > .8 * size]; foes = [o for o in others if abs(o.vx) + abs(o.vy) > .03 * W and .3 * size < max(o.w, o.h) < 5 * size and not (me and max(o.w, o.h) < .6 * size and o.vx * (o.x - me[0]) + o.vy * (o.y - me[1]) > 0)]      # small and flying away: our own shot
+        want = [0.0, 0.0]; toward = lambda o, g: [want.__setitem__(0, want[0] + g * (o.x - me[0]) / max(size, near(o))), want.__setitem__(1, want[1] + g * (o.y - me[1]) / max(size, near(o)))]
+        for o in foes[:12]: v = abs(o.vx) + abs(o.vy); self.flow = [self.flow[0] * .98 + .02 * o.vx / v, self.flow[1] * .98 + .02 * o.vy / v]
+        i = 0 if plan == "level" else 1; coming = [o for o in foes if (o.x - me[0], o.y - me[1])[i] * self.flow[i] < 0] if me and plan in ("level", "under") and abs(self.flow[i]) > .2 else []
+        foe = min(coming or foes, key=near) if me and foes else None
+        if coming or me and plan in ("level", "under") and abs(self.flow[i]) > .2: far = .85 if self.flow[i] > 0 else .15; want[i] += max(-.8, min(.8, 4 * (far - me[i] / (W, H)[i])))      # keep our distance from where they appear
+        if me:
+            cell = (int(me[0] * 16 / W), int(me[1] * 10 / H)); self.seen[cell] = self.seen.get(cell, 0) + 1
+            for o in others:
+                c = self.shade(o) if b.likes or b.shuns else ""; r = near(o)
+                if c in b.shuns and r < .2 * W: toward(o, -2 * (1 - r / (.2 * W)))
+                elif c in b.likes and .1 * size < max(o.w, o.h) < 4 * size: toward(o, .6 * size / (r + size))
+        if e.change > .3 and self.usual < .1: self.gain += .7                                     # we got somewhere new
+        self.usual = .9 * self.usual + .1 * e.change
+        if me and (plan == "explore" or self.roomy and not foes and not isinstance(plan, tuple)):                                                              # walk to places we have not been. Ways out are often in the middle of an edge
+            doors = {(-1, 0): (.01, .5), (16, 0): (.99, .5), (0, -1): (.5, .01), (0, 10): (.5, .99)}
+            if e.change > .3: self.seen = {min(doors, key=lambda q: abs(doors[q][0] * W - me[0]) + abs(doors[q][1] * H - me[1])): 6}; self.goal = None      # another room, and we stand where we came in
+            goal = getattr(self, "goal", None); was, self.was = getattr(self, "was", me), me; self.jam = 0 if abs(was[0] - me[0]) + abs(was[1] - me[1]) > .004 * W else getattr(self, "jam", 0) + 1
+            if goal and (goal[2] not in doors and abs(goal[0] - me[0]) + abs(goal[1] - me[1]) < 1.2 * size or self.jam > 5): self.seen[goal[2]] = self.seen.get(goal[2], 0) + 4; goal = None; self.jam = 0
+            if not goal: goal = min([((i + .5) * W / 16, (j + .5) * H / 10, (i, j)) for i in range(16) for j in range(10)] + [(u * W, v * H, q) for q, (u, v) in doors.items()], key=lambda q: self.seen.get(q[2], 0) - (4 if self.roomy else 1) * (q[2] in doors) + self.rng.random() * 2)
+            self.goal = goal; want[0] += (abs(goal[0] - me[0]) > .4 * size) * (1 if goal[0] > me[0] else -1); want[1] += (abs(goal[1] - me[1]) > .4 * size) * (1 if goal[1] > me[1] else -1)
+        if foe and plan in ("level", "under", "chase", "flee"):
+            r = near(foe); dx, dy = foe.x + foe.vx * .3 - me[0], foe.y + foe.vy * .3 - me[1]
+            if plan == "chase": toward(foe, 1.0)
+            elif plan == "level": want[1] += dy / size if abs(dy) > .3 * size else 0; want[0] -= .8 * (dx > 0) - .8 * (dx < 0) if r < .15 * W else 0
+            elif plan == "under": want[0] += dx / size if abs(dx) > .3 * size else 0; want[1] -= .8 * (dy > 0) - .8 * (dy < 0) if r < .15 * W else 0
+        if foes and me and plan != "chase":
+            for o in foes:
+                ox, oy = o.x + o.vx * .4, o.y + o.vy * .4; r = math.hypot(ox - me[0], oy - me[1])
+                if r < .14 * W: want[0] -= 1.5 * (ox - me[0]) / max(r, 1) * (1 - r / (.14 * W)); want[1] -= 1.5 * (oy - me[1]) / max(r, 1) * (1 - r / (.14 * W))
+        if isinstance(plan, tuple): want[0 if plan[1] in ("left", "right") else 1] += .8 if plan[1] in ("right", "down") else -.8
+        elif abs(want[0]) + abs(want[1]) < .3 or plan == "sway":                                     # nothing to go by: keep going, and turn now and then or when nothing happens
+            if t >= self.turn or e.change < .0005:
+                pick = [w for w in ways if w != getattr(self, "way", None)] or ways
+                self.way = self.rng.choice(pick); self.turn = t + self.p["turn_every_s"] * self.rng.uniform(.5, 1.6)
+            v = Explore.VEC[self.way]; want = [want[0] + v[0], want[1] + v[1]]
+        keys = []; m = max(abs(want[0]), abs(want[1]), 1e-6); ax = want[0] / m if d.get("left") or d.get("right") else 0; ay = want[1] / m if d.get("up") or d.get("down") else 0; self.push = (round(ax) if abs(ax) > .4 else 0, round(ay) if abs(ay) > .4 else 0)
+        if self.push[0]: keys.append(d.get("right" if self.push[0] > 0 else "left"))
+        if self.push[1]: keys.append(d.get("down" if self.push[1] > 0 else "up"))
+        if keys and keys[0] and keys[0].startswith("@swipe"): self.why = f"{plan}, swiping"; return p.tap(keys[self.n % len(keys)], 100, 100)
+        self.why = f"{plan}, {len(foes)} moving things" + ("" if me else ", where am I?"); at = btn = None; act = b.act
+        if len(self.keys) > 1 and self.n % 9 == 0: act = self.keys[(self.n // 9) % len(self.keys)]                         # the other keys may do something as well
+        if b.fire_dirs:
+            if foe: dx, dy = foe.x - me[0], foe.y - me[1]; act = b.fire_dirs["right" if dx > 0 else "left"] if abs(dx) > abs(dy) else b.fire_dirs["down" if dy > 0 else "up"]
+            else: act = list(b.fire_dirs.values())[self.n // 4 % 4] if self.n % 40 > 31 else None      # shooting at nothing only makes it harder to see which one is us
+            return p.hold(keys + [act], 400)
+        if b.clicks_act and (self.n % 3 == 0 or "hold" in b.point or foe):
+            at = (foe.x + foe.vx * .3, foe.y + foe.vy * .3) if foe else (self.rng.uniform(.1, .9) * W, self.rng.uniform(.1, .9) * H); btn = "left"
+        return p.hold(keys + [act], 100, at, btn).hold(keys, 100, at)
+
+    # -- the mouse and no directions: click, hold, drag and draw on whatever is there
+    def look(self, x, y):
+        """What a place looks like, roughly: its colours, so that one lucky click tells us about others like it."""
+        g, k = self.eye.img, self.eye.k; r = max(2, g.shape[1] // 90); q = g[max(0, int(y / k) - r):int(y / k) + r + 1, max(0, int(x / k) - r):int(x / k) + r + 1].reshape(-1, 3); return tuple(int(v) for v in q.mean(0) // 40) + (int(q.std() // 25),)
+    def judge(self):
+        """What did the last thing we did change? Places that change by themselves do not count."""
+        import cv2, numpy as np
+        e = self.eye; kind, spot, old = self.last; self.last = None
+        if old.shape != e.gray.shape: return
+        m = (cv2.absdiff(old, e.gray) > 22) & (cv2.dilate(e.heat, np.ones((5, 5))) < .3)
+        if kind[0] == "draw": x0, x1, y0, y1 = (int(v / e.k) for v in self.area); m[y0:y1, x0:x1] = False       # our own ink is not news
+        place = (cv2.resize(e.gray, (24, 15), interpolation=cv2.INTER_AREA) // 32).tobytes(); known = self.pages.get(place, 0); self.pages[place] = known + 1      # going back to a picture we have had is not progress
+        if len(self.pages) > 4000: self.pages = {}
+        share = float(m.mean()); worked = share > .0004; self.flat = 0 if worked else self.flat + 1; x, y, q = int(spot[0] / e.k), int(spot[1] / e.k), m.shape[1] // 9; close = float(m[max(0, y - q):y + q, max(0, x - q):x + q].sum()) / max(1, int(m.sum())); good = (.05 + .3 * close if kind[0] != "draw" else .35) * worked / (1 + known)      # an answer where we clicked is part of the game, a whole new picture is mostly a menu
+        good += .6 * max(-1, min(1, self.gain)); self.gain = 0.0
+        if worked: self.useful = e.t; self.turns = max(0, self.turns - .2)
+        key = (round(spot[0] / 24), round(spot[1] / 24))
+        if share > .15: self.dud = {}                                                            # another screen: everything is worth a new try
+        elif not worked: self.dud[key] = self.dud.get(key, 0) + 1
+        else: self.dud.pop(key, None)
+        self.spots.tell((kind[0], self.sig), good); self.deeds.tell(kind, good)
+    def point(self):
+        import math
+        e, b, p, W, H = self.eye, self.b, self.prog(), self.eye.W, self.eye.H; p.commit = True
+        if self.last:
+            if e.news > .01 and e.t - self.did < 2.5: self.why = "waiting for it to settle"; p.commit = False; return p.hold((), 200)
+            self.judge()
+        if e.t - getattr(self, "useful", -99) < 8 or e.t - self.a.play_since < 8: self.alive = e.t                # it waits for us: that is not a frozen screen
+        if self.flat >= 5 + 3 * min(self.turns, 5) and (b.first or b.again):                       # nothing answers: another page of the menu, or a puzzle gone wrong. Start, start over, skip, in turn
+            moves = [m for m in (b.first + b.again if int(self.turns) % 2 == 0 else b.again + b.first) if m[0] == "key" or m[1]]; self.flat = 0; self.turns += 1
+            if moves: self.why = f"nothing answers: {moves[0]}"; self.dud = {}; g, w = moves[0]; self.did = e.t; return (p.tap(w, 100, 300) if g == "key" else p.swipe(w, 200, .7).hold((), 200))
+        have = b.point or {"click"}; deeds = []
+        if have & {"click", "move"} or b.clicks_act and not have & {"draw", "hold", "drag"}: deeds += [("click",)]
+        if "hold" in have and "draw" not in have: deeds += [("hold", ms) for ms in (300, 800, 1600)]
+        if "swipe" in have: deeds += [("swipe", w) for w in ("left", "right", "up", "down")]
+        if "drag" in have: deeds += [("sling", i, r) for i in range(8) for r in (.12, .3)] + [("onto",)]
+        if have & {"drag", "click"} and b.has(r"\bswap|\bneighbou?r|\badjacent|\bnext to\b"): deeds += [("pair", i) for i in range(4)]
+        if "draw" in have: deeds += [("draw", s, i) for s in ("line-up", "line-down", "line-left", "line-right", "vee", "caret", "circle", "zigzag", "box") for i in range(len(self.places()))]
+        deed = self.deeds.pick(deeds, lambda k: .15 if k[0] in ("click", "onto") else 0); self.did = e.t; self.why = " ".join(map(str, deed)) + f", {self.flat} duds"
+        if deed[0] == "draw": x, y, r = self.places()[deed[2]]; self.area = (max(0, x - 2 * r), x + 2 * r, max(0, y - 2 * r), y + 2 * r)
+        else: x, y, r = self.target(deed[0])
+        self.last = (deed, (x, y), e.gray.copy()); self.sig = self.look(x, y)
+        if deed[0] == "click": p.click(x, y)
+        elif deed[0] == "hold": p.press(x, y, deed[1])
+        elif deed[0] == "swipe": p.swipe(deed[1], 200, .6)
+        elif deed[0] == "sling": a = deed[1] * math.pi / 4 + self.rng.uniform(-.3, .3); f = deed[2] * H; p.drag((x, y), (x + f * math.cos(a), y + f * math.sin(a)), 300, rest=100)
+        elif deed[0] == "onto": q = self.target("drop"); p.drag((x, y), q[:2], 350, rest=100)
+        elif deed[0] == "pair": a = deed[1] * math.pi / 2; q = (x + 1.15 * r * round(math.cos(a)), y + 1.15 * r * round(math.sin(a))); p.click(x, y).hold((), 100).click(*q) if "click" in have else p.drag((x, y), q, 200)
+        else: p.stroke(self.shape(deed[1], x, y, r), 600)
+        return p.hold((), 150)
+    def target(self, deed):
+        """A place to act on: things and buttons on the screen first, and now and then anywhere at all."""
+        e, W, H = self.eye, self.eye.W, self.eye.H; spots = [(o.x + o.vx * .3, o.y + o.vy * .3, max(o.w, o.h)) for o in e.track() if o.area > .0002 * W * H and max(o.w / W, o.h / H) < .4][:40]
+        spots += [(x, y, .05 * W) for x, y in e.buttons()] + [(self.rng.uniform(.04, .96) * W, self.rng.uniform(.05, .95) * H, .06 * W) for _ in range(12)]; n = len(spots) - 12
+        spots = [q for q in spots if 0 <= q[0] < W and 0 <= q[1] < H]; keys = {i: (deed, self.look(*q[:2])) for i, q in enumerate(spots)}; best = self.spots.pick(list(set(keys.values())), lambda k: 0) if deed != "drop" and self.rng.random() < .5 else None
+        def worth(i):
+            q = spots[i]; return self.spots.value(keys[i]) + .3 * (keys[i] == best) - .5 * self.dud.get((round(q[0] / 24), round(q[1] / 24)), 0) + .15 * (i < n) + .15 * min(1, q[2] / (.05 * W)) + self.rng.random() * .4
+        return spots[max(range(len(spots)), key=worth)]
+    def places(self):
+        """Where to draw: the part of the screen the brief names, or the middle."""
+        b, W, H = self.b, self.eye.W, self.eye.H; y, r = (.84, .11) if b.has(r"\bat the bottom|\blower (?:part|half)|below") else (.16, .11) if b.has(r"\bat the top|\bupper (?:part|half)") else (.5, .25)
+        return [(x * W, y * H, r * H) for x in ((.25, .75) if b.has(r"\bleft half\b|\bright half\b|\bleft side\b") else (.5,))]
+    @staticmethod
+    def shape(s, x, y, r):
+        import math
+        q = {"line-up": [(0, 1), (0, -1)], "line-down": [(0, -1), (0, 1)], "line-left": [(1, 0), (-1, 0)], "line-right": [(-1, 0), (1, 0)], "vee": [(-1, -1), (0, 1), (1, -1)], "caret": [(-1, 1), (0, -1), (1, 1)], "zigzag": [(-1, -1), (1, -1), (-1, 1), (1, 1)],
+             "box": [(-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1)], "circle": [(math.sin(i * math.pi / 6), -math.cos(i * math.pi / 6)) for i in range(13)]}[s]
+        return [(x + a * r * .8, y + b * r * .8) for a, b in q]
 
 class Me:
     """Finds which object on screen is ours: the one that moves the way we push."""
@@ -183,7 +370,7 @@ class Drop(Skill):
     """Something swings or slides and we choose the moment: press when it will be over the middle. If we can steer it, steer, press, wait."""
     name = "drop"
     def __init__(self, a): super().__init__(a); self.last = -9; self.xs = []; self.n = 0
-    def press(self, p): return p.tap(self.a.brief.start[0] if self.a.brief.start else "Space", 100, 50) if not self.b.click_start and self.b.dirs else p.click(self.eye.W / 2, self.eye.H * .55)
+    def press(self, p): return p.tap(self.b.start[0] if self.b.start else self.b.act or "Space", 100, 50) if not self.b.click_start and self.b.dirs or not self.b.mouse and self.b.act else p.click(self.eye.W / 2, self.eye.H * .55)
     def step(self):
         e, t = self.eye, self.eye.t; p = self.prog()
         if self.b.dirs:                                                        # steerable: try different places, then let it finish
