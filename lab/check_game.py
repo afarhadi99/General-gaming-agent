@@ -7,6 +7,7 @@ The same check runs on every pull request. It fails only for real problems, and 
 """
 import json, re, sys
 from pathlib import Path
+from urllib.parse import urlparse
 import games
 from games import ROOT
 NEED = {"title": str, "description": str, "controls": str, "read": str, "repo": str, "entry": str, "viewport": list, "group": str, "link": str, "patch": list}
@@ -20,7 +21,9 @@ def form(f):
     if bad: return bad
     if f.stem in json.loads((ROOT / "games/games.json").read_text()): bad.append("one of the starting games already has this name")
     if g["group"] != "added": bad.append("'group' must be 'added'")
-    if not re.match(r"https?://", g["link"]): bad.append("'link' must be a web address")
+    host = (urlparse(g["link"]).hostname or "").lower()
+    if not re.match(r"https?://", g["link"]) or "." not in host: bad.append("'link' must be a web address that everyone can open")
+    elif re.fullmatch(r"[\d.]+", host) or host.endswith((".local", ".localhost")): bad.append("'link' points at your own computer. Put the game on GitHub first, then add that link")
     if ".." in Path(g["entry"]).parts and not g.get("snapshot"): bad.append("'entry' can't leave the game's folder")
     if g.get("snapshot"): bad += [] if re.fullmatch(r"web\+[a-z0-9-]{1,40}", g["repo"]) else ["'repo' of a saved page must look like web+name"]
     elif not re.fullmatch(r"[\w.-]{1,100}/[\w.-]{1,100}", g["repo"]) or not re.fullmatch(r"[0-9a-f]{40}", g.get("commit", "")): bad.append("'repo' must be owner/name and 'commit' a full 40-character id")

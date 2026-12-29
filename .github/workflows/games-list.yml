@@ -1,0 +1,26 @@
+name: Remake the games list
+on:
+  push:
+    branches: [main]
+    paths: ["games/**", "runs/state.json", "lab/catalog.py"]
+permissions:
+  contents: write
+concurrency: games-list
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python lab/catalog.py
+      - name: Save it if anything changed
+        run: |
+          git add GAMES.md games/games.csv
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Remake the games list"
+          git pull --rebase
+          git push

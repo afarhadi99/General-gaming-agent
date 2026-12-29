@@ -1,0 +1,50 @@
+"""Writes the list of games tested, with controls and results: GAMES.md to read, games/games.csv to open as a spreadsheet.
+
+    python lab/catalog.py
+
+Both files are made from games/ and runs/state.json. Don't edit them by hand: GitHub remakes them after every merge.
+"""
+import csv, json
+import games
+from games import ROOT
+
+def link(g): return g.get("link") or f"https://github.com/{g['repo']}" + (f"/tree/{g['commit']}/{g['entry'].rsplit('/', 1)[0]}" if g["repo"] == "js13kGames/games" else "")
+def rows():
+    s = json.loads((ROOT / "runs/state.json").read_text()); best = next(r for r in s["rounds"] if r["version"] == s["best"]); base = s["rounds"][0]
+    held = {h["id"]: h["raw"] for h in (s.get("held_out") or {}).get("games", [])}; out = []
+    for gid, g in games.load().items():
+        first = g.get("first", {}); new = first and list(first)[-1]
+        if gid in held: (a, b), v, kind = held[gid], s["held_out"]["version"], "Held out"
+        elif gid in best["games"]: a, b, v, kind = (base["games"].get(gid) or {}).get("raw") or first.get("v00"), best["games"][gid]["raw"], best["version"], "Added" if g["group"] == "added" else "Starting 20"
+        elif first: a, b, v, kind = first.get("v00"), first[new], new, "Added"
+        else: continue
+        avg = lambda x: sum(x) / len(x) if x else None; score = lambda x: sum(min(1, q / (g["human"] or 1e9)) for q in x) / len(x) if x else None
+        out.append({"id": gid, "game": g["title"], "type": g["genre"], "group": kind, "link": link(g), "goal": g["description"], "controls": g["controls"], "baseline_points": avg(a), "best_points": avg(b),
+                    "baseline_score": score(a), "best_score": score(b), "points_for_1.0": g["human"], "best_version": v, "runs_each": len(b)})
+    return out, s
+
+def md(t): return str(t).replace("|", "\\|").replace("\n", " ").replace("<", "&lt;").strip()
+def pts(x): return "–" if x is None else f"{x:,.0f}" if x >= 10 or x == int(x) else f"{x:.1f}"
+def gain(r):
+    a, b = r["baseline_points"], r["best_points"]
+    return "Not scoring yet" if not b else "From 0" if not a else "Same" if abs(b / a - 1) < .05 else f"{b / a:.1f} times"
+def table(rs):
+    out = ["| Game | Type | Controls | Baseline | Now | Gain | Score |", "|---|---|---|--:|--:|---|--:|"]
+    for r in sorted(rs, key=lambda r: -(r["best_score"] or 0)): out.append(f"| [{md(r['game'])}]({r['link'].replace(')', '%29').replace(' ', '%20')}) | {md(r['type'])} | {md(r['controls'])} | {pts(r['baseline_points'])} | {pts(r['best_points'])} | {gain(r)} | {r['best_score']:.2f} |")
+    return out
+
+def write():
+    rs, s = rows(); by = lambda k: [r for r in rs if r["group"] == k]; first, last = s["rounds"][0]["mean"], next(r["mean"] for r in s["rounds"] if r["version"] == s["best"])
+    L = ["# Games tested", "", f"{len(rs)} games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.", "",
+         "- **Baseline** and **Now** are average points over 3 one-minute runs: the first agent, then the best one.",
+         "- **Score** puts every game on one scale. 1.00 is our rough guess at a good one-minute run, not a measured human score.",
+         "- This file is made by `python lab/catalog.py`. Please don't edit it by hand.", "",
+         "## The starting 20", "", f"Average score: {first:.2f} at baseline, {last:.2f} now, with {s['best']}.", "", *table(by("Starting 20")), "", "## Added by students", ""]
+    L += table(by("Added")) if by("Added") else ["None yet. [Add the first one](CONTRIBUTING.md#add-a-game)."]
+    if by("Held out"): L += ["", "## Held out", "", "The agent was never tuned on these. They show how well it copes with a game it hasn't met.", "", *table(by("Held out"))]
+    (ROOT / "GAMES.md").write_text("\n".join(L) + "\n")
+    with open(ROOT / "games/games.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(rs[0])); w.writeheader()
+        for r in rs: w.writerow({k: "" if v is None else round(v, 3) if isinstance(v, float) else "'" + v if isinstance(v, str) and v[:1] in "=+-@" else v for k, v in r.items()})      # a cell can't start a formula
+    return len(rs)
+if __name__ == "__main__": print(write(), "games written to GAMES.md and games/games.csv")

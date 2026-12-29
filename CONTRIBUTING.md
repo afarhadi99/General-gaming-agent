@@ -28,6 +28,7 @@ private" in your GitHub email settings, and use the address GitHub gives you the
    | `controls` | Every key or mouse action, and how to start. The agent reads this too |
    | `read` | JavaScript that gives the score |
    | `human` | A good one-minute score. This counts as 1.0 |
+   | `genre` | One word, such as Puzzle or Racing |
 
    Don't put playing tips in `description`. The agent has to work those out, as in the competition.
 
@@ -44,7 +45,16 @@ private" in your GitHub email settings, and use the address GitHub gives you the
 **If it can't find the score,** look through the game's code for the variable that holds it, such as `game.score`, and put it in
 `read`: `Number(game.score)||0`. Ask in an issue if you get stuck.
 
+**Made the game yourself?** Put it in its own public GitHub repository first, then add that link. [AGENTS.md](AGENTS.md#a-game-the-student-made)
+says how to try it before you publish it.
+
 **Never add the game's own files.** They belong to whoever made the game.
+
+## Work with a coding agent
+
+Claude Code, Codex, Cursor and similar tools can do most of this with you. Open your clone in one and say, for example, "Add this
+game: <link>". They read [AGENTS.md](AGENTS.md), which has the commands and the rules. Read what they changed before you open the
+pull request: you should be able to explain it.
 
 ## Improve the agent
 
@@ -55,7 +65,8 @@ private" in your GitHub email settings, and use the address GitHub gives you the
        python lab/evaluate.py work --games pacman --seeds 10,11,12,13
 
 3. Open a pull request with your before and after scores. Send only `harness/`, not `versions/` or `runs/state.json`: those are
-   updated when a change is merged, so that two people's rounds never collide.
+   updated when a change is merged, so that two people's rounds never collide. The same goes for `GAMES.md` and `games/games.csv`,
+   which GitHub remakes by itself.
 
 ## For whoever runs the repository
 

@@ -5,6 +5,10 @@ Kaggle's Generalist Gaming Agent competition, and any web game you add by link.
 
 **Want to add a game?** Read [CONTRIBUTING.md](CONTRIBUTING.md). It takes a link, one command and a pull request.
 
+**What has been tested?** [GAMES.md](GAMES.md) lists every game with its controls and results.
+
+**Using a coding agent?** It should read [AGENTS.md](AGENTS.md).
+
 ## Setup
 
 You need Python 3.11 or newer, git, and `ffmpeg` for the replays.

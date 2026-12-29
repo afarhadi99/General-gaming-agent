@@ -121,7 +121,7 @@ def add(rid, jobs=4):
         again = again or next((k for k, x in allg.items() if x["repo"] == repo and x["entry"] == entry), None); view = [960, 640]; missing = []
     else:
         from capture import Blocked, capture
-        u = urlparse(r["url"] if "://" in r["url"] else "https://" + r["url"]); name = [x for x in u.path.split("/") if x and not re.fullmatch(r"(index\.html?|games?|play|\d+)", x)][-1:] or [(u.hostname or "game").removeprefix("www.").split(".")[0]]; name = name[0].split(".")[0]; folder = "web+" + re.sub(r"[^a-z0-9]+", "-", name.lower())[:30].strip("-"); d = FILES / folder
+        u = urlparse(r["url"] if "://" in r["url"] else "https://" + r["url"]); name = [x for x in u.path.split("/") if x and not re.fullmatch(r"(index\.html?|games?|play|\d+)", x)][-1:] or [(u.hostname or "game").removeprefix("www.").split(".")[0]]; name = name[0].split(".")[0]; name = "mygame" if name.isdigit() or name == "localhost" else name; folder = "web+" + re.sub(r"[^a-z0-9]+", "-", name.lower())[:30].strip("-"); d = FILES / folder
         put(rid, state="saving a copy")
         try: c = capture(r["url"], d, allow_local=os.environ.get("LAB_ALLOW_LOCAL") == "1")
         except Blocked as e:
