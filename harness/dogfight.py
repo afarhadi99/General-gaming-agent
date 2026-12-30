@@ -56,7 +56,7 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
-        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes = None, []; self.glass, self.rounds, self.last_hit, self.nudged, self.paused = None, 0, None, -99.0, False; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
+        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes = None, []; self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
         self.keys = dict(WASD) if self.b.has(r"\bwasd\b") and self.b.dirs else self.b.dirs      # arrow keys can scroll the page under the game, letters never do
         self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None
     # ---- a view that moves
@@ -93,7 +93,7 @@ class Dogfight(Skill):
         if len(self.proof) >= 5:
             m = np.median(np.array(self.proof), 0)
             if m[1] > .5 and m[0] > .7: self.scrolls = 3; self.depth = float(np.clip(m[1] ** .5 / m[0], .04, 1.2))
-            elif known and len(self.proof) > 12 and m[1] < .1: self.scrolls, self.proof = 0, []
+            elif known and len(self.proof) > 100 and m[1] < .04: self.scrolls, self.proof = 0, []      # hard to take back: explosions shake the background too
         self.cam = self.cam + shift; self.pan = shift / self.dt
         if np.hypot(*shift) > .004 * self.W and self.scrolls >= 3:            # what keeps its place on the glass while the view moves is a label or a bar, not a thing
             now = (cv2.resize(self.mask * 255, (100, round(100 * self.H / self.W)), interpolation=cv2.INTER_AREA) > 8).astype(np.float32); self.rounds += 1; self.glass = now if self.glass is None else self.glass + max(.03, 1 / self.rounds) * (now - self.glass)
@@ -353,8 +353,8 @@ class Dogfight(Skill):
         if self.pos is None or not self.look: return self.explore(p, t)
         self.first = getattr(self, 'first', t)
         if self.paused and .5 < t - self.nudged < 4 and self.eye.change < .0005: self.paused = False; s = (self.menu_spots() or [(self.W / 2, self.H / 2)])[0]; p.click(*s).hold((), 200); self.why = "paused: go on"; return p
-        if self.last_hit is not None and any(o.kind.hits >= 1 and o.age > 2 and o.range > .03 * self.W for o in self.things): self.last_hit = t
-        if self.last_hit is not None and t - max(self.last_hit, self.nudged) > 15: self.nudged, self.paused = t, True; self.why = "nothing left to fight: pause and go on"; return p.tap("p").hold((), 250)      # an empty arena may be stuck
+        if self.last_hit is not None and any(o.kind.hits >= 1 and o.age > 2 and o.range > .03 * self.W and abs(o.glass[0][1] - o.glass[-1][1]) + abs(o.glass[0][2] - o.glass[-1][2]) > .012 * self.W for o in self.things): self.last_hit, self.nudges = t, 0
+        if self.last_hit is not None and t - max(self.last_hit, self.nudged) > (15, 6, 6, 30)[min(3, self.nudges)]: self.nudged, self.paused, self.nudges = t, True, self.nudges + 1; self.why = "nothing left to fight: pause and go on"; return p.tap("p").hold((), 250)      # an empty arena may be stuck
         foes = self.targets(t); way = self.steer(foes, t); aims = self.shoot(foes, way, t); at = aims[1]; self.before, self.push = self.push, tuple(WAYS[way])
         keys = [self.keys.get("right" if self.push[0] > 0 else "left") if self.push[0] else None, self.keys.get("down" if self.push[1] > 0 else "up") if self.push[1] else None]; self.aim = np.array(at)
         self.why = f"{len(foes)} targets, shots {self.shot_v or 0:.0f}, top {self.fly.top:.0f}, risk {self.risk:.2f}, gifts {self.n_gifts}, view {self.pan[0]:.0f} {self.pan[1]:.0f}"
@@ -430,6 +430,7 @@ class Dogfight(Skill):
         cost += 1.0 * near                                                 # and end up in open space
         self.risk = float(cost.min()); end = P[[7, 15, 23]].mean(0); lo, hi = self.box[:2], self.box[2:]; u = (end - lo) / (hi - lo); cost += 6 * np.clip(.1 - np.minimum(u, 1 - u).min(1), 0, 1)
         cost += .6 * np.hypot(*(u - .5).T)
+        if chase: cost += 1.2 * (np.clip(2 * np.abs(u - .5), 0, 1.2) ** 5).sum(1)      # hunters win in corners
         real = [o for o in foes if o.foe > .3]
         for o in gifts[:3]: x, y = o.at(q); cost += (8 if getattr(o.kind, 'good', False) else 4) * np.minimum(.4, np.hypot(P[..., 0] - x[:, None], P[..., 1] - y[:, None]) / self.W).mean(0)
         if real: g = np.min([np.abs(np.hypot(end[:, 0] - o.at(.8)[0], end[:, 1] - o.at(.8)[1]) - .3 * self.W) for o in real], 0) / self.W; cost += 2 * g
