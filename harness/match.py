@@ -193,7 +193,7 @@ class Pieces(Skill):
             for s in sorted((s for s in like if like[s] > .62), key=lambda s: (s not in inside, -like[s])):      # a panel over the board comes first: what lies beside it may be out of reach
                 if all(abs(s[0] - q[0]) + abs(s[1] - q[1]) > 24 for q in sure): sure.append(s)
             if sure: self.doors = keys + sure[:3] + [mid]                          # the brief names a button and here it is: leave all others alone, they may do anything
-            elif self.names: self.doors = keys + inside[:3] + [mid] + (sorted((s for s in out if like[s] > .25), key=lambda s: -like[s])[:2] if self.rounds > 2 else [])
+            elif self.names: near = sorted((s for s in like if like[s] > (.42 if self.rounds < 3 else .25)), key=lambda s: -like[s])[:2]; self.doors = keys + near + [s for s in inside[:3] if s not in near] + [mid]
             else: self.doors = ([self.good] if self.good else []) + keys + inside[:3] + [mid] + out[:7]
         d = self.doors.pop(0); self.trying = d; self.reset(); p = self.prog()
         return p.tap(d[1]) if d[0] == "key" else p.click(*d).hold((), 50, self.park() if self.b_.at else d)

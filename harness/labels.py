@@ -11,11 +11,16 @@ def names(text):
     return list(dict.fromkeys(out))
 
 def ink(full, x, y):
+    t = writing(full, x, y, 0); return writing(full, x, y, 1) if t is None else t      # thick letters can cover more than the button around them
+def writing(full, x, y, nth):
     """The writing on the button at x, y as a black and white picture, or None."""
     H, W = full.shape[:2]; h, w = int(.09 * H), int(.3 * W); x, y = int(x), int(y); a, b = max(0, y - h), max(0, x - w); p = full[a:y + h, b:x + w]; cy, cx = y - a, x - b
     q = p[max(0, cy - 12):cy + 12, max(0, cx - 40):cx + 40].reshape(-1, 3) >> 3
     if not len(q): return None
-    code = (q[:, 0].astype(int) << 10) | (q[:, 1].astype(int) << 5) | q[:, 2]; m = int(np.bincount(code).argmax()); bg = np.array([(m >> 10) * 8 + 4, (m >> 5 & 31) * 8 + 4, (m & 31) * 8 + 4])
+    code = (q[:, 0].astype(int) << 10) | (q[:, 1].astype(int) << 5) | q[:, 2]; n = np.bincount(code); hue = lambda m: np.array([(m >> 10) * 8 + 4, (m >> 5 & 31) * 8 + 4, (m & 31) * 8 + 4]); bg = hue(int(n.argmax()))
+    if nth:                                                                    # the commonest colour that is clearly another one
+        bg = next((hue(int(m)) for m in np.argsort(-n, kind="stable")[:12] if n[m] and np.abs(hue(int(m)) - bg).max() > 48), None)
+        if bg is None: return None
     d = np.abs(p.astype(int) - bg).max(2); n, lab, st, _ = cv2.connectedComponentsWithStats((d < 26).astype(np.uint8)); near = lab[max(0, cy - 12):cy + 12, max(0, cx - 40):cx + 40]; near = near[near > 0]
     if not len(near): return None
     x0, y0, bw, bh, _ = st[int(np.bincount(near).argmax())]; d = d[y0:y0 + bh, x0:x0 + bw]
