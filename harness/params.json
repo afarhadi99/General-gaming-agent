@@ -46,5 +46,8 @@
  "chase_back": 0.3,
  "chase_hurry": 0.98,
  "chase_last": 15.0,
- "chase_shell": 0.2
+ "chase_shell": 0.2,
+ "dog_guess": 0.3,
+ "dog_shy": 6.0,
+ "dog_room": 1.0
 }
