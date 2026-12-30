@@ -88,9 +88,11 @@ Path("/kaggle/working/harness/model.json").write_text(json.dumps({"choose": URL}
 def is_up():
     try: return urllib.request.urlopen(URL + "/v1/models", timeout=3).status == 200
     except Exception: return False
+done = threading.Event()
 def keep_going():
     """Starts it again if it stops, three times at most."""
     for n in range(3):
+        if done.is_set(): return
         with open(LOG, "a") as f: p = subprocess.Popen([sys.executable, "/kaggle/working/decision_server.py", "drex", "8101", *os.environ.get("DREX_EXTRA", "").split()], stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
         p.wait(); open(LOG, "a").write(f"it stopped with code {p.returncode} (start {n + 1} of 3)\\n"); time.sleep(5)
 keeper = threading.Thread(target=keep_going, daemon=True); keeper.start()
@@ -118,7 +120,8 @@ print("graphics card:", card) if card else print("!" * 100 + "\\nWARNING: THERE 
       "Do not submit this version. Choose the accelerator RTX Pro 6000 (Session options) and save again.\\n" + "!" * 100, flush=True)
 from kaggle_evaluation.gga.gga_inference_server import GGAInferenceServer
 server = GGAInferenceServer()
-server.run()'''
+server.run()
+if "done" in globals() and not os.environ.get("KAGGLE_IS_COMPETITION_RERUN"): done.set(); subprocess.run(["pkill", "-f", "decision_server.py"]); print("not the scored run: the decision model is switched off")'''
 
 def pack(src):
     """The cell that writes the player's files."""
