@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Kelp', play: ['Play', 400, 330], own: 1, back: '#0a3346',
+start(G) { G.x = 400; G.y = 300; G.f = []; G.p = []; G.dead = 0; },
+click(G) { if (G.dead > 30 && Math.hypot(mouse.x - 400, mouse.y - 380) < 45) begin(); },
+step(G) { if (!G.dead) { G.x = Math.max(16, Math.min(784, G.x + ((keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0)) * 4)); G.y = Math.max(60, Math.min(584, G.y + ((keys.arrowdown ? 1 : 0) - (keys.arrowup ? 1 : 0)) * 4)); }
+  if (R() < .02 + G.t * .0004) G.f.push([R() < .5 ? -20 : 820, rnd(70, 570), rnd(1.5, 3.2)]); while (G.p.length < 4) G.p.push([rnd(40, 760), rnd(80, 560)]);
+  for (const p of G.p) { disc(p[0], p[1], 9, '#fdf'); if (!G.dead && Math.hypot(p[0] - G.x, p[1] - G.y) < 25) { p[2] = 1; add(1); } } G.p = G.p.filter(p => !p[2]);
+  for (const f of G.f) { f[3] ??= f[0] < 0 ? 1 : -1; f[0] += f[3] * f[2]; box(f[0] - 18, f[1] - 9, 36, 18, '#f63'); if (!G.dead && Math.hypot(f[0] - G.x, f[1] - G.y) < 24) G.dead = 1; } G.f = G.f.filter(f => f[0] > -40 && f[0] < 840);
+  if (!G.dead) disc(G.x, G.y, 13, '#6f6'); else { G.dead++; box(230, 130, 340, 330, '#d8c79a'); disc(400, 230, 60, '#6f6'); box(370, 215, 14, 14, '#000'); box(416, 215, 14, 14, '#000'); disc(400, 380, 45, '#e2583e'); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(385, 355); x.lineTo(425, 380); x.lineTo(385, 405); x.fill(); } },
+hud(G) { text(G.score, 400, 40, 28, '#fff', 'center'); }
+};
+</script><script src=lib.js></script>

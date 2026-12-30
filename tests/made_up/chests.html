@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Old Cellar', hint: 'Space begins', go: [' '], again: [' '], back: '#2a2018',
+start(G) { G.x = 400; G.y = 300; G.c = []; },
+key(k, G) { if (k == 'e') for (const c of G.c) if (!c[2] && Math.hypot(c[0] - G.x, c[1] - G.y) < 55) { c[2] = 1; add(10); } },
+step(G) { G.x = Math.max(16, Math.min(784, G.x + ((keys.d ? 1 : 0) - (keys.a ? 1 : 0)) * 4)); G.y = Math.max(60, Math.min(584, G.y + ((keys.s ? 1 : 0) - (keys.w ? 1 : 0)) * 4)); G.c = G.c.filter(c => !c[2]); while (G.c.length < 5) G.c.push([rnd(40, 760), rnd(90, 560)]);
+  for (const c of G.c) { box(c[0] - 17, c[1] - 12, 34, 24, '#c93'); box(c[0] - 4, c[1] - 4, 8, 8, '#fe8'); } disc(G.x, G.y, 13, '#9cf'); }, hud(G) { text('Loot: ' + G.score, 16, 34); }
+};
+</script><script src=lib.js></script>
