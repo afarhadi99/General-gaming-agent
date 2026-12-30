@@ -4,7 +4,9 @@ import cv2, numpy as np
 import wordbook
 from board import Cells
 from desk import Desk
-from labels import AT, LOWER, UPPER
+from labels import AT
+from reader import CODE
+SPOTS = [CODE[c] for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
 
 wordbook.book(); wordbook.pairs()
 HUES = {"red": 0, "orange": 15, "gold": 23, "yellow": 28, "green": 60, "cyan": 90, "blue": 110, "purple": 140, "pink": 165}
@@ -83,7 +85,7 @@ class Hang(Desk):
     """Places for letters, empty or filled. After each guess we look which places it fills."""
     name = "guess letters"
     def __init__(self, a): super().__init__(a); self.fresh(); self.none = 0; self.shut = False
-    def fresh(self): self.tried = []; self.said = []; self.sent = None; self.dud = 0
+    def fresh(self): self.tried = []; self.said = []; self.sent = None; self.dud = 0; self.long = None; self.usual = None
     def places(self):
         """The places of the word in reading order: None if empty, or the letter in it. Only letters we have guessed can be there."""
         f = self.eye.full; H, W = f.shape[:2]; g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY); rows = []
@@ -99,13 +101,13 @@ class Hang(Desk):
                 v = [self.inside(g, s, kind) for s in q]
                 step = [b[0] + b[2] / 2 - a[0] - a[2] / 2 for a, b in zip(q, q[1:]) if b[0] > a[0]]
                 if any(a == "?" for a in v) or kind == "box" and step and max(step) > 1.5 * min(step): continue      # one of them was overlooked
-                s = len(q) + (3 if kind == "box" else 0) + 2 * sum(a is not None for a in v)
+                s = len(q) + (3 if kind == "box" else 0) + .5 * sum(a is not None for a in v)
                 if best is None or s > best[0]: best = (s, v, q)
         return best and best[1:]
     def even(self, items):
         """Groups of things of one size on one line; lines right below each other belong together."""
         items = sorted(set(items)); keep = []
-        for q in sorted(items, key=lambda q: -q[2] * q[3]):                      # an outline has an inside and an outside
+        for q in sorted(items, key=lambda q: (abs(q[2] - q[3]) > .12 * q[3] and q[3] > 12, -q[2] * q[3])):                      # an outline has an inside and an outside
             if all(abs(q[0] + q[2] / 2 - o[0] - o[2] / 2) > .5 * o[2] or abs(q[1] + q[3] / 2 - o[1] - o[3] / 2) > .5 * o[3] + 3 for o in keep): keep.append(q)
         lines = []
         for q in sorted(keep):
@@ -131,7 +133,10 @@ class Hang(Desk):
     def play(self):
         t = self.eye.t
         if self.calm < 1: return None
+        there = {n for n in self.names if self.find(n)}
+        if self.said and self.usual is not None and there - self.usual: self.shut = True; self.why = "the word is over"; return self.onward("the word is over")      # a button that was not there while we guessed
         got = self.places()
+        if got and self.said and not self.shut and self.long and len(got[0]) != self.long: got = None      # something else on the page
         if not got or len(got[0]) < 2:
             self.none += 1; self.why = "looking for the word"
             if self.none > 2: self.shut = True; q = self.onward("the word is gone"); return q
@@ -146,7 +151,7 @@ class Hang(Desk):
             self.dud += 1; self.why = "".join(q or "_" for q in word); self.was = word
             if self.dud > 2: self.fresh(); self.shut = True
             return self.onward("the word is found") if self.dud > 1 else None
-        self.dud = 0; self.was = word; c, n = wordbook.letter(word, set(self.said))
+        self.dud = 0; self.was = word; self.long = len(word); self.usual = there if self.usual is None else self.usual; c, n = wordbook.letter(word, set(self.said))
         if c is None: self.fresh(); return self.onward("no letter left")
         self.said.append(c); self.sent = (c, word, t + .3); self.why = f"{''.join(q or '_' for q in word)}: {c}, {n} words fit"; return self.go(self.prog().tap(c, 50, 50))
 
@@ -155,23 +160,19 @@ class Typing(Desk):
     name = "typing"
     def __init__(self, a): super().__init__(a); self.seen = []; self.typed = {}; self.last = -9.0; self.quiet = 0.0; self.enter = self.b.has(r"\b(?:enter|return|space)\b[^.]*\b(?:submit|send|confirm|after (?:each|every|a|the) word)"); self.done = 0
     def play(self):
-        t = self.eye.t; now, new = [], []
-        for l in self.lines():
-            for i, j in l.words():
-                m = l.marks[i:j]
-                if 2 <= j - i <= 16 and max(q[3] for q in m) >= 9: now.append((*l.spot(i, j), l, i, j))
-        falls = []
-        for x, y, l, i, j in now:
-            o = next((q for q in self.seen if abs(q[0] - x) < 5 and 1.0 < y - q[1] < 60 and abs(q[2] - (j - i)) < 2), None); new.append((x, y, j - i, o[3] + 1 if o else 0))
-            if o and new[-1][3] >= 2: falls.append((y, x, l, i, j))
+        t = self.eye.t; new, falls = [], []
+        for w in self.words():
+            if not 2 <= len(w.p) <= 16: continue
+            o = next((q for q in self.seen if abs(q[0] - w.x) < .6 * w.h + 3 and 1.0 < w.y - q[1] < 60 and abs(q[2] - len(w.p)) < 2), None); new.append((w.x, w.y, len(w.p), o[3] + 1 if o else 0))
+            if new[-1][3] >= 2: falls.append(w)
         self.seen = new
         if not falls:
-            if t - self.last > 2.5 and self.calm + (t - self.last > 5): self.why = "no word is falling"; self.last = max(self.last, t - 4); return self.onward("no word is falling")
+            if t - self.last > 2.5: self.why = "no word is falling"; return self.onward("no word is falling")
             return None
         self.last = t; self.led(); best = None
-        for y, x, l, i, j in falls:
-            T = self.reader.table(l.looks[i:j]); S = np.maximum(T[:, [AT[c] for c in LOWER]], T[:, [AT[c] for c in UPPER]]); known, raw = wordbook.spell(S); word = known if known[1] > raw[1] - .09 else raw
-            if word[1] < .55: continue
+        for w in falls:
+            y = w.y; known, raw = wordbook.spell(w.p[:, SPOTS]); word = known if known[1] > raw[1] - .2 else raw
+            if word[1] < .5: continue
             tries = self.typed.get(word[0], (0, -9))
             if t - tries[1] < 1.0: continue
             if tries[1] > t - 6 and tries[0] and raw[0] != word[0]: word = raw       # it did not go away: perhaps not a word we know

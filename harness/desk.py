@@ -2,9 +2,9 @@
 to the next game. The brief often names a button ("Click Play Again"); we look for that very text on the page."""
 import re
 import cv2, numpy as np
-import labels
+import labels, reader
 from skills import Skill
-labels.letters()                                                                # draws the fonts now, not during the first reply
+labels.letters(); reader.net()                                                                # draws the fonts now, not during the first reply
 GO = r"^(?:new|play|try|start|next|continue|again|restart|retry|replay|begin|deal|ok|reset|go)\b"
 
 class Line:
@@ -22,13 +22,13 @@ class Line:
 class Desk(Skill):
     own_start = True; name = "desk"; MOVED = 4e-4
     def __init__(self, a):
-        super().__init__(a); self.wait = 0.0; self.calm = 0; self.old = None; self.reader = labels.Letters(); self.lines_ = None; self.good = None; self.tried = []; self.trying = None; self.asked = -9.0; self.rounds = 0
+        super().__init__(a); self.wait = 0.0; self.calm = 0; self.old = None; self.reader = labels.Letters(); self.lines_ = self.words_ = None; self.good = None; self.tried = []; self.trying = None; self.asked = -9.0; self.rounds = 0
         said = re.findall(r"\b(?:[Cc]lick|[Pp]ress|[Tt]ap|[Hh]it|[Cc]hoose|[Ss]elect|or)(?:ing)? (?:on )?(?:the )?[\"'“]?([A-Z][\w']*(?: [\w']+){0,2})", self.b.text); self.names = []
         for s in said:                                                          # "Start quiz to", "Start quiz", "Start": the longest that is on the page counts
             w = s.split(); self.names += [" ".join(w[:n]) for n in range(len(w), 0, -1) if re.match(GO, " ".join(w[:n]).lower()) and " ".join(w[:n]) not in self.names]
         self.names = [n for n in self.names if n.lower() not in ("new", "play again after", "enter")]; self.keys = [k for k in self.b.start if k not in ("Escape",)]
     def step(self):
-        e = self.eye; t = e.t; self.a.still_since = self.alive = t; self.lines_ = None
+        e = self.eye; t = e.t; self.a.still_since = self.alive = t; self.lines_ = self.words_ = None
         if t < self.wait: return None
         self.calm = self.calm + 1 if self.old is not None and self.old.shape == e.gray.shape and float((cv2.absdiff(self.old, e.gray) > 18).mean()) < self.MOVED else 0; self.old = e.gray; return self.play()
     def go(self, p, more=0.0): p.commit = True; self.wait = self.eye.t + .2 + p.ms / 1000 + more; self.calm = 0; self.old = None; return p
@@ -37,16 +37,21 @@ class Desk(Skill):
     def lines(self):
         if self.lines_ is None: g = cv2.cvtColor(self.eye.full, cv2.COLOR_BGR2GRAY); self.lines_ = [Line(hat, sign, m) for sign, hat, l in labels.marks(g) for m in [l] if m]
         return self.lines_
+    def words(self):
+        """Every word on the page, read by the small network of reader.py."""
+        if self.words_ is None: e = self.eye; k = max(1.0, e.W / 960); g = cv2.cvtColor(e.full if k == 1 else cv2.resize(e.full, (round(e.W / k), round(e.H / k)), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY); self.words_ = reader.read(g, k)
+        return self.words_
     def find(self, name):
-        """Where a name of one or more words is written: (likeness, x, y) or None. It must start and end with a word."""
-        parts = name.split(); n = len(name.replace(" ", "")); best = None
-        for l in self.lines():
-            if len(l.marks) < n: continue
-            w = l.words()
-            for k in range(len(w) - len(parts) + 1):
-                if [b - a for a, b in w[k:k + len(parts)]] != [len(q) for q in parts]: continue
-                i, j = w[k][0], w[k + len(parts) - 1][1]; s = self.reader.says(l.looks[i:j], name.replace(" ", "")) - .02 * (len(w) - len(parts))
-                if s > .84 and (best is None or s > best[0]): best = (s, *l.spot(i, j))
+        """Where a name of one or more words is written: (likeness, x, y) or None. Words that stand alone, as on a button, are preferred."""
+        parts = [re.sub(r"[^A-Z0-9]", "", q) for q in name.upper().split()]; rows = {}; best = None
+        for w in self.words(): rows.setdefault((w.row, w.light), []).append(w)
+        for r in rows.values():
+            for i in range(len(r)):
+                for some in ([parts, ["".join(parts)]] if len(parts) > 1 else [parts]):
+                    q = r[i:i + len(some)]
+                    if len(q) < len(some) or any(b.x - a.x - (a.w + b.w) / 2 > 1.5 * a.h for a, b in zip(q, q[1:])): continue
+                    s = [w.like(c) for w, c in zip(q, some)]; x0, x1 = q[0].x - q[0].w / 2, q[-1].x + q[-1].w / 2; near = sum(o not in q and (abs(o.x - o.w / 2 - x1) < o.h or abs(o.x + o.w / 2 - x0) < o.h) for o in r); v = min(s) - .1 * near
+                    if min(s) > .6 and (best is None or v > best[0]): best = (v, (x0 + x1) / 2, q[0].y)
         return best
 
     # -- typing

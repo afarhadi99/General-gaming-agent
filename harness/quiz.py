@@ -34,13 +34,14 @@ class Quiz(Desk):
         for l in self.lines():
             n = len(l.marks)
             if not 3 <= n <= 24 or l.h < 8: continue
-            for i, j in {(0, n), *self.cuts(l)}:
-                if j - i < 3: continue
+            plain = [c for c in self.reader.read(l.looks, ALL)[0]]
+            for i, j in [(0, n), *self.cuts(l)]:
+                if j - i < 3 or sum(c.isalpha() and c not in "OoIlSsZzBxX" for c in plain[i:j]) > .2 * (j - i): continue
                 text, sure = self.reader.read(l.looks[i:j], CHARS); tall = max(m[3] for m in l.marks[i:j]); q = ""
                 for m, c in zip(l.marks[i:j], text):                                # a flat bar is a minus, whatever it looks like
                     q += "-" if m[2] > 1.6 * m[3] and m[3] < .3 * tall else "*" if c in "x×" else "/" if c == "÷" else c
                 if sure > .7 and sure > self.reader.read(l.looks[i:j], ALL)[1] - .05 and solve(q) is not None: out.append((tall, sure, q, l, i, j)); break
-        return sorted(out, key=lambda s: (-round(s[0] / 4), -s[1]))
+        return sorted(out, key=lambda s: (not re.search(r"[=?]", s[2]), -round(s[0] / 4), -s[1]))      # "3/15" may only count the questions
     @staticmethod
     def cuts(l):
         """Parts of a line that may hold the sum when there are words beside it: "Question: 3 + 4"."""

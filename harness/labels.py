@@ -152,18 +152,19 @@ def finer(hat, line, least):
     return new if len(new) >= len(line) else line
 def rows(items, least=7):
     """Puts marks into lines and words."""
-    big = sorted((q for q in items if q[3] >= least and q[2] < (7 if q[3] < 24 else 2.2) * q[3] + 4 and q[4] > .1 * q[2] * q[3]), key=lambda q: q[0]); lines = []
+    flat = lambda q: q[2] > 1.7 * q[3] and q[2] >= 6                             # a minus, or half of an equals sign
+    big = sorted((q for q in items if (q[3] >= least or flat(q) and q[3] > 1) and q[2] < (7 if q[3] < 24 else 2.2) * q[3] + 4 and q[4] > .1 * q[2] * q[3]), key=lambda q: q[0]); lines = []
     for q in big:
         best = None
         for l in lines:
             p = l[-1]; gap = q[0] - p[0] - p[2]; h = max(z[3] for z in l[-3:]); over = min(p[1] + p[3], q[1] + q[3]) - max(p[1], q[1])
-            if -.2 * h < gap < 1.6 * h and over > .4 * min(p[3], q[3]) and max(q[3], h) < 2.3 * min(q[3], h) and (best is None or gap < best[0]): best = (gap, l)
+            if (-.2 * h < gap or flat(q) and flat(p) and abs(q[0] - p[0]) < .2 * q[2] + 2) and gap < 1.6 * h and (max(z[1] for z in l[-3:]) < q[1] + q[3] / 2 < max(z[1] + z[3] for z in l[-3:]) if flat(q) else over > (.4 if not flat(p) else 0) * min(p[3], q[3]) and max(q[3], h) < 2.3 * min(q[3], h)) and (best is None or gap < best[0]): best = (gap, l)
         if best: best[1].append(q)
         else: lines.append([q])
-    small = [q for q in items if q not in big] if len(big) < 400 else []
+    small = [q for q in items if q[3] < least or q[2] < 1.6 * q[3] and q[3] < 14] if len(big) < 400 else []
     for l in lines:
         h = max(q[3] for q in l); x0, x1, y0, y1 = l[0][0], l[-1][0] + l[-1][2], min(q[1] for q in l), max(q[1] + q[3] for q in l)
-        for q in small:                                                         # dots of i and j, bars of minus and equals
+        for q in [q for q in small if q[3] < .45 * h and q not in l]:                                                         # dots of i and j, bars of minus and equals
             if x0 - 1.2 * h < q[0] < x1 + 1.2 * h and y0 - .5 * h < q[1] and q[1] + q[3] < y1 + .15 * h and q[2] < 1.2 * h: l.append(list(q))
         l.sort(key=lambda q: q[0]); i = 0
         while i < len(l) - 1:                                                   # parts that stand above each other are one letter
