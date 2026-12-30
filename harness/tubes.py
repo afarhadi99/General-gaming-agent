@@ -64,11 +64,14 @@ class Tubes(Desk):
         return out
     def tubes(self):
         """All tubes as (x, inner top, inner bottom), and the height of one piece."""
-        vivid = [b for b in self.blocks() if b[4].max() - b[4].min() > 45]; best = None
+        all_ = self.blocks(); vivid = [b for b in all_ if b[4].max() - b[4].min() > 45]; best = None
         for b in vivid:                                                         # the width that most of the coloured blocks share
             like = [q for q in vivid if .7 < q[2] / b[2] < 1.12]; v = sum(q[3] for q in like) * b[2] ** .5
             if len(like) >= 2 and (best is None or v > best[0]): best = (v, like)
         if not best: return None
+        w = max(q[2] for q in best[1]); near = lambda q: any(abs(q[0] - v[0]) < .3 * w for v in best[1]); f = self.eye.full; plain = [b for b in all_ if b[4].max() - b[4].min() <= 45 and .65 * w < b[2] < 1.15 * w]
+        air = [b[4] for b in plain if not near(b)] + [np.median(f[:, :4].reshape(-1, 3), 0)]                                  # grey may be a colour as well, unless empty tubes or the page look like it
+        best = best[0], best[1] + [b for b in plain if near(b) and all(np.abs(b[4] - a).max() > 24 for a in air) and any(abs(b[0] - v[0]) < .3 * w and min(abs(b[1] + b[3] - v[1]), abs(v[1] + v[3] - b[1])) < .2 * w for v in best[1])]
         stacks = []; wide = float(max(q[2] for q in best[1]))      # a line of light may cut a piece off
         for q in sorted(best[1], key=lambda q: q[1]):
             s = next((s for s in stacks if abs(s[-1][0] - q[0]) < .3 * wide and -4 < q[1] - s[-1][1] - s[-1][3] < .35 * wide), None)
@@ -96,7 +99,8 @@ class Tubes(Desk):
                     for k in range(1, round((b - a) / pitch)):
                         if self.wall(a + k * pitch, wide, y0, y1) > .3 * ref: xs.append(a + k * pitch)
             out += [(x, y0, y1) for x in sorted(xs)]
-        self.wide = wide; return out
+        self.wide = wide; free = [f[int(y1 - .7 * self.unit):int(y1 - .3 * self.unit), int(x):int(x + .25 * wide)].reshape(-1, 3) for x, y0, y1 in out if not any(abs(q[0] - x) < .3 * wide and y0 - 5 < q[1] < y1 for q in best[1])]
+        self.air = np.median(np.concatenate(free), 0) if free else None; return out
     def wall(self, x, w, y0, y1):
         """How clearly two upright walls stand at a tube's width around x."""
         g = self.eye.full; H, W = g.shape[:2]; a, b = int(max(0, y0 + .1 * (y1 - y0))), int(y1 - .15 * (y1 - y0)); out = []
@@ -137,7 +141,7 @@ class Tubes(Desk):
         t = self.eye.t
         if not self.calm and not (self.sent and self.spots and self.read() == self.sent[2]): return None      # done as planned: no need to wait for sparkles
         if self.spots is None:
-            self.spots = self.tubes(); self.air = None
+            self.air = None; self.spots = self.tubes()
             if not self.spots or len(self.spots) < 3: self.spots = None; self.none += 1; self.why = "looking for the tubes"; return self.onward("no tubes in sight") if self.none > 2 else None
         s = self.read()
         if s is None or not self.fair(s):
