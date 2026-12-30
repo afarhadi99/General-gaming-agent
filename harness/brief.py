@@ -4,6 +4,7 @@ ARROWS = {"left": "ArrowLeft", "right": "ArrowRight", "up": "ArrowUp", "down": "
 WASD = {"left": "a", "right": "d", "up": "w", "down": "s"}
 START = r"start|begin|new game|play again|restart|retry|replay|try again|after a (?:game|loss|crash)|choose a hero|continue|skip|in the menu"
 KINDS = {   # first match wins; words a brief would use, never a title
+    "command": r"\bbuild\b.*\bright[- ]click(?:s|ing)? (?:to )?(?:moves?|sends?|orders?)\b",      # one unit sent about with the mouse, and things to build
     "roll": r"\b(?:ball|marble)\b.*\b(?:maze|labyrinth)\b|\b(?:maze|labyrinth)\b.*\b(?:ball|marble)\b",
     "slide": r"\bslide\b.*\btiles?\b|\btiles?\b.*\bmerge", "falling": r"falling pieces|full rows|clear (?:lines|rows)|stack the falling",
     "mines": r"\bmines?\b|minefield", "race": r"\bdrive\b|\brace\b|\blap\b|\bcar\b|\btrack\b|\broad\b",
