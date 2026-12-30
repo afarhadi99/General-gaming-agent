@@ -12,7 +12,7 @@
     "when": "30 Dec 2026",
     "what": "Version 14",
     "score": "0.170",
-    "note": "Rank 2,643 of 4,032. The median team has 0.333. Likely reason for the low score: submitted without a graphics card, games ran at a third of their speed and were cut off after about 4 of 10 minutes"
+    "note": "Rank 2,643 of 4,032. The median team has 0.333. Likely reason for the low score: submitted without a graphics card, so games ran at a third of their speed and were cut off after about 4 of 10 minutes. Version 20 will be the first submission with one"
    }
   ],
   "games": [
@@ -21,28 +21,28 @@
     "type": "Shooter",
     "goal": "Shoot rival ships and stay alive",
     "score": "Money earned from kills",
-    "state": "1.00: $8,430 of 5,760 in Kaggle's own runner, 10 minutes"
+    "state": "0.91: $5,250 of 5,760 (version 20 in Kaggle's own scoring program, with graphics card and Drex Max, 10 minutes)"
    },
    {
     "game": "Blarglike",
     "type": "Dungeon",
     "goal": "Collect nutrients and take the stairs before the battery runs out",
     "score": "Floor number times nutrients",
-    "state": "1.00: 6,426 of 902 in Kaggle's own runner, 10 minutes"
+    "state": "1.00: 6,426 of 902 (version 20 in Kaggle's own scoring program, with graphics card and Drex Max, 10 minutes)"
    },
    {
     "game": "Cavebots",
     "type": "Strategy",
     "goal": "Dig, build and hold off attacks",
     "score": "Seconds the Core survives",
-    "state": "0.67 to 0.77: 400 and 464 of 600 seconds in Kaggle's own runner"
+    "state": "1.00: 600 of 600 seconds, no defeat (version 20 in Kaggle's own scoring program, with graphics card and Drex Max, 10 minutes)"
    },
    {
     "game": "Off Line",
     "type": "Arcade",
     "goal": "Stay on the line, collect blue, avoid orange",
     "score": "Time on the line",
-    "state": "1.00: 3,437 of 781 in Kaggle's own runner, 10 minutes"
+    "state": "1.00: at least 1,520 of 781 (version 20 in Kaggle's own scoring program, with graphics card and Drex Max, 10 minutes)"
    }
   ]
  }

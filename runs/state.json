@@ -5,7 +5,7 @@
    "version": "v00",
    "title": "Baseline",
    "why": "The starter agent: tries start keys, then random programs from the keys in the brief",
-   "at": 1798616810.1702483,
+   "at": 1798672311.6252763,
    "mean": 0.0626,
    "run": "v00-e17e2b58b4-600s",
    "games": {
@@ -158,7 +158,7 @@
    "version": "v08",
    "title": "Skills for kinds of games",
    "why": "The first eight rounds: aiming, mazes, falling pieces, snakes, digging, dungeons, rolling, flying, jumping and fighting. Our first Kaggle submission.",
-   "at": 1798616810.2545793,
+   "at": 1798672311.6841307,
    "mean": 0.5181,
    "run": "v08-8498d1e3c4-600s",
    "games": {
@@ -337,7 +337,7 @@
    "version": "v11",
    "title": "New skills for nearly every starting game",
    "why": "One agent for each weak game: read the maze once and plan whole walks, lead shots, think deeper in 2048, build towers beside the road, follow the ball through its bounces, predict falling rocks, press at the right moment.",
-   "at": 1798616810.3314145,
+   "at": 1798672311.8939946,
    "mean": 0.8431,
    "run": "v11-1a8d91975b-600s",
    "games": {
@@ -516,7 +516,7 @@
    "version": "v17",
    "title": "Driving, dungeons, runners and many new kinds of game",
    "why": "See the road and bends early, keep the dungeon map straight, plan the next jumps together. Also new: launching, matching, board games and scrolling platforms, and exact repeats over 10 minutes.",
-   "at": 1798616810.4022543,
+   "at": 1798672312.5739095,
    "mean": 0.9428,
    "run": "v17-b4b0e5d697-600s",
    "games": {
@@ -659,6 +659,185 @@
       39733,
       36446
      ]
+    }
+   },
+   "keep": true,
+   "why_kept": "gain holds up",
+   "gain": 0.0997,
+   "low": 0.0226,
+   "high": 0.1888,
+   "against": "v11",
+   "delta": {
+    "astray": 0.0,
+    "boulder": 0.0,
+    "breakout": 0.0,
+    "claw": 0.0,
+    "elematter": 0.0,
+    "floppy": 0.0,
+    "g2048": 0.0,
+    "gauntlet": 0.6975,
+    "glory": 0.0,
+    "invaders": 0.0,
+    "minesweeper": 0.1562,
+    "pacman": 0.0,
+    "platformer": 0.0,
+    "pong": 0.0,
+    "racer": 0.6878,
+    "radius": -0.0148,
+    "snakes": 0.0,
+    "tetris": 0.0,
+    "tower": 0.0,
+    "trex": 0.4677
+   }
+  },
+  {
+   "n": 4,
+   "version": "v20",
+   "title": "One shared layer for every game, and a decision model on Kaggle",
+   "why": "Every game now goes through the same steps: start, find the score, find what we steer, learn what is good and bad, then a skill, and the next one if it earns nothing. A skill at work is left alone. Space shooters and fighting are better. On Kaggle, Drex Max plays where no skill fits. The scores here are without it.",
+   "at": 1798672312.6828923,
+   "mean": 0.971,
+   "run": "v20-aacfa43be6-600s",
+   "games": {
+    "pacman": {
+     "score": 1.0,
+     "raw": [
+      21440,
+      19230
+     ]
+    },
+    "invaders": {
+     "score": 1.0,
+     "raw": [
+      16100,
+      14690
+     ]
+    },
+    "g2048": {
+     "score": 1.0,
+     "raw": [
+      48964,
+      48672
+     ]
+    },
+    "tower": {
+     "score": 1.0,
+     "raw": [
+      11150,
+      12450
+     ]
+    },
+    "elematter": {
+     "score": 1.0,
+     "raw": [
+      320,
+      320
+     ]
+    },
+    "radius": {
+     "score": 0.4905,
+     "raw": [
+      9055,
+      5660
+     ]
+    },
+    "boulder": {
+     "score": 1.0,
+     "raw": [
+      1544,
+      1189
+     ]
+    },
+    "breakout": {
+     "score": 1.0,
+     "raw": [
+      35875,
+      31860
+     ]
+    },
+    "gauntlet": {
+     "score": 0.948,
+     "raw": [
+      11400,
+      8960
+     ]
+    },
+    "pong": {
+     "score": 1.0,
+     "raw": [
+      9,
+      9
+     ]
+    },
+    "racer": {
+     "score": 1.0,
+     "raw": [
+      55302,
+      55267
+     ]
+    },
+    "snakes": {
+     "score": 1.0,
+     "raw": [
+      205020,
+      369500
+     ]
+    },
+    "tetris": {
+     "score": 1.0,
+     "raw": [
+      17260,
+      14780
+     ]
+    },
+    "platformer": {
+     "score": 1.0,
+     "raw": [
+      16,
+      16
+     ]
+    },
+    "minesweeper": {
+     "score": 0.9812,
+     "raw": [
+      80,
+      77
+     ]
+    },
+    "floppy": {
+     "score": 1.0,
+     "raw": [
+      233,
+      63
+     ]
+    },
+    "trex": {
+     "score": 1.0,
+     "raw": [
+      8120,
+      5740
+     ]
+    },
+    "astray": {
+     "score": 1.0,
+     "raw": [
+      12,
+      14
+     ]
+    },
+    "glory": {
+     "score": 1.0,
+     "raw": [
+      19300,
+      21800
+     ]
+    },
+    "claw": {
+     "score": 1.0,
+     "raw": [
+      39733,
+      36446
+     ]
     },
     "bejeweledgame": {
      "score": 1.0,
@@ -789,10 +968,10 @@
    },
    "keep": true,
    "why_kept": "gain holds up",
-   "gain": 0.0997,
-   "low": 0.0226,
-   "high": 0.1888,
-   "against": "v11",
+   "gain": 0.0281,
+   "low": 0.0,
+   "high": 0.0686,
+   "against": "v17",
    "delta": {
     "astray": 0.0,
     "boulder": 0.0,
@@ -801,23 +980,23 @@
     "elematter": 0.0,
     "floppy": 0.0,
     "g2048": 0.0,
-    "gauntlet": 0.6975,
-    "glory": 0.0,
+    "gauntlet": 0.0,
+    "glory": 0.2067,
     "invaders": 0.0,
-    "minesweeper": 0.1562,
+    "minesweeper": 0.0,
     "pacman": 0.0,
     "platformer": 0.0,
     "pong": 0.0,
-    "racer": 0.6878,
-    "radius": -0.0148,
+    "racer": 0.0,
+    "radius": 0.3562,
     "snakes": 0.0,
     "tetris": 0.0,
     "tower": 0.0,
-    "trex": 0.4677
+    "trex": 0.0
    }
   }
  ],
- "best": "v17",
+ "best": "v20",
  "confirmed": {
   "pacman": {
    "version": "v08",
@@ -1064,7 +1243,92 @@
   "version": "v15",
   "before": 0.105,
   "after": 0.117,
-  "games": [],
+  "games": [
+   {
+    "id": "Space shooter",
+    "title": "Space shooter",
+    "before": 0.63,
+    "after": 0.66,
+    "raw": null
+   },
+   {
+    "id": "Repeat the sequence",
+    "title": "Repeat the sequence",
+    "before": 0.125,
+    "after": 0.25,
+    "raw": null
+   },
+   {
+    "id": "Card solitaire",
+    "title": "Card solitaire",
+    "before": 0.095,
+    "after": 0.238,
+    "raw": null
+   },
+   {
+    "id": "Racing",
+    "title": "Racing",
+    "before": 0.108,
+    "after": 0.067,
+    "raw": null
+   },
+   {
+    "id": "Climbing platformer",
+    "title": "Climbing platformer",
+    "before": 0,
+    "after": 0.057,
+    "raw": null
+   },
+   {
+    "id": "Road crossing",
+    "title": "Road crossing",
+    "before": 0.1,
+    "after": 0.05,
+    "raw": null
+   },
+   {
+    "id": "Three-lane runner",
+    "title": "Three-lane runner",
+    "before": 0.032,
+    "after": 0.038,
+    "raw": null
+   },
+   {
+    "id": "Tank against turrets",
+    "title": "Tank against turrets",
+    "before": 0.033,
+    "after": 0.034,
+    "raw": null
+   },
+   {
+    "id": "Idle clicker",
+    "title": "Idle clicker",
+    "before": 0.135,
+    "after": 0.004,
+    "raw": null
+   },
+   {
+    "id": "Maze and digging",
+    "title": "Maze and digging",
+    "before": 0,
+    "after": 0,
+    "raw": null
+   },
+   {
+    "id": "Tower defence",
+    "title": "Tower defence",
+    "before": 0,
+    "after": 0,
+    "raw": null
+   },
+   {
+    "id": "Pool",
+    "title": "Pool",
+    "before": 0,
+    "after": 0,
+    "raw": null
+   }
+  ],
   "note": "The exam of 30 December: 12 games nobody had prepared for, full 10-minute games, two seeds each, version 8 against version 15. New skills made no clear difference here. A third of the time went to choosing the wrong skill or missing a control, and a quarter to menus and end pages. That is what we work on now."
  },
  "minute_rounds": [

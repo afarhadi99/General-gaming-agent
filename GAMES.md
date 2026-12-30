@@ -9,30 +9,30 @@
 
 ## The starting 20
 
-Average score: 0.06 at baseline, 0.94 now, with v17.
+Average score: 0.06 at baseline, 0.97 now, with v20.
 
 | Game | Type | Controls | Baseline | Now | Gain | Score |
 |---|---|---|--:|--:|---|--:|
 | [HTML5 Pacman](https://github.com/daleharvey/pacman) | Arcade | Press N to start a new game. Arrow keys steer. | 95 | 20,335 | 214.1 times | 1.00 |
 | [Space Invaders](https://github.com/dwmkerr/spaceinvaders) | Shooter | Press Space to start, to fire and to play again. Left and right arrows move. | 272 | 15,395 | 56.5 times | 1.00 |
 | [2048](https://github.com/gabrielecirulli/2048) | Puzzle | Arrow keys slide all tiles. Click Try again after a loss. | 2,562 | 48,818 | 19.1 times | 1.00 |
-| [Tower Building](https://github.com/iamkun/tower_game) | Arcade | Click Start, then click to drop a block. | 112 | 9,550 | 84.9 times | 1.00 |
+| [Tower Building](https://github.com/iamkun/tower_game) | Arcade | Click Start, then click to drop a block. | 112 | 11,800 | 104.9 times | 1.00 |
 | [Elematter](https://github.com/jackrugile/elematter-js13k) | Strategy | Click an empty tile and pick a tower to build it; click a tower to upgrade or sell it. Click Play to start the waves. | 12 | 320 | 26.7 times | 1.00 |
-| [Boulder Dash](https://github.com/jakesgordon/javascript-boulderdash) | Puzzle | Use the arrow keys to move. | 75 | 1,276 | 17.0 times | 1.00 |
+| [Boulder Dash](https://github.com/jakesgordon/javascript-boulderdash) | Puzzle | Use the arrow keys to move. | 75 | 1,366 | 18.2 times | 1.00 |
 | [Breakout](https://github.com/jakesgordon/javascript-breakout) | Arcade | Space to start. Left and right arrows move the paddle. | 655 | 33,868 | 51.7 times | 1.00 |
 | [Pong](https://github.com/jakesgordon/javascript-pong) | Sports | Press 1 to start a one-player game. Q moves your left paddle up and A moves it down. | 0 | 9 | From 0 | 1.00 |
 | [Outrun Racer](https://github.com/jakesgordon/javascript-racer) | Racing | Up arrow accelerates, down brakes, left and right steer. | 8,832 | 55,284 | 6.3 times | 1.00 |
 | [Snakes](https://github.com/jakesgordon/javascript-snakes) | Arcade | Arrow keys and Enter choose in the menu; arrow keys steer the snake. | 0 | 287,260 | From 0 | 1.00 |
 | [Tetris](https://github.com/jakesgordon/javascript-tetris) | Puzzle | Press Space to start, and again after a game ends. Left and right arrows move the piece, up rotates it, down drops it faster. | 220 | 16,020 | 72.8 times | 1.00 |
 | [Tiny Platformer](https://github.com/jakesgordon/javascript-tiny-platformer) | Platformer | Left and right arrows move, Space jumps. | 2 | 16 | 8.0 times | 1.00 |
-| [Floppy Bird](https://github.com/nebez/floppybird) | Arcade | Click or press Space to flap; click replay after a crash. | 0 | 423 | From 0 | 1.00 |
+| [Floppy Bird](https://github.com/nebez/floppybird) | Arcade | Click or press Space to flap; click replay after a crash. | 0 | 148 | From 0 | 1.00 |
 | [T-Rex Runner](https://github.com/wayou/t-rex-runner) | Runner | Press Space to start, to jump and to restart after a crash. Down arrow ducks. | 70 | 6,930 | 99.7 times | 1.00 |
-| [Astray](https://github.com/wwwtyro/Astray) | Puzzle | Use the arrow keys to move the ball. | 0.5 | 16 | 31.0 times | 1.00 |
+| [Astray](https://github.com/wwwtyro/Astray) | Puzzle | Use the arrow keys to move the ball. | 0.5 | 13 | 26.0 times | 1.00 |
+| [Path to Glory](https://github.com/js13kGames/games/tree/b83a9e26601a5b4c03105f7e047465d01d7216b7/games/path-to-glory) | Action | Arrow keys or WASD move. Space rolls. Left click strikes, hold left click to charge a heavy attack, right click or Shift blocks. A short tutorial comes first. | 0 | 20,550 | From 0 | 1.00 |
 | [Rainbow Claw](https://github.com/js13kGames/games/tree/b83a9e26601a5b4c03105f7e047465d01d7216b7/games/rainbow-claw) | Arcade | Left and right arrows move the claw. Space or click drops it, and continues on other screens. | 0 | 38,090 | From 0 | 1.00 |
 | [Minesweeper](https://github.com/kubowania/minesweeper) | Puzzle | Left-click uncovers a square, right-click flags a mine. | 26 | 78 | 3.1 times | 0.98 |
 | [Gauntlet](https://github.com/jakesgordon/javascript-gauntlet) | Adventure | Press 1, 2, 3 or 4 to choose a hero. Arrow keys move, hold Space to fire, Enter uses a potion. | 0 | 10,180 | From 0 | 0.95 |
-| [Path to Glory](https://github.com/js13kGames/games/tree/b83a9e26601a5b4c03105f7e047465d01d7216b7/games/path-to-glory) | Action | Arrow keys or WASD move. Space rolls. Left click strikes, hold left click to charge a heavy attack, right click or Shift blocks. A short tutorial comes first. | 0 | 14,050 | From 0 | 0.79 |
-| [Radius Raid](https://github.com/jackrugile/radius-raid-js13k) | Shooter | Click Play. WASD or arrow keys move, the mouse aims, hold the left button to fire. After a game over, click Play again. | 538 | 2,015 | 3.7 times | 0.13 |
+| [Radius Raid](https://github.com/jackrugile/radius-raid-js13k) | Shooter | Click Play. WASD or arrow keys move, the mouse aims, hold the left button to fire. After a game over, click Play again. | 538 | 7,358 | 13.7 times | 0.49 |
 
 ## Added later
 
@@ -77,10 +77,10 @@ The competition's own files aren't here: download them from its Data tab after j
 
 | Game | Type | Controls | Goal | Score | Our skill | Our score in Kaggle's official runner |
 |---|---|---|---|---|---|---|
-| Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | dogfight | $8,430 of 5,760 (1.00) |
+| Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | dogfight | $5,250 of 5,760 (0.91) |
 | Blarglike | Dungeon | Arrows move one square at a time, R restarts | Collect nutrients and take the stairs before the battery runs out | Floor number times nutrients | crawl | 6,426 of 902 (1.00) |
-| Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | command | 464 s and 400 s of 600 (0.77 and 0.67) |
-| Off Line | Arcade | Space starts, arrows steer | Stay on the line, collect blue, avoid orange | Time on the line | follow | 3,437 of 781 (1.00) |
+| Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | command | 600 s of 600 (1.00), no defeat |
+| Off Line | Arcade | Space starts, arrows steer | Stay on the line, collect blue, avoid orange | Time on the line | follow | at least 1,520 of 781 (1.00) |
 
 ## Practice for games it has never met
 

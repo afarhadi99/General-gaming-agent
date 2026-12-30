@@ -80,14 +80,17 @@ Version 8 was also checked on seeds 100 to 107, which were never used to build o
 
 Two runs of each were played twice, and gave exactly the same score.
 
-**Kaggle's own four games, played for 10 minutes in Kaggle's official runner** (one run each, December 30, not a Kaggle score):
+**Kaggle's own four games, version 20, played for 10 minutes on Kaggle in its own scoring program**, with a graphics card and Drex Max (one run, December 30.
+Not a Kaggle score: the program doesn't tell it to us, so we read it off the pictures):
 
 | Game | Score | Kaggle's reference | Share |
 |---|---|---|---|
-| Off Line | 3,437 | 781 | 1.00 |
+| Off Line | at least 1,520 | 781 | 1.00 |
 | Blarglike | 6,426 | 902 | 1.00 |
-| Asteroid Capitalist | $8,430 | 5,760 | 1.00 |
-| Cavebots | 464 s and 400 s | 600 s | 0.77 and 0.67 |
+| Cavebots | 600 s, no defeat | 600 s | 1.00 |
+| Asteroid Capitalist | $5,250 | 5,760 | 0.91 |
+
+Luck plays a part: Asteroid gave between $4,910 and $8,630 in other runs, and earlier versions of the Cavebots skill lost after 271 to 579 seconds.
 
 ## How it plays any game
 
