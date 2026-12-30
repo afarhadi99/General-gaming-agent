@@ -3,7 +3,7 @@
 One pair of eyes for all of them (Board): it finds the lattice the pieces sit on, straight or shifted every other row, and
 sorts the pieces by look. What a click does comes from the brief and is checked against what the board then does."""
 import re, cv2, numpy as np
-import popplan, puzzles, spin
+import labels, popplan, puzzles, spin
 from skills import Skill
 
 def boxes(mask, lo, hi):
@@ -145,7 +145,7 @@ def pieces(a):
 class Pieces(Skill):
     """What the three have in common: finding the board, knowing when it is still, and starting again when no move is left."""
     own_start = True; name = "pieces"; GROW = True
-    def __init__(self, a): super().__init__(a); self.b_ = Board(); self.reset(); self.since = None; self.good = None; self.doors = []; self.asked = -9.0; self.blind = self.grown = self.young = 0
+    def __init__(self, a): super().__init__(a); self.b_ = Board(); self.reset(); self.since = None; self.good = None; self.doors = []; self.asked = -9.0; self.blind = self.grown = self.young = self.rounds = self.dim = 0; self.vivid = None; self.names = labels.names(self.b.text)
     def reset(self): self.old = self.grid = None; self.sent = self.ready = -9.0; self.hope = None
     def marks(self):
         if self.b_.at is None: return []
@@ -161,6 +161,7 @@ class Pieces(Skill):
         if b.at is None:
             if not b.find(e.full): return None, False
             self.found(); self.grown = 0
+        if self.veiled(): return (self.grid if self.grid is not None else np.zeros((1, 1), int)), False
         g = b.read(e.full)
         if not self.grown:                                                       # the first time we know the pieces: is there more of the board?
             self.young += 1
@@ -171,15 +172,25 @@ class Pieces(Skill):
         self.old, self.grid = self.grid, g; still = self.old is not None and self.old.shape == g.shape and bool((self.old == g).all())
         return g, still
     def found(self): pass
+    SHEET = False
+    def contrast(self):
+        """How much the cells differ from each other. A half transparent sheet over the board ("Game over") makes it drop."""
+        x0, y0, px, py, sh, R, C = self.b_.at; im = self.eye.full; r, c = np.mgrid[0:R, 0:C]; x = np.clip(x0 + (c + sh * (r % 2)) * px, 0, im.shape[1] - 1).astype(int); y = np.clip(y0 + r * py, 0, im.shape[0] - 1).astype(int)
+        return float(im[y, x].reshape(-1, 3).astype(float).std(0).sum())
+    def veiled(self): self.dim = self.dim + 1 if self.SHEET and self.vivid and self.contrast() < .62 * self.vivid else 0; return self.dim > 0
     def again(self, why):
         """No move left: press what could start a new game, one thing at a time, and watch whether the board comes back."""
         e, t = self.eye, self.eye.t
         if t < self.asked + 1.2: return None
         self.asked = t; self.why = why
         if not self.doors:
-            x0, y0, px, py, _, R, C = self.b_.at or (e.W / 2, e.H / 2, 1, 1, 0, 1, 1); mid = (x0 + (C - 1) / 2 * px, y0 + (R - 1) / 2 * py)
+            self.rounds += 1; x0, y0, px, py, _, R, C = self.b_.at or (e.W / 2, e.H / 2, 1, 1, 0, 1, 1); mid = (x0 + (C - 1) / 2 * px, y0 + (R - 1) / 2 * py)
             spots = [s for s in e.buttons()] + self.bars(); inside = [s for s in spots if abs(s[0] - mid[0]) < C * px / 2 and abs(s[1] - mid[1]) < R * py / 2]
-            out = [s for s in spots if s not in inside]; self.doors = ([self.good] if self.good else []) + [("key", k) for k in self.b.start[:1]] + inside[:3] + [mid] + out[:7]; self.turn = 0
+            out = [s for s in spots if s not in inside]; keys = [("key", k) for k in self.b.start[:1]]; like = {s: max(labels.likeness(e.full, *s, n) for n in self.names) for s in spots} if self.names else {}
+            sure = sorted((s for s in like if like[s] > .62), key=lambda s: -like[s])[:2]
+            if sure: self.doors = keys + sure + [mid]                          # the brief names a button and here it is: leave all others alone, they may do anything
+            elif self.names: self.doors = keys + inside[:3] + [mid] + (sorted((s for s in out if like[s] > .25), key=lambda s: -like[s])[:2] if self.rounds > 2 else [])
+            else: self.doors = ([self.good] if self.good else []) + keys + inside[:3] + [mid] + out[:7]
         d = self.doors.pop(0); self.trying = d; self.reset(); p = self.prog()
         return p.tap(d[1]) if d[0] == "key" else p.click(*d).hold((), 50, self.park() if self.b_.at else d)
     def bars(self):
@@ -194,7 +205,7 @@ class Pieces(Skill):
         self.a.still_since = self.alive = self.eye.t; g, still = self.look()
         if g is None:
             self.blind += 1; self.why = "looking for the board"
-            if self.blind % 8 == 7: self.a.mode, self.a.tries, self.a.frozen = "start", 0, True; return self.a.start_try()       # there may be a menu in front of it
+            if self.blind > 7: return self.again("no board in sight: try the buttons")       # there may be a menu in front of it
             return None
         self.blind = 0; return self.play(g, still)
     def lost(self, bad):
@@ -206,9 +217,9 @@ class Pieces(Skill):
 class Swaps(Pieces):
     """Swap two neighbours to make lines. Every swap is played through in the head, chains included. A swap that leaves more
     swaps for later is worth more, because these games end when none is left."""
-    name = "swaps"
+    name = "swaps"; SHEET = True
     def __init__(self, a):
-        super().__init__(a); self.b_.merge = True; t = self.b.text.lower(); self.drag = bool(re.search(r"\bdrags?\b|\bswipe", t)); self.fails = 0; self.never = {}; self.changed = 0.0
+        super().__init__(a); self.b_.merge = True; t = self.b.text.lower(); self.drag = bool(re.search(r"\bdrags?\b|\bswipe", t)); self.fails = self.duds = 0; self.never = {}; self.changed = 0.0
         self.short = bool(re.search(r"\b\d+ (?:moves|swaps|turns)\b|\blimited (?:number of )?(?:moves|swaps)\b", t))     # a game of so many moves cannot run dry
     @staticmethod
     def runs(B):
@@ -259,7 +270,9 @@ class Swaps(Pieces):
         first = sorted(((*self.after(B, m), m) for m in self.legal(B) if m not in ban), key=lambda q: -q[0])[:4]
         return max(((v + .5 * max((self.after(D, q)[0] for q in L[:14]), default=0), m, D) for v, D, L, m in first), key=lambda q: q[0], default=None)
     def play(self, g, still):
-        t = self.eye.t; known = g >= 0
+        t = self.eye.t
+        if self.dim: return self.again("something lies over the board: start again") if self.dim > 2 and t > self.sent + 1 else None
+        known = g >= 0
         if self.lost(known.mean() < .7): return None
         if t < self.ready: return None                                           # the hand is still moving
         if not still: self.changed = t
@@ -269,17 +282,20 @@ class Swaps(Pieces):
             if not (rest or calm): return None
             if (was == g).all():
                 if t < self.sent + 1.3: self.why = "waiting for the swap"; return None
-                self.never[m] = self.never.get(m, 0) + 1; self.fails += 1
+                self.never[m] = self.never.get(m, 0) + 1; self.fails += 1; self.duds += 1
                 if self.fails >= 2: self.drag = not self.drag; self.fails = 0; self.never = {}
-            else: self.never = {}; self.fails = 0
+            else:
+                self.never = {}; self.fails = self.duds = self.rounds = 0
+                if getattr(self, "trying", None): self.good, self.trying, self.doors = self.trying, None, []
             self.hope = None
+            if self.duds > 5: self.duds = 3; return self.again("no swap does anything: start again")
         if not (calm or rest and known.mean() > .8): return None
         best = self.choose(g, {m for m, n in self.never.items() if n > 1})
         if best is None:
             if self.never: self.never = {}; return None
             if not still or t < self.sent + 2: return None                       # some games shuffle by themselves
             return self.again("no swap left: start again")
-        if getattr(self, "trying", None): self.good, self.trying, self.doors = self.trying, None, []
+        if calm and not self.duds: v = self.contrast(); self.vivid = v if self.vivid is None else .8 * self.vivid + .2 * v
         r, c, r2, c2 = best[1]; a, b = self.b_.xy(r, c), self.b_.xy(r2, c2); self.why = f"swap {best[1]} worth {best[0]:.1f}"; self.sent = t; self.hope = (g.copy(), best[1]); p = self.prog()
         if self.drag: p.hold((), 50, a).hold((), 50, a, "left").hold((), 50, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), "left").hold((), 50, b, "left").hold((), 50, b)
         else: p.click(*a).click(*b)
