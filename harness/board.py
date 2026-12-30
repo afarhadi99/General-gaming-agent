@@ -393,6 +393,7 @@ class Push(Table):
         far = max(22.0, 2.2 * max(float(np.percentile(np.abs(q - q.mean(0)).max(1), 85)) for q in f)); return min(float((np.abs(v - q.mean(0)).max(2) > far).mean()) for q in f)
     def understand(self, N, me):
         """Give every look a role: floor, goal, box, box on a goal or wall. Walls are what stands at the edge, and what has the colour of that."""
+        if (N == N[me]).sum() == 1: self.role.setdefault(int(N[me]), "me")        # there is only one of us
         R, C = N.shape; edge = {int(N[r, c]) for r in range(R) for c in range(C) if r in (0, R - 1) or c in (0, C - 1)}; new = [int(k) for k in np.unique(N) if int(k) not in self.role]; tint = lambda k: self.looks[k].reshape(-1, 3).mean(0)
         for k in new:
             if self.cover(self.looks[k]) < .06: self.role[k] = "floor"
@@ -437,11 +438,14 @@ class Push(Table):
             if len(D) not in (2, 3) or len(tail) != 1: return None
             a = tail[0]; b = (a[0] + dr, a[1] + dc); c = (b[0] + dr, b[1] + dc)
             if b not in D or len(D) == 3 and c not in D: return None
-            self.role[int(N[a])] = "floor"
-            if len(D) == 3 and self.cover(self.looks[int(N0[b])]) > .4: self.role[int(N0[b])] = "box"
-            elif int(N0[b]) not in self.role and self.cover(self.looks[int(N0[b])]) < .04: self.role[int(N0[b])] = "floor"
-            elif int(N0[b]) not in self.role: self.role[int(N0[b])] = "goal"
-            self.role[int(N0[a])] = "me"; under = self.role[int(N0[b])]; self.role[int(N[b])] = "meon" if under == "goal" else "me"; self.me = b; self.origin = a
+            if self.role.get(int(N0[a])) in ("floor", "wall", "goal", "box", "boxon"): return None      # that was something else moving
+            if (N0 == N0[a]).sum() > 1 or (N == N[b]).sum() > 1: return None
+            learn = lambda k, what: self.role.setdefault(int(k), what); looks = self.looks; bare = any(z == "floor" for z in self.role.values())
+            if not bare or self.cover(looks[int(N[a])]) < .06: learn(N[a], "floor")
+            elif self.cover(looks[int(N[a])]) < .45: learn(N[a], "goal")            # we were standing on one
+            if len(D) == 3 and self.cover(looks[int(N0[b])]) > .4: learn(N0[b], "box")
+            elif len(D) == 2: learn(N0[b], "floor" if self.cover(looks[int(N0[b])]) < .06 else "goal")
+            on = lambda k: "meon" if self.role.get(int(k)) == "goal" else "me"; learn(N0[a], on(N[a])); learn(N[b], on(N0[b])); self.me = b; self.origin = a
         return self.think(P, N)
     def think(self, P, N):
         if self.plan is None:
@@ -479,7 +483,9 @@ class Push(Table):
                 k = int(N[c]); n = self.role.get(k)
                 if n is None and self.cover(self.looks[k]) > .4: n = self.role[k] = "boxon" if c in goals else "box"
                 if n in ("box", "boxon"): now.add(c)
-            ok = now == set(then) and self.role.get(int(N[me])) not in ("floor", "wall", "goal", "box", "boxon")
+            ok = now == set(then) and self.role.get(int(N[me])) not in ("floor", "goal", "box", "boxon")
+            ok = ok and int((N == N[me]).sum()) == 1
+            if ok and self.role.get(int(N[me])) == "wall": del self.role[int(N[me])]
             if ok and int(N[me]) not in self.role: self.role[int(N[me])] = "meon" if me in goals else "me"
         if ok:
             self.me, self.box = me, box
