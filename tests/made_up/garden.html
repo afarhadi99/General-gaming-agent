@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Little Garden', play: ['Dig in', 400, 330], back: '#5a4a2a',
+start(G) { G.pick = 0; G.plots = Array(6).fill(0); },
+click(G) { for (let i = 0; i < 3; i++) if (over(70, 180 + 120 * i, 90, 90)) G.pick = i + 1; for (let i = 0; i < 6; i++) if (over(300 + 160 * (i % 3), 220 + 180 * (i / 3 | 0), 130, 130)) { const p = G.plots[i]; if (!p && G.pick) { G.plots[i] = {k: G.pick, t: 0}; G.pick = 0; } else if (p && p.t > 240) { add(5 * p.k); G.plots[i] = 0; } } },
+step(G) { for (let i = 0; i < 3; i++) { box(25, 135 + 120 * i, 90, 90, G.pick == i + 1 ? '#fff' : '#876'); disc(70, 180 + 120 * i, 22, ['#f55', '#fc3', '#a6f'][i]); } G.plots.forEach((p, i) => { const X = 300 + 160 * (i % 3), Y = 220 + 180 * (i / 3 | 0); box(X - 65, Y - 65, 130, 130, '#3a2a14'); if (p) { p.t++; disc(X, Y, Math.min(48, 8 + p.t / 6), p.t > 240 ? ['#f55', '#fc3', '#a6f'][p.k - 1] : '#4a4'); } }); }, hud(G) { text('Sold for ' + G.score, 400, 40, 26, '#fff', 'center'); }
+};
+</script><script src=lib.js></script>

@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Kivi', hint: 'Enter', go: ['enter'], again: ['enter'], back: '#203',
+start(G) { G.x = 400; G.r = []; G.dead = 0; }, key(k, G) { if (G.dead > 40 && k == 'enter') begin(); },
+step(G) { if (!G.dead) G.x = Math.max(20, Math.min(780, G.x + ((keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0)) * 6)); if (R() < .04 + G.t * .0005) G.r.push([rnd(20, 780), -20, rnd(3, 5.5)]); for (const r of G.r) { r[1] += r[2]; disc(r[0], r[1], 17, '#aaa'); if (!G.dead && Math.hypot(r[0] - G.x, r[1] - 560) < 30) G.dead = 1; } const n = G.r.length; G.r = G.r.filter(r => r[1] < 620); if (!G.dead) add(n - G.r.length); box(G.x - 15, 545, 30, 30, '#fc4'); if (G.dead) { G.dead++; box(180, 200, 440, 170, '#fff'); text('Peli päättyi', 400, 270, 46, '#903', 'center'); text('Paina rivinvaihtoa', 400, 330, 24, '#333', 'center'); } }, hud(G) { text('Pisteet ' + G.score, 16, 34); }
+};
+</script><script src=lib.js></script>

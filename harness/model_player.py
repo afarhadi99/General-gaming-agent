@@ -283,6 +283,8 @@ class Model(skills.Skill):
     def alive(self): return max(self.pilot.alive, getattr(self.filler, "alive", -9.0))
     @property
     def lost_long(self): return not self.stays and getattr(self.filler, "lost_long", False)
+    @property
+    def resign(self): return not self.stays and bool(getattr(self.filler, "resign", False))      # the filler may be lost, the model is not
     def __getattr__(self, k):                                               # anything else the agent asks a skill about
         if k in ("filler", "pilot") or k.startswith("__"): raise AttributeError(k)
         return getattr(self.filler, k)

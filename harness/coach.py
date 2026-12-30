@@ -46,6 +46,16 @@ class Coach:
         s.turn = 0.0
         if not new and s.result(best) > 0 and k == best != s.kind: s.others = [q for q in s.others if q != k] + [s.kind]; s.kind = k; s.watched = 0      # the winner is now the one at home
         if k != s.now: s.now = k; s.a.skill = (s.makers.get(k) or skills.route().get(k, skills.Wander))(s.a)
+    adrift, gone, quits = 0.0, 0.0, 0
+    def resigned(s, dt):
+        """A skill that cannot find what it plays with says so: resign, or lost_long, is True. After half a minute somebody else takes over."""
+        k = s.a.skill; out = bool(getattr(k, "resign", False) or getattr(k, "lost_long", False)) and type(k) is not skills.Wander
+        s.adrift += dt * out; s.gone = 0.0 if out else s.gone + dt
+        if s.gone > 5: s.adrift = 0.0                                                          # it has been fine for a while
+        if s.adrift < 30 or s.a.watcher.doubtful is False and s.dry < 15: return False            # points come in all the same
+        s.adrift = 0.0; s.quits += 1; s.games.setdefault(s.now, []).append(s.peak); s.peak = 0; new = [q for q in s.others if q not in s.time]; k = new[0] if new else "wander"
+        if s.now == s.kind: s.kind = k; s.others = [q for q in s.others if q != k] + [s.now] * (s.quits < 2)
+        s.now = k; s.turn = s.dry = s.stale = 0.0; s.until = (s.last or 0) + 60; s.a.skill = (s.makers.get(k) or skills.route().get(k, skills.Wander))(s.a); return True
     def watch(s, t):
         """Once for every reply given while a game is on."""
         board = s.a.watcher; dt = 0 if s.last is None else min(.6, t - s.last); s.last = t; got = board.points - s.seen; s.seen = board.points
@@ -53,6 +63,7 @@ class Coach:
         if type(s.a.skill) is skills.Wander and s.now != "wander": s.now = "wander"; s.dry = 0.0                       # the agent gave up on the skill by itself
         if board.mine and board.mine.starts != s.starts: s.starts = board.mine.starts; s.ended()
         s.turn += dt; s.time[s.now] = s.time.get(s.now, 0) + dt; s.long += dt; s.dry = 0.0 if got else s.dry + dt; s.peak += got; s.watched += got * (s.now == s.kind); s.stale = 0.0 if s.peak > s.top else s.stale + dt
+        if s.resigned(dt): return
         if not s.known():
             if s.now != s.kind and s.turn > 1.4 * s.TURN: s.home()                                                      # a guest nobody can judge does not stay
             s.dry = min(s.dry, s.FIRST - 10); return                                                     # we cannot see a score, so silence means nothing

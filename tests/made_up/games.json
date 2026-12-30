@@ -13,5 +13,10 @@
  "wings": ["Fly through the night and shoot the moths. Score is points from kills.", "Press Space to start. Arrow keys move, hold Space to shoot."],
  "cart": ["Race your cart along the track below the trees. Every apple that lands in it earns points, three lost apples end the game. Score is points.", "Press Space to start and to play again. Left and right arrows drive."],
  "horde": ["Survive the horde. You shoot by yourself. Score is the number of kills in one run.", "Click the button to start. WASD moves."],
- "tale": ["Lead the bee from flower to flower before the hive runs out of nectar. Score is flowers visited.", "Click to start. Move the mouse to steer the bee."]
+ "tale": ["Lead the bee from flower to flower before the hive runs out of nectar. Score is flowers visited.", "Click to start. Move the mouse to steer the bee."],
+ "picture": ["Swim about and eat the pearls. Fish hurt. Score is pearls eaten in one swim.", "Click Play. Arrow keys swim. After a loss, click the round button."],
+ "quiet": ["Gather the gems on the board, move by move. Score is gems gathered.", "Press Enter to start. Each press of an arrow key moves one square. R starts over."],
+ "chests": ["Search the cellar for loot. Score is the worth of the chests you open.", "Press Space to begin. WASD moves, E opens a chest next to you."],
+ "garden": ["Grow flowers and sell them. Score is money from flowers.", "Click Dig in. Click a seed on the left, then an empty plot to plant it. Click a grown flower to sell it."],
+ "foreign": ["Stay clear of the falling stones. Score is stones that miss you.", "Press Enter to start, and again after a loss. Left and right arrows move."]
 }

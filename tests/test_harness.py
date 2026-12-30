@@ -123,6 +123,12 @@ class T(unittest.TestCase):
         self.assertTrue(w.sure); self.assertGreater(w.points, 2700); self.assertLess(w.points, 3500)
     def test_a_moment_misread_is_not_a_win(self):
         w = self.watch(["Score 40"] * 12 + ["Score 1380"] * 10 + ["Score 1"] * 3 + ["Score 1380"] * 10); self.assertEqual(w.points, 1340)
+    def test_half_a_number_is_neither_loss_nor_win(self):
+        w = self.watch(["Score 4 330"] * 12 + ["Score 4"] * 8 + ["Score 4 330"] * 8 + ["Score 4 410"] * 12); self.assertEqual(w.points, 80); self.assertEqual(w.mine.downs, 0)
+    def test_zeros_like_a_d_are_digits(self):
+        import reader
+        word = lambda t: reader.Word([(12 * i, 5, 10, 16, 1) for i in range(len(t))], np.eye(len(reader.CLASSES))[[reader.CODE[c] for c in t]], 0, 1)
+        for t, v in (("16D", 160), ("1DDD", 1000), ("S1380", 1380), ("2B5", 285), ("BOSS", None), ("DAY", None)): self.assertEqual(word(t).number, v, t)
     def test_coach_is_slow_to_doubt(self):
         def play(points, last=400):
             a = Agent(); a.new_game({"description": "Fly your ship and aim at the enemy ships. Score is points.", "controls": "WASD moves, the mouse aims, hold the left button to fire."}); w = a.watcher

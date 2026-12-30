@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Still Water', hint: 'Press Enter', go: ['enter'], back: '#1d2a2f',
+start(G) { opt.lay(G); }, lay(G) { G.x = 4; G.y = 3; G.gems = []; while (G.gems.length < 6) { const g = [R() * 9 | 0, R() * 7 | 0]; if (g[0] != 4 || g[1] != 3) G.gems.push(g); } },
+key(k, G) { if (k == 'r') { G.score = 0; opt.lay(G); return; } const d = {arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0]}[k]; if (!d) return; G.x = Math.max(0, Math.min(8, G.x + d[0])); G.y = Math.max(0, Math.min(6, G.y + d[1])); const n = G.gems.length; G.gems = G.gems.filter(g => g[0] != G.x || g[1] != G.y); add(n - G.gems.length); if (!G.gems.length) opt.lay(G); },
+step(G) { for (let i = 0; i < 63; i++) box(130 + 60 * (i % 9), 100 + 60 * (i / 9 | 0), 56, 56, '#2c4048'); for (const g of G.gems) disc(158 + 60 * g[0], 128 + 60 * g[1], 13, '#5fd'); box(142 + 60 * G.x, 112 + 60 * G.y, 32, 32, '#fb5'); }, hud(G) { text('Gems ' + G.score, 16, 34); }
+};
+</script><script src=lib.js></script>
