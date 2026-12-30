@@ -1,0 +1,19 @@
+{
+ "human": 4,
+ "human10": 20,
+ "repo": "kaiboyjiang/sokoban",
+ "commit": "38e52099eed21228d412981a3ea1d31e27a8d862",
+ "entry": "index.html",
+ "title": "Sokoban",
+ "genre": "Puzzle",
+ "link": "https://github.com/kaiboyjiang/sokoban",
+ "description": "Push every box onto a marked goal. You can push one box at a time and never pull. Each solved level leads to the next; there are 44 levels and then endless random ones. Score is levels solved.",
+ "controls": "Arrow keys move and push. R restarts the level, Z undoes a step. Press Enter for the next level when one is solved.",
+ "read": "(()=>{try{const p=JSON.parse(localStorage.getItem('sokoban-progress-v1'));return Object.keys(p.best||{}).length+(p.random?p.random.level.n-(p.random.solved?0:1):0)}catch(e){return 0}})()",
+ "patch": [],
+ "viewport": [
+  900,
+  700
+ ],
+ "group": "added"
+}

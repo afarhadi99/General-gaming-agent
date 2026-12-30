@@ -23,7 +23,7 @@ class Commander(Skill):
     def clean(self):
         """Forget the battle, keep nothing: the next one has another map."""
         n = 2 * MID; self.sig = np.zeros((n, n, 3), np.float32); self.seen = np.zeros((n, n), bool); self.open = np.zeros((n, n), bool); self.busy = np.full((n, n), -99.0, np.float32); self.stamp = self.busy.copy()
-        self.cam = np.zeros(2); self.size = None; self.org = None; self.hud = (0, None); self.me = None; self.tpl = None; self.lost = 0
+        self.cam = np.zeros(2); self.size = None; self.org = None; self.hud = (0, None); self.me = None; self.tpl = None; self.lost = self.strange = 0
         self.ground, self.solid = [], []; self.foes, self.marks = [], []; self.stage, self.wait, self.tested = "scroll", 0.0, []
         self.rate = None; self.edge = {}; self.pushed = None; self.slid = np.zeros(2); self.job = None; self.stats = {}; self.spots, self.kinds = {}, []; self.trail = []; self.goal = None; self.dry = 0; self.ordered = -9.0; self.rest = -9.0; self.nudge = 0; self.probe = -9.0; self.born = self.eye.t; self.friends, self.aliens, self.gifts = [], [], []; self.testing = None; self.dull = []; self.home = None; self.hold, self.free = {}, {}
 
@@ -59,10 +59,14 @@ class Commander(Skill):
         a = self.spot((x0, y0)) - s / 2 - self.cam; M = np.float32([[s / P, 0, a[0] + s / P / 2 - .5], [0, s / P, a[1] + s / P / 2 - .5]])
         img = cv2.warpAffine(e.img, M, (nx * P, ny * P), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP); lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.int16)
         q = lab.reshape(ny, P, nx, P, 3).transpose(0, 2, 1, 3, 4)[:, :, 1:-1, 1:-1].reshape(ny, nx, -1, 3); med = np.median(q[:, :, ::2], 2).astype(np.float32)
+        view = (slice(y0, y1), slice(x0, x1)); known = self.seen[view]
+        if known.sum() > 60:                                             # is this still the map we know? A page of text over it means that the battle is over
+            same = float((np.abs(self.sig[view] - med).max(2) < 14)[known].mean()); self.strange = self.strange + 1 if same < .25 else 0
+            if self.strange: return
         hidden = np.zeros((ny, nx), bool); t = e.t; self.marks = [m for m in self.marks if m[2] > t - 2.4]
         for mx, my, _ in self.marks: hidden[max(0, my - y0 - 4):max(0, my - y0), max(0, mx - x0 - 3):max(0, mx - x0 + 4)] = True      # words float up from where we clicked
         if self.me is not None: u, v = (self.me - self.cam - a) / s; hidden[max(0, int(v - .3)):max(0, int(v + 1.3)), max(0, int(u - .3)):max(0, int(u + 1.3))] |= False; mu, mv = u, v
-        view = (slice(y0, y1), slice(x0, x1)); keep = hidden; old = self.sig[view]; new = ~self.seen[view] | ~keep; old[new] = med[new]; self.seen[view] |= True; self.stamp[view][new] = t
+        keep = hidden; old = self.sig[view]; new = ~self.seen[view] | ~keep; old[new] = med[new]; self.seen[view] |= True; self.stamp[view][new] = t
         if self.ground: self.open[view] = self.like(self.sig[view], self.ground, 6.5)
         for c in self.spots: self.open[c[1], c[0]] = self.spots[c]["built"] is None
         ok = self.open[view]; base = np.repeat(np.repeat(self.sig[view], P, 0), P, 1); odd = (np.abs(lab - base).max(2) > 22) & np.repeat(np.repeat(ok & ~hidden, P, 0), P, 1)
@@ -122,7 +126,11 @@ class Commander(Skill):
             self.pushed = None
         self.track()
         if self.lost > 25: self.clean(); self.why = "lost my unit: starting afresh"; return self.park(self.prog())
-        self.survey(); self.learn_ground(); here = self.cell(self.me); self.here = here
+        self.survey()
+        if self.strange:
+            if self.strange > 5: self.clean(); self.in_game = False; self.alive = -9.0; self.why = "the map is gone"
+            return self.park(self.prog())
+        self.learn_ground(); here = self.cell(self.me); self.here = here
         if self.lost: self.why = "looking for my unit"; return self.park(self.prog())
         self.field(); p = self.flee()
         if p: self.job = None; return p

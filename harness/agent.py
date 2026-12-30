@@ -15,10 +15,10 @@ import skills
 PARAMS = json.loads(Path(__file__).with_name("params.json").read_text())
 
 class Agent:
-    def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""
+    def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""; skills.route()      # loads every skill now, not during the first reply
 
     def new_game(self, info):
-        self.rng = random.Random(0); self.eye = Eye(); self.brief = b = Brief(info.get("description", ""), info.get("controls", ""))
+        self.rng = random.Random(0); self.eye = Eye(); self.brief = b = Brief(info.get("description", ""), info.get("controls", "")); self.length = float(info.get("remaining_s") or 600)
         self.mode, self.tries, self.busy, self.still_since, self.last_restart, self.frozen = "start", 0, 0.0, None, -99.0, False
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
