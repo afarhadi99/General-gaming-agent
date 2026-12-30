@@ -1,5 +1,4 @@
 """Skills for board games: read the board into cells, search for the best move, play it, look again."""
-from functools import lru_cache
 import cv2, numpy as np
 from skills import Skill
 
@@ -89,64 +88,6 @@ class Digits:
         q = self.norm(mask)
         if q is None: return None, 0
         return max(((d, float((q * t).sum() / (np.linalg.norm(q) * np.linalg.norm(t) + 1e-6))) for d, t in self.t if d in only), key=lambda z: z[1])
-
-class Mines(Skill):
-    """Minefield: find the grid, read the numbers, and click only squares the numbers prove safe. Guess the least risky one otherwise."""
-    name = "mines"
-    def __init__(self, a): super().__init__(a); self.grid = None; self.clicked = set(); self.dig = Digits(); self.wait = 0
-    def find(self):
-        rs = rects(self.eye.gray, .015, .3)
-        if len(rs) < 20: return
-        side = np.median([r[2] for r in rs]); rs = [r for r in rs if abs(r[2] - side) < .2 * side and abs(r[3] - side) < .2 * side]
-        if len(rs) < 20: return
-        cx = np.array([r[0] + r[2] / 2 for r in rs]); cy = np.array([r[1] + r[3] / 2 for r in rs])
-        def lattice(v):
-            u = np.sort(v); g = [u[0]]; groups = [[u[0]]]
-            for q in u[1:]:
-                if q - groups[-1][-1] > .4 * side: groups.append([q])
-                else: groups[-1].append(q)
-            m = [float(np.mean(z)) for z in groups if len(z) >= 2]; return m
-        X, Y = lattice(cx), lattice(cy)
-        if len(X) < 4 or len(Y) < 4: return
-        step = (np.median(np.diff(X)) + np.median(np.diff(Y))) / 2; n, m = round((X[-1] - X[0]) / step) + 1, round((Y[-1] - Y[0]) / step) + 1
-        self.grid = [X[0] + i * step for i in range(n)], [Y[0] + j * step for j in range(m)], step; self.hidden = self.look()
-    def look(self):
-        X, Y, s = self.grid; g = self.eye.img.astype(np.float32); out = {}
-        for j, y in enumerate(Y):
-            for i, x in enumerate(X): a = int(s * .42); out[i, j] = g[int(y) - a:int(y) + a + 1, int(x) - a:int(x) + a + 1]
-        return out
-    def step(self):
-        p = self.prog(); k = self.eye.k
-        if self.grid is None: self.find()
-        if self.grid is None: self.why = "looking for the grid"; return p.hold((), 200)
-        X, Y, s = self.grid; now = self.look(); state = {}
-        for c, im in now.items():
-            if np.abs(im - self.hidden[c]).mean() < 6: state[c] = None; continue
-            y, x = Y[c[1]] * k, X[c[0]] * k; a = int(s * k * .34); f = cv2.cvtColor(self.eye.full[int(y) - a:int(y) + a, int(x) - a:int(x) + a], cv2.COLOR_BGR2LAB).astype(np.int16); bg = np.median(f.reshape(-1, 3), 0); m = np.abs(f - bg).max(2) > 40
-            if m.mean() < .02: state[c] = 0
-            else: d, q = self.dig.read(m, range(1, 9)); state[c] = d if q > .6 else -1
-        nb = lambda c: [(c[0] + dx, c[1] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx or dy) and (c[0] + dx, c[1] + dy) in state]
-        rules = [(frozenset(q for q in nb(c) if state[q] is None), v) for c, v in state.items() if v and v > 0]; rules = [r for r in rules if r[0]]; safe, mine = set(), set()
-        for _ in range(4):
-            new = []
-            for cs, v in rules:
-                cs, v = cs - mine - safe, v - len(cs & mine)
-                if v == 0: safe |= cs
-                elif v == len(cs): mine |= cs
-                elif 0 < v < len(cs): new.append((cs, v))
-            extra = [(b - a, vb - va) for a, va in new for b, vb in new if a < b and vb >= va]; rules = list(set(new + extra))[:400]
-        todo = [c for c in safe if state[c] is None and c not in self.clicked]
-        if todo:
-            for c in todo[:4]: self.clicked.add(c); p.click(X[c[0]] * k, Y[c[1]] * k)
-            self.why = f"{len(todo)} squares proven safe"; p.commit = True; return p
-        free = [c for c, v in state.items() if v is None and c not in mine and c not in self.clicked]
-        if not free: self.why = "nothing left to click"; return p.hold((), 200)
-        base = .2; risk = {c: base for c in free}
-        for cs, v in rules:
-            for c in cs:
-                if c in risk: risk[c] = max(risk[c] if risk[c] != base else 0, v / len(cs))
-        corner = lambda c: (c[0] in (0, len(X) - 1)) + (c[1] in (0, len(Y) - 1)); c = min(free, key=lambda c: (round(risk[c], 2), -corner(c), self.rng.random()))
-        self.clicked.add(c); self.why = f"guess, {risk[c]:.0%} risk"; p.click(X[c[0]] * k, Y[c[1]] * k).hold((), 200); p.commit = True; return p
 
 class Poke(Skill):
     """Games run by clicking: click a place, see what appears, click that too, and remember what kind of place did something."""
@@ -256,87 +197,3 @@ class Snake(Skill):
                 if at == start and v == b0: continue
                 if 0 <= n[0] < wall.shape[1] and 0 <= n[1] < wall.shape[0] and n not in back and not wall[n[1], n[0]]: back[n] = at; q.append(n)
         return None
-
-@lru_cache(None)
-def push(r):
-    """One row pushed to the left: the row after merging, and the points won."""
-    t = [v for v in r if v]; out = []; got = i = 0
-    while i < len(t):
-        if i + 1 < len(t) and t[i] == t[i + 1]: out.append(t[i] + 1); got += 2 ** (t[i] + 1); i += 2
-        else: out.append(t[i]); i += 1
-    return tuple(out + [0] * (len(r) - len(out))), got
-
-@lru_cache(None)
-def worth(r):
-    """How healthy a row is: room, pairs ready to merge, and sizes that only rise or only fall."""
-    up = sum(max(0, a ** 4 - b ** 4) for a, b in zip(r, r[1:])); down = sum(max(0, b ** 4 - a ** 4) for a, b in zip(r, r[1:])); t = [v for v in r if v]
-    return 50000 + 270 * r.count(0) + 700 * sum(a == b for a, b in zip(t, t[1:])) - 47 * min(up, down) - 11 * sum(v ** 3.5 for v in r)
-
-class Tiles(Skill):
-    """Sliding tiles that merge in pairs. The numbers never have to be read: tiles that look the same merge, and watching what a
-    merge turns into tells us the order. Then look a few moves ahead for boards that stay open and orderly."""
-    name = "slide"
-    def __init__(self, a): super().__init__(a); self.grid = None; self.looks = []; self.next = {}; self.sent = None; self.board = None; self.miss = 0; self.age = 0
-    def find(self):
-        rs = [r for r in rects(self.eye.gray, .06, .32) if .85 < r[2] / r[3] < 1.18]
-        for side in sorted({r[2] for r in rs}, reverse=True):
-            g = [r for r in rs if abs(r[2] - side) < .12 * side]; X, Y = sorted({round((r[0] + r[2] / 2) / side * 2) for r in g}), sorted({round((r[1] + r[3] / 2) / side * 2) for r in g})
-            if len(g) < 9: continue
-            def axis(v):
-                v = sorted(v); out = [[v[0]]]
-                for q in v[1:]: out[-1].append(q) if q - out[-1][-1] < .4 * side else out.append([q])
-                return [float(np.mean(o)) for o in out]
-            X, Y = axis([r[0] + r[2] / 2 for r in g]), axis([r[1] + r[3] / 2 for r in g])
-            if 3 <= len(X) <= 6 and len(X) == len(Y) and len(g) >= .7 * len(X) ** 2: self.grid = X, Y, side; return
-    def read(self):
-        X, Y, side = self.grid; a = int(side * .36); im = self.eye.img.astype(np.float32); out = []
-        for y in Y:
-            row = []
-            for x in X:
-                p = cv2.resize(im[int(y) - a:int(y) + a, int(x) - a:int(x) + a], (12, 12), interpolation=cv2.INTER_AREA); d = [float(np.abs(p - q).mean()) for q in self.looks]
-                if d and min(d) < 9: row.append(int(np.argmin(d)))
-                else: self.looks.append(p); row.append(len(self.looks) - 1)
-            out.append(row)
-        return out
-    def slide(self, B, d):
-        n = len(B); flip = d in ("right", "down"); rows = B if d in ("left", "right") else tuple(zip(*B))
-        if flip: rows = tuple(r[::-1] for r in rows)
-        res = [push(r) for r in rows]; N = tuple(q[::-1] if flip else q for q, _ in res)
-        return (N if d in ("left", "right") else tuple(zip(*N))), sum(g for _, g in res)
-    def value(self, B): return sum(worth(r) for r in B) + sum(worth(c) for c in zip(*B))
-    def look(self, B, depth):
-        """Best move, averaging over where the next tile may appear. The amount of thinking is fixed, never timed, so that a busy
-        computer plays exactly the same game."""
-        key = (B, depth)
-        if key in self.known: return self.known[key]
-        best = (-1e9, None)
-        for d in ("left", "down", "right", "up"):
-            N, g = self.slide(B, d)
-            if N == B: continue
-            if depth == 0: s = self.value(N)
-            else:
-                e = [(i, j) for i, r in enumerate(N) for j, v in enumerate(r) if not v]; pick = e if len(e) <= 5 else e[::-(-len(e) // 5)]; s = 0
-                for i, j in pick: s += self.look(tuple(r if k != i else r[:j] + (1,) + r[j + 1:] for k, r in enumerate(N)), depth - 1)[0]
-                s /= max(1, len(pick))
-            if s > best[0]: best = (s, d)
-        self.known[key] = best; return best
-    def step(self):
-        p = self.prog(); b = self.b
-        if self.grid is None: self.find(); self.age += 1
-        if self.grid is None or len(b.dirs) < 4:
-            self.why = "looking for the board"; [p.tap(b.dirs.get(k), 50, 50) for k in (("down", "left") if self.age % 5 else ("right", "up"))]; return p
-        raw = self.read(); n = len(raw); flat = [v for r in raw for v in r]
-        if self.board is None: self.empty = max(set(flat), key=flat.count); self.rank = {self.empty: 0}                  # at the start most of the board is empty
-        new = [v for v in dict.fromkeys(flat) if v not in self.rank]
-        done = getattr(self, "landed", None); self.landed = self.sent      # `done` is the move whose result we see now; `sent` is on its way
-        if new and self.board is not None and done:                              # a look we have not met: is it what two known tiles merged into?
-            want, _ = self.slide(self.board, done)
-            for v in new: c = [want[i][j] for i in range(n) for j in range(n) if raw[i][j] == v and want[i][j]]; self.rank[v] = max(set(c), key=c.count) if c else 1 if 1 not in self.rank.values() else 2
-        for v in new: self.rank.setdefault(v, 1 if 1 not in self.rank.values() else 2)
-        B = tuple(tuple(self.rank[v] for v in r) for r in raw)
-        if B == self.board and done: self.miss += 1
-        else: self.miss = 0
-        self.known = {}; self.board = B; ahead = self.slide(B, self.sent)[0] if self.sent else B; s, d = self.look(ahead, 2)      # plan on top of the move that is landing now
-        if self.miss > 6: self.miss = 0; self.grid = None if self.miss else self.grid; d = self.rng.choice(list(b.dirs)); self.looks = []; self.board = None; self.sent = None; self.why = "the board stopped answering, reading it again"; return p.tap(b.dirs[d], 50, 100)
-        if d is None: self.sent = None; self.why = "no move left"; return p.hold((), 200)
-        self.sent = d; self.why = f"best of three moves ahead: {d}, biggest tile is step {max(map(max, B))}"; return p.tap(b.dirs[d], 50, 150)
