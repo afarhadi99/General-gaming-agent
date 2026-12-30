@@ -75,7 +75,7 @@ class Chase(Maze):
         g.wall = wall.astype(np.uint8); g.open = g.ways(g.wall); g.score = np.where(g.open, 10, 5)
         loot, size = self.loot_seen(g, im, st, ce, big)
         if loot.sum() < 12: return False
-        g.loot = loot; g.ever = loot.copy(); g.big = size; g.seen0 = np.zeros(loot.shape, int); g.seen1 = np.zeros(loot.shape, int); self.close = np.zeros(loot.shape, bool)
+        g.loot = loot; g.ever = loot.copy(); g.count = loot.astype(int); g.large = (loot & (size > max(1.6 * g.dot_size, g.dot_size + 2))).astype(int); g.seen0 = np.zeros(loot.shape, int); g.seen1 = np.zeros(loot.shape, int); self.close = np.zeros(loot.shape, bool)
         self.wall_color(g, im, wall, loot); small = np.array([not big[i] and st[i][4] > 3 and max(st[i][2], st[i][3]) > .5 * g.p and self.like_wall(g, im[lab == i]) for i in range(n)]) if n < 1500 else big      # short pieces of wall
         if small.any(): wall |= small[lab]; g.wall = wall.astype(np.uint8); g.open = g.ways(g.wall); g.score = np.where(g.open, 10, 5)
         self.g = g; self.build(); self.odd = 0; self.others = []; self.route = None; return self.g is not None
@@ -192,7 +192,7 @@ class Chase(Maze):
             g.score = np.clip(g.score + np.where(now, 2, -1), 0, 14); new = np.where(g.score >= 9, True, np.where(g.score <= 1, False, g.open)); self.changed = getattr(self, "changed", 0) + 1 if (new != g.open)[cv2.dilate(want.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0].any() else 0
             if self.changed: g.open = new; g.wall = wall if odd == 0 else g.wall; self.build(); self.route = None
             if self.g is None: return False
-        seen, size2 = self.loot_seen(g, im, st, ce, big); g.big = np.maximum(g.big, size2 * seen); g.seen1 = np.where(seen, g.seen1 + 1, 0); g.seen0 = np.where(seen, 0, g.seen0 + 1)
+        seen, size2 = self.loot_seen(g, im, st, ce, big); g.count += seen; g.large += seen & (size2 > max(1.6 * g.dot_size, g.dot_size + 2)); g.seen1 = np.where(seen, g.seen1 + 1, 0); g.seen0 = np.where(seen, 0, g.seen0 + 1)
         lost = (g.seen1 == 4) & ~want                                            # a thing to collect where we thought there was no way: draw the map again
         if lost.any() and self.redraws < 12 and self.eye.t - self.drawn > 3: self.drawn = self.eye.t; self.redraws += 1; g.ever |= lost; self.build(); self.route = self.expect = None
         if self.g is None: return False
@@ -463,7 +463,9 @@ class Chase(Maze):
                 if g.seen1[j, i] == 0: g.loot[j, i] = False
         hit = before & ~g.loot; strong = self.strong()
         if (hit & strong).any(): self.power_t = t; self.scared = False; self.ends = 0
-    def strong(self): g = self.g; return (g.big > max(1.6 * g.dot_size, g.dot_size + 2)) & g.ever & (g.ever.sum() > 20 * (g.big > max(1.6 * g.dot_size, g.dot_size + 2)).sum() / 4)
+    def strong(self):
+        """The few that are bigger than the rest, at least most of the time (they may pulse)."""
+        g = self.g; big = g.ever & (g.large >= np.minimum(3, g.count)) & (g.large > .3 * g.count); return big if g.ever.sum() > 5 * big.sum() else big & False
 
     def route_dir(self, k):
         a, b = self.route[k], self.route[k + 1]; w = np.flatnonzero(self.nb[a] == b); return int(w[0]) if len(w) else None
