@@ -10,7 +10,7 @@ SEE, DT = .2, .1                                          # a decision, and a st
 
 class Kind:
     """Things that look alike, and what came of touching them."""
-    def __init__(s, color, size): s.color, s.size, s.good, s.bad, s.dud, s.moved, s.chase, s.n, s.last, s.hint = color, size, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0
+    def __init__(s, color, size): s.color, s.size, s.good, s.bad, s.dud, s.moved, s.chase, s.n, s.last, s.hint, s.far = color, size, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0.0
 
 class Thing:
     def __init__(s, b, n): s.kind, s.pts, s.n, s.v, s.age, s.born, s.dud, s.toward, s.miss, s.touch, s.boxes, s.u = None, [b.p], n, np.zeros(2), 0, n, 0, 0.0, 0, 0, [], np.zeros(2); s.long = np.zeros(2); s.hunt = 0.0; s.rim = b.edge; s.first = b.p; s.take(b)
@@ -31,7 +31,7 @@ class Roam(Skill):
         from follow import BAD, GOOD, colour_words
         self.words = colour_words(b.text); self.wary = bool(re.search(BAD, low)) and not re.search(GOOD, low); self.pool = {False: [0.0, 0.0], True: [0.0, 0.0]}      # a brief that names only dangers: touch nothing unknown
         self.pos = self.look = self.size = None; self.mine = []; self.lost = 0; self.mid = 0.0; self.moves = [[np.diag([.02, 1e-4, 1e-4]), np.zeros(3), 0.0] for _ in range(2)]; self.way = None; self.gone = np.zeros(2); self.speeds = []; self.turns = []; self.rim = 0.0
-        self.trail, self.camtrail, self.duel, self.cam_n = [], [], {}, 0; self.scrolls = 0.0; self.hud = None; self.idle = 0; self.queue, self.pressed, self.good, self.wait = [], None, None, 0; self.blocks = []; self.near = []; self.spread = {}; self.page = []; self.push = np.zeros(2); self.found = 0; self.lives = 0; self.fixed = self.swung = 0; self.sides = 1.0 if re.search(r"\b(?:edges?|walls?|borders?|sides?)\b[^.;]*\b(?:ends?|kill|die|los\w+|crash|hurts?|deadly)|\b(?:hit|touch|leav|crash)\w*[^.;]*\b(?:edges?|walls?|borders?)\b", low) else .1; self.fast = 0.0; self.hunt = .2 if re.search(r"\b(?:chas|stalk|hunt|pursu)\w*|\bafter you\b|\b(?:come|comes|coming) (?:at|for) you\b", low) else 0.0; self.count = 0; self.enter = 0.0; self.path_back = []; self.old_mask = None; self.boxes = []; self.alive = 0.0
+        self.trail, self.camtrail, self.duel, self.cam_n = [], [], {}, 0; self.scrolls = 0.0; self.hud = None; self.idle = 0; self.queue, self.pressed, self.good, self.wait = [], None, None, 0; self.blocks = []; self.near = []; self.spread = {}; self.page = []; self.push = np.zeros(2); self.found = 0; self.lives = 0; self.fixed = self.swung = 0; self.n0 = 0; self.doubt = 0.0; self.seen_cards = None; self.refused = []; self.sides = 1.0 if re.search(r"\b(?:edges?|walls?|borders?|sides?)\b[^.;]*\b(?:ends?|kill|die|los\w+|crash|hurts?|deadly)|\b(?:hit|touch|leav|crash)\w*[^.;]*\b(?:edges?|walls?|borders?)\b", low) else .1; self.fast = 0.0; self.hunt = .2 if re.search(r"\b(?:chas|stalk|hunt|pursu)\w*|\bafter you\b|\b(?:come|comes|coming) (?:at|for) you\b", low) else 0.0; self.count = 0; self.enter = 0.0; self.path_back = []; self.old_mask = None; self.boxes = []; self.alive = 0.0
 
     # ---- seeing ------------------------------------------------------------------------------------------------------------
     def learn_ground(self, inside=False):
@@ -43,7 +43,7 @@ class Roam(Skill):
         for i in range(6):
             j = int((left * (wide > (.0 if not i else .45 if inside else .25))).argmax())
             if left[j] < (.0 if not i else .03): break
-            m = code == j; c = np.median(img[m], 0) if m.sum() > 5 else grid[j].astype(float); cols.append(c); left[np.abs(grid - c).max(1) < 22] = 0
+            m = code == j; c = np.median(img[m], 0) if m.sum() > 5 else grid[j].astype(float); own = i and inside and self.look is not None and self.lost == 0 and np.abs(c - self.look).max() < 30; own or cols.append(c); left[np.abs(grid - c).max(1) < 22] = 0
         return cols
     def view(self):
         """The part of the picture that is the field: where one of the commonest colours lies in a full rectangle, and where things move."""
@@ -103,16 +103,14 @@ class Roam(Skill):
         i, keep, pull = getattr(self, "model", (1, 0.0, 0.0)); g = self.drive(self.gone, self.sent[-2]) if pull > 2 else np.zeros(2)
         if np.hypot(*g) > 2: tries.append((-int(round(g[0])), -int(round(g[1]))))
         was = getattr(self, "slid", np.zeros(2)); was.any() and tries.append((-int(round(was[0])), -int(round(was[1]))))
-        x0, y0, x1, y1 = (int(v) for v in self.rect); P, C = e.prev, e.gray; mg = 4; grad = cv2.morphologyEx(P, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)); tex = cv2.dilate((grad > 12).astype(np.uint8), np.ones((3, 3), np.uint8)); f32 = np.float32; nx, ny = 15, 10
+        x0, y0, x1, y1 = (int(v) for v in self.rect); P, C = e.prev, e.gray; mg = 4; grad = cv2.morphologyEx(P, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)); tex = cv2.dilate((grad > 12).astype(np.uint8), np.ones((3, 3), np.uint8)); nx, ny = 15, 10
         def off(dx, dy):
             """How badly each part of the picture fits if it slid this far."""
-            d = cv2.absdiff(P, cv2.warpAffine(C, np.float32([[1, 0, dx], [0, 1, dy]]), (C.shape[1], C.shape[0]), flags=cv2.INTER_NEAREST | cv2.WARP_INVERSE_MAP)); d = np.minimum(d, 40).astype(f32) * tex
-            if dx > 0: d[:, x1 - dx:] = -1
-            if dx < 0: d[:, :x0 - dx] = -1
-            if dy > 0: d[y1 - dy:] = -1
-            if dy < 0: d[:y0 - dy] = -1
-            ok = ((d >= 0) & (tex > 0))[y0 + mg:y1 - mg, x0 + mg:x1 - mg].astype(f32); d = d[y0 + mg:y1 - mg, x0 + mg:x1 - mg]
-            return cv2.resize(d.clip(0), (nx, ny), interpolation=cv2.INTER_AREA), cv2.resize(ok, (nx, ny), interpolation=cv2.INTER_AREA)
+            t = np.zeros_like(tex); a0, a1, b0, b1 = max(x0 + mg, x0 - dx, -dx), min(x1 - mg, x1 - dx, self.W - dx), max(y0 + mg, y0 - dy, -dy), min(y1 - mg, y1 - dy, self.H - dy)
+            if a1 - a0 < 60 or b1 - b0 < 40: return np.zeros((ny, nx)), np.zeros((ny, nx))
+            t[b0:b1, a0:a1] = tex[b0:b1, a0:a1]; d = np.zeros_like(P); d[b0:b1, a0:a1] = cv2.min(cv2.absdiff(P[b0:b1, a0:a1], C[b0 + dy:b1 + dy, a0 + dx:a1 + dx]), 40); d = cv2.multiply(d, t)
+            return tuple(np.diff(np.diff(cv2.integral(z)[gy][:, gx], axis=0), axis=1) / cell for z in (d, t))
+        gx, gy = np.linspace(x0 + mg, x1 - mg, nx + 1).astype(int), np.linspace(y0 + mg, y1 - mg, ny + 1).astype(int); cell = np.outer(np.diff(gy), np.diff(gx)) + 1e-6
         if x1 - x0 < 100 or y1 - y0 < 80: return np.zeros(2)
         z, zn = off(0, 0); best = None; glass = getattr(self, "glass", None); glass = np.zeros((ny, nx)) if glass is None else glass
         for dx, dy in dict.fromkeys(tries):
@@ -256,6 +254,8 @@ class Roam(Skill):
 
         jump = self.lost > 0; d = p - self.pos; on = np.hypot(*(d - self.slid)); self.fixed += on > 2 and not self.slid.any() and not jump; self.swung += self.slid.any() and on < .3 * np.hypot(*self.slid) + 1; b = b if self.look is not None else None; self.pos = np.array(p, float); self.lost = 0; self.trail = (self.trail + [self.pos])[-15:]
         if b is not None and not b.edge: self.fill = .9 * getattr(self, 'fill', b.fill) + .1 * b.fill; self.boxes = self.boxes[-6 if self.sizes else -40:] + [(b.size, b.r)]; self.size, self.rad = np.median(self.boxes, 0) if self.sizes else np.percentile(self.boxes, 35, 0); self.look = .95 * self.look + .05 * b.color
+        a = self.drive(self.gone, self.sent[-2])
+        if not jump and self.sent[-2].any() and np.hypot(*a) > 2 and len(self.speeds) > 8: self.doubt += .05 * (min(1, np.hypot(*(d - a)) / np.hypot(*a)) - self.doubt)
         if not jump and np.hypot(*d) < .25 * self.W: self.learn_move(self.gone, d); self.gone = d
         else: self.gone = np.zeros(2)
 
@@ -297,6 +297,7 @@ class Roam(Skill):
         if self.lost == 0 and self.n - self.found > 3:
             for o in self.vanished:
                 d = np.hypot(*(o.p + o.v * .1 - self.pos)); v = np.hypot(*o.v)
+                if o.age > 2 and not o.b.edge and d > 1.5 * (self.rad + o.r) + .05 * self.W: o.kind.far += 1      # it can end without us: more likely shot than taken
                 if d < (.8 if self.sizes else 1.15) * (self.rad + o.r) + 3 and o.age > 0 and not o.b.edge:
                     w = 1 if o.toward < .8 or self.sizes else .15; o.kind.good += w; self.pool[bool(v > .02 * self.W)][0] += w
                     if v > .02 * self.W: self.ate = self.ate[-20:] + [o.size / self.size]
@@ -321,7 +322,7 @@ class Roam(Skill):
         if self.sizes and self.size and (moving or np.hypot(*(o.p - o.first)) > .02 * self.W or k.dud < .4):
             r = o.big / self.size; bad = 1 / (1 + np.exp(-(r - self.limit) / .035)); bad = max(bad, .8) if o.b.edge and r > .4 or o.age < 1 and r > .5 else bad
             return bad, (1 - bad) ** 3 * min(1, .3 + r)
-        a, b = (.25, 2.5) if moving and o.toward > .5 and o.hunt + self.hunt > .08 or moving and o.b.parts is not None else (.4, 1.2) if moving else (.1, 1.0) if self.wary else (.6, .25); g, h = self.pool[bool(moving)]; g, h = g * min(1, 3 / (g + h + 1e-6)), h * min(1, 3 / (g + h + 1e-6)); a, b = a + .5 * g, b + .7 * h; good, bad = k.good + a, 2.0 * k.bad + b; share = bad / (good + bad)
+        a, b = (.25, 2.5) if moving and o.toward > .5 and o.hunt + self.hunt > .08 or moving and o.b.parts is not None else (.4, 1.2) if moving else (.1, 1.0) if self.wary else (.6, .25); g, h = self.pool[bool(moving)]; g, h = g * min(1, 3 / (g + h + 1e-6)), h * min(1, 3 / (g + h + 1e-6)); a, b = a + .5 * g, b + .7 * h; sure = k.good / (k.good + k.far + .01) if moving else 1; good, bad = k.good * sure + a, 2.0 * k.bad + b; share = bad / (good + bad)
         if not moving: return share if k.bad or self.wary or h > g + 1 else 0.0, (0 if self.sizes and not k.good or self.wary and not k.good else 1) * (1 - share) * (.5 + .5 * min(1, k.good)) * max(0, 1 - 1.0 * min(1, k.dud / (.5 + k.good))) * (o.touch < 3)
         return share, max(0, 1 - 1.6 * share)
 
@@ -346,10 +347,11 @@ class Roam(Skill):
             if self.wrong > 2: self.pos = self.look = self.size = None; self.trail = []; self.seek(blobs)
             else: self.judge()
         if self.pos is not None and self.scrolls > .15 and self.n % 5 == 0: self.mid = .7 * self.mid + .3 * (self.answers(self.camtrail) > .5) if self.answers(self.camtrail) else self.mid
-        if self.pos is not None and self.lost > 25: self.pos = None; self.trail = []
+        if self.pos is not None and self.lost > 25: self.pos = None; self.trail = []; self.lost = 0; self.n0 = self.n; self.mid = 0.0
         still = self.lost == 0 and self.pos is not None and np.hypot(*self.gone) < .15 * self.speed(); self.idle = self.idle + 1 if still and (self.sent[-2].any() or e.news < .0002) else 0 if np.hypot(*self.gone) > 1 or not still else max(0, self.idle - 1); p = self.prog(); self.alive = e.t
         if self.wait > 0: self.wait -= 1; return self.send(p, np.zeros(2))
-        if self.lost > 5 or self.idle > 7 or self.pos is None and self.n > 45 and self.n % 45 < 12: return self.press(p)
+        if self.lost > 5 or self.idle > 7 or self.pos is None and self.n - self.n0 > 45 and (self.n - self.n0) % 45 < 12 or self.doubt > .75: return self.press(p)
+        if self.n % 4 == 0 and self.choice(): return self.press(p)
         if self.pos is None: self.why = "finding myself"; k = len(self.ways); return self.send(p, self.ways[(self.n // 3 * 5) % k] if self.by_mouse else self.ways[([1, 3, 2, 4, 5, 6, 8, 7][self.n // 3 % 8]) % k])
         return self.send(p, self.plan())
     def press(self, p):
@@ -357,15 +359,23 @@ class Roam(Skill):
         if not self.queue:
             self.why_queue = self.lost > 5
             c = self.cards(); k = [("key", q) for q in self.b.start[:2]]; b = [("click", q) for q in self.eye.buttons()[:3]]; mid = [("click", (self.eye.W / 2, self.eye.H / 2))]
+            if self.doubt > .75: self.doubt = .3; self.pos = None; self.lost = 0; self.n0 = self.n; self.trail = []      # what we thought was us does not do as we say
             self.queue = ([self.good] if self.good and self.lost > 5 else []) + (c + k if self.idle > 7 else k + c) + b + mid
         self.pressed = self.queue.pop(0); how, what = self.pressed; self.wait = 2; self.push = np.zeros(2); self.sent = (self.sent + [self.push])[-18:]; self.why = f"nothing answers: {how} {what if how == 'key' else tuple(int(v) for v in what)}"
         return p.tap(what, 100, 50) if how == "key" else p.click(*what)
+    def choice(self):
+        """A choice can pop up while confetti keeps falling. The boxes stand still for a moment, so press one. If that changes nothing, they are only decoration."""
+        c = self.cards(); at = c[0][1] if c else None; same = at is not None and self.seen_cards is not None and np.hypot(at[0] - self.seen_cards[0], at[1] - self.seen_cards[1]) < .02 * self.eye.W; self.seen_cards = at
+        if not same or any(np.hypot(at[0] - x, at[1] - y) < .03 * self.eye.W and n >= 4 for x, y, n in self.refused): return False
+        old = next((q for q in self.refused if np.hypot(at[0] - q[0], at[1] - q[1]) < .03 * self.eye.W), None)
+        if old is None: old = [*at, 0]; self.refused = self.refused[-20:] + [old]
+        old[2] += 1 if self.n - getattr(self, "chose", -99) < 15 else 1 - old[2]; self.chose = self.n; self.queue = c; return True
     def cards(self):
         """Two or more boxes of the same size in a row or a column are a choice. Take the middle one."""
         g = self.eye.gray; H, W = g.shape; e = cv2.dilate(cv2.Canny(g, 30, 90), np.ones((3, 3), np.uint8)); cs, _ = cv2.findContours(e, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE); out = []
         for c in cs:
             x, y, w, h = cv2.boundingRect(c)
-            if .07 * W < w < .45 * W and .06 * H < h < .75 * H and all(abs(x - q[0]) + abs(y - q[1]) > 12 for q in out): out.append((x, y, w, h))
+            if .07 * W < w < .45 * W and .08 * H < h < .75 * H and all(abs(x - q[0]) + abs(y - q[1]) > 12 for q in out): out.append((x, y, w, h))
         best = []
         for a in out:
             for i in (0, 1): row = [q for q in out if abs(q[2] - a[2]) < .08 * a[2] and abs(q[3] - a[3]) < .08 * a[3] and abs(q[i] - a[i]) < 5]; best = max(best, row, key=lambda r: (len(r) > 1) * (len(r) + r[0][2] * r[0][3] / W / H) if r else 0)
