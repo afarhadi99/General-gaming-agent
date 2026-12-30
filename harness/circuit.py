@@ -24,7 +24,7 @@ class Circuit(Skill):
     def __init__(self, a):
         super().__init__(a); self.keys = pedals(self.b); m = [c for c in re.split(r"[.;,]", self.b.controls) if re.search(r"\b(?:boost|turbo|nitro)", c, re.I)]; k = self.b._keys(m[0]) if m else []
         self.boost = k[0] if k and k[0] not in self.keys else None; self.wild = bool(re.search(r"\b(?:collect|pick up|gives?|hitting a coin|coins?)\b", self.b.text, re.I))
-        self.hist = None; self.w = 2.6; self.top = None; self.fast = None; self.size = None; self.slides = False; self.new_world()
+        self.hist = None; self.w = 2.6; self.top = None; self.fast = None; self.size = None; self.slides = False; self.bar = None; self.new_world()
 
     def new_world(self):
         self.M = None; self.movers = []; self.me = None; self.cmd = [(0., 0), (0., 0)]; self.stall = 0; self.back = 0; self.miss = 1.; self.shift = (0, 0); self.fresh = 0; self.why = "looking for our car"; self.path = []; self.trail = []
@@ -32,7 +32,8 @@ class Circuit(Skill):
     # ---- the map ----
     def start_map(self, I):
         H, W = I.shape[:2]; self.pad = P = int(1.5 * max(H, W)); self.M = np.zeros((H + 2 * P, W + 2 * P, 3), np.uint8); self.N = np.zeros(self.M.shape[:2], np.uint8); self.at = [P, P]; self.hud = np.zeros((H, W), np.float32); self.han = cv2.createHanningWindow((W // 2, H // 2), cv2.CV_32F)
-        self.M[P:P + H, P:P + W] = I; self.N[P:P + H, P:P + W] = 6; self.miss = 0.; self.shift = (0, 0); self.fresh = 0; self.poor = 0
+        if self.bar is None or self.bar.shape != (H, W): self.bar = np.zeros((H, W), bool); self.lines = {}
+        self.M[P:P + H, P:P + W] = np.where(self.bar[..., None], 0, I); self.N[P:P + H, P:P + W] = np.where(self.bar, 0, 6); self.miss = 0.; self.shift = (0, 0); self.fresh = 0; self.poor = 0
 
     def recentre(self, H, W):
         x, y = self.at; dx, dy = self.pad - x, self.pad - y; M, N = np.zeros_like(self.M), np.zeros_like(self.N); h, w = N.shape
@@ -44,7 +45,7 @@ class Circuit(Skill):
         """Where the window is now, and what moves in it. Returns False after a cut to another picture."""
         e = self.eye; I = e.img; H, W = I.shape[:2]
         if self.M is None or self.hud.shape != (H, W): self.start_map(I); return False
-        x, y = self.at; self.fresh += 1; g = e.gray; ok = self.hud < .5; still = e.diff < 8 if e.prev is not None else np.zeros((H, W), bool)
+        x, y = self.at; self.fresh += 1; g = e.gray; ok = (self.hud < .5) & ~self.bar; still = e.diff < 8 if e.prev is not None else np.zeros((H, W), bool)
         def off(dx, dy, s=3):
             if min(x + dx, y + dy) < 0 or y + dy + H > self.M.shape[0] or x + dx + W > self.M.shape[1]: return 1.
             m = cv2.cvtColor(self.M[y + dy:y + dy + H, x + dx:x + dx + W][::s, ::s].copy(), cv2.COLOR_BGR2GRAY); k = (self.N[y + dy:y + dy + H, x + dx:x + dx + W][::s, ::s] > 0) & ok[::s, ::s]
@@ -57,12 +58,17 @@ class Circuit(Skill):
                 for dx, dy in self.peaks(cv2.cvtColor(self.M[y:y + H, x:x + W], cv2.COLOR_BGR2GRAY), g, ok) if go else [self.shift]:
                     if (dx or dy) and abs(dx) < lim and abs(dy) < lim: q = min((off(dx + i, dy + j), dx + i, dy + j) for i, j in ((0, 0), (2, 0), (-2, 0), (0, 2), (0, -2))); best = min(best, (q[0] + .004, *q[1:]))
                 if best[0] < .025: break
-            if best[1] or best[2]:
-                _, dx, dy = best; best = min((off(dx + i, dy + j) + .001 * (abs(i) + abs(j)), dx + i, dy + j) for i in (-1, 0, 1) for j in (-1, 0, 1))
+            if best[1] or best[2]:                                                   # to the pixel, or lines double up in the map
+                _, dx, dy = best; mv = (ok & ~still)[::2, ::2]
+                def fine(dx, dy):
+                    if off(dx, dy, 6) >= 1: return 1e9
+                    m = cv2.cvtColor(self.M[y + dy:y + dy + H, x + dx:x + dx + W][::2, ::2].copy(), cv2.COLOR_BGR2GRAY); k = mv & (self.N[y + dy:y + dy + H, x + dx:x + dx + W][::2, ::2] > 0); return float(np.minimum(cv2.absdiff(m, g[::2, ::2].copy()), 50)[k].mean()) if k.sum() > 50 else 0.
+                for step in (2, 1): dx, dy = min((fine(dx + i, dy + j) + .01 * (abs(i) + abs(j)), dx + i, dy + j) for i, j in ((0, 0), (step, 0), (-step, 0), (0, step), (0, -step), (step, step), (-step, -step), (step, -step), (-step, step)))[1:]
+                best = (off(dx, dy), dx, dy)
         self.miss, dx, dy = best; self.shift = (dx, dy)
         if self.miss > .4: self.start_map(I); self.movers = []; self.me = None; self.trail = []; return False
         self.poor = self.poor + 1 if self.miss > .06 else 0
-        if self.poor > 2:                                                            # the map does not fit any more: begin a new one round our car
+        if self.poor > 2 or self.bars(g, still, dx, dy):                                                            # the map does not fit any more: begin a new one round our car
             ox, oy = self.pad - x - dx, self.pad - y - dy; self.start_map(I); self.trail = [(*self.trail[-1][:2], self.trail[-1][2])] if self.trail else []; self.movers = [self.me] if self.me else []
             self.trail = [(q[0] + ox, q[1] + oy, q[2]) for q in self.trail]
             for o in self.movers: o.x += ox; o.y += oy; o.at = (o.at[0] + ox, o.at[1] + oy)
@@ -74,13 +80,25 @@ class Circuit(Skill):
         if abs(dx) + abs(dy) > 5 and e.prev is not None: self.hud += .12 * ((diff & known & (e.diff < 8)).astype(np.float32) * 1.6 - self.hud)      # it does not slide along: it belongs to the screen
         self.hud[int(.28 * H):int(.72 * H), int(.28 * W):int(.72 * W)] = 0                # but in the middle that is our car
         if self.me is not None: q, i, j = int(self.me.L) + 2, int(self.me.y) - y, int(self.me.x) - x; self.hud[max(0, i - q):max(0, i + q), max(0, j - q):max(0, j + q)] = 0
-        ok = self.hud < .5
+        ok = (self.hud < .5) & ~self.bar
         if abs(dx) + abs(dy) > 5: fixed = still & diff & known; fixed[int(.28 * H):int(.72 * H), int(.28 * W):int(.72 * W)] = False; ok &= ~fixed
         F = diff & known & ok; same = ~diff | ~known
         N[same & ok] = np.minimum(N[same & ok] + 1, 12); keep = F.copy()
         if self.me is not None: q, i, j = int(.8 * self.me.L) + 2, int(self.me.y) - y, int(self.me.x) - x; keep[max(0, i - q):max(0, i + q), max(0, j - q):max(0, j + q)] = False      # our car may stand still: it is not part of the map
         N[keep] -= 1; put = (~known | (N == 0)) & ok; M[put] = I[put]; N[put] = 6; self.F = F; self.find(cv2.morphologyEx(F.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)), x, y)
         return True
+
+    def bars(self, g, still, dx, dy):
+        """A panel along the side of the screen hides the world: its straight border stays put while the world moves across it."""
+        new = False
+        for ax, moved in ((0, abs(dy) > 5), (1, abs(dx) > 5)):
+            if not moved: continue
+            q, st, b = (g, still, self.bar) if ax == 0 else (g.T, still.T, self.bar.T); n = len(q); edge = ((cv2.absdiff(q[2:].copy(), q[:-2].copy()) > 20) & st[2:] & st[:-2]).mean(1); on = np.flatnonzero(edge > .55) + 1
+            for key, c in (((ax, 0), on[on < .25 * n]), ((ax, 1), on[on > .75 * n])):
+                if not len(c): self.lines[key] = (0, 0); continue
+                r = int(c.max() if key[1] == 0 else c.min()); r0, k = self.lines.get(key, (0, 0)); self.lines[key] = (r, k + 1 if abs(r - r0) < 2 else 1); part = slice(0, r + 2) if key[1] == 0 else slice(r - 1, n)
+                if self.lines[key][1] >= 3 and not b[part].all(): b[part] = True; new = True
+        return new
 
     def peaks(self, m, g, ok, n=5):
         """The likeliest slides between two pictures. Fences and dashes repeat, and bars on the screen stay put, so there are several."""
@@ -96,25 +114,28 @@ class Circuit(Skill):
         for i in np.argsort(-st[1:, 4])[:14] + 1:
             a, b, w, h, area = st[i]
             if area < 9: break
-            if area > .04 * H * W: continue
             mask = lab[b:b + h, a:a + w] == i; b0, a0, b1, a1 = max(0, b - 2), max(0, a - 2), b + h + 2, a + w + 2; now, old = self.eye.img[b0:b1, a0:a1], self.M[oy:oy + H, ox:ox + W][b0:b1, a0:a1]      # edges now, or only in the map?
             rough = [float(cv2.absdiff(cv2.dilate(q, K3), cv2.erode(q, K3)).max(2)[2:-2, 2:-2].mean()) if min(q.shape[:2]) > 5 else 0. for q in (now, old)]
             if rough[1] > 1.6 * rough[0] + 6: self.M[oy + b:oy + b + h, ox + a:ox + a + w][mask] = self.eye.img[b:b + h, a:a + w][mask]; self.N[oy + b:oy + b + h, ox + a:ox + a + w][mask] = 6; continue      # what stood there has left: mend the map
+            if area > .04 * H * W: continue
             m = cv2.moments(mask.astype(np.uint8), True); A = m["m00"]; sxx, syy, sxy = m["mu20"] / A, m["mu02"] / A, m["mu11"] / A; q = np.sqrt(((sxx - syy) / 2) ** 2 + sxy ** 2); l1, l2 = (sxx + syy) / 2 + q, max(.1, (sxx + syy) / 2 - q)
             seen.append((ox + ce[i][0], oy + ce[i][1], 3.46 * np.sqrt(l1), 3.46 * np.sqrt(l2), .5 * np.arctan2(2 * sxy, sxx - syy)))
-        pairs = sorted((np.hypot(o.x + o.vx * dt - s[0], o.y + o.vy * dt - s[1]) + .5 * abs(o.L - s[2]) + 3 * (o is not self.me), j, k) for j, o in enumerate(self.movers) for k, s in enumerate(seen)); used, got = set(), set(); steer = self.cmd[0][0]
+        me, f = self.me, 1.
+        if me is not None and self.boost and self.top and me.v > 5: f = self.top / me.v if self.cmd[0][1] != 3 and me.v > 1.3 * self.top else (self.fast or me.v) / me.v if self.cmd[0][1] == 3 else 1.      # boost comes and goes at once
+        go = lambda o: f if o is me else 1.
+        pairs = sorted((np.hypot(o.x + go(o) * o.vx * dt - s[0], o.y + go(o) * o.vy * dt - s[1]) + .5 * abs(o.L - s[2]) + (0 if o is me else 3 + (1.5 * me.L if me and o.age < 3 else 0)), j, k) for j, o in enumerate(self.movers) for k, s in enumerate(seen)); used, got = set(), set(); steer = self.cmd[0][0]
         for d, j, k in pairs:
             o = self.movers[j]
             if o is self.me and self.size and not .5 < seen[k][2] / self.size[0] < 1.8: continue
             if j in got or k in used or d > .7 * o.L + 14 + .6 * o.v * dt + (30 if o.age < 2 else 0) + 1.2 * max(0, t - o.t - dt) * max(self.top or 0, o.v, 100): continue
-            got.add(j); used.add(k); x, y, L, B, ax = seen[k]; dd = max(dt, t - o.t); vx, vy = (x - o.x) / dd, (y - o.y) / dd; v = float(np.hypot(vx, vy)); go = np.arctan2(vy, vx); moved = v * dd; near = o.h
+            got.add(j); used.add(k); x, y, L, B, ax = seen[k]; dd = max(dt, t - o.t); vx, vy = (x - o.x) / dd, (y - o.y) / dd; v = float(np.hypot(vx, vy)); to = np.arctan2(vy, vx); moved = v * dd; near = o.h
             if o is self.me: near = o.h + self.w * steer * dt * min(1, o.v / (.25 * (self.top or 1) + 1))
-            if near is None: h = go if moved > 3 else None
+            if near is None: h = to if moved > 3 else None
             else:
                 rev = o is self.me and self.back; h = near
                 if L > 1.3 * B: h = near + .65 * wrap(2 * (ax - near)) / 2                                     # the long side shows the heading, up to a half turn
                 if moved > .3 * L and not rev:
-                    e_ = float(wrap(go + (self.w * steer * dt / 2 if o is self.me else 0) - h)); o.odd = o.odd + 1 if abs(e_) > 2 else 0; h += .35 * e_ if abs(e_) < 2 else e_ if o is not self.me or o.odd > 4 else 0      # going backwards for a moment is not turning round
+                    e_ = float(wrap(to + (self.w * steer * dt / 2 if o is self.me else 0) - h)); o.odd = o.odd + 1 if abs(e_) > 2 else 0; h += .35 * e_ if abs(e_) < 2 else e_ if o is not self.me or o.odd > 4 else 0      # going backwards for a moment is not turning round
             turn = float(wrap(h - o.h)) / dd if h is not None and o.h is not None else 0.
             if o.age > 2 and v > 15:
                 o.vote = .97 * o.vote + (np.clip(turn * steer, -2, 2) * .5 if abs(steer) == 1 else 0) + (0 if abs(self.shift[0]) + abs(self.shift[1]) <= 3 or abs(vx * dd - self.shift[0]) + abs(vy * dd - self.shift[1]) >= 3 + .15 * moved else .4 if abs(x - ox - W / 2) < .3 * W and abs(y - oy - H / 2) < .3 * H else -3)      # the camera stays on us; what stays put near the edge of the screen is a number
@@ -122,7 +143,7 @@ class Circuit(Skill):
         for k, s in enumerate(seen):
             if k not in used and len(self.movers) < 24: self.movers.append(Mover(float(s[0]), float(s[1]), (s[2], s[3]), t))
         for j, o in enumerate(self.movers):
-            if j not in got and o.t < t and o is self.me: o.x += o.vx * dt; o.y += o.vy * dt
+            if j not in got and o.t < t and o is self.me: o.x += f * o.vx * dt; o.y += f * o.vy * dt; o.vx *= f; o.vy *= f; o.v *= f
         self.movers = [o for o in self.movers if t - o.t < (.25 if o.age < 3 else 1.3 if o is self.me else .7)]
         if self.me is not None and self.me not in self.movers: self.me = None
         far = lambda o: np.hypot(o.x - o.at[0], o.y - o.at[1]); good = [o for o in self.movers if o.age >= 3 and o.h is not None and far(o) > .8 * o.L and o.L > 5]; quick = max((o.v for o in good), default=0); good = [o for o in good if o.v > .25 * quick or o is self.me]
