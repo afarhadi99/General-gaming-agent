@@ -43,7 +43,7 @@ def club_or_spade(g):
 
 class Table:
     """Reads the cards. All sizes are in card widths."""
-    def __init__(self): self.w = None; self.reader = labels.Letters(); self.seen = {}; self.art = False
+    def __init__(self): self.w = None; self.reader = labels.Letters(); self.art = False
     def white(self, f): b, g, r = cv2.split(f); low, top = cv2.min(cv2.min(b, g), r), cv2.max(cv2.max(b, g), r); return ((low > 205) & (cv2.subtract(top, low) < 32)).astype(np.uint8)
     def size(self, f):
         """The width of a card: many white things of the same width, higher than wide."""
@@ -70,7 +70,7 @@ class Table:
             a, b, c, d, area = (int(v) for v in st[i])
             if a < 1 or not .06 * w <= d <= .32 * w or c > .34 * w or a + c >= q.shape[1] - 1 or area < 8: continue
             marks.append((a, b, c, d, i))
-        left = [k for k in marks if k[0] < .13 * w]                              # what stands right at the edge
+        left = [k for k in marks if k[0] < .13 * w and (dark[max(0, k[1] - 1):k[1] + k[3] + 1, max(0, k[0] - max(2, int(.02 * w))):k[0]] < 75).mean() > .6]                              # what stands right at the edge, on white
         if not left: return []
         out = []; used = set(); left.sort(key=lambda k: (k[1], k[0]))
         for k in left:
@@ -91,23 +91,13 @@ class Table:
                 best = max(v, key=v.get); used |= {*mates}; out.append((float(y + k[1]), rank, best, min(sure, .5 * v[best]), all_)); continue
             s, o = max(near); used |= {*mates, o}; small = self.suit(q, dark, lab, o); v = small; pair = tuple(small); big = [z for z in marks if z not in used and z[2] * z[3] > 1.4 * o[2] * o[3] and z[3] < .3 * w and k[1] - .05 * w < z[1] < k[1] + .22 * w and tuple(self.suit(q, dark, lab, z)) == pair]
             big = [(max(a.values()), i, a) for i, z in enumerate(big) for a in [self.suit(q, dark, lab, z)]]
-            if big and max(big)[0] > .8: v = max(big)[2]                        # the large sign on the card is easier to read than the small one, and teaches it
-            v = self.vote("".join(pair), labels.shape(self.cut(dark, lab, o)), v)
-            if big and max(big)[0] > .8: v = {z: .3 * v[z] + .7 * max(big)[2][z] for z in v}
+            if big and max(big)[0] > .8: v = max(big)[2]                        # the large sign on the card is easier to read than the small one
             best = max(v, key=v.get); out.append((float(y + k[1]), rank, best, min(sure, v[best]), all_))
         ys = [o[0] for o in out] + [y + h]; art = [self.picture(f, x, a, min(b - a, 1.2 * w)) for a, b in zip(ys, ys[1:])]; self.art |= any(art)
         for i, (o, a) in enumerate(zip(out, art)):
             if self.art and a is not None: v = {r: q for r, q in o[4].items() if (r in "JQK") == a}; r = max(v, key=v.get); out[i] = (o[0], r, o[2], o[3], o[4])
         out = [o[:4] for o in out]
         return out
-    def vote(self, kind, v, scores):
-        """The same mark comes back many times on a table. All its readings together decide what it is."""
-        l = self.seen.setdefault(kind, []); g = max(l, key=lambda o: float(v @ o[0]), default=None)
-        if g is None or float(v @ g[0]) < .98:
-            if len(l) > 60: return scores
-            g = [v, {}, 0]; l.append(g)
-        if g[2] < 40: g[2] += 1; g[1] = {k: g[1].get(k, 0) + scores[k] for k in scores}
-        return {k: g[1].get(k, 0) / g[2] for k in scores}
     def picture(self, f, x, y, h):
         """Does this strip of a card show a king, queen or jack in colours?"""
         w = self.w; q = f[int(y + .06 * w):int(y + h), int(x + .24 * w):int(x + .8 * w)].astype(int)
@@ -117,7 +107,7 @@ class Table:
     def rank(self, dark, lab, mates):
         L = labels; T = self.reader.table([self.cut(dark, lab, k) for k in mates]); one = {r: T[0][L.AT[r]] for r in RANKS if r != "10"}; best = max(one, key=one.get); sure = one[best]
         if len(mates) > 1 and mates[0][2] < .62 * mates[0][3] and T[1][L.AT["0"]] > .75 and max(T[0][L.AT["1"]], T[0][L.AT["I"]], T[0][L.AT["l"]]) > .7: return "10", float(T[1][L.AT["0"]]), {**one, "10": 1.0}
-        a, b, c, d, i = mates[0]; v = L.shape(self.cut(dark, lab, mates[0])); one["10"] = float((tens() @ v).max()) if c > .7 * d else 0.0; net = reader.classify([reader.picture(self.cut(dark, lab, mates[0]))])[0]; one = {r: x + NET * (float(net[reader.CODE[r]]) if r != "10" else 0) for r, x in one.items()}; one = self.vote("rank", v, one); best = max(one, key=one.get); return best, float(one[best]), one
+        a, b, c, d, i = mates[0]; v = L.shape(self.cut(dark, lab, mates[0])); one["10"] = float((tens() @ v).max()) if c > .7 * d else 0.0; net = reader.classify([reader.picture(self.cut(dark, lab, mates[0]))])[0]; one = {r: x + NET * (float(net[reader.CODE[r]]) if r != "10" else 0) for r, x in one.items()}; best = max(one, key=one.get); return best, float(one[best]), one
     def suit(self, q, dark, lab, k):
         a, b, c, d, i = k; own = lab[b:b + d, a:a + c] == i; p = q[b:b + d, a:a + c][own]; deep = p[p.min(1) < np.percentile(p.min(1), 40) + 1]; red = float((deep[:, 2] - deep[:, :2].max(1)).mean()) > 45; v = labels.shape(self.cut(dark, lab, k)); g = self.cut(dark, lab, k)
         if not .55 < c / d < 1.5: return {z: 0.0 for z in ("hd" if red else "sc")}
@@ -264,7 +254,7 @@ class Patience(Desk):
         self.odd = self.none = 0; s, beside = got
         if self.over:
             if s == self.end or sum(s[2]) > 8: return self.onward("a new deal")
-            self.led(); self.over = False; self.fresh(); self.eyes.seen.clear(); return None
+            self.led(); self.over = False; self.fresh(); return None
         if sum(s[2]) == 52: self.finish(s); return None
         if self.deck and beside is not None and beside >> 2 <= s[2][beside & 3]: beside = None
         if self.sent:
