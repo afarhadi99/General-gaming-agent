@@ -53,7 +53,7 @@ class Rooms(Skill):
         self.mouse = not self.b.fire_dirs and bool(self.b.point & {"click", "hold", "move"}); self.one = not self.b.fire_dirs and not self.mouse      # one set of keys: we shoot the way we face
         self.taps = not any(how == "hold" and k == self.b.fire and "fire" in roles for how, k, roles, _ in self.b.uses); self.reload, self.use = named(self.b, "reload") or ("@right-click" if self.b.has(r"\bright[- ]?(?:mouse )?(?:click\w*|button)\b[^.;,]*\breload") else None), named(self.b, "pick|grab|collect|take|open|interact|enter|use"); self.rounds = self.idle = 0; self.c = 0
         self.pos = None; self.trust = 0; self.lost_for = 0; self.t0 = None; self.found_at = -99.0; self.floor = []; self.at = (0, 0); self.map = {}; self.trying = None; self.last_t = None
-        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.moved_at = self.asked = -99.0; self.calm = 0; self.alien = 0; self.strange = []; self.flew = 0; self.heading = None; self.rolled = -99; self.gaze = self.was = None; self.slid = (0, 0); self.part = self.next_part = 1.0; self.stay = 0; self.batter = None; self.proving = 0; self.hud = None;  self.hint = None; self.centred = 0; self.finder = Finder(); self.new_room()
+        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.moved_at = self.asked = -99.0; self.calm = 0; self.alien = 0; self.strange = []; self.flew = 0; self.heading = None; self.rolled = -99; self.rolls = 0.0; self.gaze = self.was = None; self.slid = (0, 0); self.part = self.next_part = 1.0; self.stay = 0; self.batter = None; self.proving = 0; self.hud = None;  self.hint = None; self.centred = 0; self.finder = Finder(); self.new_room()
     def new_room(self):
         self.bg = None; self.things = []; self.drops = []; self.solid = {}; self.since = self.n; self.quiet = 0; self.goal = None; self.goal_n = self.pushing = 0; self.bumps = 0; self.cells = None; self.trail = []; self.nests = []; self.done = []; self.spots = []; self.kick = (0, (0, 0)); self.shot_at = []; self.fetches = 0; self.fetching = -9; self.battle = 0; self.hush = -9; self.learned = False; self.ox = self.oy = 0; self.land = np.zeros((SIDE, SIDE), np.float32); self.tint = np.zeros((SIDE, SIDE), np.int16); self.went = np.zeros((SIDE, SIDE), np.uint8); self.fresh = False; self.tried = []; self.target = None; self.dim = 0.0; self.most = 0
     def marks(self):
@@ -79,7 +79,7 @@ class Rooms(Skill):
     def elsewhere(self):
         """Is this another place altogether?"""
         e = self.eye; off = cv2.absdiff(e.img, self.bg).max(2) > 34
-        if self.n - self.rolled < 10: self.alien = self.alien + 1 if off.mean() > .4 else 0; return self.alien > 2                      # a view that slides about changes a lot all the time
+        if self.follows and self.n - self.rolled < 10: self.alien = self.alien + 1 if off.mean() > .4 else 0; return self.alien > 2                      # a view that slides about changes a lot all the time
         if e.change > .22 or off.mean() > .4: return True
         return self.dim > .3 and self.lost_for > 1 and off.sum() > .45 * np.count_nonzero((e.gray > 14) | (self.bg.max(2) > 14))
     def learn_room(self):
@@ -183,6 +183,8 @@ class Rooms(Skill):
         self.gaze = None if self.gaze[1] > 7 or best else self.gaze
         if best: self.size = max(8.0, best[3]); self.pos = best[1:3]; self.faces = [self.patch(*self.pos)]; self.trust = 4; self.centred = 3; self.lost_for = 0; self.found_at = self.eye.t
     @property
+    def follows(self): return self.rolls > 4                                      # a view that goes along with us, not one that flips from room to room
+    @property
     def in_game(self): return self.pos is not None and self.trust > 1
     def centre(self, mask):
         """The first guess is often a little off. Once the empty room is known, what stands out where we are is us: take its middle and its size."""
@@ -274,7 +276,7 @@ class Rooms(Skill):
         if self.pos is None: tell[:] = False                                      # it may be a message, or a place we have not entered yet
         part[tell] = now[tell]
         q = (small[..., 0] // 24).astype(np.int16) * 121 + (small[..., 1] // 24).astype(np.int16) * 11 + (small[..., 2] // 24).astype(np.int16); self.tint[J:J + ny, I:I + nx][tell] = q[tell]
-        self.solid = {q: n for q, n in self.solid.items() if n > self.n - 150}; self.ways = None; self.box = (I, J, nx, ny)
+        self.solid = {q: n for q, n in self.solid.items() if n > self.n - 60}; self.ways = None; self.box = (I, J, nx, ny)
         view = np.where(part > 0, part, 4.9)
         for (i, j) in self.solid:
             if 0 <= j - J < ny and 0 <= i - I < nx: view[j - J, i - I] = 60
@@ -376,11 +378,11 @@ class Rooms(Skill):
         """Nobody left: pick up what was dropped, then try the sides, those that lead somewhere new first."""
         s = self.body(); H, W = self.eye.gray.shape; x, y = self.pos; room = self.map.setdefault(self.at, {}); self.goal_n += 1
         todo = [d for d in self.drops if d[2] < 25] if self.fetches < 5 + (self.n - self.since) // 200 or self.fetching == self.n - 1 else []
-        if self.dim > .3 or self.rolled > 0: todo = [d for d in todo if np.hypot(d[0] - x, d[1] - y) < 4.5 * s and float(self.price(d[0], d[1])) < 5]
+        if self.dim > .3 or self.follows: todo = [d for d in todo if np.hypot(d[0] - x, d[1] - y) < 4.5 * s and float(self.price(d[0], d[1])) < 5]
         if todo:
             self.fetches += self.fetching != self.n - 1; self.fetching = self.n
             d = min(todo, key=lambda d: abs(d[0] - x) + abs(d[1] - y)); d[2] += 1 + 2 * (self.dim > .3) + 5 * (abs(d[0] - x) + abs(d[1] - y) < .6 * s); self.done += [(d[0], d[1])] * int(d[2] >= 25); self.goal = (d[0], d[1]); self.trying = None; self.why = "fetching something new"; return self.walk(self.goal)
-        if self.dim > .3 or self.rolled > 0 or self.one and min(room.get(q, 0) for q in SIDES) > 0:      # dark, or no way out at the sides: look for one
+        if self.dim > .3 or self.follows or self.one and min(room.get(q, 0) for q in SIDES) > 0:      # dark, or no way out at the sides: look for one
             push = self.explore()
             if push is not None: return push
         if self.trying is None or self.goal_n > self.limit or self.pushing > 5:
@@ -438,7 +440,7 @@ class Rooms(Skill):
             if t < self.other_until: self.why = "letting somebody else try"; return self.other.step()
             self.other = None; self.good_at = t; self.new_room(); self.pos = None; self.faces = []; self.floor = []
         if t - self.good_at > 75 or t - max(self.found_at, self.t0) > 25: self.other = Wander(self.a); self.other_until = t + 25; return self.other.step()
-        dx, dy = self.slid = self.slide(); H, W = e.gray.shape
+        dx, dy = self.slid = self.slide(); self.rolls = .98 * self.rolls + (abs(dx) + abs(dy) > 0); H, W = e.gray.shape
         if (dx or dy) and self.bg is not None:
             moved = cv2.absdiff(e.gray, cv2.warpAffine(e.prev, np.float32([[1, 0, dx], [0, 1, dy]]), (W, H), borderMode=cv2.BORDER_REPLICATE)) > 20; stayed = (e.diff < 8) & (cv2.morphologyEx(e.gray, cv2.MORPH_GRADIENT, BOX) > 30)      # what stays put while the view moves is a frame or a counter, not part of the place
             if self.hud is None or self.hud.shape != moved.shape: self.hud = np.zeros(moved.shape, np.float32)
@@ -452,7 +454,7 @@ class Rooms(Skill):
         elif self.bg is not None and self.n - self.since > 4 and self.elsewhere():      # another room
             if self.trying and e.change > .1: d = SIDES[self.trying]; self.map.setdefault(self.at, {}).update({self.trying: 0}); self.at = (self.at[0] + d[0], self.at[1] + d[1]); self.good_at = t; self.hint = (W - self.pos[0] if d[0] else self.pos[0], H - self.pos[1] if d[1] else self.pos[1]) if self.pos else None; self.trust = min(4, self.trust); self.pos = None; room = self.map.setdefault(self.at, {}); room["been"] = room.get("been", 0) + 1
             elif self.drops or self.dim > .3: self.map = {}; self.at = (0, 0); self.pos = None; self.good_at = t
-            self.floor = [] if self.rolled > 0 else self.floor; self.alien = 0; self.trying = None; self.new_room(); self.why = "a new room"; return self.go((0, 0))
+            self.floor = [] if self.follows else self.floor; self.alien = 0; self.trying = None; self.new_room(); self.why = "a new room"; return self.go((0, 0))
         if self.bg is None and e.change > .1 and self.n - self.since < 8: self.why = "waiting for the picture to settle"; return self.go((0, 0))
         if self.in_game and self.lost_for == 0 and t - self.moved_at < 12: self.alive = t      # pushing at a door is not a frozen screen
         mask = self.learn_room(); self.find_me(); self.centre(mask); self.follow(mask); self.double() if self.pos else None; self.ground()
@@ -467,9 +469,9 @@ class Rooms(Skill):
             self.proving += 1; open_ = [w for w in WAYS[1:5] if float(self.price(self.pos[0] + w[0] * 1.3 * self.body(), self.pos[1] + w[1] * 1.3 * self.body())) < 5] or WAYS[1:5]; self.why = "is that really me?"; return self.go(open_[self.n // 3 % len(open_)])
         if self.trust >= 4: self.proving = 0
         foes = self.foes()
-        if self.rolled > 0 or self.dim > .3: x, y = self.pos; foes = [o for o in foes if np.hypot(o.x - x, o.y - y) < 9 * self.body() and self.hidden(x, y, o.x, o.y) < 1]      # in a larger place, those out of sight can wait
+        if self.follows or self.dim > .3: x, y = self.pos; foes = [o for o in foes if np.hypot(o.x - x, o.y - y) < 9 * self.body() and self.hidden(x, y, o.x, o.y) < 1]      # in a larger place, those out of sight can wait
         self.battle = self.battle + 1 if foes else max(0, self.battle - 2)
-        if self.battle > 45 and (self.rolled > 0 or self.dim > .3): self.battle = 0; self.hush = self.n + 50      # so long, and still not over: perhaps there is nobody
+        if self.battle > 45 and (self.follows or self.dim > .3): self.battle = 0; self.hush = self.n + 50      # so long, and still not over: perhaps there is nobody
         if self.n < self.hush: foes = [o for o in foes if np.hypot(o.x - self.pos[0], o.y - self.pos[1]) < 2.5 * self.body()]
         shot = self.aim(foes)
         close = any((o.seen > 0 if self.dim < .3 else o.far > .6 * self.body()) and np.hypot(o.vx, o.vy) > self.body() and np.hypot(o.x + .3 * o.vx - self.pos[0], o.y + .3 * o.vy - self.pos[1]) < 2.2 * self.body() for o in self.dangers())
