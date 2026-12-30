@@ -1,4 +1,5 @@
 {
+ "human": 3000,
  "repo": "js13kGames/games",
  "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
  "entry": "games/big-fish/index.html",
@@ -8,12 +9,23 @@
  "description": "You are the orange fish. Eat fish smaller than you to grow and score; touching a fish bigger than you ends the game. Bigger fish give more points. Falling stars and bubbles give bonus points. Fill the pond to win.",
  "controls": "Arrow keys swim. Click Play! to start and Restart to play again.",
  "read": "Number(document.getElementById('score').textContent.replace(/,/g,''))||0",
- "human": 3000,
  "human10": 8000,
  "patch": [],
  "viewport": [
   960,
   640
  ],
- "group": "added"
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v08": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
 }

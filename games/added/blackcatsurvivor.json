@@ -1,4 +1,5 @@
 {
+ "human": 60,
  "repo": "js13kGames/games",
  "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
  "entry": "games/black-cat-survivor/index.html",
@@ -8,12 +9,23 @@
  "description": "Survive as long as you can while enemies come at you from all sides. You attack by yourself. Defeated enemies leave things to pick up, which give score and experience. Losing all health ends the game.",
  "controls": "Arrow keys or WASD move. Space restarts after a game.",
  "read": "Number(H&&H.score)||0",
- "human": 60,
  "patch": [],
  "viewport": [
   960,
   640
  ],
  "group": "added",
- "human10": 1000
+ "human10": 1000,
+ "first": {
+  "v00": [
+   4,
+   4,
+   4
+  ],
+  "v08": [
+   4,
+   4,
+   3
+  ]
+ }
 }
