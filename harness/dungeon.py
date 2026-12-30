@@ -26,7 +26,7 @@ class Kind:
 class Dungeon(Skill):
     name = "dungeon"
     def __init__(self, a):
-        super().__init__(a); self.n = 0; self.sub = None; self.flicker = []; self.sent = [((0, 0), False)] * 3; self.size = None; self.rect = None; self.me_look = None; self.exit_look = None; self.speed = None; self.calm = 0; self.pace = []; self.refloor = False; self.blind = self.nowhere = 0; self.last_t = None; self.taken = 0; self.doors = np.zeros(512); self.lanes = []; self.trust = 0; self.proven = False; self.known = []; self.moved_at = -99; self.boom = -99; self.duds = self.crowd = 0
+        super().__init__(a); self.n = 0; self.sub = None; self.sent = [((0, 0), False)] * 3; self.size = None; self.rect = None; self.me_look = None; self.exit_look = None; self.speed = None; self.calm = 0; self.pace = []; self.refloor = False; self.blind = self.nowhere = 0; self.last_t = None; self.taken = 0; self.doors = np.zeros(512); self.lanes = []; self.trust = 0; self.proven = False; self.known = []; self.moved_at = -99; self.boom = -99; self.duds = self.crowd = 0
         def named(what):
             """The key that the brief names for this."""
             m = re.search(rf"\b(Enter|Shift|Space|[A-Z])\b(?: key)?(?: to)?(?: \w+){{0,3}} (?:{what})", self.b.controls); k = m and (m[1] if len(m[1]) > 1 else m[1].lower()); return k if k and k != self.b.fire and k not in self.b.dirs.values() else None
@@ -459,10 +459,8 @@ class Dungeon(Skill):
     @property
     def lost_long(self): return self.sub is not None and self.sub.lost_long
     def step(self):
-        """If we cannot tell who we are within a few seconds, or it is dark, the skill that knows us by our picture takes over."""
-        if self.sub is None and self.n < 150:
-            self.flicker = [n for n in self.flicker if n > self.n - 40] + [self.n] * int(rooms.lamplight(self.eye))
-            if len(self.flicker) > 2 or self.b.fire and not self.known and self.n > 24 and not self.proven: self.sub = rooms.Rooms(self.a)
+        """If we still cannot tell who we are after twenty seconds, the skill that knows us by our picture takes over."""
+        if self.sub is None and self.b.fire and self.n > 100 and not self.known and not self.proven: self.sub = rooms.Rooms(self.a)
         if self.sub is None: return self.play()
         p = self.sub.step(); self.why = self.sub.why; self.alive = getattr(self.sub, "alive", -9); return p
     def play(self):

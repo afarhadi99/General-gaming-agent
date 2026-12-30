@@ -40,12 +40,6 @@ def named(b, what):
     """The key that the brief names for this."""
     m = re.search(rf"\b(Enter|Shift|Space|[A-Z])\b(?: key)?(?: to)?(?: \w+){{0,3}} (?:{what})", b.controls); k = m and (m[1] if len(m[1]) > 1 else m[1].lower()); return k if k and k != b.fire and k not in b.dirs.values() else None
 
-def lamplight(e):
-    """Did a good part of the ground just get brighter or darker while keeping its colour? Then a lamp goes with us through the dark."""
-    if e.prev_img is None or e.prev_img.shape != e.img.shape: return False
-    a, b = e.img.max(2).astype(np.float32) + 1, e.prev_img.max(2).astype(np.float32) + 1; k = a / b; lit = np.maximum(a, b) > 30; m = ((k > .5) & (k < .94) | (k > 1.06) & (k < 2)) & lit & (np.abs(e.img - k[..., None] * e.prev_img).max(2) < 8)
-    return cv2.erode(m.astype(np.uint8), np.ones((9, 9), np.uint8)).sum() > .025 * max(1, lit.sum())
-
 class Rooms(Skill):
     name = "rooms"
     def __init__(self, a):
@@ -142,7 +136,7 @@ class Rooms(Skill):
             if fired and self.pos and max(b.w, b.h) < .7 * s:                      # new, small, and in the line of our fire: ours
                 dx, dy = b.x - self.pos[0], b.y - self.pos[1]; along, off = dx * fired[0] + dy * fired[1], abs(dx * fired[1] - dy * fired[0]); b.mine = along > 0 and off < .5 * s + .12 * along; self.flew = self.n if b.mine else self.flew
         for j, b in enumerate(now):                                                # what stirs without leaving its place, or sends things out, is a foe that does not walk
-            if b.live and not b.mine and .1 * W < b.x < .9 * W and .1 * H < b.y < .9 * H and (j in uj and b.far < .4 * s and max(b.w, b.h) > .35 * s or j not in uj and max(b.w, b.h) < .5 * s and not any(abs(x - b.x) + abs(y - b.y) < 2 * s for x, y in ours) and not (self.pos and np.hypot(b.x - self.pos[0], b.y - self.pos[1]) < 1.5 * s)): self.nest(b.x, b.y)
+            if b.live and not b.mine and .1 * W < b.x < .9 * W and .07 * H < b.y < .93 * H and (j in uj and b.far < .4 * s and max(b.w, b.h) > .35 * s or j not in uj and max(b.w, b.h) < .5 * s and not any(abs(x - b.x) + abs(y - b.y) < 2 * s for x, y in ours) and not (self.pos and np.hypot(b.x - self.pos[0], b.y - self.pos[1]) < 1.5 * s)): self.nest(b.x, b.y)
         for i, o in enumerate(self.things):
             if i in ui: continue
             if o.seen > 3 and not o.mine and max(o.w, o.h) > .45 * s and o.missed == 0 and self.pos and .12 * W < o.x < .88 * W: self.kills += .5; self.good_at = e.t
@@ -371,7 +365,7 @@ class Rooms(Skill):
             if best is None or q < best[0]: best = (q, o, dx, dy, off)
         if best is None: self.prey = None; return None
         for q in self.nests:                                                   # it does not mind being shot: then it is not a foe, and may be a prize
-            if best[1].seen == 9 and best[1].x == q[0] and best[1].y == q[1] and best[4] <= .5: q[4] += 1; self.prize(q[0], q[1]) if q[4] == 16 else None
+            if best[1].seen == 9 and best[1].x == q[0] and best[1].y == q[1] and best[4] <= .3 and self.hidden(x, y, q[0], q[1]) < .4: q[4] += 1; self.prize(q[0], q[1]) if q[4] == 16 else None
         _, self.prey, dx, dy, off = best; self.spot = (x + dx, y + dy)
         if off > .5: return None
         return (int(np.sign(dx)), 0) if abs(dx) > abs(dy) else (0, int(np.sign(dy)))
