@@ -52,13 +52,13 @@ class T(unittest.TestCase):
     def test_who_plays(self):
         """coach.py decides. Where our skill is weak the model starts, both get a turn, and the one who earns more ends up with most of the time."""
         self.start(PORT + 4, bad=0, coach=1, actor=(.05, .1)); play(Agent(), 8); link = next(iter(mp.Pilot.LINKS.values())); self.assertTrue(link.up)
-        def game(kind, skill, model, seconds=600, up=True, label=1):
-            a = Agent(); a.new_game(VAGUE); a.eye.see(picture(0), 0); a.brief.kind = kind; a.skill = a.choose(); slot = type("M", (), {"label": label, "starts": 0})(); w = a.watcher = type("W", (), {"points": 0, "mine": slot})(); c = Coach(a); first, late, link.up = c.now, 0, up
+        def game(kind, skill, model, seconds=600, up=True, label=1, sure=False):
+            a = Agent(); a.new_game(VAGUE); a.eye.see(picture(0), 0); a.brief.kind = kind; a.skill = a.choose(); slot = type("M", (), {"label": label, "starts": 0})(); w = a.watcher = type("W", (), {"points": 0, "mine": slot, "sure": sure})(); c = Coach(a); first, late, link.up = c.now, 0, up
             for i in range(seconds * 5):
                 t = .2 * (i + 1); c.watch(t); late += (c.now == "model") * (t > seconds / 2); w.points += (model if c.now == "model" else skill) * (i % 10 == 0)
             link.up = True; return first, late / (seconds * 2.5)
         first, share = game("aim", 1, 5); self.assertEqual(first, "model"); self.assertGreater(share, .8); self.assertLess(game("aim", 5, 1)[1], .2)
-        first, share = game("shooter", 1, 5); self.assertEqual(first, "shooter"); self.assertGreater(share, .8); self.assertLess(game("shooter", 5, 1)[1], .2); self.assertEqual(game("shooter", 5, 9, label=0)[1], 0); self.assertEqual(game("maze", 1, 9), ("maze", 0)); first, share = game("maze", 0, 1); self.assertEqual(first, "maze"); self.assertGreater(share, .8)
+        first, share = game("shooter", 1, 5); self.assertEqual(first, "shooter"); self.assertGreater(share, .8); self.assertLess(game("shooter", 5, 1)[1], .2); self.assertEqual(game("shooter", 5, 9, label=0)[1], 0); self.assertGreater(game("shooter", 5, 9, label=0, sure=True)[1], .3); self.assertEqual(game("maze", 1, 9), ("maze", 0)); first, share = game("maze", 0, 1); self.assertEqual(first, "maze"); self.assertGreater(share, .8)
         self.assertEqual(game("aim", 5, 0, 200, up=False)[1], 1)          # no model yet: its filler plays, and nobody is judged by that
     def test_programs_of_the_coach(self):
         """Good ones play between the answers, one that breaks is dropped for good, and after three of those no more are taken."""

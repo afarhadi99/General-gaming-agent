@@ -23,7 +23,9 @@ class Coach:
         if not s.known(): return
         poor = s.now != s.kind and s.result(s.now) < .5 * s.result(s.kind)
         if poor and s.time[s.now] > 10 or s.stale > (s.STALE if s.now == s.kind else s.TURN): s.change()
-    def known(s): return s.a.watcher.mine is not None and s.a.watcher.mine.label >= 1 and bool(s.others)
+    def known(s):
+        """Is there a score we trust? With a model in the game, a number that keeps rising will do, also without a word beside it."""
+        w = s.a.watcher; return w.mine is not None and (w.mine.label >= 1 or bool(s.a.pilot.link) and w.sure) and bool(s.others)
     def change(s, silent=False):
         """silent: the one in charge has earned nothing for long, so it cannot stay, however good it once was."""
         had = {k: v for k, v in s.time.items() if not silent or k != s.now} or s.time; new = [k for k in s.others if k not in s.time]; best = max(had, key=s.result); k = new[0] if new else best if s.result(best) > 0 else min(had, key=had.get); s.dry = s.stale = 0.0
