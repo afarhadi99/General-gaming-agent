@@ -56,7 +56,7 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
-        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes, self.births = None, [], []; self.ghost, self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
+        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes, self.births = None, [], []; self.let_go = -9.0; self.ghost, self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
         self.keys = dict(WASD) if self.b.has(r"\bwasd\b") and self.b.dirs else self.b.dirs      # arrow keys can scroll the page under the game, letters never do
         self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None
     # ---- a view that moves
@@ -365,7 +365,8 @@ class Dogfight(Skill):
         foes = self.targets(t); way = self.steer(foes, t); aims = self.shoot(foes, way, t); at = aims[1]; self.before, self.push = self.push, tuple(WAYS[way])
         keys = [self.keys.get("right" if self.push[0] > 0 else "left") if self.push[0] else None, self.keys.get("down" if self.push[1] > 0 else "up") if self.push[1] else None]; self.aim = np.array(at)
         self.why = f"{len(foes)} targets, shots {self.shot_v or 0:.0f}, top {self.fly.top:.0f}, risk {self.risk:.2f}, gifts {self.n_gifts}, view {self.pan[0]:.0f} {self.pan[1]:.0f}"
-        for i in range(6): p.hold(keys, 50, self.to_glass(aims[i], STEP + (i + .5) * SUB), "left")
+        fresh = t - self.let_go > 3; self.let_go = t if fresh else self.let_go      # a new game may have missed that the button is down: press it anew now and then
+        for i in range(6): p.hold(keys, 50, self.to_glass(aims[i], STEP + (i + .5) * SUB), None if fresh and i == 0 else "left")
         return p
     def to_glass(self, at, q): return tuple(np.clip(np.array(at) - self.cam - self.pan * q, 1, (self.W - 2, self.H - 2)))      # where a place in the world will be on the screen
     def explore(self, p, t):
