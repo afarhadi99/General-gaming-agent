@@ -113,26 +113,29 @@ class Path:
         for kind, need in sorted((("smooth", 6), ("smooth3", 9), ("sharp", 7)), key=lambda q: q[0] != self.kind):
             if n < need: continue
             near = known and kind == self.kind; W = np.linspace(.9 * known, 1.1 * known, 21) if near else wide      # usually as fast as last time
+            ph = np.arange(0, 2 * np.pi, np.pi / 24)
             for lap in range(3):
-                r = self.score(kind, W, T, X); i = int(r[0].argmin())
-                if near and not lap and (r[0][i] / n) ** .5 > .06 * amp0: W = wide; r = self.score(kind, W, T, X); i = int(r[0].argmin())
-                if lap < 2: d = W[1] - W[0]; W = np.linspace(max(.3, W[i] - d), W[i] + d, 13)
+                r = self.score(kind, W, T, X, ph); i = int(r[0].argmin())
+                if near and not lap and (r[0][i] / n) ** .5 > .06 * amp0: W = wide; r = self.score(kind, W, T, X, ph); i = int(r[0].argmin())
+                if lap < 2:
+                    d = W[1] - W[0]; W = np.linspace(max(.3, W[i] - d), W[i] + d, 13)
+                    if r[2] is not None: d = ph[1] - ph[0]; ph = r[2][i] + np.linspace(-d, d, 17)
             e = (float(r[0][i]) / max(1, n - need + 1)) ** .5
             if best is None or e < .8 * best[0]: best = (e, kind, float(W[i]), r[1](i))
             if near and e < .003 * amp0 + .4: break
         if best is None: return None
         e, kind, w, f = best; self.w = w; self.kind = kind if e < .1 * amp0 else None; q = np.linspace(-6.3 / w, 0, 60); V = f(q); lo, hi = float(V.min()), float(V.max())
         return (lambda q: float(f(np.array([q - t0]))[0])), (lo + hi) / 2, (hi - lo) / 2, e
-    def score(self, kind, W, T, X):
+    def score(self, kind, W, T, X, ph):
         """Sum of squared errors for every speed in W, and how to get the curve of one of them."""
         n = len(T)
         if kind != "sharp":
             ks = (1,) if kind == "smooth" else (1, 3); cols = lambda w, q: [np.ones(np.broadcast(w, q).shape)] + [g(k * w * q) for k in ks for g in (np.sin, np.cos)]
             M = np.stack(cols(W[:, None], T[None, :]), 2); A = M.transpose(0, 2, 1) @ M; reg = np.diag([1e-6] + [1e-3 * n] * 2 + [.02 * n] * (2 * len(ks) - 2)); C = np.linalg.solve(A + reg, (M.transpose(0, 2, 1) @ X)[..., None])
-            E = ((M @ C)[..., 0] - X) ** 2; return E.sum(1), lambda i: (lambda q, w=W[i], c=C[i, :, 0]: np.stack(cols(w, q), -1) @ c)
-        ph = np.arange(0, 2 * np.pi, np.pi / 24); tri = lambda a: np.arcsin(np.clip(np.sin(a), -1, 1)) * 2 / np.pi
+            E = ((M @ C)[..., 0] - X) ** 2; return E.sum(1), lambda i: (lambda q, w=W[i], c=C[i, :, 0]: np.stack(cols(w, q), -1) @ c), None
+        tri = lambda a: np.arcsin(np.clip(np.sin(a), -1, 1)) * 2 / np.pi
         B = tri(W[:, None, None] * T[None, None, :] + ph[None, :, None]); mb, mx = B.mean(2, keepdims=True), X.mean(); v = ((B - mb) ** 2).sum(2) + 1e-6; a = ((B - mb) * (X - mx)).sum(2) / v; E = ((a[..., None] * (B - mb) + mx - X) ** 2).sum(2); j = E.argmin(1)
-        return E.min(1), lambda i: (lambda q, w=W[i], p=ph[j[i]], a=a[i, j[i]], c=mx - a[i, j[i]] * mb[i, j[i], 0]: a * tri(w * q + p) + c)
+        return E.min(1), lambda i: (lambda q, w=W[i], p=ph[j[i]], a=a[i, j[i]], c=mx - a[i, j[i]] * mb[i, j[i], 0]: a * tri(w * q + p) + c), ph[j]
 
 class Swing(Skill):
     """Something swings by itself and we only choose the moment. The target is the last copy that landed; failing that, the middle."""
@@ -163,7 +166,7 @@ class Swing(Skill):
         if fit is None: return None
         like = sorted(q[3] for q in self.S)[len(self.S) // 2]; self.like = max(like, self.like)
         if like < .9 * self.like and fit[3] > 2 + .03 * w and len(self.S) > 6 and self.looks < 60 and self.low is not None: self.looks += 1; self.why = "it changed shape"; self.forget(); return None      # trimmed or grown
-        f, mid, amp, err = fit; self.bad = err > max(4., .12 * w); self.wrong = self.wrong + 1 if self.bad else 0
+        f, mid, amp, err = fit; self.bad = err > max(4., .12 * w, .06 * amp); self.wrong = self.wrong + 1 if self.bad else 0
         if self.wrong > 9: self.wrong = 0; self.path = Path(); self.low = None; self.forget(); self.old = None; return None      # it learned the look of something else
         X = [q[1] for q in self.S]; ends = (X[0], X[-1])
         if not self.bad and err < .1 * w and self.idle < 2 and (min(X) < min(ends) - 2 or max(X) > max(ends) + 2): self.good = t      # it came back: a swing, not something drifting by
