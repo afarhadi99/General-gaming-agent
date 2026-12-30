@@ -265,7 +265,7 @@ class Circuit(Skill):
 
 class Car(Skill):
     """Which view is it? From behind (or a road that only scrolls down) is Drive's; a flat world our car turns in is Circuit's."""
-    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = self.drive; self.yes = self.no = 0; self.sure = False; self.went = (0, 0); self.good = 0; self.tried = 0
+    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = self.drive; self.yes = self.no = 0; self.sure = False; self.went = (0, 0); self.good = 0; self.tried = 0; self.wait = 0; self.down = 0; self.at_home = 0
     def __getattr__(self, k): return getattr(self.__dict__["now"], k) if "now" in self.__dict__ else (_ for _ in ()).throw(AttributeError(k))
     def step(self):
         c, e = self.top, self.eye
@@ -276,15 +276,17 @@ class Car(Skill):
             if self.no < 12 + min(self.good, 200) / 5: return c.drive()
             self.now = self.drive; self.yes, self.no, self.went, self.good = -5, 0, (0, 0), 0; self.drive.__init__(self.a)
         elif not self.sure:
-            ok = c.see(); dx, dy = c.shift
+            ok = c.see(); dx, dy = c.shift; side_ = abs(dx) > 2
             if ok and c.miss < .04:
-                far = [o for o in c.movers if o.age >= 3 and o.h is not None and np.hypot(o.x - o.at[0], o.y - o.at[1]) > 1.3 * o.L and .012 * e.gray.shape[1] < o.L < .2 * e.gray.shape[1] and o.v < 3 * e.gray.shape[1] and abs(o.x - o.at[0]) > .25 * abs(o.y - o.at[1])]      # straight up or down could be traffic on a road that scrolls
-                self.went = self.went[0] + dx, self.went[1] + dy; side = (dx or dy) and (abs(self.went[0]) > max(.03 * e.gray.shape[1], .12 * abs(self.went[1])) or self.went[1] > .05 * e.gray.shape[0])      # a road that scrolls by only ever comes straight down
+                far = [o for o in c.movers if o.age >= 3 and o.h is not None and np.hypot(o.x - o.at[0], o.y - o.at[1]) > 1.3 * o.L and .012 * e.gray.shape[1] < o.L < .2 * e.gray.shape[1] and o.v < 3 * e.gray.shape[1] and (abs(o.x - o.at[0]) > .25 * abs(o.y - o.at[1]) or c.miss < .006 and e.change < .01 and abs(o.y - o.at[1]) > 4 * o.L)]      # straight up or down could be traffic on a road that scrolls
+                self.went = self.went[0] + dx, self.went[1] + dy; side = (dx or dy) and (abs(self.went[0]) > max(.03 * e.gray.shape[1], .12 * abs(self.went[1])))      # a road that scrolls by only ever comes straight down, and its dashes look the same going up
                 self.yes += 1 if side else 1 + any(np.hypot(o.x - o.at[0], o.y - o.at[1]) > 4 * o.L for o in far) if far and not (dx or dy) else 0
             elif e.change > .03: self.no += 1; self.yes = max(0, self.yes - 2)
             if self.yes >= 3: self.now = c; self.no = 0; return c.drive()
-            if ok and c.miss < .03 and dy < -2 and self.no < 3 and c.me is not None and self.tried < 7:             # straight up so far: steer along the road and see whether the view turns with us
+            if ok and c.miss < .03 and abs(dy) > 2 and self.no < 3 and c.me is not None and c.me.L > .035 * e.gray.shape[1] and self.tried < 3 and self.at_home < 8:             # straight up so far: steer along the road and see whether the view turns with us
                 q = c.drive(); self.tried += abs(c.cmd[1][0]); return q
+            self.down += abs(dy) if ok and not side_ else 0
+            if self.down > 2.5 * e.gray.shape[0] or self.at_home > 8: self.no = 99                                       # a road that scrolls by
             if self.no > 25: self.sure = True; c.new_world()                                     # nothing like a flat world: stop looking
-            elif self.yes > 0: self.drive.why = "which view is this?"; return self.prog().hold(self.drive.keys[0], 400)
-        return self.drive.step()
+            elif self.yes > 0 and self.wait < 12 and self.at_home < 8: self.wait += 1; self.drive.why = "which view is this?"; return self.prog().hold(self.drive.keys[0], 400)
+        q, d = self.drive.step(), self.drive; self.at_home = self.at_home + 1 if d.flat and d.me and not getattr(d, 'lost', True) else 0; return q      # the other skill knows its way
