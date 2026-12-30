@@ -53,9 +53,9 @@ class Rooms(Skill):
         self.mouse = not self.b.fire_dirs and bool(self.b.point & {"click", "hold", "move"}); self.one = not self.b.fire_dirs and not self.mouse      # one set of keys: we shoot the way we face
         self.taps = not any(how == "hold" and k == self.b.fire and "fire" in roles for how, k, roles, _ in self.b.uses); self.reload, self.use = named(self.b, "reload"), named(self.b, "pick|grab|collect|take|open|interact|enter|use"); self.rounds = self.idle = 0; self.c = 0
         self.pos = None; self.trust = 0; self.lost_for = 0; self.t0 = None; self.found_at = -99.0; self.floor = []; self.at = (0, 0); self.map = {}; self.trying = None; self.last_t = None
-        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.moved_at = -99.0; self.rolled = -99; self.gaze = self.was = None; self.slid = (0, 0); self.part = self.next_part = 1.0; self.stay = 0; self.batter = None; self.proving = 0; self.hud = None;  self.hint = None; self.centred = 0; self.finder = Finder(); self.new_room()
+        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.moved_at = -99.0; self.heading = None; self.rolled = -99; self.gaze = self.was = None; self.slid = (0, 0); self.part = self.next_part = 1.0; self.stay = 0; self.batter = None; self.proving = 0; self.hud = None;  self.hint = None; self.centred = 0; self.finder = Finder(); self.new_room()
     def new_room(self):
-        self.bg = None; self.things = []; self.drops = []; self.solid = {}; self.since = self.n; self.quiet = 0; self.goal = None; self.goal_n = self.pushing = 0; self.bumps = 0; self.cells = None; self.trail = []; self.nests = []; self.done = []; self.spots = []; self.kick = (0, (0, 0)); self.shot_at = []; self.learned = False; self.ox = self.oy = 0; self.land = np.zeros((SIDE, SIDE), np.float32); self.tint = np.zeros((SIDE, SIDE), np.int16); self.tried = []; self.target = None; self.dim = 0.0; self.most = 0
+        self.bg = None; self.things = []; self.drops = []; self.solid = {}; self.since = self.n; self.quiet = 0; self.goal = None; self.goal_n = self.pushing = 0; self.bumps = 0; self.cells = None; self.trail = []; self.nests = []; self.done = []; self.spots = []; self.kick = (0, (0, 0)); self.shot_at = []; self.fetches = 0; self.fetching = -9; self.battle = 0; self.hush = -9; self.learned = False; self.ox = self.oy = 0; self.land = np.zeros((SIDE, SIDE), np.float32); self.tint = np.zeros((SIDE, SIDE), np.int16); self.tried = []; self.target = None; self.dim = 0.0; self.most = 0
     def marks(self):
         k = self.eye.k; out = [((o.x) * k, (o.y) * k, (0, 255, 0) if o.mine else (255, 0, 255)) for o in self.things]
         if self.pos: out.append((self.pos[0] * k, self.pos[1] * k, (0, 0, 255)))
@@ -166,7 +166,7 @@ class Rooms(Skill):
     # ---- ourselves
     def who(self):
         got = self.finder.look(self.eye, self.sent[-2], (0, 0), self.n)            # the scrolling is already taken out of the last picture
-        if got: self.pos = got; self.faces = [self.patch(*self.pos)]; self.trust = 2; self.lost_for = 0; self.found_at = self.eye.t; self.size = self.size or self.body(); self.centred = 0
+        if got: self.land[:] = 0; self.solid = {}; self.target = None; self.learned = False; self.pos = got; self.faces = [self.patch(*self.pos)]; self.trust = 2; self.lost_for = 0; self.found_at = self.eye.t; self.size = self.size or self.body(); self.centred = 0
     def camera(self, put, dx, dy):
         """The view goes along with our keys: then we are what stays in the middle of it while the ground slides past."""
         H, W = put.shape; p, q = self.sent[-2:-4:-1]
@@ -223,7 +223,7 @@ class Rooms(Skill):
                     if along > .25 * s and abs(dx * push[1] - dy * push[0]) < .5 * along: self.trust = min(12, self.trust + 1); self.pace = (self.pace + [d / e.dt])[-20:]; self.speed = float(np.median(self.pace)); self.bumps = 0; self.moved_at = e.t
                     elif d > .3 * s: self.trust -= 1
                     else: self.trust -= .25 if self.trust > 3 else .5; self.bumps += 1; self.bump(push) if self.bumps > 1 else None
-                if self.trust < -2 or self.stay > 16: self.stay = 0; self.faces = []; self.pos = None; self.trust = 0
+                if self.trust < -2 or self.stay > (16 if self.trust < 6 else 40): self.stay = 0; self.faces = []; self.pos = None; self.trust = 0
         else:
             self.lost_for += 1
             if self.pos and self.lost_for < 4: v = (self.speed or 0) * e.dt * .7; H, W = e.gray.shape; self.pos = (min(W - 1, max(0, self.pos[0] + push[0] * v)), min(H - 1, max(0, self.pos[1] + push[1] * v)))
@@ -267,6 +267,7 @@ class Rooms(Skill):
         else: self.bright = 60.0; now[light < 14] = 8
         part = self.land[J:J + ny, I:I + nx]; tell = (light > 14) & ((light > .5 * self.bright) | (far < 3.2 * s)) if self.dim > .3 else np.ones_like(light, bool)
         if self.hud is not None: part[(q := cv2.resize(cv2.dilate((self.hud[Y:Y + ny * c, X:X + nx * c] > 1.4).astype(np.float32), np.ones((9, 9), np.uint8)), (nx, ny), interpolation=cv2.INTER_AREA) > .3)] = 0; tell &= ~q
+        if self.pos is None: tell[:] = False                                      # it may be a message, or a place we have not entered yet
         part[tell] = now[tell]
         q = (small[..., 0] // 24).astype(np.int16) * 121 + (small[..., 1] // 24).astype(np.int16) * 11 + (small[..., 2] // 24).astype(np.int16); self.tint[J:J + ny, I:I + nx][tell] = q[tell]
         self.solid = {q: n for q, n in self.solid.items() if n > self.n - 150}; self.ways = None; self.box = (I, J, nx, ny)
@@ -301,6 +302,7 @@ class Rooms(Skill):
         """The cheapest way there; returns the point to head for next."""
         D, back, (i0, j0) = self.spread(); b = self.cell_at(*goal); h, w = D.shape; q = (min(w - 1, max(0, b[0] - i0)), min(h - 1, max(0, b[1] - j0))); path = [q]
         while q in back: q = back[q]; path.append(q)
+        x, y = self.middle((path[max(0, len(path) - 8)][0] + i0, path[max(0, len(path) - 8)][1] + j0)); x, y = x - self.pos[0], y - self.pos[1]; self.heading = (int(np.sign(x)), 0) if abs(x) > abs(y) else (0, int(np.sign(y)))
         far = max(3, int(np.ceil(1.2 * (self.speed or 5 * self.body()) * .2 / self.c)))
         if len(path) < far + 2: return goal
         q = path[-1 - far]; return self.middle((q[0] + i0, q[1] + j0))
@@ -308,21 +310,22 @@ class Rooms(Skill):
         """Somewhere we have not been: first the nearest edge of what we know, then the odd bits in the walls. Push against those, use them, shoot at them."""
         D, back, (i0, j0) = self.spread(); h, w = D.shape; s, c = self.body(), self.c; L = self.land[j0:j0 + h, i0:i0 + w]; I, J, nx, ny = self.box
         if self.target is None:
-            open_ = (L > 0) & (L < 4); score = np.full((h, w), 9e5, np.float32); edge = open_ & (cv2.dilate(cv2.morphologyEx((L == 0).astype(np.uint8), cv2.MORPH_OPEN, BOX, borderValue=1), BOX) > 0); score[edge] = D[edge]
+            open_ = (L > 0) & (L < 4); score = np.full((h, w), 9e5, np.float32); edge = open_ & (cv2.dilate(cv2.morphologyEx((L == 0).astype(np.uint8), cv2.MORPH_OPEN, np.ones((4, 4), np.uint8), borderValue=1), BOX) > 0); score[edge] = D[edge]
             wall = (L >= 5) & (cv2.dilate(open_.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
             if wall.any(): t = self.tint[j0:j0 + h, i0:i0 + w]; n = np.bincount(t[wall], minlength=1400) / wall.sum(); near = cv2.erode(D, BOX); score[wall] = 60 + near[wall] + 400 * n[t[wall]]
-            for (i, j), n in self.tried: r = int(1.1 * s / c) + 1; score[max(0, j - j0 - r):max(0, j - j0 + r + 1), max(0, i - i0 - r):max(0, i - i0 + r + 1)] += 250 * n
+            for (i, j), n in self.tried: r = int(1.5 * s / c) + 1; score[max(0, j - j0 - r):max(0, j - j0 + r + 1), max(0, i - i0 - r):max(0, i - i0 + r + 1)] += 300 * n
             j, i = np.unravel_index(score.argmin(), score.shape)
             if score[j, i] > 5e5: return None
             self.target = [(int(i + i0), int(j + j0)), bool(wall[j, i]), 0, 0, float(D[j, i])]
         q, wall, at, n, _ = self.target; x, y = self.middle(q); self.target[3] += 1; dx, dy = x - self.pos[0], y - self.pos[1]; close = np.hypot(dx, dy) < (1.25 if wall else .8) * s; self.goal = (x, y); self.why = "to an odd bit of wall" if wall else "to the edge of what we know"
         seen = self.land[q[1], q[0]]; gone = not wall and not (self.land[q[1] - 1:q[1] + 2, q[0] - 1:q[0] + 2] == 0).any() or wall and 0 < seen < 4
         if close: self.target[2] += 1
-        if gone or self.target[2] > (9 if wall else 2) or n > 12 + .8 * self.target[4]:
+        if gone or self.target[2] > (11 if wall else 2) or n > 12 + .8 * self.target[4]:
             old = next((t for t in self.tried if t[0] == q), None); self.tried = [t for t in self.tried if t is not old][-40:] + ([(q, (old[1] if old else 0) + 1)] if not gone else []); self.target = None; return (0, 0) if gone else self.explore() if n else (0, 0)
         if close and wall:
             d = (int(np.sign(dx)), 0) if abs(dx) > abs(dy) else (0, int(np.sign(dy)))
-            if at > 5 and self.b.fire: self.batter = d
+            if at in (5, 6) and self.b.fire: self.target[2] += 1; return (-d[0], -d[1])
+            if at > 6 and self.b.fire: self.batter = d
             elif at < 3 and min(abs(dx), abs(dy)) > .2 * s: return (0, int(np.sign(dy))) if d[0] else (int(np.sign(dx)), 0)      # line up with it first
             return d
         return self.walk((x, y))
@@ -330,7 +333,7 @@ class Rooms(Skill):
     # ---- choosing
     def soon(self): v = (self.speed or 5 * self.body()) * .2 * self.part; p = self.sent[-1]; n = max(1, np.hypot(*p)); return self.pos[0] + p[0] * v / n, self.pos[1] + p[1] * v / n
     def foes(self):
-        s = self.body(); return [o for o in self.things if not o.mine and o.seen > 1 and max(o.w, o.h) > .38 * s and max(o.w, o.h) < 6 * s and o.far > .5 * s and o.still < 25 and (self.dim < .3 or o.seen > 2 and min(o.w, o.h) > .4 * s)] + [q for q in self.sitting() if all(np.hypot(o.x - q.x, o.y - q.y) > s for o in self.things if o.far > .5 * s)]
+        s = self.body(); return [o for o in self.things if not o.mine and o.seen > 1 and max(o.w, o.h) > .38 * s and max(o.w, o.h) < 6 * s and o.far > .5 * s and o.still < 25 and (self.dim < .3 or o.seen > 2 and o.live and min(o.w, o.h) > .4 * s)] + [q for q in self.sitting() if all(np.hypot(o.x - q.x, o.y - q.y) > s for o in self.things if o.far > .5 * s)]
     def dangers(self): return [o for o in self.things if not o.mine and (o.live or o.far > .3 * self.body()) and (o.seen > 0 or max(o.w, o.h) > .5 * self.body())]
     def fight(self, foes):
         """Try each way to go for the next moment: away from what will hit us, in line with what we can hit, not into a corner."""
@@ -367,8 +370,9 @@ class Rooms(Skill):
     def leave(self):
         """Nobody left: pick up what was dropped, then try the sides, those that lead somewhere new first."""
         s = self.body(); H, W = self.eye.gray.shape; x, y = self.pos; room = self.map.setdefault(self.at, {}); self.goal_n += 1
-        todo = [d for d in self.drops if d[2] < 25]
+        todo = [d for d in self.drops if d[2] < 25] if self.fetches < 5 + (self.n - self.since) // 200 or self.fetching == self.n - 1 else []
         if todo:
+            self.fetches += self.fetching != self.n - 1; self.fetching = self.n
             d = min(todo, key=lambda d: abs(d[0] - x) + abs(d[1] - y)); d[2] += 1 + 2 * (self.dim > .3) + 5 * (abs(d[0] - x) + abs(d[1] - y) < .6 * s); self.done += [(d[0], d[1])] * int(d[2] >= 25); self.goal = (d[0], d[1]); self.trying = None; self.why = "fetching something new"; return self.walk(self.goal)
         if self.dim > .3 or self.one and min(room.get(q, 0) for q in SIDES) > 0:      # dark, or no way out at the sides: look for one
             push = self.explore()
@@ -454,6 +458,9 @@ class Rooms(Skill):
         if self.trust >= 4: self.proving = 0
         foes = self.foes()
         if self.rolled > 0 or self.dim > .3: x, y = self.pos; foes = [o for o in foes if np.hypot(o.x - x, o.y - y) < 9 * self.body() and self.hidden(x, y, o.x, o.y) < 1]      # in a larger place, those out of sight can wait
+        self.battle = self.battle + 1 if foes else max(0, self.battle - 2)
+        if self.battle > 45 and (self.rolled > 0 or self.dim > .3): self.battle = 0; self.hush = self.n + 50      # so long, and still not over: perhaps there is nobody
+        if self.n < self.hush: foes = [o for o in foes if np.hypot(o.x - self.pos[0], o.y - self.pos[1]) < 2.5 * self.body()]
         shot = self.aim(foes)
         close = any((o.seen > 0 if self.dim < .3 else o.far > .6 * self.body()) and np.hypot(o.vx, o.vy) > self.body() and np.hypot(o.x + .3 * o.vx - self.pos[0], o.y + .3 * o.vy - self.pos[1]) < 2.2 * self.body() for o in self.dangers())
         if foes or close: self.quiet = 0 if foes else self.quiet; self.trying = self.trying if not foes else None; push = shot if self.one and shot else self.fight(foes); shot = shot if shot or not self.one else None; self.why = f"{len(foes)} foes, {len(self.things)} moving"; self.goal = None; return self.go(push, shot)
@@ -461,11 +468,14 @@ class Rooms(Skill):
         if known > self.most + 25: self.most = known; self.good_at = t
         if self.quiet < 4: self.why = "looking round"; return self.go(self.fight([]))
         n, w = self.kick; self.spots = self.spots[-9:] + [self.pos]
+        if n > 13: self.kick = (n - 1, w); self.why = "stuck: a step back first"; return self.go((-w[0], -w[1]))      # too close, and we hit ourselves
         if n > 9: self.kick = (n - 1 if n > 10 else 0, w); self.batter = w; self.why = "stuck: shoot at whatever it is"; return self.go(w)
         if n: self.kick = (n - 1, w); self.why = "stuck: another way"; return self.go(w)
         push = self.leave()
         if len(self.spots) > 9 and np.ptp([q[0] for q in self.spots]) + np.ptp([q[1] for q in self.spots]) < .6 * self.body():      # walking on the spot
             x, y = self.pos; q = tuple(v // 3 for v in self.cell_at(x, y)) + push
-            if any(push) and q not in self.shot_at and (self.b.fire or self.b.fire_dirs): self.shot_at = self.shot_at[-30:] + [q]; self.kick = (13, push if not (push[0] and push[1]) else (push[0], 0)); self.spots = []; return self.go(push)
+            if self.heading and any(self.heading) and self.trying is None: push = self.heading      # where the way goes on, not the last sidestep
+            q = q[:2] + push
+            if any(push) and q not in self.shot_at and (self.b.fire or self.b.fire_dirs): self.shot_at = self.shot_at[-30:] + [q]; self.kick = (15, push if not (push[0] and push[1]) else (push[0], 0)); self.spots = []; return self.go(push)
             self.solid.update({self.cell_at(x + push[0] * r * self.c, y + push[1] * r * self.c): self.n for r in (2, 3)}); self.target = None if self.rng.random() < .3 else self.target; self.kick = (3, self.rng.choice(WAYS[1:])); self.spots = []
         return self.go(push)
