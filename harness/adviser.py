@@ -57,7 +57,7 @@ def corrected(old, f, full=True, kinds=None):
         w = (f.get(word) or "none").split(",")[0].split(" or ")[0].strip(); k = key(w.split()[0]) if w else None
         return "@click" if re.match(r"(?:left[- ])?(?:click|mouse)", w, re.I) and old.mouse else k if k in named else None
     ways = {d.lower(): key(k) for d, k in re.findall(r"\b(left|right|up|down)\s*=\s*([^\s,]+)", f.get("MOVE", ""), re.I)}; ways = {d: k for d, k in ways.items() if k in named}
-    if ways and (full or not old.dirs) and not (set(old.dirs) == set(ways) and all(v[0] == "@" for v in old.dirs.values())): b.dirs = {**{d: k for d, k in old.dirs.items() if d not in ways and k not in ways.values()}, **ways} if not {"left", "right"} <= set(ways) and not {"up", "down"} <= set(ways) else ways
+    if ways and (full or not old.dirs) and not (set(old.dirs) == set(ways) and all(v[0] == "@" for v in old.dirs.values())): b.dirs = {**{d: k for d, k in old.dirs.items() if d not in ways and k not in ways.values()}, **ways}      # what it does not mention stays
     off = [k for k in (key(w) for w in re.split(r"[\s,]+", f.get("LEAVE", "")) if w) if k in named and k not in b.dirs.values()]
     for word, field in (("JUMP", "jump"), ("FIRE", "fire")):
         c = control(word)
