@@ -10,7 +10,7 @@ from program import Program
 from protocol import TOOLS, Observation, compile_action
 import games
 GAMES = games.load()
-LIMITS = {"work": (.9, .03, .85), "exam": (0, 1, 0)}
+LIMITS = {"work": (.93, .02, .88), "exam": (.77, .06, .62)}      # least share with the best skill, most with a wrong one, least with every control right
 
 # Made-up games of many kinds. For each: description, controls, the kinds that would be sensible, and what the brief must have understood
 K, C = (lambda *k: [("key", q) for q in k]), ("click", None)

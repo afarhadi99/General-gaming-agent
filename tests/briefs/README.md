@@ -3,8 +3,12 @@
 Made-up briefs of browser games, in the style of the competition, with what a good reader should understand noted by hand.
 `python tests/score_briefs.py` scores `harness/brief.py` on them; add `-v` to see every mistake.
 
-- `work.txt`: look at these as much as you like while improving the reader.
-- `exam.txt`: written by somebody who had not seen the reader. **Only score it, don't read the mistakes**, or it stops being an exam.
+- `work.txt` (307): look at these as much as you like while improving the reader.
+- `exam.txt` (157): written without a look at the reader, and kept apart unseen. **Only score it, don't read the mistakes**, or it stops being an exam.
+- `games.json`: the kind that every game in `games/` must keep. Change it when a better skill exists.
+
+Nobody tuned the reader on the exam, so its score is the one to believe: the score on `work.txt` flatters.
+Before a bigger change to the reader, write some new briefs first and score those: that shows how it does on text it has not met.
 
 ## One brief
 
