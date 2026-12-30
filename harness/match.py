@@ -142,7 +142,7 @@ class Board:
 def pieces(a):
     """Which skill the brief describes: these three with the mouse, or blocks that fall."""
     t = a.brief.text.lower()
-    if not a.brief.mouse: return spin.Spin(a) if re.search(r"\b(?:turn|rotat|spin)\w*\b.{0,30}\b(?:hexagon|octagon|pentagon|wheel|ring|cent(?:er|re))\b", t) else puzzles.Falling(a)
+    if not a.brief.mouse: return spin.Spin(a) if re.search(r"\b(?:turn|rotat|spin)\w*\b.{0,30}\b(?:hexagon|octagon|pentagon|wheel|ring|cent(?:er|re))\b", t) else __import__("stack").Falling(a)
     if re.search(r"\b(?:shoot|fire|launch|aim)\w*\b", t) and re.search(r"\b(?:bubbles?|balls?|orbs?|marbles?)\b", t): return Shots(a)
     if re.search(r"\b(?:swap|switch|exchange|trade)\w*\b", t): return Swaps(a)
     return Groups(a)

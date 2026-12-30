@@ -3,9 +3,15 @@
 Made-up briefs of browser games, in the style of the competition, with what a good reader should understand noted by hand.
 `python tests/score_briefs.py` scores `harness/brief.py` on them; add `-v` to see every mistake.
 
-- `work.txt` (307): look at these as much as you like while improving the reader.
-- `exam.txt` (157): written without a look at the reader, and kept apart unseen. **Only score it, don't read the mistakes**, or it stops being an exam.
+- `work.txt` (554): look at these as much as you like while improving the reader.
+- `exam.txt` (124): written without a look at the reader, and kept apart unseen. **Only score it, don't read the mistakes**, or it stops being an exam.
 - `games.json`: the kind that every game in `games/` must keep. Change it when a better skill exists.
+
+After adding to `work.txt`, run `python tests/learn_words.py`: it counts which words go with which kind (`harness/words.json`).
+When an exam is used up, check its labels, move it to `work.txt` and have a new one written by somebody who has not seen the reader.
+
+"Lost to misread controls" weighs each mistake by what it costs in play (`PRICE` in `score_briefs.py`): no way to start costs the whole game, a
+missed extra key little, a wrong key more than a missing one. The prices are estimates, not measured.
 
 Nobody tuned the reader on the exam, so its score is the one to believe: the score on `work.txt` flatters.
 Before a bigger change to the reader, write some new briefs first and score those: that shows how it does on text it has not met.
@@ -75,4 +81,5 @@ Several values are separated by commas. Keys are written as `Space` `Enter` `Shi
 | `gunner` | A shooter in which we fly or drive freely up, down and sideways, and shoot straight ahead |
 | `dogfight` | Keys move, the mouse aims, and things fight back, in open space |
 | `aim` | Keys move and a second set of keys shoots in four directions |
+| `roam` | An open field seen from above, no shooting key: eat what is smaller, dodge, collect, or survive waves while our weapon works by itself |
 | `unknown` | None of these fits: the agent then tries things out. Better than a wrong skill |

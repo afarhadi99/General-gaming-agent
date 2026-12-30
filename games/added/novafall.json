@@ -1,0 +1,24 @@
+{
+ "title": "Novafall",
+ "genre": "Shooter",
+ "description": "Hold an arena through ten waves of an alien swarm. Kills score points, and kills in quick succession raise a multiplier. Hits wear down the hull of the ship.",
+ "controls": "WASD or arrows move, the mouse aims, hold the left button or Space to fire, Shift dashes, P pauses, M mutes. Enter starts and starts again after a game over. Between waves, click one of three cards or press 1, 2 or 3.",
+ "read": "globalThis.__s||0",
+ "human": 15000,
+ "repo": "beecoder77/novafall",
+ "commit": "fac0362b32eb50807b22a1404c0e8a26d5753bec",
+ "entry": "game/index.html",
+ "patch": [
+  [
+   "game/src/combat.js",
+   "  G.score += gained;",
+   "  G.score += gained; globalThis.__s = Math.max(globalThis.__s||0, G.score);"
+  ]
+ ],
+ "viewport": [
+  1280,
+  800
+ ],
+ "group": "added",
+ "link": "https://github.com/beecoder77/novafall"
+}

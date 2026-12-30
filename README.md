@@ -97,10 +97,11 @@ All**, then **Submit to Competition**. Each team gets one submission a day, and 
 | Submitted | Version | Public score |
 |---|---|---|
 | 29 December 2026 | Version 8 | 0.065 (rank 3,432 of 4,005) |
-| 30 December 2026 | Version 14 | Waiting |
+| 30 December 2026 | Version 14 | 0.170 (rank 2,643 of 4,032) |
 
 For comparison: the median team has 0.333 and the best has 0.588. Kaggle's public score covers the 4 published games and 12 secret ones. Version 8 played the
-published games badly and had almost nothing for the secret ones. The strongest public notebooks let a large vision model play games they have no
+published games badly and had almost nothing for the secret ones. Version 14 did better, but not as well as our own tests of the published games promised: they
+alone should have given about 0.23. Finding out why comes first. The strongest public notebooks let a large vision model play games they have no
 special code for. That is our next step.
 
 ## Repeating a result
