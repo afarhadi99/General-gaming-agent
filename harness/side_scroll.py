@@ -66,7 +66,11 @@ class Shift:
         c = cv2.idft(cv2.mulSpectrums(F, oldF, 0, conjB=True), flags=cv2.DFT_SCALE)[..., 0]; H, W = self.shape; mx, my = W // 3, H // 4
         q = np.roll(c, (my, mx), (0, 1))[:2 * my + 1, :2 * mx + 1]; ys, xs = np.mgrid[-my:my + 1, -mx:mx + 1]
         q = q / ((1 - np.abs(xs) / W) * (1 - np.abs(ys) / H)); n = float(min((E ** 2).sum(), (old ** 2).sum())) + 1
-        far = np.abs(xs - guess[0] / 2) + np.abs(ys - guess[1] / 2); j, i = np.unravel_index((q - n * trust * np.minimum(far, 60)).argmax(), q.shape); X, Y = int(i - mx), int(j - my); self.rival = None
+        far = np.abs(xs - guess[0] / 2) + np.abs(ys - guess[1] / 2); j, i = np.unravel_index((q - n * trust * np.minimum(far, 60)).argmax(), q.shape); X, Y = int(i - mx), int(j - my); self.rival = None; z = q.copy(); self.tops = []
+        for _ in range(6):                                                   # other good answers: tiles repeat
+            b, a = np.unravel_index(z.argmax(), z.shape)
+            if z[b, a] < .5 * q[j, i]: break
+            self.tops.append((int(a - mx) * 2, int(b - my) * 2)); z[max(0, b - 3):b + 4, max(0, a - 3):a + 4] = -1
         # another layer of the picture that slides the same way, only faster? The nearest one is the ground
         ok = ((xs * X > 0) & (np.abs(xs) > 1.3 * abs(X)) if abs(X) > 1 else (np.abs(xs) > 1) & (abs(Y) < 1)) & (np.abs(ys - Y) < 3) | ((ys * Y > 0) & (np.abs(ys) > 1.3 * abs(Y)) & (np.abs(xs - X) < 3) if abs(Y) > 1 else False); z = np.where(ok, q, -1); more = []
         for _ in range(5):
@@ -176,7 +180,7 @@ class Side(Skill):
     def fresh(self):
         """A new place, or the start of a level."""
         self.store(); self.place = None; self.graves = []; self.recall()
-        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.arm = False; self.guesses = None; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.rising = -9.; self.gone = self.hops = 0; self.drift = (0, 0); self.old = []; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0; self.stood = None; self.steady = None; self.slides = 0
+        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.arm = False; self.guesses = None; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.rising = -9.; self.gone = self.hops = 0; self.blinks = []; self.drift = (0, 0); self.old = []; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0; self.stood = None; self.steady = None; self.slides = 0
     # ---- what the screen shows ----
     def marks(self):
         if not self.mine: return self.one.marks()
@@ -198,6 +202,7 @@ class Side(Skill):
         elif sure < .28 and e.change > .25: cut = True; dx = dy = 0
         elif self.shift.rival or self.ratio: dx, dy = self.nearest(prev, cur, (dx, dy), self.shift.rival or [])
         elif dx or dy: dx, dy = finer(prev, cur, dx, dy, near)
+        if not cut and prev is not None and prev.shape == cur.shape and e.change > .02: dx, dy = self.simplest(prev, cur, (dx, dy))
         if (dx or dy) and not cut:                                            # does the picture really slide, or is it water that glitters? Then most of it stays
             m = cv2.warpAffine(prev, np.float32([[1, 0, dx], [0, 1, dy]]), (cur.shape[1], cur.shape[0]), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE); part = busy(prev, cur); off = cv2.absdiff(m, cur)[part] > 22; still = e.diff[part] < 9
             if (off & still).mean() > max(.12, 1.5 * (~still & ~off).mean()): dx = dy = 0
@@ -221,6 +226,21 @@ class Side(Skill):
         self.stir(prev, dx, dy, cut); self.k += 1
         return {"find": self.find, "play": self.play, "roam": self.roam}[self.mode]()
 
+    def simplest(self, prev, cur, a):
+        """Bricks repeat, and a shift that is wrong by one brick explains the bricks as well as the right one, but not the rest of the picture."""
+        H, W = cur.shape; m, k = W // 5, H // 8; T = [a, self.drift, (0, 0)] + list(getattr(self.shift, "tops", ())); best = None
+        def left(x, y):
+            X0, X1, Y0, Y1 = max(4, x), W + min(-4, x), max(k, y), H + min(-4, y)
+            if X1 - X0 < W // 3 or Y1 - Y0 < H // 3: return 1.
+            return float((cv2.absdiff(cur[Y0:Y1:3, X0:X1:2].copy(), prev[Y0 - y:Y1 - y:3, X0 - x:X1 - x:2].copy()) > 22).mean())
+        first = left(*a)
+        if self.ratio or not .03 < first < .13: return a                      # more than that is a second layer, and nearest() deals with layers
+        for t in dict.fromkeys(T[1:]):
+            if abs(t[0] - a[0]) + abs(t[1] - a[1]) < 5: continue
+            for d in ((0, 0), (1, 0), (-1, 0)):
+                q = left(t[0] + d[0], t[1])
+                if best is None or q < best[0]: best = q, (t[0] + d[0], t[1])
+        return best[1] if best and best[0] < .75 * first else a
     def nearest(self, prev, cur, a, more):
         """Layers far away slide more slowly than the ground, always by the same ratio, and often they fill more of the picture. Tiles that repeat
         look like a second layer too, but they are off by a fixed distance. So a ratio that holds at several speeds is a real layer."""
@@ -662,23 +682,28 @@ class Side(Skill):
             bad = [b for b in bad if (q[int(b[1]):int(b[1] + b[3]), int(b[0]):int(b[0] + b[2])] > 0).sum() > .06 * w * h and min(b[2], b[3]) > .25 * min(w, h)]
         for b in bad:
             x, y = b[0] + self.ox, b[1] + self.oy; f = min((f for f in self.foes if abs(f[0] + f[4] * T - x) < 1.2 * w and abs(f[1] - y) < 1.2 * h), key=lambda f: abs(f[0] + f[4] * T - x) + abs(f[1] - y), default=None); v = float(np.clip((x - f[0]) / T, -8 * w, 8 * w)) if f else 0.; now.append((x, y, b[2], b[3], .5 * f[4] + .5 * v if f and f[6] else v, 0, 1 if f is None else f[6] + 1, 0, True, 0., 0.))
+        wild = cv2.countNonZero(self.lively) > .1 * self.lively.size          # the scroll was misjudged, or something else shook the whole picture
         for b in self.things(.35 * min(w, h), 3 * max(w, h), self.lively):
             cx, by = b[0] + b[2] / 2, b[1] + b[3]; bw, bh = max(b[2], .8 * w), max(b[3], .8 * h)      # often only a part of it changes
             if any(q[0] - self.ox < cx < q[0] - self.ox + q[2] and b[1] < q[1] - self.oy + q[3] and by > q[1] - self.oy for q in now[:len(bad)]): continue
             if abs(cx - sx - w / 2) < .6 * w and abs(b[1] + b[3] / 2 - sy - h / 2) < .7 * h or min(b[2], b[3]) < .25 * min(w, h): continue
             x, y = cx - bw / 2 + self.ox, by - bh + self.oy; near = [f for f in self.foes if abs(f[0] + f[4] * T - x) < 1.2 * w and abs(f[1] - y) < 1.2 * h]; f = min(near, key=lambda f: abs(f[0] + f[4] * T - x) + abs(f[1] - y), default=None)
+            if f is None and wild: continue
             if f is None and self.known_colour is not None:                               # an edge of the ground in front of far hills changes too, but it has the colours of ground and hills
                 cut = slice(int(b[1]), int(by)), slice(int(b[0]), int(b[0] + b[2])); on = self.lively[cut] > 0
                 if float(self.known_colour[self.code[cut][on]].mean()) > .55: continue
             v = float(np.clip((x - f[0]) / T, -15 * w, 15 * w)) if f else self.pace * w * (1 if x < self.me[0] else -1)      # a stranger is coming for us
             if f and f[7] > 1: self.pace = .9 * self.pace + .1 * min(8., abs(v) / w)
             v = .5 * f[4] + .5 * v if f and f[6] else v; now.append((x, y, bw, bh, v, 0, 0 if f is None else f[6] + 1, *self.goes(f, x, y)))
-        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, *f[6:]) for f in self.foes if f[5] < (5 if f[7] > 0 else 2) and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]; self.foes = sorted(now + kept, key=lambda f: not f[8])[:24]
+        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, *f[6:]) for f in self.foes if f[5] < (5 if f[7] > 0 else 2 if f[6] else 0) and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]; self.foes = sorted(now + kept, key=lambda f: not f[8])[:24]
 
     def goes(self, f, x, y):
         """A creature goes on the way it went, step by step. What only blinks, or the edge of a wall, is cleared after two looks."""
-        if f is None: return 0, True, 0., 0.
-        w, h = self.size; dx, dy = x - f[0], y - f[1]; on = lambda d, old, s: .07 * s < abs(d) < 1.1 * s and (d * old > 0 or old == 0); n = min(4, f[7] + 1) if on(dx, f[9], w) or on(dy, f[10], h) else max(0, f[7] - 1); return n, n > 0 or f[6] < 1, dx, dy
+        w, h = self.size
+        if f is None: return 0, abs(x - self.me[0]) < 5 * w and not any(abs(a - x) < .6 * w and abs(b - y) < .6 * h for a, b in self.blinks), 0., 0.      # near us we do not wait for a second look
+        dx, dy = x - f[0], y - f[1]; on = lambda d, old, s: .07 * s < abs(d) < 1.1 * s and (d * old > 0 or old == 0); n = min(4, f[7] + 1) if on(dx, f[9], w) or on(dy, f[10], h) else max(0, f[7] - 1); 
+        if n == 0 and f[7] == 0 and len(self.blinks) < 200 and f[6] >= 1: self.blinks.append((x, y))      # it only blinks: a box, or a corner of the scenery
+        return n, n > 0, dx, dy
 
     # ---- the next move ----
     def spots(self, x, y): return int(x // (2 * self.size[0])), int(y // (2 * self.size[1]))
