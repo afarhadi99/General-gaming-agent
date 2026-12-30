@@ -80,7 +80,7 @@ class Agent:
 
     def menu_button(self, t):
         """A menu can hide behind an animation. If the brief says to click to start and a button sits unchanged for 3 seconds, press it."""
-        if getattr(self.skill, "own_start", False) or not self.brief.click_start or t < self.next_look or (t - self.play_since > 8 and not getattr(self.skill, "lost", False)): return None
+        if getattr(self.skill, "own_start", False) or getattr(self.skill, "in_game", False) or not self.brief.click_start or t < self.next_look or (t - self.play_since > 8 and not getattr(self.skill, "lost", False)): return None
         self.next_look = t + 3; now = self.eye.buttons()[:3]; old, self.looked = getattr(self, "looked", None), (now, self.eye.gray.copy())
         for b in now if old and old[1].shape == self.eye.gray.shape else ():
             k = (round(b[0] / 20), round(b[1] / 20))
