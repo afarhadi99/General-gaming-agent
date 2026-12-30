@@ -96,6 +96,8 @@
     }
     if (off.length) { await refresh(); await refresh(); for (const a of off) a.cancel(); await refresh(); }
   }, animate = Element.prototype.animate;
+  // Some games load their page again after a win or a loss. How long that takes is real time, so the clock stops the moment the page starts to leave.
+  let leaving = false; addEventListener('beforeunload', () => { leaving = true; }, true);
   // links lead out of the game (stores, share buttons): the runner keeps the player inside
   addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && !/^(#|javascript:)/i.test(a.getAttribute('href'))) e.preventDefault(); }, true);
   window.open = () => null;
@@ -128,7 +130,7 @@
   }
   const watched = {}; let looks = 0;
   const watch = names => { if (looks++ % 3 === 0) for (const [k, v] of Object.entries(scan(names))) if (Number.isFinite(v)) { const w = watched[k]; if (w) w[1] = Math.max(w[1], v); else if (Object.keys(watched).length < 400) watched[k] = [v, v]; } return 0; };
-  window.__lab = { settled, refresh: heed, look: async () => { await refresh(); css(0); }, text: readText, scan, watch, watched, lazy: () => always ? 'off' : 'on', heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { let left = 0, stir = false; if (coming()) await arrived();      /* what a key or the mouse asked for */ for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; if (paint) drew = 0; tick(); seen(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } if (await shifted()) { left = n - 1 - i; stir = true; break; } } paint = true; if (last !== false && !left) { if (skipped && !drew) always = true; skipped = 0; }
+  window.__lab = { mine: false, stay: () => { leaving = false; }, settled, refresh: heed, look: async () => { await refresh(); css(0); }, text: readText, scan, watch, watched, lazy: () => always ? 'off' : 'on', heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { let left = 0, stir = false; if (leaving) return { leaving, left: n, errors: [] }; if (coming()) await arrived();      /* what a key or the mouse asked for */ for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; if (paint) drew = 0; tick(); if (leaving) return { leaving, left: n - 1 - i, errors: errors.splice(0) }; seen(); await breathe(); if (leaving) return { leaving, left: n - 1 - i, errors: errors.splice(0) }; if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } if (await shifted()) { left = n - 1 - i; stir = true; break; } } paint = true; if (last !== false && !left) { if (skipped && !drew) always = true; skipped = 0; }
       if (last !== false && !left) { for (let i = 0; i < 2; i++) { await refresh(); css(0); } await redraw(); }     // things that moved under a still mouse light up now, before the photo
       let score = null; if (read) try { score = Number((0, eval)(read)); } catch (e) { }
       return { score: Number.isFinite(score) ? score : null, errors: errors.splice(0), left, stir }; } };

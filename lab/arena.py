@@ -66,16 +66,20 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         u = route.request.url; f = files.get(u) or files.get(u.split("#")[0]) or files.get(u.split("?")[0].split("#")[0])
         for _ in range(5):
             if f and "to" in f: f = files.get(urljoin(u, f["to"] or ""))
+        if (not f or "file" not in f) and route.request.is_navigation_request(): return refuse(route)
         if not f or "file" not in f: return route.fulfill(status=204 if route.request.is_navigation_request() or route.request.method != "GET" else 404, body="")
         route.fulfill(status=f["status"], body=still(base / f["file"]), headers={"content-type": f["type"], "access-control-allow-origin": "*"})
 
     slow = float(os.environ.get("LAB_SLOW", 0)); chance = random.Random()      # for lab/repeat.py: random delays that must change nothing
+    def refuse(route):                           # "no content" cancels a jump and leaves the game on screen
+        try: stayed[0] = stayed[0] or route.request.frame == page.main_frame
+        except PlaywrightError: stayed[0] = True
+        route.fulfill(status=204)
     def serve(route):
         if slow: time.sleep(chance.random() * slow)
         if snap: return replay(route)
         u = urlparse(route.request.url)
-        if u.hostname != "game.localhost":      # "no content" cancels a jump to another site and leaves the game on screen
-            return route.fulfill(status=204) if route.request.is_navigation_request() else route.abort()
+        if u.hostname != "game.localhost": return refuse(route) if route.request.is_navigation_request() else route.abort()
         f = (base / unquote(u.path).lstrip("/")).resolve()
         if f.is_dir(): f = f / "index.html"
         if not f.is_relative_to(base) or ".git" in f.parts or not f.is_file(): return route.fulfill(status=404, body="")
@@ -99,27 +103,44 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
     def advance(n, last=True):
         """Move the game n ticks. A game that reloads itself (some do on "play again") is waited for, not failed."""
         nonlocal reloads
+        bad = []
         try:
-            bad = []
             while True:
-                r = page.evaluate("a => __lab.advance(a[0], a[1], a[2])", [n, g["read"], last]); bad += r["errors"]
-                if r["stir"]: nudge()
-                if not r["left"]: return {**r, "errors": bad}
+                r = page.evaluate("a => __lab.mine ? __lab.advance(a[0], a[1], a[2]) : null", [n, g["read"], last])
+                if not r: break                  # a new page that we have not greeted yet
+                bad += r["errors"]
+                if r.get("leaving"):
+                    if left(): break
+                elif r["stir"]: nudge()
                 n = r["left"]
+                if not n: return {"score": None, **r, "errors": bad}
         except PlaywrightError as e:
             if "context was destroyed" not in str(e) and "navigat" not in str(e): raise
-            reloads += 1
-            if reloads > 20: raise
-            page.wait_for_load_state("load")
-            cdp.send("Animation.setPlaybackRate", {"playbackRate": 0})
-            for _ in range(8): settle(); page.evaluate("__lab.advance(5)")
-            return {"score": None, "errors": []}
+        reloads += 1
+        if reloads > 20: raise RuntimeError("the page keeps loading itself again")
+        greet()
+        return {"score": None, "errors": bad}
+    stayed = [False]
+    def left(limit=30.0):
+        """The page has started to leave. Wait in real time until the new one is there. False if it stays after all."""
+        end = time.time() + limit
+        while time.time() < end and not stayed[0]:
+            try:
+                if not page.evaluate("__lab.mine"): return True
+            except PlaywrightError: pass         # between two pages
+            page.wait_for_timeout(5)
+        stayed[0] = False; page.evaluate("__lab.stay()"); return False
+    def greet():
+        """Every new page gets the same time to load on the game's clock, however long it really took."""
+        page.wait_for_load_state("load"); cdp.send("Animation.setPlaybackRate", {"playbackRate": 0}); page.evaluate("__lab.mine = true")
+        for _ in range(8): settle(); page.evaluate("__lab.advance(5)")
     busy = [0]; page.on("request", lambda r: busy.__setitem__(0, busy[0] + 1))
     for n in ("requestfinished", "requestfailed"): page.on(n, lambda r: busy.__setitem__(0, busy[0] - 1))
     def settle(limit=6.0):
         """Wait in real time until nothing is loading, so a busy computer cannot change what the game does."""
         end, calm = time.time() + limit, 0
         while calm < 5 and time.time() < end: calm = calm + 1 if page.evaluate("__lab.settled()") and busy[0] <= 0 else 0
+    page.evaluate("__lab.mine = true")
     for _ in range(int(12 * g.get("load_s", 1))): settle(); advance(5)      # one game second to load, before the agent's clock starts
 
     stem = f"{gid}-s{seed}"; folder = Path(out) if out else None
