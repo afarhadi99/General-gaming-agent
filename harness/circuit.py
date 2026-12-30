@@ -292,26 +292,32 @@ class Circuit(Skill):
 
 class Car(Skill):
     """Which view is it? From behind (or a road that only scrolls down) is Drive's; a flat world our car turns in is Circuit's."""
-    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = lanes.Lanes(a) if lanes.wanted(a.brief) else self.drive; self.hop = self.now if self.now is not self.drive else None; self.yes = self.no = 0; self.sure = False; self.went = (0, 0); self.good = 0; self.tried = 0; self.wait = 0; self.down = 0; self.at_home = 0
+    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = lanes.Lanes(a) if lanes.wanted(a.brief) else self.drive; self.hop = self.now if self.now is not self.drive else None; self.yes = self.no = 0; self.sure = False; self.went = (0, 0); self.good = 0; self.tried = 0; self.wait = 0; self.down = 0; self.at_home = 0; self.alive_ = None
     def __getattr__(self, k): return getattr(self.__dict__["now"], k) if "now" in self.__dict__ else (_ for _ in ()).throw(AttributeError(k))
+    def living(self):
+        """How much of the page the game takes up: the box round all that ever moved."""
+        d = self.eye.diff[::4, ::4] > 18; self.alive_ = d.copy() if self.alive_ is None or self.alive_.shape != d.shape else self.alive_ | d; r, q = np.flatnonzero(self.alive_.mean(1) > .02), np.flatnonzero(self.alive_.mean(0) > .02)
+        return max(.1, (r[-1] - r[0] + 1) * (q[-1] - q[0] + 1) / d.size) if len(r) and len(q) else 1.
+
     def step(self):
         c, e = self.top, self.eye
         if self.now is self.hop:                                                       # the brief speaks of changing lanes: right if the road goes straight up the screen
             if self.hop.road is not None or self.hop.n < 25: return self.hop.step()
             self.now = self.drive; self.hop = None
+        part = self.living() if self.now is c or not self.sure else 1.
         if self.now is c:
-            c.see(); self.no = self.no + 1 if c.miss > .12 else max(0, self.no - .3)
-            self.good = self.good + (c.miss < .04 and c.me is not None)
+            c.see(); self.no = self.no + 1 if c.miss > .12 * part else max(0, self.no - .3)
+            self.good = self.good + (c.miss < .04 * part and c.me is not None)
             if c.me is not None: self.a.next_look = e.t + 3                            # we are driving: there is no menu to click away
             if self.no < 12 + min(self.good, 200) / 5: return c.drive()
             self.now = self.drive; self.yes, self.no, self.went, self.good = -5, 0, (0, 0), 0; self.drive.__init__(self.a)
         elif not self.sure:
             ok = c.see(); dx, dy = c.shift; side_ = abs(dx) > 2
-            if ok and c.miss < .04:
+            if ok and c.miss < .04 * part and (dx or dy or e.change < .02):          # judged on the living part of the page; with nothing sliding, only a car or two may move
                 far = [o for o in c.movers if o.age >= 3 and o.h is not None and np.hypot(o.x - o.at[0], o.y - o.at[1]) > 1.3 * o.L and .012 * e.gray.shape[1] < o.L < .2 * e.gray.shape[1] and o.v < 3 * e.gray.shape[1] and (abs(o.x - o.at[0]) > .25 * abs(o.y - o.at[1]) or c.miss < .006 and e.change < .01 and abs(o.y - o.at[1]) > 4 * o.L)]      # straight up or down could be traffic on a road that scrolls
                 self.went = self.went[0] + dx, self.went[1] + dy; side = (dx or dy) and (abs(self.went[0]) > max(.03 * e.gray.shape[1], .12 * abs(self.went[1])))      # a road that scrolls by only ever comes straight down, and its dashes look the same going up
                 self.yes += 1 if side else 1 + any(np.hypot(o.x - o.at[0], o.y - o.at[1]) > 4 * o.L for o in far) if far and not (dx or dy) else 0
-            elif e.change > .03: self.no += 1; self.yes = max(0, self.yes - 2)
+            elif e.change > .03 * part: self.no += 1; self.yes = max(0, self.yes - 2)
             if self.yes >= 3: self.now = c; self.no = 0; return c.drive()
             if ok and c.miss < .01 and len(c.movers) < 3 and abs(dy) > 2 and self.no < 3 and c.me is not None and c.me.L > .035 * e.gray.shape[1] and self.tried < 3 and self.at_home < 8:             # straight up so far: steer along the road and see whether the view turns with us
                 q = c.drive(); self.tried += abs(c.cmd[1][0]); return q
