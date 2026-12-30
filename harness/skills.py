@@ -46,7 +46,7 @@ class Wander(Skill):
         self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
         self.steps = b.has(r"\b(?:each|every|per|one|single) (?:key ?)?press|\bhops?\b|\bone (?:step|square|tile|cell|space|lane)\b|\bat a time\b"); self.uphill = b.has(r"\bacross\b|\bclimb|\bto the top\b|\bupwards?\b|\bcross(?:es|ing)?\b"); self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
-        self.did_before, self.idle = None, 0.0; self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads = {}, [], [], [], {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch|visit|deliver)\w*\b")
+        self.did_before, self.idle = None, 0.0; self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads, self.stayed = {}, [], [], [], {}, {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch|visit|deliver)\w*\b")
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
     def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
     def game_over(self):
@@ -134,8 +134,12 @@ class Wander(Skill):
             bored = t - max(getattr(self, "news", 0), self.a.play_since) > 25 and self.n % 2 == 0             # no points and no new picture for long: whatever we do here is not it
             self.gain = 0.0; self.until = t + 4 + 4 * bored; self.plan = min(plans, key=lambda k: (self.plans.n.get(k, 0) + 2 * (k != "explore") + (isinstance(k, tuple)), str(k))) if bored else self.plans.pick(plans, lambda k: {"sway": .3, "fetch": .8 if self.hungry or b.likes else .35, "level": .7 if fx > .2 and fx > fy else .3, "under": .7 if fy > .2 and fy > fx else .2, "explore": .6 if self.roomy else .2}.get(k, 0) if isinstance(k, str) else .5 if k[1] == "up" and self.uphill else -.25 if self.roomy else -.1); self.turn = 0.0
         plan = self.plan; near = lambda o: math.hypot(o.x - me[0], o.y - me[1]); things = [o for o in e.tracks if o.area < .05 * W * H and o.age] if me or b.likes else []
-        size = self.me.size or .05 * W; others = [o for o in things if o.id != self.avatar.id and (not me or self.known or near(o) > .8 * size)]; foes = [o for o in others if (abs(o.vx) + abs(o.vy) > .03 * W or e.lively(o)) and .3 * size < max(o.w, o.h) < 5 * size and not (me and max(o.w, o.h) < .6 * size and o.vx * (o.x - me[0]) + o.vy * (o.y - me[1]) > 0)]      # small and flying away: our own shot
+        size = self.me.size or .05 * W; text = self.a.watcher.boxes(); others = [o for o in things if o.id != self.avatar.id and (not me or self.known or near(o) > .8 * size) and not any(abs(o.x - x) < w and abs(o.y - y) < h for x, y, w, h in text)]; foes = [o for o in others if (abs(o.vx) + abs(o.vy) > .03 * W or e.lively(o)) and .3 * size < max(o.w, o.h) < 5 * size and not (me and max(o.w, o.h) < .6 * size and o.vx * (o.x - me[0]) + o.vy * (o.y - me[1]) > 0)]      # small and flying away: our own shot
         value = {id(o): self.likes(o) for o in others} if me else {}
+        for o in others if me else ():                                                             # we have been at it for two seconds and it is still there: enough
+            if near(o) < .7 * size + .6 * max(o.w, o.h): self.stayed[o.id] = self.stayed.get(o.id, 0) + e.dt
+            if self.stayed.get(o.id, 0) > 2: value[id(o)] = -.5
+        if len(self.stayed) > 300: self.stayed = {}
         if me:
             if self.got > 0 and self.a.watcher.sure and (self.hungry or b.likes or not shoots):             # where we shoot, points come from shots, not from touching
                 for k in {k for _, k, i in self.near if all(o.id != i for o in others)}: self.taste[k] = min(3, self.taste.get(k, 0) + .5)      # it was within reach, and now it is gone
@@ -196,7 +200,8 @@ class Wander(Skill):
             self.why = f"{plan}, leading with the pointer"; return p.hold([b.act] if b.act and b.act != "@click" else (), 200, aim, "left" if b.act == "@click" and self.n % 2 else None)
         if keys and keys[0] and keys[0].startswith("@swipe"): self.why = f"{plan}, swiping"; return p.tap(keys[self.n % len(keys)], 100, 100)
         self.why = f"{plan}, {len(foes)} moving things" + ("" if me else ", where am I?"); at = btn = None; act = b.act
-        if len(self.keys) > 1 and self.n % 9 == 0: act = self.keys[(self.n // 9) % len(self.keys)]                         # the other keys may do something as well
+        if self.close and self.keys and not self.shoots and self.n % 2: act = self.keys[(self.n // 2) % len(self.keys)]           # something is within reach: perhaps one of our keys opens, lifts or uses it
+        elif len(self.keys) > 1 and self.n % 9 == 0: act = self.keys[(self.n // 9) % len(self.keys)]                         # the other keys may do something as well
         tap = self.steps or not me and int(t / 4) % 2 == 1                                               # one press, one step: let go in between. When we cannot find ourselves, try that too
         if b.fire_dirs:
             if foe: dx, dy = foe.x - me[0], foe.y - me[1]; act = b.fire_dirs["right" if dx > 0 else "left"] if abs(dx) > abs(dy) else b.fire_dirs["down" if dy > 0 else "up"]

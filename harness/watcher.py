@@ -23,15 +23,18 @@ ASK = ("PRESS", "CLICK", "TAP", "HIT")
 GOOD = {"SCORE": 3, "POINTS": 3, "POINT": 2, "PTS": 2, "KILLS": 1, "COINS": 1, "MONEY": 1, "CASH": 1, "GOLD": 1, "HITS": 1, "DISTANCE": 1, "LINES": .5, "LEVEL": -1, "STAGE": -1, "WAVE": -1, "ROOM": -1, "ROUND": -1}
 BAD = {w: -4 for w in ("BEST", "HIGH", "HISCORE", "HIGHSCORE", "HI", "TOP", "RECORD")} | {w: -3 for w in ("TIME", "TIMER", "LIVES", "LIFE", "HEALTH", "HP", "AMMO", "SHOTS", "MOVES", "FPS", "SPEED", "MPH", "COMBO", "LEFT", "ENERGY", "FUEL", "SHIELD", "SECONDS")}
 
+TWINS = (("S", "5"), ("Y", "4"), ("A", "4"), ("B", "8"), ("G", "6"), ("E", "6"), ("Z", "2"))      # letters that some fonts draw like a digit
 class Page:
     """One reading of the screen, ready to be searched for words."""
     def __init__(s, words, t):
-        s.words, s.t = [w for w in words if len(w.p) < 40], t; s.at = [i for i, w in enumerate(s.words) for _ in w.p]; s.first = {i for i in range(len(s.at)) if i == 0 or s.at[i] != s.at[i - 1]}; s.P = np.concatenate([w.p for w in s.words] or [np.zeros((0, len(reader.CLASSES)))]); s.row = np.array([w.row for w in s.words])[s.at] if s.words else np.zeros(0)
+        s.words, s.t = [w for w in words if len(w.p) < 40], t; s.at = [i for i, w in enumerate(s.words) for _ in w.p]; s.first = {i for i in range(len(s.at)) if i == 0 or s.at[i] != s.at[i - 1]}; s.P = np.concatenate([w.p for w in s.words] or [np.zeros((0, len(reader.CLASSES)))]); s.L = s.P.copy()
+        for a, d in TWINS: s.L[:, reader.CODE[a]] = np.maximum(s.L[:, reader.CODE[a]], .85 * s.P[:, reader.CODE[d]])                # square fonts: a Y looks like a 4
+        s.row = np.array([w.row for w in s.words])[s.at] if s.words else np.zeros(0)
     def find(s, word):
         """Where a word (or words run together) stands: (words it is made of, how sure). It must start and end with whole words."""
         n, m = len(word), len(s.P); out = []
         if m < n: return out
-        q = s.P[np.arange(m - n + 1)[:, None] + np.arange(n), [reader.CODE[c] for c in word]]; wrong = (q < .2).sum(1); sure = q.mean(1)
+        q = s.L[np.arange(m - n + 1)[:, None] + np.arange(n), [reader.CODE[c] for c in word]]; wrong = (q < .2).sum(1); sure = q.mean(1)
         for i in np.flatnonzero((wrong <= (n >= 5) + (n >= 10)) & (sure > .62)):
             j = i + n; stop = lambda j: j == m or j in s.first                                 # a "!" or a bracket reads as a letter
             if s.row[i] == s.row[j - 1] and (i in s.first or i - 1 in s.first and n > 6) and (stop(j) or stop(j + 1) and s.P[j].argmax() == 1): out.append((s.words[s.at[i]:s.at[i + n - 1] + 1], float(sure[i])))
@@ -59,7 +62,7 @@ class Slot:
 
 class Watcher:
     def __init__(s, brief, eye):
-        s.b, s.e, s.slots, s.page, s.mine, s.points, s.got, s.n, s.changed = brief, eye, [], None, None, 0, 0, 0, -9.0; s.half, s.first, s.next = None, {}, None
+        s.b, s.e, s.slots, s.page, s.mine, s.points, s.got, s.n, s.changed = brief, eye, [], None, None, 0, 0, 0, -9.0; s.half, s.first, s.next, s.pressed = None, {}, None, {}
         low = brief.text.lower(); m = re.search(r"\bscore is (?:the )?([^.]*)", low); goal = m[1] if m else ""; s.timed = bool(re.search(r"\bsecond|\btime\b|\bsurviv|\blong\b|\bdistance", goal))
         s.names = {**BAD, **GOOD}
         for w in re.findall(r"[a-z]{4,}", goal):
@@ -127,7 +130,26 @@ class Watcher:
     @property
     def sure(s): return s.mine is not None and (s.mine.ups >= 1 and s.mine.label >= 1 or s.mine.ups >= 3)
 
+    def boxes(s):
+        """Where words and numbers stand: (x, y, half the width, half the height)."""
+        if s.page is None: return []
+        if getattr(s, "boxed", None) is not s.page: s.boxed = s.page; rows = {}; [rows.setdefault(w.row, []).append(w) for w in s.page.words]; s.places = [(w.x, w.y, .5 * w.w + .3 * w.h, .8 * w.h) for r in rows.values() if sum(len(w.p) for w in r) >= 4 for w in r][:60]
+        return s.places
+
     # -- pages that are not the game
+    def menu(s, t0):
+        """A button with a word such as PLAY on it, while no points have come since t0, the time play began: we are still in a menu, or in a page beside it.
+        Returns where to click, or None. The same place is pressed again only after a while."""
+        p = s.page; t = s.e.t
+        if p is None or p.t != t or t - t0 < 1.5 or s.changed > t0 or t - s.changed < 4: return None
+        for words, wait in ((("CONTINUE", "RESUME", "STARTGAME", "START", "PLAY", "BEGIN"), 0), (("MENU", "BACK", "CLOSE", "MAINMENU", "RETURN"), 5)):
+            if t - t0 < wait: continue
+            for w in words:
+                for hit, sure in p.find(w):
+                    line = p.line(hit[0]); x = (hit[0].x - hit[0].w / 2 + hit[-1].x + hit[-1].w / 2) / 2; k = (w, round(x / 40), round(hit[0].y / 40)); n, last = s.pressed.get(k, (0, -99.0))
+                    if len(line) > len(hit) + 1 or sure < .75 or t - last < 3 * 2 ** n: continue
+                    s.pressed[k] = (n + 1, t); return w, (x, hit[0].y)
+        return None
     def message(s):
         """Something on the screen says that play has stopped. Returns a name for what we read, or None. Words that stay whatever we do
         belong to the furniture, so each is acted on only twice until it has been away for a while."""

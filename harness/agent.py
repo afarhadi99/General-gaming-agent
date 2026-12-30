@@ -26,7 +26,7 @@ class Agent:
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
-        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.skill = self.choose(); self.coach = Coach(self)
+        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.skill = self.choose(); self.coach = Coach(self)
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
     def choose(self): return skills.route().get(self.brief.kind, skills.Wander)(self)
@@ -47,10 +47,25 @@ class Agent:
             off = self.hands_off if isinstance(self.skill, skills.Wander) else set(self.brief.avoid)
             for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in off]
         self.busy = t + .2 + p.ms / 1000 if getattr(p, "commit", False) else 0; self.sent = p.steps, bool(self.busy)
+        for s in p.steps: self.used.update({k: t for k in s["keys"]}); self.used.update({"@" + ("click" if q == "left" else "right-click"): t for q in s["buttons"]})
         self.log = self.log[-15:] + [(t + .2, {k for s in p.steps[:4] for k in s["keys"]})]
         return Action("sequence", {"steps": p.steps})
 
     def game_over(self): getattr(self.skill, "game_over", int)(); self.coach.ended()
+    def neglected(self, t):
+        """The brief names a control for playing that nobody has used for a minute, and we are not doing well: try it. First a tap, next time held,
+        then held together with a direction."""
+        b = self.brief; dry = t - max(self.watcher.changed, self.play_since)
+        if t - self.play_since < 4 or t - self.tried_at < 2.5 or dry < (6 if isinstance(self.skill, skills.Wander) else 25) or getattr(self.skill, "in_game", False) or b.types: return None
+        if not isinstance(self.skill, skills.Wander) and not self.watcher.sure: return None                              # a proven skill is left alone while we cannot tell how it does
+        point = {"click": "@click", "hold": "@click", "right-click": "@right-click"}; ctl = [k for k in dict.fromkeys([b.act, b.fire, b.jump, *b.other, *(point[g] for g in sorted(b.point) if g in point)]) if k and k not in self.hands_off and not (k in b.start and k not in b.both and k not in (b.fire, b.jump))]
+        k = next((k for k in ctl if t - self.used.get(k, -99) > 60), None)
+        if k is None: return None
+        n = self.trials[k] = self.trials.get(k, 0) + 1; self.tried_at = t; way = list(b.dirs.values())[n % len(b.dirs)] if b.dirs else None; p = self.prog(); self.note = f"nobody has used {k} for long"
+        if n % 3 == 1: p.hold([k], 150).hold((), 50)
+        elif n % 3 == 2: p.hold([k], 800)
+        else: p.hold([way], 100).hold([way, k], 400)
+        p.commit = True; return p
     def probe(self, t):
         """Nothing moves. Before we call that a frozen page and start again, press everything the brief gives us for playing, one after the
         other: a game of moves stands still until we act. Any movement ends this by itself."""
@@ -95,9 +110,13 @@ class Agent:
         if told and t - self.last_restart > .7: self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
         if self.new_panel(t): self.mode, self.tries, self.frozen, self.hunting, self.told, self.panel = "start", 0, True, False, False, True; self.last_restart = t; self.note = "a panel has appeared"; self.game_over(); return self.start_try()
         if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; self.game_over(); return self.start_try()
+        way = None if getattr(self.skill, "in_game", False) or not (isinstance(self.skill, skills.Wander) or getattr(self.skill, "lost", False) or getattr(self.skill, "lost_long", False) or t - self.play_since > 10) else self.watcher.menu(self.play_since)
+        if way: self.note = f"still in a menu: {way[0]}"; p = self.prog().click(*way[1]).hold((), 500); p.commit = True; return p
         spot = self.menu_button(t)
         if spot: self.note = "a button is still waiting: click it"; p = self.prog().click(*spot).hold((), 400); p.commit = True; return p
-        self.coach.watch(t); p = self.skill.step(); self.note = f"{self.skill.name}: {getattr(self.skill, 'why', '')}".rstrip(": ")
+        self.coach.watch(t); extra = self.neglected(t)
+        if extra: return extra
+        p = self.skill.step(); self.note = f"{self.skill.name}: {getattr(self.skill, 'why', '')}".rstrip(": ")
         return p
 
     def patch(self, spot, img=None):
@@ -135,7 +154,7 @@ class Agent:
         b, e = self.brief, self.eye
         says = [q for q in self.watcher.ways() if q[0] == "click" or q[1] not in b.avoid] if self.tries == 0 else []
         if self.tries == 0:
-            self.menu = e.gray.copy(); self.laps = self.turned = 0; self.how = None; again = [k for g, k in b.again if g == "key" and k in b.start]; keys = [k for k in b.start if k not in again]
+            self.menu = e.gray.copy(); self.froze = self.frozen; self.laps = self.turned = 0; self.how = None; again = [k for g, k in b.again if g == "key" and k in b.start]; keys = [k for k in b.start if k not in again]
             strokes = [("drag", w) for g, w in b.first + (b.again if self.frozen else []) if g in ("drag", "swipe") and w]
             self.queue = strokes + [("key", k) for k in (again + keys if self.frozen else keys)[:2 + len(again) * self.frozen]]
             if b.click_start or not b.start and not strokes: self.queue += [q for q in says if q[0] == "click"] + [("click", s) for s in e.buttons()[:4]]
@@ -184,8 +203,8 @@ class Agent:
     def through(self, ok):
         """Remember what got us past this screen, or that nothing did. Always returns None: the menu is behind us."""
         if ok and self.how:
-            k = self.name((self.how, self.spot)); self.luck[k] = max(0, self.luck.get(k, 0)) + 3; self.fails = 0; new = self.thumb(self.menu); self.menus = ([q for q in self.menus if q[2] is not None and self.alike(new, q[0]) > .04] + [[new, self.how, None]])[-5:]; self.back = 0
+            k = self.name((self.how, self.spot)); self.luck[k] = max(0, self.luck.get(k, 0)) + 3; self.fails = 0; new = self.thumb(self.menu); self.menus = self.menus if self.panel else ([q for q in self.menus if q[2] is not None and self.alike(new, q[0]) > .04] + [[new, self.how, None]])[-5:]; self.back = 0
             if self.how == "key" and self.spot in getattr(self, "doubt", ()): self.hands_off.add(self.spot)
         elif self.frozen and not self.told: self.fails += 1
-        self.thaws += ok and self.frozen and not self.told and not self.panel
+        self.thaws += bool(ok and self.froze and not self.told and not self.panel); self.panels.past = []                    # what comes after a page is no panel
         self.told = self.panel = False; return None

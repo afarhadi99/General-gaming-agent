@@ -13,7 +13,7 @@ class Avatar:
     def forget(s): s.tally, s.was, s.id, s.pos, s.proof = {}, {}, None, None, {}              # a new game; we probably still look the same
     def update(s, push):
         """push: the direction just chosen. What can be seen now came from the choice before that one. Returns our blob, or None."""
-        push, s.before = s.before, push; e = s.e; W = e.W; tally, was, proof, kinds = {}, {}, {}, {}; n = sum(v * v for v in push) ** .5 or 1
+        push, s.before = s.before, push; e = s.e; W = e.W; tally, was, proof, kinds = {}, {}, {}, {}; obeyed = set(); n = sum(v * v for v in push) ** .5 or 1
         for b in e.tracks:
             if b.w > .25 * W or b.h > .3 * e.H or b.area < 12: continue
             t = s.tally.get(b.id)
@@ -24,11 +24,12 @@ class Avatar:
             if b.age and any(push):
                 along = (b.vx * push[0] + b.vy * push[1]) / n; o = s.was.get(b.id); more = along - (o[0] * push[0] + o[1] * push[1]) / n if o else 0
                 t = .95 * t + (1.5 if o and more > .1 * W and along > .03 * W else 1.0 if v > .03 * W and along > .75 * v else .5 if more > .03 * W else -.8 if v > .03 * W else -.06)
-                if v > .03 * W and along > .75 * v: sure.add(push); o and more > .1 * W and sure.add("go")
+                if v > .03 * W and along > .75 * v: obeyed.add(b.id); sure.add(push); o and more > .1 * W and sure.add("go")
                 elif v > .03 * W and more < .03 * W: sure.clear()                                          # it goes its own way
             elif b.age and v > .05 * W: t -= .3
             s.faith[k] = max(-5, min(30, s.faith[k] + .2 * (t - old))) if any(push) and b.age else s.faith[k]; tally[b.id] = min(t, 12.0); 
             if b.age: was[b.id] = (b.vx, b.vy)
+        if any(push) and s.id in tally and s.id not in obeyed and obeyed: tally[s.id] -= 1.0      # we stood still while something else went our way: then that is us
         s.tally, s.was, s.proof, s.sort = tally, was, proof, kinds; top = max([1.0] + s.faith); trust = {i: v + 5 * s.faith[kinds[i]] / top for i, v in tally.items()}; sound = {i: trust[i] for i, v in tally.items() if len(proof[i]) > 1 and v >= 1.5}; best = max(sound, key=sound.get, default=None)
         if best is not None and (s.id not in tally or tally[s.id] < 1 or trust[best] > trust[s.id] + 2): s.id = best
         b = next((b for b in e.tracks if b.id == s.id), None) if s.id in tally and tally[s.id] >= 1 else None
