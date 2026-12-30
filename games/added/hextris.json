@@ -1,5 +1,6 @@
 {
- "human": null,
+ "human": 400,
+ "human10": 8000,
  "repo": "Hextris/hextris",
  "commit": "3f4847dc8fd7dab3d1c87e6324b9159d92fbd396",
  "entry": "index.html",

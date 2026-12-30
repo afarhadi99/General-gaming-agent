@@ -1,5 +1,6 @@
 {
- "human": null,
+ "human": 900,
+ "human10": 2000,
  "repo": "38AI61/bejeweled-game",
  "commit": "eb3bebcc9924d1125ff24be231a99f2f2a4031d9",
  "entry": "index.html",

@@ -1,5 +1,6 @@
 {
- "human": null,
+ "human": 2000,
+ "human10": 5000,
  "repo": "gaborbata/jsame4k",
  "commit": "037cb794a2dec7710a28ed29bf8e45d1aa00e1bc",
  "entry": "jsame4k-html5/jsame4k.html",

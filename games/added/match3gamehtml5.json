@@ -1,5 +1,6 @@
 {
- "human": null,
+ "human": 3000,
+ "human10": 25000,
  "repo": "rembound/Match-3-Game-HTML5",
  "commit": "be7df47403668623ed40073fa87d39d9b4c7da2d",
  "entry": "match3.html",

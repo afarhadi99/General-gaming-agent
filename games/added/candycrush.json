@@ -1,5 +1,6 @@
 {
- "human": null,
+ "human": 120,
+ "human10": 1200,
  "repo": "kubowania/Candy-Crush",
  "commit": "61c052ed4dffd156c2853b35f53d6377028de15d",
  "entry": "index.html",

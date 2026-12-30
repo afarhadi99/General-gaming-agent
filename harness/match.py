@@ -52,29 +52,33 @@ def lattice(b):
 class Board:
     """Finds the lattice and reads it. grid[r, c] is the number of a look, or -1 when a cell looks like nothing seen before."""
     SAME = 8.0
-    def __init__(self): self.at = None; self.looks = np.zeros((0, 48), np.float32); self.fresh = {}; self.half = 0; self.best = None; self.like = np.zeros(0, int); self.merge = False
+    def __init__(self): self.at = None; self.looks = np.zeros((0, 48), np.float32); self.fresh = {}; self.part = 0; self.best = None; self.like = np.zeros(0, int); self.merge = False
 
-    def masks(self, im):
-        q = (im >> 4).astype(np.int32); code = (q[..., 0] << 8) | (q[..., 1] << 4) | q[..., 2]; v, n = np.unique(code, return_counts=True)
-        g = cv2.morphologyEx(im, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)).max(2); yield (g < 24).astype(np.uint8)
-        for m in v[np.argsort(-n)[:3]]:
-            bg = np.array([(m >> 8 & 15) * 16 + 8, (m >> 4 & 15) * 16 + 8, (m & 15) * 16 + 8]); yield (np.abs(im.astype(np.int16) - bg).max(2) > 34).astype(np.uint8)
-        e = cv2.morphologyEx((g > 40).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)); cs, _ = cv2.findContours(e, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        yield cv2.drawContours(np.zeros_like(e), cs, -1, 1, -1)
+    @staticmethod
+    def masks(im, ways=(0, 1, 2, 3, 4)):
+        """Ways to cut a picture into pieces: flat patches, what differs from one of the three commonest colours, and outlines filled in."""
+        g = cv2.morphologyEx(im, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)).max(2) if 0 in ways or 4 in ways else None
+        if 0 in ways: yield (g < 24).astype(np.uint8)
+        if ways != (0,):
+            q = im.reshape(-1, 3) >> 4; n = np.bincount((q[:, 0].astype(np.int32) << 8) | (q[:, 1].astype(np.int32) << 4) | q[:, 2], minlength=4096); top = np.argsort(-n, kind="stable")[:3]
+            for w in ways:
+                if 1 <= w <= 3: m = int(top[w - 1]); bg = np.array([(m >> 8 & 15) * 16 + 8, (m >> 4 & 15) * 16 + 8, (m & 15) * 16 + 8], np.uint8); yield (cv2.absdiff(im, np.full_like(im, bg)).max(2) > 34).astype(np.uint8)
+        if 4 in ways:
+            e = cv2.morphologyEx((g > 40).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)); cs, _ = cv2.findContours(e, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            yield cv2.drawContours(np.zeros_like(e), cs, -1, 1, -1)
 
     def find(self, full):
-        """Tries several ways to cut the picture into pieces and keeps the one that makes the largest, fullest lattice. The work is
-        shared between two pictures, unless the first half already finds a board without a hole."""
+        """Keeps the cut that makes the largest, fullest lattice. The work is shared between three pictures, unless an early one
+        already shows a board without a hole."""
         k = max(1.0, full.shape[1] / 800); im = cv2.resize(full, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA) if k > 1 else full
-        hi = min(im.shape[:2]) / 4; self.half = 1 - self.half; best = None if self.half else self.best
-        for n, m in enumerate(self.masks(im)):
-            if (n < 2) != bool(self.half): continue
+        hi = min(im.shape[:2]) / 4; best = self.best if self.part else None
+        for m in self.masks(im, ((0,), (1, 2), (3, 4))[self.part]):
             for e in (0, 1, 3, 5):
                 f = lattice(boxes(cv2.erode(m, np.ones((2 * e + 1, 2 * e + 1), np.uint8)) if e else m, 9, hi))
                 if f and (best is None or f[0] > best[0] * 1.05): best = f
-        self.best = best
-        if best is None or self.half and not (best[6] * best[7] >= 36 and best[0] > .94 * best[6] * best[7]): return False
-        self.half = 0
+        self.best = best; self.part = (self.part + 1) % 3
+        if best is None or self.part and not (best[6] * best[7] >= 36 and best[0] > .94 * best[6] * best[7]): return False
+        self.part = 0
         s, x0, y0, px, py, sh, R, C, size, self.cells = best; new = (x0 * k, y0 * k, px * k, py * k, sh, R, C)
         self.at = new; self.size = size * k; self.fresh = {}; return True
 
@@ -204,7 +208,7 @@ class Swaps(Pieces):
     swaps for later is worth more, because these games end when none is left."""
     name = "swaps"
     def __init__(self, a):
-        super().__init__(a); self.b_.merge = True; t = self.b.text.lower(); self.drag = bool(re.search(r"\bdrags?\b|\bswipe", t)); self.fails = 0; self.never = {}
+        super().__init__(a); self.b_.merge = True; t = self.b.text.lower(); self.drag = bool(re.search(r"\bdrags?\b|\bswipe", t)); self.fails = 0; self.never = {}; self.changed = 0.0
         self.short = bool(re.search(r"\b\d+ (?:moves|swaps|turns)\b|\blimited (?:number of )?(?:moves|swaps)\b", t))     # a game of so many moves cannot run dry
     @staticmethod
     def runs(B):
@@ -258,17 +262,18 @@ class Swaps(Pieces):
         t = self.eye.t; known = g >= 0
         if self.lost(known.mean() < .7): return None
         if t < self.ready: return None                                           # the hand is still moving
-        calm = known.all() and not self.runs(g)[1]
+        if not still: self.changed = t
+        calm = known.all() and not self.runs(g)[1]; rest = t - self.changed > .95       # a line still on the board is about to go
         if self.hope is not None:                                                # did the last swap do anything?
             was, m = self.hope
-            if not (still or calm): return None
+            if not (rest or calm): return None
             if (was == g).all():
                 if t < self.sent + 1.3: self.why = "waiting for the swap"; return None
                 self.never[m] = self.never.get(m, 0) + 1; self.fails += 1
                 if self.fails >= 2: self.drag = not self.drag; self.fails = 0; self.never = {}
             else: self.never = {}; self.fails = 0
             self.hope = None
-        if not (calm or still and known.mean() > .8): return None
+        if not (calm or rest and known.mean() > .8): return None
         best = self.choose(g, {m for m, n in self.never.items() if n > 1})
         if best is None:
             if self.never: self.never = {}; return None
@@ -286,7 +291,7 @@ class Groups(Pieces):
     def __init__(self, a):
         super().__init__(a); t = self.b.text.lower(); self.plan = None; self.kinds = None; self.twice = False; self.fails = 0; self.void = set(); self.close = True
         m = re.search(r"\bn ?[-–] ?([12])\)?", t); k = int(m[1]) if m else 1; self.worth = lambda n: (n - k) ** 2
-        m = re.search(r"clear\w* (?:the |all |every)[^.]*?\b(\d{2,5})\b", t); self.bonus = float(m[1]) if m else 200.0; self.games = 0; self.over = 0
+        m = re.search(r"clear\w* (?:the |all |every)[^.]*?\b(\d{2,5})\b", t); self.bonus = float(m[1]) if m else 200.0; self.games = 0; self.sum = self.top = 0.0; self.refused = None; self.pick = bool(re.search(r"\bbest (?:game|board|round|run)\b|\bone game\b", t))
     def columns(self, g):
         """The board as columns from the bottom up, or None when it is not a pile of pieces standing on the floor."""
         out = []
@@ -319,14 +324,16 @@ class Groups(Pieces):
         if not popplan.groups(B):
             self.plan = None
             if t < self.sent + 1.4: return None
-            self.kinds_ok = True; return self.again("no group left: start again")
+            return self.again("no group left: start again")
         if self.plan is None or self.plan.states[0] != B:
             if getattr(self, "trying", None): self.good, self.trying, self.doors = self.trying, None, []
-            self.plan = popplan.Plan(B, self.worth, self.bonus, self.close, seed=self.games); self.games += 1; self.born = t
+            self.plan = popplan.Plan(B, self.worth, self.bonus, self.close, seed=self.games); self.games += 1; self.sum = 0.0
             n = sum(map(len, B)); self.until = t + min(6.0, self.a.length / 30) * min(1.0, n / 150)
         self.plan.think(self.TRIES)
         if t < self.until or not self.plan.moves: self.why = f"planning: {self.plan.total:.0f} points in {len(self.plan.moves)} moves"; return None
-        cells = popplan.flood(self.plan.states[0], *self.plan.moves[0]); before = self.plan.states[0]; left = self.plan.total; c, r = self.plan.step(); after = self.plan.states[0]
+        if self.pick and self.good and not self.sum and self.plan.total < self.top and B != self.refused and t < self.a.length - 40:      # only the best game counts, and this one will not be it
+            self.plan = None; self.refused = B; return self.again("deal again")
+        cells = popplan.flood(self.plan.states[0], *self.plan.moves[0]); before = self.plan.states[0]; left = self.plan.total; c, r = self.plan.step(); after = self.plan.states[0]; self.sum += self.worth(len(cells)) + (0 if any(after) else self.bonus); self.top = max(self.top, self.sum)
         self.sent = t; self.hope = (before, after, (r, c)); self.why = f"take {len(cells)}, {left:.0f} points to come"; return self.click(g, (r, c))
     def drop(self): self.plan = self.hope = None; self.fails = 0; return None
     def click(self, g, m):
