@@ -94,7 +94,7 @@ class Cells:
             grown = False
             for side in range(4):
                 X, Y = x0 - px / 2, y0 - py / 2; strip = ((X, Y - py, C * px, py), (X, Y + R * py, C * px, py), (X - px, Y, px, R * py), (X + C * px, Y, px, R * py))[side]
-                if busy(*strip, side) >= 3 and R + C < 60: grown = True; y0 -= py * (side == 0); x0 -= px * (side == 2); R += side < 2; C += side > 1
+                if busy(*strip, side) >= max(3, .3 * (C if side < 2 else R)) and R + C < 60: grown = True; y0 -= py * (side == 0); x0 -= px * (side == 2); R += side < 2; C += side > 1
             if not grown: break
         self.at = (x0, y0, px, py, 0, R, C)
     def look(self, full, part=.84, whole=False):
@@ -367,8 +367,8 @@ class Flip(Duel):
 
 class Push(Table):
     """A figure walks and pushes boxes onto marked places. Walk a step to see who we are, sort the cells by how much floor they show, then plan pushes."""
-    name = "push"; LOOSE = True; WHOLE = True; PART = .8; NEAR = 11; WAY = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
-    def __init__(self, a): super().__init__(a); self.looks = []; self.seen_ = None; self.role = {}; self.slow = self.fails = self.starts = self.good_ = self.floor_ = 0; self.eased = False
+    name = "push"; LOOSE = True; WHOLE = True; PART = .8; NEAR = 6; WAY = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
+    def __init__(self, a): super().__init__(a); self.looks = []; self.use = []; self.seen_ = None; self.role = {}; self.slow = self.fails = self.starts = self.good_ = self.floor_ = 0; self.eased = False
     def fresh(self): self.me = self.origin = None; self.test = None; self.asks = 0; self.plan = None; self.map = None; self.over = 0; self.expect = None
     def found(self): self.b_.settle(self.eye.full)
     def sort(self, P):
@@ -378,10 +378,11 @@ class Push(Table):
         while (N < 0).any():
             left = np.flatnonzero(N < 0)
             if tried < len(self.looks):
-                L = np.stack(self.looks[tried:]); d = np.abs(Q[left][:, None] - L[None]).max(-1); m = d.mean((2, 3)) + 99 * (d.max((2, 3)) > 42); k = m.argmin(1); ok = m[np.arange(len(left)), k] < self.NEAR; N[left[ok]] = k[ok] + tried; tried = len(self.looks); left = left[~ok]
+                L = np.stack(self.looks[tried:]); d = np.abs(Q[left][:, None] - L[None]).max(-1); m = d.mean((2, 3)) + 99 * (d.max((2, 3)) > 30); k = m.argmin(1); ok = m[np.arange(len(left)), k] < self.NEAR; N[left[ok]] = k[ok] + tried; tried = len(self.looks); left = left[~ok]
                 if not len(left): break
-            if len(self.looks) >= 160: N[left] = 0; break
-            self.looks.append(Q[left[0]].copy()); N[left[0]] = len(self.looks) - 1
+            if len(self.looks) < 160: self.looks.append(Q[left[0]].copy()); N[left[0]] = len(self.looks) - 1; self.use.append(0); continue
+            k = min((k for k in range(160) if not (N == k).any()), key=lambda k: (k in self.role and self.role[k] != "wall", self.use[k])); self.role.pop(k, None); self.looks[k] = Q[left[0]].copy(); self.use[k] = self.eye.t; N[left[0]] = k; N[left[np.abs(Q[left] - self.looks[k]).max(-1).max((1, 2)) < 12]] = k      # full: forget the one not seen for longest
+        for k in np.unique(N): self.use[k] = self.eye.t
         self.seen_ = P, N.reshape(P.shape[:2]); return self.seen_[1]
     def walk(self, p, ways, ms=50):
         for w in ways: p.tap(self.b.dirs[w], ms + 50 * self.slow, 50 + 50 * self.slow)
@@ -463,7 +464,7 @@ class Push(Table):
         self.moves = s.path; self.box = s.boxes; return self.act()
     def restart(self):
         """Begin the level again, by the key or button the brief gives for it. If that has not helped, forget what the looks mean."""
-        if self.fails > 2: self.role = {}; self.looks = []; self.seen_ = None; self.fails = 0
+        if self.fails > 2: self.role = {}; self.looks = []; self.use = []; self.seen_ = None; self.fails = 0
         self.starts += 1
         if self.starts % 5 == 0: return self.next("another level, perhaps")
         keys = [m[1] for m in self.b.again if m[0] == "key"] or [k for k in self.b.start if len(k) == 1]; self.fresh(); self.why = "start this level again"
