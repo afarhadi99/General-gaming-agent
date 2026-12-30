@@ -1,12 +1,15 @@
 """Side-on games whose level is larger than the screen.
 
-1. Scroll: the shift that lines up the edges of two pictures. Adding the shifts up gives world coordinates, and a map that grows as we go.
-2. Who are we? The moving thing that goes the way we push, measured in the world, and rises when we jump. After that we know our colours.
-3. What is solid? Learned from colours: what we stand on is solid, what we pass through is not.
-4. Physics: top speed and the curve of our jump, measured in play.
-5. Act: five times a second, play a few hundred short key plans forward in the model of platform_plan.py and use the best one: far towards the side
-   where the level goes on, not into a gap or a creature, and rather to places we have not been often.
-6. Deaths are remembered with their place. If the level starts over, plans that end the same way cost more.
+1. Scroll: the shift that lines up the edges of two pictures. Hills far away slide more slowly, always by the same ratio, so the ground is told from them.
+   Adding the shifts up gives world coordinates.
+2. Who are we? What goes the way we push and rises when we jump, or what stays in place on the screen while the view follows it. After that we know our colours.
+3. What is solid? Learned from colours: what we stand on is solid, what we pass through is not. What we walk in front of holds us only from above.
+4. Creatures: what moves against every layer of the picture and does not have the colours of the scenery. They walk to the edge of their floor and may fall.
+5. Physics: top speed, the curve of our jump, and how long after a picture the keys work, measured in play.
+6. Act: five times a second, play a few hundred short key plans forward in the model of platform_plan.py and use the best one: far to the right, not into
+   a gap or a creature. When the right leads nowhere, a map of the level shows the way to places that we have not seen.
+7. A new scene must prove that something in it obeys us, or else we walk about and press the jump key: that gets past most maps and menus. What we learned
+   is kept in copies, because fades and menus teach nonsense.
 
 A level that fits on one screen is left to platform_plan.py. All work is counted in steps, never timed."""
 import copy, re
@@ -56,7 +59,7 @@ class Shift:
         """(dx, dy, how sure 0 to 1). A thing at x is now at x + dx."""
         E = self.edges(gray); H, W = self.shape
         if near is not None: E[:H, :W] *= cv2.resize(near, (gray.shape[1] // 2, gray.shape[0] // 2), interpolation=cv2.INTER_AREA)[:H, :W, None]
-        F = cv2.dft(E, flags=cv2.DFT_COMPLEX_OUTPUT); old, oldF = self.last, self.F; self.before = oldF; self.last, self.F = E, F
+        F = cv2.dft(E, flags=cv2.DFT_COMPLEX_OUTPUT); old, oldF = self.last, self.F; self.last, self.F = E, F
         if old is None: return 0, 0, 1.
         c = cv2.idft(cv2.mulSpectrums(F, oldF, 0, conjB=True), flags=cv2.DFT_SCALE)[..., 0]; H, W = self.shape; mx, my = W // 3, H // 4
         q = np.roll(c, (my, mx), (0, 1))[:2 * my + 1, :2 * mx + 1]; ys, xs = np.mgrid[-my:my + 1, -mx:mx + 1]
@@ -70,14 +73,6 @@ class Shift:
             more.append((int(a - mx) * 2, int(b - my) * 2)); z[max(0, b - 2):b + 3, max(0, a - 2):a + 3] = -1
         self.rival = more or None
         return int(i - mx) * 2, int(j - my) * 2, float(q[j, i] / n)
-
-    def other(self, left, lo, hi):
-        """Scenery far away slides too, only slower. left: a mask of what the main shift does not explain. The best shift for that, between two bounds."""
-        g = cv2.resize(left, (left.shape[1] // 2, left.shape[0] // 2), interpolation=cv2.INTER_AREA)[:self.shape[0]] > 60; E = np.zeros_like(self.last); H, W = self.shape; E[:H, :W] = self.last[:H, :W] * g[..., None]; n = float((E ** 2).sum()) + 1
-        if n < 150: return None
-        c = cv2.idft(cv2.mulSpectrums(cv2.dft(E, flags=cv2.DFT_COMPLEX_OUTPUT), self.before, 0, conjB=True), flags=cv2.DFT_SCALE)[..., 0]
-        x0, x1 = sorted((lo[0] // 2, hi[0] // 2)); y0, y1 = sorted((lo[1] // 2, hi[1] // 2)); xs, ys = np.arange(x0 - 1, x1 + 2), np.arange(y0 - 1, y1 + 2); q = c[np.ix_(ys, xs)]; far = np.abs(xs - hi[0] / 2)[None] + np.abs(ys - hi[1] / 2)[:, None] > 1.6; q = np.where(far, q, 0)
-        j, i = np.unravel_index(q.argmax(), q.shape); return (int(xs[i]) * 2, int(ys[j]) * 2) if q[j, i] > .2 * n else None
 
 def finer(prev, cur, dx, dy, near=None):
     """The shift was found on a half-size picture: settle the last pixel."""
@@ -184,6 +179,12 @@ class Side(Skill):
         k = self.eye.k; w, h = self.size or (0, 0); m = [((self.me[0] - self.ox + w / 2) * k, (self.me[1] - self.oy + h / 2) * k, (0, 0, 255))] if self.me else []
         return m + [((f[0] - self.ox + f[2] / 2) * k, (f[1] - self.oy + f[3] / 2) * k, (0, 255, 0)) for f in self.foes if f[8]]
     def step(self):
+        """A picture that we did not think of must not stop the game: begin afresh, and after many surprises leave it to the other planner."""
+        try: return self.look() if self.odds < 12 else self.one.step()
+        except (ValueError, IndexError, TypeError, ArithmeticError, cv2.error, np.linalg.LinAlgError) as err:
+            self.odds += 1; self.mine = True; self.atlas = self.place = None; self.places = []; self.copies = self.copies[:1]; self.shift = Shift(); self.pics = []; self.fresh(); self.why = f"surprised: {type(err).__name__}"; return self.prog().hold((), 200)
+    odds = 0
+    def look(self):
         e = self.eye; cur = e.gray; prev = e.prev; self.code = codes(e.img); floor = self.ground_edges(); near = self.loose(prev, cur, floor); guess, trust = self.expected(); dx, dy, sure = self.shift.see(cur, guess, trust, near); cut = False
         if prev is None or prev.shape != cur.shape: dx = dy = 0; cut = prev is not None
         elif e.change < .0006: dx = dy = 0                                    # flat colours: even a slow slide changes only a few edges
@@ -229,10 +230,9 @@ class Side(Skill):
                 if top is None or mine > top[0]: top = (mine, t, B)
             his = cv2.countNonZero((good & (top[2] > 20)).astype(np.uint8)) / area; found.append((top[0], his, top[1])); t = top[1]; z = top[0] * (1 - .004 * abs(t[0] - a[0]) - .004 * abs(t[1] - a[1]) - .012 * max(0, abs(t[0]) - 2.2 * abs(a[0]) - 5) - .012 * max(0, abs(t[1]) - 2.2 * abs(a[1]) - 5))
             if best is None or z > best[0]: best = (z, his, t)
-        self.votes = found
         if R:
             mine, his, t = found[list(dict.fromkeys(more)).index(more[-1])]
-            B = off((round(a[0] / R), round(a[1] / R)))[cut]; back = cv2.countNonZero((far & (B < 10)).astype(np.uint8)) / area; self.check = (mine, back)      # are we on the far layer already, or does something still lie behind it?
+            B = off((round(a[0] / R), round(a[1] / R)))[cut]; back = cv2.countNonZero((far & (B < 10)).astype(np.uint8)) / area      # are we on the far layer already, or does something still lie behind it?
             return t if mine > .008 and mine > .7 * back else a
         if abs(a[ax]) > 6:
             self.seen_ratios = (self.seen_ratios + [(abs(a[ax]), [t[ax] / a[ax] for mine, _, t in found if mine > .012 and t[ax] * a[ax] > 0])])[-14:]
@@ -270,7 +270,7 @@ class Side(Skill):
             if y > 0: d[:y] = new
             elif y < 0: d[y:] = new
             return d
-        self.moving = np.zeros_like(g); self.lively = self.scene = self.moving
+        self.moving = np.zeros_like(g); self.lively = self.moving
         if cut or prev is None: self.pics = []; return
         self.pics = [(p, x + dx, y + dy) for p, x, y in self.pics[-5:]] + [(prev, dx, dy)]; m = np.full(g.shape, 255, np.uint8); glass = m; n = len(self.pics)
         for i in sorted({0, max(0, n - 3), n - 1}):                          # also one from a second ago: the place that a slow walker has just left is no creature
@@ -346,7 +346,6 @@ class Side(Skill):
         if b and self.adopt(b, self.steady > 1.2): self.why = "the view follows me"; return self.play()
         for b in self.things(.012 * W, .15 * W):
             cut = slice(int(b[1]), int(b[1] + b[3])), slice(int(b[0]), int(b[0] + b[2]))
-            if (self.scene[cut] > 0).sum() > .5 * (self.moving[cut] > 0).sum(): continue      # it slides with the scenery further away
             x, y = b[0] + b[2] / 2 + self.ox, b[1] + b[3] / 2 + self.oy; near = [t for t in self.tracks if abs(t[0] - x) < .16 * W and abs(t[1] - y) < .25 * H and .4 < (t[2] + 4) / (b[2] + 4) < 2.5 and .4 < (t[3] + 4) / (b[3] + 4) < 2.5]; t = min(near, key=lambda t: abs(t[0] - x) + abs(t[1] - y) - .06 * W * max(0., t[4]) + .04 * W * t[8], default=None); s, up = (0., 0.) if t is None else (t[4] * .9, t[5])
             if t is not None:
                 dx, dy = x - t[0], y - t[1]; s = max(-1., s - max(0., abs(np.log((t[2] + 4) / (b[2] + 4))) - .25) - max(0., abs(np.log((t[3] + 4) / (b[3] + 4))) - .25)); s += (1 if dx * push[0] > 1.5 else -1 if dx * push[0] < -1.5 else -.3) if push[0] else (.2 if abs(dx) < 1.5 else -.1)
@@ -456,13 +455,13 @@ class Side(Skill):
                 self.wrong = 0.; self.other = (self.me[0], self.me[1], e.t); far = self.spot(None)
                 if far: self.me = (far[0] + self.ox, far[1] + self.oy, 0., 0., False); self.path = []; self.life += 1; self.leap = self.plan = None; self.near = []
         if self.doubt > (12 if self.proved else 7):                                                  # it does not do what we press: a map between levels, or never us
-            self.doubt = 0.; self.flops = 0; self.odd += 1; self.quits = getattr(self, "quits", []) + [("doubt", self.eye.t)]
+            self.doubt = 0.; self.flops = 0; self.odd += 1
             if self.proved and self.odd % 8 or self.far > 25 * w and self.odd % 4: self.fresh(); return self.walk()
             self.why = "that was not me"; self.stranger(); return self.find()
         if self.far > 25 * w and len(self.path) > 50: self.odd = 0
         self.proved |= self.far > 8 * w and len(self.path) > 25 and self.obeyed > 7
         still = len(self.path) > 1 and abs(self.path[-1][1] - self.me[1]) < .08 * h; self.floating = self.floating + 1 if still and not self.mask_under() else 0
-        if self.floating > 6 and self.proved: self.quits = getattr(self, "quits", []) + [("floating", self.eye.t)]; self.fresh(); return self.walk()
+        if self.floating > 6 and self.proved: self.fresh(); return self.walk()
         x, y, vx, vy, gr = self.me; sx, sy = x - self.ox, y - self.oy; b = self.followed(); w, h = self.size
         if b:                                                               # the view follows something: is it what we take for ourselves?
             off = abs(b[0] + b[2] / 2 - sx - w / 2) > .5 * (w + b[2]) or abs(b[1] + b[3] / 2 - sy - h / 2) > .5 * (h + b[3]); self.apart = self.apart + 1 if off else 0
