@@ -9,7 +9,13 @@
  "controls": "Click a mole to hit it. Click Play to start and Play Again after a round. The first time there is a short lesson: click Next, then Practice, or click Skip. P or Escape pauses.",
  "read": "Number(document.querySelector('#score').textContent)||0",
  "human": 1500,
- "patch": [],
+ "patch": [
+  [
+   "game.js",
+   "if (Math.abs(nd - DPR) < 0.01 && c.width) return;",
+   "if (Math.abs(nd - DPR) < 0.01 && c.width === Math.round(W * DPR)) return;"
+  ]
+ ],
  "viewport": [
   960,
   640

@@ -19,6 +19,10 @@ KINDS = {   # first match wins; words a brief would use, never a title
     "match": r"\b(?:same|matching) (?:colou?r|kind|type)|\bmatch(?:es|ing)? (?:three|3|colou?r)|\b(?:three|3) (?:or more|in a row|of a kind)\b|\bswap\b.*\b(?:gems?|jewels?|cand(?:y|ies)|tiles?|neighbou?rs?)\b",
     "follow": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|jump\w*|mouse)\b).*\b(?:stay|keep|remain|follow|stick)\w*(?: \w+){0,7} (?:line|path|trail|ribbon|lane|strip|road|track|rope|beam|route)\b",
     "command": r"\bbuild\b.*\bright[- ]click(?:s|ing)? (?:to )?(?:moves?|sends?|orders?)\b",      # one unit sent about with the mouse, and things to build
+    "rhythm": r"\bnotes?\b[^.;]*\b(?:lines?|lanes?|beat|keys?|cross\w*|reach\w*)\b|\brhythm\b|\bpiano tiles?\b|\b(?:on|to) the beat\b",
+    "clicker": r"^(?!.*\b(?:enem\w+|towers?|waves?|monsters?|soldiers?|units?)\b).*(?:\bidle\b|\bclicker\b|\b(?:click|press|tap)\w*\b.*\b(?:buy|buys|upgrades?)\b)",
+    "catch": r"^(?!.*\b(?:fish\w*|claws?|hook|ball)\b)(?=.*\b(?:basket|bucket|catch\w*)\b).*\b(?:fall\w*|drop\w*|rain\w*|basket|bucket)\b",
+    "targets": r"\bwhac\w*|\bmoles?\b|\bballoons?\b|\btargets?\b[^.;]*\b(?:appear|pop)|\b(?:appear|pop)\w*\b[^.;]*\btargets?\b|\bslic(?:e|es|ing)\b[^.;]*\b(?:fruit|pieces?|them|every\w*)|\bfruit\b[^.;]*\bslic|\bpop up\b",
     "roll": r"\b(?:ball|marble)\b.*\b(?:maze|labyrinth)\b|\b(?:maze|labyrinth)\b.*\b(?:ball|marble)\b",
     "slide": r"\bslide\b.*\btiles?\b|\btiles?\b.*\bmerge|\b(?:slide|swipe)\b.*\b(?:merg|combin)\w+", "falling": r"falling pieces|full rows|clear (?:lines|rows)|stack the falling",
     "mines": r"\bmines?\b|mine(?:field|sweeper)|\b(?:reveal|uncover)\w*\b.*\bbombs?\b", "race": r"\bdrive\b|\brace\b|\blap\b|\bcar\b|\btrack\b|\broad\b",
@@ -30,6 +34,8 @@ KINDS = {   # first match wins; words a brief would use, never a title
 STEER = lambda b: bool({"left", "right"} <= set(b.dirs) or {"up", "down"} <= set(b.dirs))
 CLICK = lambda b: b.clicks_act or bool(b.point & {"click", "hold"})
 FITS = {    # a word can mislead ("hold longer", "park the car", "avoid the mines"): the controls must suit the skill as well
+    "rhythm": lambda b: len(set(b.other) | set(b.dirs.values())) > 1 and not b.jump and not b.fire, "clicker": lambda b: not b.dirs and (CLICK(b) or bool(b.act)), "targets": lambda b: not b.dirs and not b.jump and bool(b.point & {"click", "drag", "swipe", "hold", "draw"}),
+    "catch": lambda b: bool({"left", "right"} <= set(b.dirs) or b.point & {"drag", "move"}) and not b.jump and not b.fire,
     "roll": STEER, "slide": STEER, "falling": STEER, "paddle": STEER, "dig": STEER, "maze": lambda b: STEER(b) and not b.fire_dirs, "dungeon": lambda b: STEER(b) and not b.fire_dirs, "snake": lambda b: STEER(b) and not b.has(r"\b(?:hold|holding|drag|press)\w*\b[^.]*\blonger|longer (?:drag|hold|press|pull)"),
     "mines": lambda b: "click" in b.point and not b.dirs and not b.has(r"\bdig(?:ging)? for\b|\bgold ?mine\b|\bmine carts?\b"),
     "race": lambda b: STEER(b) and not b.has(r"\bpark(?:s|ed|ing)?\b|\bcross(?:es|ing)? (?:the|a|busy|each)\b"),
