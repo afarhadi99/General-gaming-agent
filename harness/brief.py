@@ -16,6 +16,7 @@ ROLES = {   # what a control is for, from the words around it. One control can h
 KINDS = {   # first match wins; words a brief would use, never a title
     "crawl": r"^(?=.*(?:arrows?\b|wasd)).*(?:\bturn-based\b|\broguelikes?\b|\bone (?:grid )?(?:step|tile|square|cell) (?:per|for each|with each) (?:key ?)?press)",
     "towers": r"^(?!.*\b(?:gather|harvest|mine|workers?|barracks|villagers?|colony)\b)(?=.*\b(?:build|plac|put|buy|set)\w*\b[^.;]*\b(?:towers?|turrets?|cannons?)\b)(?=.*\b(?:paths?|roads?|routes?|waves?|enem\w+|creeps?|monsters?)\b)|\btower defen[cs]e\b",
+    "match": r"\b(?:same|matching) (?:colou?r|kind|type)|\bmatch(?:es|ing)? (?:three|3|colou?r)|\b(?:three|3) (?:or more|in a row|of a kind)\b|\bswap\b.*\b(?:gems?|jewels?|cand(?:y|ies)|tiles?|neighbou?rs?)\b",
     "follow": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|jump\w*|mouse)\b).*\b(?:stay|keep|remain|follow|stick)\w*(?: \w+){0,7} (?:line|path|trail|ribbon|lane|strip|road|track|rope|beam|route)\b",
     "command": r"\bbuild\b.*\bright[- ]click(?:s|ing)? (?:to )?(?:moves?|sends?|orders?)\b",      # one unit sent about with the mouse, and things to build
     "roll": r"\b(?:ball|marble)\b.*\b(?:maze|labyrinth)\b|\b(?:maze|labyrinth)\b.*\b(?:ball|marble)\b",
