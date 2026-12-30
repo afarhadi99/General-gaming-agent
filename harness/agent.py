@@ -18,7 +18,7 @@ class Agent:
     def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""
 
     def new_game(self, info):
-        self.rng = random.Random(0); self.eye = Eye(); self.brief = Brief(info.get("description", ""), info.get("controls", ""))
+        self.rng = random.Random(0); self.eye = Eye(); self.brief = Brief(info.get("description", ""), info.get("controls", "")); self.length = float(info.get("remaining_s") or 600)
         self.mode, self.tries, self.busy, self.still_since, self.last_restart, self.frozen = "start", 0, 0.0, None, -99.0, False
         self.vague = self.brief.kind == "unknown" and not self.brief.start
         if not self.brief.start and not self.brief.click_start and not self.vague: self.mode = "play"      # the brief mentions no menu

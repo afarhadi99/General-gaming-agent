@@ -1,0 +1,18 @@
+{
+ "human": null,
+ "repo": "Hextris/hextris",
+ "commit": "3f4847dc8fd7dab3d1c87e6324b9159d92fbd396",
+ "entry": "index.html",
+ "title": "Hextris",
+ "genre": "Puzzle",
+ "link": "https://github.com/Hextris/hextris",
+ "description": "Coloured blocks fall from all six sides towards a hexagon in the middle and stick to it. Three or more touching blocks of the same colour disappear. Bigger groups, and groups cleared soon after one another, score more. The game is over when a stack grows out of the grey outer hexagon. Score is points in the best game.",
+ "controls": "Press Enter to start and to play again. Left and right arrows turn the hexagon by one side. The down arrow makes the blocks fall faster. Space or P pauses.",
+ "read": "Number(score)||0",
+ "patch": [],
+ "viewport": [
+  800,
+  640
+ ],
+ "group": "added"
+}
