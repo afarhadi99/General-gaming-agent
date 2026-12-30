@@ -1,6 +1,6 @@
-"""Packs submit/gpu_test.py and all it needs into one private notebook: python submit/build_gpu_test.py [folder with page pictures] [out.ipynb]
+"""Packs submit/gpu_test.py and all it needs into one private notebook: python submit/make_pages.py runs/pages && python submit/build_gpu_test.py runs/pages submit/gpu_test.ipynb
 
-Keep that notebook private and out of this repository: the pictures show other people's games. It needs the accelerator RTX Pro 6000, no internet,
+The pictures come from our own made-up games (submit/make_pages.py). Keep the notebook private on Kaggle. It needs the accelerator RTX Pro 6000, no internet,
 and the same inputs as the notebook with a model (submit/build_notebook.py lists them). It ends by itself after 90 minutes at the latest."""
 import base64, io, json, lzma, sys, tarfile
 from pathlib import Path
@@ -16,7 +16,8 @@ if KIT:                                                                     # th
     try: subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1920x1080x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except FileNotFoundError: print("no Xvfb here: the sample games may be slow or fail")
 p = subprocess.Popen([sys.executable, "-u", "/kaggle/working/test/gpu_test.py"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-for line in p.stdout: print(line, end="", flush=True)
+with open("/kaggle/working/test.log", "w") as log:
+    for line in p.stdout: print(line, end="", flush=True); log.write(line); log.flush()
 p.wait()'''
 UNPACK = '''import base64, io, lzma, tarfile
 from pathlib import Path

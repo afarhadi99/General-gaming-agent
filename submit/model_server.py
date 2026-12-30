@@ -16,6 +16,9 @@ def run(cmd, **k): r = subprocess.run([str(c) for c in cmd], text=True, capture_
 def find(name, inside=None, need=True):
     """The first file or folder of this name among the inputs. Kaggle has moved its folders before, so look rather than trust a path."""
     got = sorted((inside or INPUT).rglob(name), key=lambda p: (len(p.parts), str(p))); assert got or not need, f"{name} is not attached"; return got[0] if got else None
+def pythons():
+    """Places where a Python 3.12 may be, the usual ones first."""
+    return [shutil.which("python3.12"), "/usr/bin/python3.12", "/usr/local/bin/python3.12", "/opt/conda/bin/python3.12", *sorted(Path("/opt/conda/envs").glob("*/bin/python3.12")), *sorted(Path("/root/.local/share/uv/python").glob("cpython-3.12*/bin/python3.12"))]
 def is312(exe):
     try: return subprocess.run([str(exe), "-c", "import sys; print(sys.version_info[:2] == (3, 12))"], text=True, capture_output=True, timeout=30).stdout.strip() == "True"
     except (OSError, subprocess.TimeoutExpired): return False
@@ -35,7 +38,7 @@ def install():
     """The server with its own Python. Unpacks a ready-made copy if one is attached, else installs it from the attached parts."""
     HOME.mkdir(parents=True, exist_ok=True); venv = HOME / "venv"; py = venv / "bin/python"
     if (venv / "bin/sglang").is_file() and is312(py): return py
-    base = next((p for p in (shutil.which("python3.12"), "/usr/bin/python3.12", "/usr/local/bin/python3.12", "/opt/conda/bin/python3.12") if p and is312(p)), None); assert base, "no Python 3.12 on this computer: choose an image that has one"
+    base = next((p for p in pythons() if p and is312(p)), None); assert base, "no Python 3.12 on this computer: choose an image that has one"
     ready = next(iter(sorted(INPUT.rglob("sgl-intel-prebuilt.tar*"))), None)
     if ready:                                                               # the Python and the driver it was made with belong to another computer: use ours, and take no links to outside from it
         say("unpacking", ready.name); shutil.rmtree(venv, ignore_errors=True); run([base, "-m", "venv", "--without-pip", venv]); run(["tar", *(["-I", "zstd"] if ready.suffix == ".zst" else []), "--exclude=venv/bin/python*", "--exclude=venv/pyvenv.cfg", "--exclude=*/libcuda.so", "-xf", ready, "-C", HOME])

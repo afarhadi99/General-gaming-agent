@@ -29,6 +29,11 @@ class Model:
 
 def a_server():
     global server
+    if not os.environ.get("NO_GPU_CHECK"):                                      # the wrong machine would only burn time
+        try: card = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], text=True, capture_output=True, timeout=60).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired): card = ""
+        say("graphics card:", card or "none"); keep("card", card)
+        if "6000" not in card: say("this is not an RTX Pro 6000: stopping at once"); return False
     (SRC / "model.json").unlink(missing_ok=True); log = OUT / "model.log"; server = subprocess.Popen([sys.executable, str(HERE / "model_server.py"), str(SRC)], stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True); t = time.time()
     while not (SRC / "model.json").exists():
         if server.poll() is not None or time.time() - t > SERVER: say("A. THE SERVER DID NOT START. Its log:"); print(log.read_text()[-5000:]); keep("server", None); return False
@@ -57,7 +62,7 @@ def questions():
 
 def b_speed(m):
     q = questions(); names = {"act": "actor", "coach": "coach", "brief": "brief", "page": "page"}; q = {k: q[k] for k in names if k in q}; rows = []; alone = {}
-    for k, body in q.items(): alone[k] = [m.ask(body)[1] for _ in range(4 if k == "coach" else 20) if left() > 0]; rows.append([names[k], "alone", *spread(alone[k])])
+    for k, body in q.items(): alone[k] = [m.ask(body)[1] for _ in range(4 if k == "coach" else 20) if left() > 0]; rows.append([names[k], "alone", *spread(alone[k])]); keep("speed", dict(alone=alone)); keep(f"example {k}", m.ask(body)[0][:1500])
     mixed, end = {k: [] for k in q}, time.time() + float(os.environ.get("MIX", 60))
     def go(k, pause):
         while time.time() < end: mixed[k].append(m.ask(q[k])[1]); time.sleep(pause)
@@ -102,12 +107,13 @@ def d_pages(m):
         for name, words, n in ops[:1]:
             if name in ("tap", "hold"): way = any(key(k) in p.get("keys", []) for w in words for k in w.split("+"))
             elif name == "click": way = any(a <= n[0] <= c and b <= n[1] <= d for a, b, c, d in p.get("boxes", []))
-        on[p["page"]] += way; rows.append([p["file"], p["page"], said, f.get("PRESS", "")[:40], "" if game else "yes" if way else "no"])
+        on[p["page"]] += way; keep("pages", rows); rows.append([p["file"], p["page"], said, f.get("PRESS", "")[:40], "" if game else "yes" if way else "no"])
     say("D. what kind of page?"); table(["page is", "pictures", "game or not: right", "names a way on that works"], [[k, all_[k], right[k], "-" if k == "game" else on[k]] for k in all_]); print(); table(["picture", "is", "model says", "press", "works"], rows); keep("pages", rows)
 
 def e_games(m):
     """The model leads in every kind of game here, which it would not do in a real run: this is about commands and time, not about scores."""
-    lead = HERE / "harness_lead"; shutil.rmtree(lead, ignore_errors=True); shutil.copytree(SRC, lead); f = lead / "model_player.py"; s = f.read_text(); s = re.sub(r"(?m)^LEAD = \{.*\}$", "import adviser_kinds; LEAD = adviser_kinds.ALL", s); f.write_text(s); (lead / "adviser_kinds.py").write_text("import skills\nALL = set(skills.route()) | {'unknown', 'wander'}\n"); assert "adviser_kinds" in s
+    import skills
+    lead = HERE / "harness_lead"; shutil.rmtree(lead, ignore_errors=True); shutil.copytree(SRC, lead); f = lead / "model_player.py"; s, n = re.subn(r"(?m)^LEAD = \{.*\}$", "LEAD = " + repr({*skills.route(), "unknown", "wander"} - {"model"}), f.read_text()); assert n == 1; f.write_text(s)
     data = next(iter(sorted(Path(os.environ.get("KAGGLE_INPUT", "/kaggle/input")).rglob("gga/protocol.py")))).parent.parent; rows = []
     for g in json.loads((data / "games.json").read_text())["games"]:
         need = MINUTES * 60 * 1.6 + 90
@@ -117,7 +123,7 @@ def e_games(m):
         except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGKILL)
         L = [json.loads(l) for l in open(out / "steps.jsonl")] if (out / "steps.jsonl").exists() else []; c = lambda f: sum(map(f, L)); n = [x for x in L if x["note"].startswith("model")]
         if not L: rows.append([g, "did not run: " + ((out / "run.log").read_text().strip().splitlines() or ["no log"])[-1][:60] if (out / "run.log").exists() else "did not run"] + [""] * 6); continue
-        rows.append([g, f"{L[-1]['t']:.0f} s", len(L), c(lambda x: x["ms"] > 130), c(lambda x: bool(x["err"])), c(lambda x: bool(x["refused"])), f"{sum('filling in' not in x['note'] for x in n) / max(1, len(n)):.0%}", sum("program:" in x["note"] for x in n)])
+        rows.append([g, f"{L[-1]['t']:.0f} s", len(L), c(lambda x: x["ms"] > 130), c(lambda x: bool(x["err"])), c(lambda x: bool(x["refused"])), f"{sum('filling in' not in x['note'] for x in n) / max(1, len(n)):.0%}", sum("program:" in x["note"] for x in n)]); keep("games", rows); say("played", *rows[-1])
     say("E. the sample games, model leading"); table(["game", "played", "replies", "late", "errors", "refused", "model had an answer", "replies by its programs"], rows); keep("games", rows)
 
 server = None

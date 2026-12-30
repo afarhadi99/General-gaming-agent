@@ -1,0 +1,26 @@
+{
+ "slug": "<YOUR KAGGLE NAME>/gga-model-test",
+ "newTitle": "GGA model test",
+ "text": "<the content of submit/gpu_test.ipynb, as one string>",
+ "language": "python",
+ "kernelType": "notebook",
+ "isPrivate": true,
+ "enableGpu": true,
+ "enableTpu": false,
+ "enableInternet": false,
+ "machineShape": "NvidiaRtxPro6000",
+ "competitionDataSources": [
+  "generalist-gaming-agent"
+ ],
+ "datasetDataSources": [
+  "dfranzen/pennyroyal-v253"
+ ],
+ "modelDataSources": [
+  "dfranzen/intel-qwen3.8-flash-next-w4a16-autoround/Transformers/default/1",
+  "dfranzen/albucino-qwen3-8-flash-next-drafter/Transformers/default/1"
+ ],
+ "kernelDataSources": [
+  "ozertuu/gga-0-414-sglang-cache-builder"
+ ],
+ "categoryIds": []
+}
