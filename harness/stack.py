@@ -22,7 +22,7 @@ KNOWN = {key(t) for s in SHAPES for t in turns(s)}
 
 # what makes a stack bad (found by random search in a simulated well, on random pieces)
 WEIGHTS = np.array([.42, 5.0, .37, .74, 3.96, 1.04, -1.31, .07, 4.22, 4.54, 1.83, -12.05])
-HASTE = np.array([.42, 5.0, .37, .74, 3.96, 1.04, -1.31, .2, 4.0, 4.0, 1.0, -4.0, .15])      # the same for pieces that fall ten rows a second, and the last one is `calm`
+HASTE = np.array([.45, 4.0, .45, 1.04, 3.21, 1.29, -1.03, .23, 3.75, 3.65, .88, -4.73, .13])      # the same for pieces that fall ten rows a second, and the last one is `calm`
 def cost(B, land, lines, w=WEIGHTS, calm=.4):
     """One number per board: B is (n, rows, columns), land how high the last piece came to rest, lines how many rows it cleared.
     calm: up to which part of the well a stack is nothing to worry about."""
