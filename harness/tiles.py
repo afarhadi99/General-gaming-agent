@@ -116,12 +116,14 @@ class Tiles(Skill):
         return D
 
     def number(self, i):
-        """The number written on cell i, or None."""
+        """The power of two written on cell i, or None."""
         X, Y, side = self.grid; x, y, a = X[i % len(X)], Y[i // len(X)], side * .44; f = self.eye.full[max(0, int(y - a)):int(y + a) + 1, max(0, int(x - a)):int(x + a) + 1]
-        f = cv2.resize(f, None, fx=80 / f.shape[1], fy=80 / f.shape[0]); f = cv2.cvtColor(f, cv2.COLOR_BGR2LAB).astype(np.int16); far = np.abs(f - np.median(f[8:-8, 8:-8].reshape(-1, 3), 0)).max(2); m = far > max(25, .5 * np.percentile(far[8:-8, 8:-8], 99))
-        n, lab, st = cv2.connectedComponentsWithStats(m.astype(np.uint8))[:3]; ch = sorted((int(st[j][0]), j) for j in range(1, n) if st[j][3] > 14 and st[j][4] > 30 and 0 < st[j][0] and st[j][0] + st[j][2] < 80)
-        ds = [self.dig.read(lab == j) for _, j in ch]
-        return int("".join(str(d) for d, _ in ds)) if 0 < len(ds) <= 5 and all(d is not None and s > .75 for d, s in ds) else None
+        f = cv2.resize(f, (120, 120), interpolation=cv2.INTER_CUBIC); f = cv2.cvtColor(f, cv2.COLOR_BGR2LAB).astype(np.int16)[12:-12]; far = np.abs(f - np.median(f[:, 12:-12].reshape(-1, 3), 0)).max(2); m = far > max(25, .5 * np.percentile(far[:, 12:-12], 99))
+        n, lab, st = cv2.connectedComponentsWithStats(m.astype(np.uint8))[:3]; ch = sorted((int(st[j][0]), j) for j in range(1, n) if st[j][3] > 14 and st[j][4] > 25 and st[j][0] > 0 and st[j][0] + st[j][2] < 120 and st[j][3] < 90)
+        if not ch: return None
+        tall = max(st[j][3] for _, j in ch); ch = [(x, j) for x, j in ch if st[j][3] > .6 * tall]
+        fits = [(float(np.mean([self.dig.read(lab == j, (int(c),))[1] for (_, j), c in zip(ch, str(2 ** r))])), 2 ** r) for r in range(1, 16) if len(str(2 ** r)) == len(ch)]      # of the powers of two with this many digits, the likeliest
+        return max(fits)[1] if fits and max(fits)[0] > .65 else None
 
     def begin(self, P):
         """Read a board from scratch: from the tiles we know, else from the numbers on them, else by guessing that the commonest tiles are the smallest."""
@@ -133,7 +135,7 @@ class Tiles(Skill):
         new = []
         for i, r in enumerate(out):
             if r is not None: continue
-            v = self.number(i); r = v.bit_length() - 1 if v and v > 1 and v & (v - 1) == 0 and v <= 32768 else None
+            v = self.number(i); r = v.bit_length() - 1 if v else None
             if r is None:
                 r = next((q for look, q in new if np.abs(look - P[i]).mean() < 5), None)
                 if r is None: free = [q for q in range(1, 16) if q not in self.looks and q not in [z for _, z in new]]; r = free[min(len(free) - 1, self.swap % 2)]
