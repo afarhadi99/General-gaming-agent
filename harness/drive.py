@@ -55,7 +55,7 @@ class Drive(Skill):
     name = "drive"
     def __init__(self, a):
         super().__init__(a); self.keys = pedals(self.b); self.heat = None; self.box = None; self.me = None; self.stay = None; self.ref = None
-        self.slope = self.wide = None; self.cams = []; self.row = None; self.things = []; self.V = 5.; self.gassed = True; self.Vtop = 6.; self.belief = np.exp(-((VS - 2) / 6) ** 2).astype(np.float32); self.th = np.array([.4, .8, .3]); self.P = np.diag([.1, .1, .0008]); self.gain, self.tau = 1., .3
+        self.slope = self.wide = None; self.cams = []; self.row = None; self.things = []; self.V = 5.; self.gassed = True; self.side = 0; self.Vtop = 6.; self.belief = np.exp(-((VS - 2) / 6) ** 2).astype(np.float32); self.th = np.array([.4, .8, .3]); self.P = np.diag([.04, .04, .0002]); self.gain, self.tau = 1., .3
         self.u = 0.; self.was = None; self.did = [0., 0.]; self.kappa = np.zeros(len(KNOTS)); self.seen_t = -9.; self.n = 0; self.flat = False; self.steer = 0; self.dbg = {}
 
     # ---- what part of the picture is the game ----
@@ -107,7 +107,8 @@ class Drive(Skill):
         """Where not-road turns into road (way = 1, the left edge) or road into not-road (-1), near `at`."""
         W = len(cs) - 1; a, b = int(max(k, at - reach)), int(min(W - k, at + reach))
         if b <= a: return None
-        i = np.arange(a, b + 1); s = way * (cs[i + k] - 2 * cs[i] + cs[i - k]) / k - .3 * np.abs(i - at) / max(1, reach); t0, c0, c1 = self.hide
+        i = np.arange(a, b + 1); K = int(2.4 * k) + 1; q = cs[i + k] - cs[i], cs[i] - cs[np.maximum(i - K, 0)], cs[i] - cs[i - k], cs[np.minimum(i + K, W)] - cs[i]      # wider than a painted line on the outside
+        s = (q[0] / k - q[1] / np.minimum(i, K) if way > 0 else q[2] / k - q[3] / np.minimum(W - i, K)) - .3 * np.abs(i - at) / max(1, reach); t0, c0, c1 = self.hide
         if y > t0: s[(i > c0 - k - 1) & (i < c1 + k + 1)] = -9                  # that is our own car
         j = int(s.argmax()); return float(i[j]) if s[j] > .45 else None
 
@@ -118,13 +119,19 @@ class Drive(Skill):
         M = (apart(L[ys], self.ref) < 14).astype(np.float32); t0, c0, c1 = self.hide; low = ys > t0; M[low, c0:c1] = .5; cs = np.concatenate([np.zeros((n, 1), np.float32), np.cumsum(M, 1)], 1); X = np.arange(W + 1)[None]; k = np.clip(.07 * w0[w0 > .2 * self.wide], 3, 12).astype(int)[:, None]; r = np.arange(n)[:, None]
         E = (cs[r, np.minimum(X + k, W)] - 2 * cs[r, X] + cs[r, np.maximum(X - k, 0)]) / k; E[:, :4] = 0; E[:, -4:] = 0; E[low, max(0, c0 - 6):c1 + 6] = 0        # +1 where road begins, -1 where it ends
         us = np.arange(-2.6, 2.61, .04); bs = np.array([-.045, -.03, -.015, 0, .015, .03, .045]); best = None; road = cs / 1.
-        near = -.35 * np.clip(np.abs(us - self.u) - .1, 0, .8)
+        near = -.8 * np.clip(np.abs(us - self.u) - .15, 0, .8)
         for hill in (1., .85, 1.15, .7, .55, 1.4, 1.8):
             w = self.wide - self.slope * hill * (H - ys); w = np.maximum(w, .1 * self.wide); z = self.depth(ys, w, H); off = -us[:, None, None] + bs[None, :, None] * ((z - 1) ** 2 / 2)[None, None]       # us x bends x rows
             c = mx + off * w; l = np.clip(np.rint(c - w), 0, W).astype(int); q = np.clip(np.rint(c + w), 0, W).astype(int); i = np.arange(n)[None, None]; wt = np.sqrt(w) / np.sqrt(w).sum()
-            s = ((np.clip(E[i, l], -.3, 1) + np.clip(-E[i, q], -.3, 1)) * wt).sum(2); inn = cs[i, q] - cs[i, l]; full = inn / np.maximum(8, q - l); s -= 2 * (np.minimum(1, (cs[i, -1] - inn) / np.minimum(w, .5 * W)) * wt).sum(2); s += (np.where(q - l > 8, full, 0) * wt).sum(2) + near[:, None] - 1.5 * np.abs(bs)[None] - .25 * abs(hill - 1); j = int(s.argmax())
+            s = ((np.clip(E[i, l], -.3, 1) + np.clip(-E[i, q], -.3, 1)) * wt).sum(2); inn = cs[i, q] - cs[i, l]; s += 3 * ((2 * (inn + (W - q + l) - (cs[i, -1] - inn)) / W - 1) * wt).sum(2) + near[:, None] - 1.5 * np.abs(bs)[None] - .25 * abs(hill - 1); j = int(s.argmax())
             if best is None or s.flat[j] > best[0]: a, b = np.unravel_index(j, s.shape); best = (float(s[a, b]), float(us[a]), float(bs[b]), hill)
-        self.fit = best; return best if best[0] > .45 else None
+        self.fit = best; return best if best[0] > 1.5 else None
+
+    def beyond(self, cs, x, k, way, w):
+        """The first place outward from x where the road's colour stops for more than a painted line."""
+        W = len(cs) - 1; i = np.arange(int(x), int(np.clip(x + way * 1.5 * w, k + 1, W - k - 1)), way)
+        if not len(i): return None
+        q = (cs[i + k] - cs[i] if way > 0 else cs[i] - cs[i - k]) / k; j = np.flatnonzero(q < .3); return float(i[j[0]]) if len(j) else None
 
     def depth(self, y, w, H): return 1 + (H - y) / self.wide * 1. if self.flat else self.wide / np.maximum(w, 1)
 
@@ -159,7 +166,12 @@ class Drive(Skill):
             while .15 * H < y < H - 2:
                 w = (r - l) / 2; k = int(max(2, min(12, .09 * w))); reach = max(4, .16 * w) * (1.6 if first and not known else 1); cs, m = cum(int(y), rf); pl, pr = l + (0 if first and not known else dl), r + (0 if first and not known else dr)
                 a = self.edge(cs, pl, reach, k, 1, y); b = self.edge(cs, pr, reach, k, -1, y)
-                if a is not None and b is not None and not first and abs((b - a) / 2 - (pr - pl) / 2) > .05 * w + 1.5:      # they disagree: keep the one nearer to where it should be
+                wider = blind = False
+                if known:                                                       # road-coloured on beyond the edge we expected: it is wider than we thought
+                    n = max(3, int(.12 * w)); full = lambda i: cs[int(np.clip(i + n, 0, W))] - cs[int(np.clip(i, 0, W))] > .75 * n
+                    if a is None and pl > k + 2 and full(pl - n): a = self.beyond(cs, pl, k, -1, w); wider = a is not None; pl = pl if wider else 0.; blind |= not wider
+                    if b is None and pr < W - k - 2 and full(pr): b = self.beyond(cs, pr, k, 1, w); wider |= b is not None; pr = pr if b is not None else float(W); blind |= b is None
+                if a is not None and b is not None and not first and not wider and abs((b - a) / 2 - (pr - pl) / 2) > .05 * w + 1.5:      # they disagree: keep the one nearer to where it should be
                     if abs(a - pl) < abs(b - pr): b = None
                     else: a = None
                 miss = 0 if a is not None or b is not None else miss + 1
@@ -172,7 +184,7 @@ class Drive(Skill):
                 if not first: f = .3 if a is not None and b is not None else .1; dl += f * (nl - l - dl); dr += f * (nr - r - dr)
                 l, r = nl, nr
                 if r - l < .028 * W: break
-                out[int(y)] = (l, r, a is not None, b is not None); i0, i1 = int(max(0, l + .1 * w)), int(min(W, r - .1 * w)); q = m[i0:i1]
+                out[int(y)] = (l, r, a is not None and not blind, b is not None and not blind); i0, i1 = int(max(0, l + .1 * w)), int(min(W, r - .1 * w)); q = m[i0:i1]
                 if q.sum() > .3 * w: rf += .25 * (L[int(y)][i0:i1][q].mean(0) - rf)
                 y += step; first = False
         ys = np.array(sorted(out)); 
@@ -265,6 +277,7 @@ class Drive(Skill):
                 cor[i] = np.clip((da * db).sum(0)[g] / np.sqrt(sa[g] * sb[g]), -.3, 1).sum() / 3 if g.any() else 0
             like = like + 3 * np.minimum(cor, 1.5); self.cor = cor
         if self.eye.change > .02: like = like - 4 * (VS < 1.4)                         # the picture moves, so we do
+        elif self.eye.change < .006: like = like - 4 * (VS > 1.4)
         fast = [self.V - o.c for o in self.things if o.age >= 3 and o.z < 12]
         if fast: like = like - 1.5 * np.clip(max(fast) - VS, 0, 3)
         B = B * np.exp(like - like.max()); self.belief = (B / B.sum()).astype(np.float32); i = int(self.belief.argmax()); q = slice(max(0, i - 3), i + 4); V = max(1., float((VS[q] * self.belief[q]).sum() / self.belief[q].sum()))
@@ -293,7 +306,7 @@ class Drive(Skill):
         if self.was is not None and dt < .5:
             V = getattr(self, "V_was", self.V); y = (u - self.was) / dt; x = np.array([self.did[0], self.did[0] * V / 10, -self.bend(1.5) * V ** 2])
             if abs(y) < 4 and abs(u) < 1.2:
-                P = self.P + np.diag([.001, .001, .000005]); err = y - x @ self.th; K = P @ x / ((.12 + x @ P @ x) * max(1, abs(err) / .8)); self.th = np.clip(self.th + K * err, [0, 0, .05], [4., 3., .8]); self.P = P - np.outer(K, x @ P)
+                P = self.P + np.diag([.0004, .0004, .000002]); err = y - x @ self.th; K = P @ x / ((.12 + x @ P @ x) * max(1, abs(err) / .6)); self.th = np.clip(self.th + K * err, [0, 0, .05], [4., 3., .8]); self.P = P - np.outer(K, x @ P)
         self.was = u; self.V_was = self.V; self.gain = float(max(.25, self.th[0] + self.th[1] * self.V / 10)); self.tau = float(self.th[2])
     def bend(self, z): return np.interp(z, KNOTS, self.kappa)
 
@@ -330,15 +343,19 @@ class Drive(Skill):
             self.lost = getattr(self, "lost_n", 0); self.lost_n = self.lost + 1
             if self.lost_n % 15 == 0: self.ref = None; self.row = None
             if self.lost_n % 45 == 0: self.wide = None; self.cams = []
-            way = left if self.u > 0 else right; return p.hold([gas, way if abs(self.u) > .8 else None], 300)
-        self.lost_n = 0; self.lost = False; u, kap = self.shape(mx, foot); self.kappa = .4 * np.interp(KNOTS + self.V * e.dt, KNOTS, self.kappa) + .6 * kap; self.learn(u, e.dt); self.u = u; my_hw = .5 * mw / self.wc
+            m = apart(L[int(.5 * H):], self.ref if self.ref is not None else (0, 0, 0)) < 14; at = float(np.flatnonzero(m.any(0)).mean()) if m.mean() < .01 and m.any() else float((m.sum(0) * np.arange(W)).sum() / max(1, m.sum()))
+            d = (at - mx) / W if m.mean() > .004 else -self.side * 1.                    # towards what looks like road, or back from the side we left it
+            self.did = [self.did[1], np.sign(d) if abs(d) > .08 else 0]; self.was = None; return p.hold([gas, (right if d > 0 else left) if abs(d) > .08 else None], 400)
+        self.lost_n = 0; self.lost = False; u, kap = self.shape(mx, foot); self.kappa = .4 * np.interp(KNOTS + self.V * e.dt, KNOTS, self.kappa) + .6 * kap; self.learn(u, e.dt); self.u = u; self.side = np.sign(u) if abs(u) > .5 else self.side; my_hw = .5 * mw / self.wc
         self.my_hw = my_hw
         self.spot = (mx, my, mw, mh); self.follow(self.obstacles(L, mx, my, mw, mh), e.t, e.dt); self.speed(self.votes, L)
         push = self.did[1]; u1 = u + .2 * (self.gain * push - self.tau * self.bend(1.5) * self.V ** 2)      # where we will be when this reply counts
         for o in self.things: o.z += .2 * (o.c - self.V)
         plans = [(c + extra, w, i) for i, extra in ((0, 0), (1, .5), (2, 1)) if i == 0 or (brake if i == 2 else True) for c, w in [self.plan(u1, my_hw, i)]]
         for o in self.things: o.z -= .2 * (o.c - self.V)
-        cost, path, how = min(plans, key=lambda q: q[0]); self.path = path; self.gassed = how == 0; self.did = [push, (path[0] + path[1]) / 2]
+        cost, path, how = min(plans, key=lambda q: q[0])
+        if abs(u) > .97: path, how = [-1 if u > 0 else 1] * 24, 0                    # off the road nothing matters but getting back
+        self.path = path; self.gassed = how == 0; self.did = [push, (path[0] + path[1]) / 2]
         self.why = f"at {u:+.2f}, bend {self.bend(3.) * 100:+.1f}, {len(self.things)} ahead" + ("", ", easing off", ", braking")[how]; pedal = (gas, None, brake)[how]
         for i in range(5): a = path[i]; p.hold([pedal if i < 2 else gas, right if a > 0 else left if a < 0 else None], 100)
         return p
