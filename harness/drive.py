@@ -60,6 +60,7 @@ class Drive(Skill):
         super().__init__(a); self.keys = pedals(self.b); self.heat = None; self.box = None; self.me = self.stay = self.patch = None; self.slides = 0; self.ref = None
         self.slope = self.wide = None; self.cams = []; self.row = None; self.things = []; self.V = 5.; self.gassed = True; self.usual = None; self.side_hist = np.zeros((2, 16384), np.float32); self.side_n = [0, 0]; self.side = 0; self.Vtop = 6.; self.belief = np.exp(-((VS - 2) / 6) ** 2).astype(np.float32); self.th = np.array([.4, .8, .3]); self.P = np.diag([.04, .04, .0002]); self.gain, self.tau = 1., .3
         self.u = 0.; self.was = None; self.did = [0., 0.]; self.kappa = np.zeros(len(KNOTS)); self.seen_t = -9.; self.n = 0; self.flat = False; self.steer = 0; self.dbg = {}
+        self.sure, self.fine, self.off = None, 0, 0; self.dull, self.out, self.outs, self.way = 0, 0, 0, 0; self.fit = (0., 0., 0., 1.)
 
     # ---- what part of the picture is the game ----
     def panel(self):
@@ -377,6 +378,15 @@ class Drive(Skill):
         self.path = path; self.gassed = how == 0; self.did = [push, (path[0] + path[1]) / 2]
         return path, how
 
+    def escape(self):
+        """Gas down and yet nothing moves: something holds us. Steer the other way for a while, and from the second try on back off first."""
+        gas, brake, left, right = self.keys; self.dull = self.dull + 1 if self.eye.change < .012 and self.n > 25 else 0
+        if self.dull >= 10 and not self.out: self.outs += 1; self.out = 20 + 5 * min(self.outs, 4); self.way = -(self.way or 1)
+        elif self.eye.change > .05 and not self.out and self.n % 50 == 0: self.outs = 0
+        if not self.out: return None
+        self.out -= 1; back = self.outs > 1 and self.out > 5 * min(self.outs, 4) + 12; self.dull = 0; self.why = "stuck: " + ("backing off" if back else "steering the other way")
+        self.did = [self.did[1], 0 if back else self.way]; return self.prog().hold([brake if back else gas, None if back else right if self.way > 0 else left], 400)
+
     def step(self):
         e, p = self.eye, self.prog(); gas, brake, left, right = self.keys; self.n += 1; self.panel(); self.why = "looking for the road"
         if self.box is None and self.n > 12: self.box = (0, 0, int(e.W), int(e.H))      # too little moves to tell: take it all
@@ -385,18 +395,25 @@ class Drive(Skill):
         L = self.L = cv2.cvtColor(I, cv2.COLOR_BGR2LAB).astype(np.float32); self.I = I
         if self.ref is None: self.learn_colour(I, L)
         self.myself(I); mx, my, mw, mh = self.me or (.5 * W, .87 * H, .24 * W, .2 * H); foot = my + mh / 2; self.hide = (my - .55 * mh, int(max(0, mx - .54 * mw)), int(mx + .54 * mw))
+        stuck = self.escape()
         if not self.road(L, mx, foot):
             self.lost = getattr(self, "lost_n", 0); self.lost_n = self.lost + 1
-            if self.lost_n % 15 == 0: self.ref = None; self.row = None
+            if self.lost_n % 15 == 0: self.ref = self.sure if self.sure is not None and self.lost_n % 60 else None; self.row = None      # what lies before us now may be grass
             if self.lost_n % 45 == 0: self.wide = None; self.cams = []
             m = apart(L[int(.5 * H):], self.ref if self.ref is not None else (0, 0, 0)) < 14; at = float(np.flatnonzero(m.any(0)).mean()) if m.mean() < .01 and m.any() else float((m.sum(0) * np.arange(W)).sum() / max(1, m.sum()))
             d = (at - mx) / W if m.mean() > .004 else -self.side * 1.                    # towards what looks like road, or back from the side we left it
-            self.did = [self.did[1], np.sign(d) if abs(d) > .08 else 0]; self.was = None; return p.hold([gas, (right if d > 0 else left) if abs(d) > .08 else None], 400)
+            if stuck: return stuck
+            self.did = [self.did[1], np.sign(d) if abs(d) > .08 else 0]; self.was = None; self.way = self.did[1] or self.way; return p.hold([gas, (right if d > 0 else left) if abs(d) > .08 else None], 400)
         self.lost_n = 0; self.lost = False; u, kap = self.shape(mx, foot); self.kappa = .4 * np.interp(KNOTS + self.V * e.dt, KNOTS, self.kappa) + .6 * kap; self.learn(u, e.dt); self.u = u; self.side = np.sign(u) if abs(u) > .5 else self.side; my_hw = .5 * mw / self.wc
+        self.fine = self.fine + 1 if abs(u) < .9 else 0; self.off = self.off + 1 if abs(u) > 1.5 else 0
+        if self.fine > 25: self.sure = self.ref                                          # this colour is the road for certain: we have driven on it for five seconds
+        elif self.off > 12 and self.sure is not None and self.ref is not self.sure: self.ref = self.sure; self.row = None; self.off = 0
         self.my_hw = my_hw; self.body = mh / self.wc + .1
         self.spot = (mx, my, mw, mh); seen = self.obstacles(L, mx, my, mw, mh); self.speed(self.votes, L, seen); self.follow(seen, e.t, e.dt)
         path, how = self.decide(u, my_hw, brake)
-        self.why = f"at {u:+.2f}, bend {self.bend(3.) * 100:+.1f}, {len(self.things)} ahead" + ("", ", easing off", ", braking")[how]; pedal = (gas, None, brake)[how]
+        self.way = next((v for v in path[:5] if v), self.way)
+        if stuck and not (abs(u) < .9 and self.fit[0] > 2 and e.change > .05): self.was = None; return stuck
+        self.out = 0; self.why = f"at {u:+.2f}, bend {self.bend(3.) * 100:+.1f}, {len(self.things)} ahead" + ("", ", easing off", ", braking")[how]; pedal = (gas, None, brake)[how]
         for i in range(5): a = path[i]; p.hold([pedal if i < 2 else gas, right if a > 0 else left if a < 0 else None], 100)
         return p
     def marks(self):
