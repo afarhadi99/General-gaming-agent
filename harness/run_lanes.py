@@ -83,7 +83,7 @@ class Lanes(Skill):
                 if best is None or d < best[0]: best = (d, i)
             if best: used.add(best[1]); o = self.tracks[best[1]]; q["seen"] = o["seen"][-5:] + q["seen"]; q["n"] = o["n"] + 1; q["hue"] = o["hue"] if o["n"] > 2 else q["hue"]; q["wide"] = .5 * (o["wide"] + q["wide"])
         for q in out:
-            if q["n"] >= 3: a = np.array(q["seen"]); v = -np.polyfit(a[:, 0], a[:, 1], 1)[0]; self.rate = v if self.rate is None and v > .5 else self.rate if v < .3 else self.rate + .15 * (v - self.rate)
+            if q["n"] >= 3: a = np.array(q["seen"]); v = -np.polyfit(a[:, 0], a[:, 1], 1)[0]; self.rate = (v if v > .5 else None) if self.rate is None else self.rate if v < .3 else self.rate + .15 * (v - self.rate)
         for i, o in enumerate(self.tracks):                                    # nearly here, and hidden behind us
             if i not in used and self.rate and o["n"] > 1 and e.t - o["t"] < 1.2 and not any(abs(q["at"] - o["at"]) < .7 and abs(self.eta(q) - self.eta(o)) < .4 for q in out): out.append(o)
         self.tracks = out
