@@ -46,6 +46,15 @@ class T(unittest.TestCase):
         self.server.shutdown(); self.server.server_close(); self.server = None; out, ms = play(a, 40); self.assertFalse(any("model" in n for _, _, n in out[-40:])); self.assertLess(sorted(ms)[int(len(ms) * .98)], 110)
     def test_sure_skills_keep_their_game(self):
         self.start(PORT + 2, bad=0, coach=1, actor=(.05, .1)); out, _ = play(Agent(), 25, dict(VAGUE, description="Eat the dots in the maze and avoid the ghosts.", controls="Arrow keys steer.")); self.assertFalse(any("model" in n or "coach" in n for _, _, n in out)); self.assertEqual(self.pretend.seen["act"], 0)
+    def test_who_plays(self):
+        """With a score to go by, the one who earns more ends up with the game. A sure skill is only doubted when it earns nothing."""
+        def game(kind, skill, model, seconds=600):
+            a = Agent(); a.step(Observation(picture(0), .2, VAGUE), []); a.brief.kind = kind; board = type("B", (), {"points": 0, "mine": type("M", (), {"label": 1})})(); a.board = board; p = mp.Pilot(a); late = 0
+            for i in range(seconds * 5):
+                t = .2 * (i + 1); who = "model" if p.leads(t) else "skill"; late += (who == "model") * (t > seconds / 2)
+                if i % 10 == 0: board.points += skill if who == "skill" else model
+            return late / (seconds * 2.5)
+        self.assertGreater(game("unknown", 1, 5), .9); self.assertLess(game("unknown", 5, 1), .1); self.assertEqual(game("maze", 1, 9), 0); self.assertGreater(game("maze", 0, 1), .9); self.assertTrue(.2 < game("unknown", 0, 0) < .8)
     def test_nothing_is_carried_into_the_next_game(self):
         self.start(PORT + 3, bad=0, coach=1, actor=(.05, .1), turns=1); a = Agent(); play(a, 30); self.assertTrue(a.pilot.notes); first = a.pilot; play(a, 1); self.assertIsNot(a.pilot, first); self.assertEqual((a.pilot.notes, a.pilot.mode, a.pilot.log), ({}, "live", [])); self.assertIs(a.pilot.link, first.link)
 
