@@ -273,7 +273,7 @@ class Gunner(Skill):
                     go = d[i] * push[i]; other = abs(d[1 - i]) if abs(push[1 - i]) < .1 else 0
                     if go > big and other < .5 * go + 3: o.obey[i, push[i] > 0] = o.obey.get((i, push[i] > 0), 0) + 1
                     elif go < -big or other > big: o.obey.clear()
-        c = [(sum(min(3, v) for v in o.obey.values()), o) for o in self.things if any(o.obey.get((i, True), 0) >= 1 and o.obey.get((i, False), 0) >= 1 and o.obey.get((i, True), 0) + o.obey.get((i, False), 0) >= (4 if self.pics else 3) for i in (0, 1))]
+        c = [(sum(min(3, v) for v in o.obey.values()), o) for o in self.things if any(o.obey.get((i, True), 0) >= 1 and o.obey.get((i, False), 0) >= 1 and o.obey.get((i, True), 0) + o.obey.get((i, False), 0) >= (3 if not self.pics else 4 if self.like_us(o) else 9) for i in (0, 1))]
         if self.size: c = [q for q in c if q[1].area > .35 * self.size[0] * self.size[1] * .5 or self.miss > 100]
         if not c: return None
         o = max(c, key=lambda q: (q[0], q[1].area))[1]; pic = self.cut(o.x, o.y, o.w, o.h)
@@ -284,6 +284,8 @@ class Gunner(Skill):
             if self.ax != self.ay: self.face = ("up" if v > .5 else "down") if self.ax else ("right" if u < .5 else "left")
             else: self.face = "right" if u < .3 and .1 < v < .9 else "up"
         o.kind = "me"; return self.me
+    def like_us(self, o):
+        c = np.median(self.pics[0].reshape(-1, 3), 0); p = self.cut(o.x, o.y, o.w, o.h); return p is not None and .5 < o.w * o.h / (self.size[0] * self.size[1]) < 3 and float(np.abs(np.median(p.reshape(-1, 3), 0) - c).max()) < 35 and self.known_foe(o) is False
     def settle(self, x, y, s):
         """We found our picture. Is there less around it than we thought? A flame that comes and goes does not belong to us."""
         w, h = self.size; best = None
