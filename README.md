@@ -49,13 +49,25 @@ an action the competition would refuse. Rejected versions stay in `versions/`.
 
 ## Results so far
 
-**Version 8 is the best.** In **one-minute** runs, the average over the 20 starting games went from 0.08 at baseline to
-0.65. **We are now switching to 10-minute runs, the length the competition plays.** The first full-length runs show new weak spots: Pacman, 2048
-and Gauntlet start well, then die or get stuck. Six of them are at 0.98 or more:
-Gauntlet, Floppy Bird, Astray, Tiny Platformer, Tetris and T-Rex Runner. Path to Glory still scores 0 in one minute, because its tutorial takes
-that long, but passes its target in 10. [GAMES.md](GAMES.md) has them all.
+All scores are from **full 10-minute games**, the length the competition plays, on two seeds. 1.00 is our own target for a good player.
 
-Confirmed on seeds 100 to 107, which were never used to build or judge a version. Points, averaged over 8 one-minute runs:
+| Version | 20 starting games | 12 games it had never seen |
+|---|---|---|
+| Baseline | 0.06 | |
+| 8 | 0.52 | 0.105 |
+| 11 | 0.84 | |
+| 15 | | 0.117 |
+| **17** | **0.94** | not tested yet |
+
+**The right-hand column matters most**, because the final ranking uses 16 secret games. We are very good at games we prepared for and still weak at new ones.
+In the exam, a third of all time went to choosing the wrong skill or missing a control, a quarter to menus and "Game over" pages, and none to playing badly
+with the right skill. That is what we work on now. If you improve the agent, test it on a game it has never met.
+
+[GAMES.md](GAMES.md) has the results for every game. Of the starting 20, only Radius Raid (0.13) and Path to Glory (0.79) are clearly below their targets.
+
+A replay with the same seed gives the same game: in our last full check, all 20 scores repeated exactly over 10 minutes, with random loading delays added.
+
+Version 8 was also checked on seeds 100 to 107, which were never used to build or judge a version. Points, averaged over 8 one-minute runs:
 
 | Game | Baseline | Version 8 | Gain |
 |---|---|---|---|
@@ -74,8 +86,6 @@ Two runs of each were played twice, and gave exactly the same score.
 | Blarglike | 6,426 | 902 | 1.00 |
 | Asteroid Capitalist | $8,430 | 5,760 | 1.00 |
 | Cavebots | 464 s and 400 s | 600 s | 0.77 and 0.67 |
-
-On 6 games it was never tuned on, version 7 averaged 0.13, against 0.03 at baseline.
 
 ## Submitting to Kaggle
 

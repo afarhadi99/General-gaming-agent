@@ -1,8 +1,8 @@
 """Fast checks every candidate must pass before it is played."""
-import json, re, sys, time, unittest
+import csv, json, re, sys, time, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "harness"), str(ROOT / "lab")]
+sys.path[:0] = [str(ROOT / "harness"), str(ROOT / "lab"), str(ROOT / "tests")]
 import cv2, numpy as np
 from agent import Agent
 from brief import Brief
@@ -10,6 +10,7 @@ from program import Program
 from protocol import TOOLS, Observation, compile_action
 import games
 GAMES = games.load()
+LIMITS = {"work": (.93, .02, .88), "exam": (.77, .06, .62)}      # least share with the best skill, most with a wrong one, least with every control right
 
 # Made-up games of many kinds. For each: description, controls, the kinds that would be sensible, and what the brief must have understood
 K, C = (lambda *k: [("key", q) for q in k]), ("click", None)
@@ -17,14 +18,14 @@ MADE_UP = {
     "warehouse": ("Push the crates onto the marked places. Score is rooms finished.", "Arrow keys walk and push. R restarts the room.", "board", dict(dirs=dict(left="ArrowLeft", right="ArrowRight", up="ArrowUp", down="ArrowDown"))),
     "picture cards": ("Find the matching pairs of cards. Score is pairs found.", "Click a card to turn it over. Click New game to play again.", "board", dict(first=[C])),
     "five stones": ("Get five stones in a row before the computer does. Score is games won.", "Click a point to place a stone.", "board", {}),
-    "rhythm": ("Hit each note as it crosses the line at the bottom. Score is points from hits.", "Press Enter to start. D, F, J and K play the four lanes, P pauses.", "unknown", dict(first=K("Enter"), avoid=["p"], other=["Enter", "d", "f", "j", "k"], dirs={}, point=set())),
+    "rhythm": ("Hit each note as it crosses the line at the bottom. Score is points from hits.", "Press Enter to start. D, F, J and K play the four lanes, P pauses.", "rhythm", dict(first=K("Enter"), avoid=["p"], other=["Enter", "d", "f", "j", "k"], dirs={}, point=set())),
     "fishing": ("Lower the hook past the junk and bring up the biggest fish. Score is the money from your catch.", "Click to cast the line. Hold the left button to reel in and release to let it sink. Click Sell to go on.", "unknown drop", dict(dirs={}, point={"click", "hold"}, start=[], mouse=True)),
     "golf": ("Get the ball into each hole in as few shots as you can. Score is holes finished.", "Click Start. Drag back from the ball and release to shoot; a longer drag hits harder. R restarts the hole.", "launch", dict(first=[C], again=K("r"), point={"drag"}, click_start=True, act=None)),
     "stacking": ("Place each sliding slab on top of the pile; whatever hangs over is cut off. Score is the height of the pile.", "Press Space to place the slab, and to start again after a miss.", "drop", dict(act="Space", again=K("Space"), first=[], dirs={}, point=set())),
     "cards": ("Move every card to the four piles in order. Score is cards on the piles.", "Drag a card onto another, double-click sends it to a pile, click the deck to deal. U undoes a move, N deals a new game.", "unknown", dict(first=K("n"), avoid=["u"], point={"click", "drag"}, dirs={})),
     "words": ("Find the hidden word in six guesses. Score is words solved.", "Type letters on the keyboard, Enter submits a guess and Backspace deletes. Click New word to go on.", "unknown", dict(types=True, dirs={}, again=[C], first=[])),
     "merge": ("Matching fruit merge into bigger ones. The game ends when the box overflows. Score is points.", "Move the mouse to choose a place, click to drop a fruit. Click Retry after a loss.", "unknown drop", dict(dirs={}, again=[C], first=[], point={"move", "click"}, clicks_act=True)),
-    "clicker": ("Earn as many coins as possible.", "Click the big gem for coins, click upgrades in the shop on the right to buy them. S saves the game, M mutes the sound.", "unknown", dict(avoid=["s", "m"], point={"click"}, act=None, first=[], dirs={})),
+    "clicker": ("Earn as many coins as possible.", "Click the big gem for coins, click upgrades in the shop on the right to buy them. S saves the game, M mutes the sound.", "clicker", dict(avoid=["s", "m"], point={"click"}, act=None, first=[], dirs={})),
     "stealth": ("Sneak past the guards, take the paintings and leave by the exit without being seen. Score is rooms finished.", "Press any key to begin. WASD moves, hold Shift to creep, E picks things up, M shows the map.", "maze dungeon unknown", dict(first=K("Space", "Enter"), avoid=["m"], dirs=dict(left="a", right="d", up="w", down="s"), other=["Shift", "e"])),
     "parking": ("Park the car in the marked space without touching the others. Score is levels finished.", "Arrow keys drive and steer, Space is the handbrake, R restarts the level, Esc opens the menu.", "unknown", dict(again=K("r"), avoid=["Escape"], first=[], act="Space", axis="xy", point=set())),
     "sling": ("Knock down the towers with pumpkins. Score is points from things broken.", "Click Play. Pull back the sling with the mouse and release to fire. Click the arrow for the next level.", "launch", dict(first=[C], click_start=True, point={"drag"}, dirs={})),
@@ -83,10 +84,31 @@ class T(unittest.TestCase):
         for name, (text, controls, kinds, want) in MADE_UP.items():
             b = Brief(text, controls)
             with self.subTest(name): self.assertIn(b.kind, kinds.split()); self.assertEqual({k: getattr(b, k) for k in want}, want)
+    def test_hand_labelled_briefs(self):
+        """tests/briefs: how many get the right skill, a wrong one, and every control right. Raise the limits when the reader gets better."""
+        import score_briefs as sb
+        for part, (best, wrong, controls) in LIMITS.items():
+            n, _, _ = sb.score(Brief, sb.load(part))
+            with self.subTest(part): self.assertGreaterEqual(n["best"] / n["all"], best); self.assertLessEqual(n["wrong"] / n["all"], wrong); self.assertGreaterEqual(n["controls"] / n["all"], controls)
+    def test_games_keep_their_kind(self):
+        for gid, kind in json.loads((ROOT / "tests/briefs/games.json").read_text()).items():
+            if gid in GAMES:
+                with self.subTest(gid): self.assertEqual(Brief(GAMES[gid]["description"], GAMES[gid]["controls"]).kind, kind)
+        for r in csv.DictReader((ROOT / "games/kaggle.csv").read_text().splitlines()):
+            for text in (f"{r['goal']}. Score is {r['score'].lower()}.", f"{r['goal']}."):
+                with self.subTest(r["game"]): self.assertEqual(Brief(text, r["controls"] + ".").kind, r["skill"])
     def test_made_up_games_play_without_refusals_or_forbidden_keys(self):
         agent = Agent(); size = {"viewport": (800, 600)}
         for name, (text, controls, _, want) in MADE_UP.items():
             with self.subTest(name): self.drive(agent, {**size, "description": text, "controls": controls}); self.assertFalse({k for _, ks in agent.log for k in ks} & set(want.get("avoid", ())))
+    def test_a_skill_may_restart_on_purpose(self):
+        """The fallback must not press the restart key while it tries keys, but a skill that asks for a new game must get it."""
+        agent = Agent(); self.drive(agent, {"viewport": (800, 600), "description": "Race against other cars on a winding road.", "controls": "Arrow keys drive: up accelerates. Press X to start. When the race is over, press Z to restart."})
+        class Asks:
+            name = "asks"
+            def step(self): return Program(800, 600).tap("z")
+        agent.skill = Asks(); agent.mode = "play"; agent.act = lambda t: agent.skill.step(); agent.busy = 0; obs = Observation(frame(800, 600, 40, None), agent.last_t + .2, {"description": "", "controls": "", "remaining_s": 50, "width": 800, "height": 600}, [], [], {})
+        a = agent.step(obs, TOOLS); self.assertIn("z", [k for s in a.params["steps"] for k in s["keys"]])
     def test_gestures(self):
         p = Program(800, 600, (100, 100)); p.drag((400, 300), (200, 300), 200); held = [(s["x"], s["y"]) for s in p.steps if s["buttons"]]; self.assertEqual((held[0], held[-1]), ((400, 300), (200, 300))); self.assertEqual(p.steps[-1]["buttons"], [])
         p = Program(800, 600, (100, 100)); p.hold("@right", 200); self.assertEqual([s["y"] for s in p.steps], [100] * 4); self.assertGreater(p.steps[-1]["x"], 200)
