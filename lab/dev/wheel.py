@@ -45,6 +45,7 @@ class Wheel:
                 for q in sorted(g, reverse=True): del s.B[q[0]][q[1]]; low[q[0]] = q[1]
                 s.next -= len(g) * (30 if s.next > 1350 else 8 if s.next > 600 else 0) * .65; s.dif = min(35, s.dif + .085 * .65 * len(g)); todo += [(a, b) for a, l in low.items() for b in range(l, len(s.B[a]))]
     def keys(s, now, was):
+        s.rush = 4 if "ArrowDown" in now else 1
         for k in now - was:
             if k == "Enter":
                 if not s.on: s.on = True
@@ -52,7 +53,7 @@ class Wheel:
             if k in ("ArrowLeft", "ArrowRight") and s.ct - s.lastk >= 4.5 and not s.dead:
                 n = 1 if k == "ArrowLeft" else -1; s.lastk = s.ct; s.pos = (s.pos + n) % 6; s.pos_un = getattr(s, "pos_un", 0) - 60 * n
     def tick(s, dt, *a):
-        for _ in range(3):
+        for _ in range(3 * getattr(s, "rush", 1)):
             if s.on and not s.dead: s.frame()
     def poly(s, im, R, th, col): cv2.fillPoly(im, [np.array([(400 + R * math.sin(math.radians(th + 60 * k)), 320 - R * math.cos(math.radians(th + 60 * k))) for k in range(6)]).round().astype(int)], col)
     def block(s, im, ang, r, c):

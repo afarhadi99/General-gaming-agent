@@ -2,7 +2,7 @@
 
 The wheel's edge tells how far it is turned. Along the middle of every side we read the blocks that already stick to it and those
 still on their way, then try every turn for the next few arrivals in the head and take the best."""
-import math, cv2, numpy as np
+import math, re, cv2, numpy as np
 from skills import Skill
 SIDES = {"triang": 3, "square": 4, "pentagon": 5, "hexagon": 6, "octagon": 8}
 
@@ -11,6 +11,8 @@ class Spin(Skill):
     def __init__(self, a):
         super().__init__(a); t = self.b.text.lower(); self.K = next((n for w, n in SIDES.items() if w in t), 6); self.hub = None; self.hues = []; self.len = []; self.edges = []; self.was_h = (0, 0), 0.0; self.v = None; self.old = {}; self.ready = -9.0; self.rest = None; self.sign = 1; self.vote = 0; self.want = None; self.S = None; self.air = []
         self.keys = self.b.dirs.get("left") or "ArrowLeft", self.b.dirs.get("right") or "ArrowRight"
+        m = re.search(r"\b(down|up|space)\b[^.;]*\b(?:faster|quicker|speeds? up|drops?)\b", t); self.haste = {"down": "ArrowDown", "up": "ArrowUp", "space": "Space"}[m[1]] if m else None      # a key that hurries the blocks along
+        self.rate = 3.0; self.rates = []; self.rush = (-9.0, -9.0)
     def marks(self):
         out = []
         if self.hub:
@@ -119,6 +121,14 @@ class Spin(Skill):
             if best is None or v > best[0] + 1e-9: best = (v, turn + d)
         return best[0], best[1] if depth == 0 else turn
 
+    SPARE, FULL = 1.2, 3
+    def hurry(self, t, eta, S):
+        """The next arrival is where we want it: let time run faster, unless the one after it (eta seconds away) would then come too soon."""
+        if not self.haste or len(self.rates) > 7 and self.rate < 1.4 or max(map(len, S)) > self.FULL: return None
+        far = self.eye.H * .3 / max(self.v or 1e9, 1.0)                        # what we cannot see yet needs time as well
+        if min(eta, far + .4) - .2 - .2 * self.rate < self.SPARE: return None
+        self.rush = (t + .2 if t > self.rush[1] + .01 else self.rush[0], t + .4); self.why += ", hurry"; return self.prog().hold(self.haste, 200)
+
     def step(self):
         e, t = self.eye, self.eye.t; im = e.full; f = self.find(im); self.lost = f is None
         if f is None: self.why = "looking for the wheel"; return None
@@ -130,11 +140,14 @@ class Spin(Skill):
             was, n = self.want; self.want = None; like = lambda d: sum(S[(i + d) % self.K][:len(s)] == s for i, s in enumerate(was) if s)
             a, b = like(n), like(-n); self.vote = max(-4, min(4, self.vote + (a > b) - (b > a)))
             if self.vote <= -2: self.sign = -self.sign; self.vote = 0
+        a, b = self.rush; over = lambda u: max(0.0, min(t, b) - max(u, a))       # how long blocks were hurried since time u
         now, come, h, r0 = {}, [], self.h, self.hub[2]
         for i, r, c in air:                                                    # how fast each block falls: they differ
-            q = [o for o in self.old.get((i, c), []) if 0 < o[0] - r < 1.2 * e.H * (t - o[1]) and t - o[1] < .7]; v = None
+            q = [o for o in self.old.get((i, c), []) if 0 < o[0] - r < 1.2 * e.H * (t - o[1]) * (3 if over(o[1]) else 1) and t - o[1] < .7]; v = None
             if q:
-                o = min(q); v = (o[0] - r) / (t - o[1]); self.v = v if self.v is None else .8 * self.v + .2 * v
+                o = min(q); f = over(o[1]); v = (o[0] - r) / (t - o[1] + (self.rate - 1) * f)
+                if f > .15 and o[2]: self.rates = self.rates[-14:] + [((o[0] - r) / o[2] - (t - o[1] - f)) / f]; self.rate = min(8.0, max(1.0, float(np.median(self.rates)))); v = o[2]
+                self.v = v if self.v is None else .8 * self.v + .2 * v
                 if o[2]: v = .6 * o[2] + .4 * v
             now.setdefault((i, c), []).append((r, t, v)); w = max(20.0, v or self.v or .13 * e.H); come.append(((r - r0) / w, h / w, i, c))
         self.old = now; self.S, self.air = S, air; waves = []
@@ -142,9 +155,9 @@ class Spin(Skill):
             if q[0] - len(S[q[2]]) * q[1] < .22: self.land(S, q[2], q[3])      # too late to change: it lands where it lands
             elif waves and q[0] - waves[-1][0][0] < .15: waves[-1].append(q)
             else: waves.append([q])
-        if not waves: self.why = "nothing coming"; return None
+        if not waves: self.why = "nothing coming"; return self.hurry(t, 9.0, S)
         val, d = self.plan(S, waves[:3], 0, .2); self.why = f"{sum(map(len, S))} on the wheel, {len(air)} coming, turn {d}"
-        if not d: return None
+        if not d: return self.hurry(t, waves[1][0][0] - max(map(len, S)) * waves[1][0][1] if len(waves) > 1 else 9.0, S)
         p = self.prog(); key = self.keys[1 if d * self.sign > 0 else 0]
         for _ in range(abs(d)): p.tap(key, 50, 50)
         self.want = ([q[:] for q in S], d); self.ready = t + .19 + p.ms / 1000 + .1; return p
