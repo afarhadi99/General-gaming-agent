@@ -54,8 +54,8 @@ class Jump:
 
 # ---- things that come --------------------------------------------------------------------------------------------------------------
 class Thing:
-    __slots__ = ("solid", "high", "vy", "x", "w", "top", "bot", "t", "n", "v", "seen", "x0", "t0", "hue", "area", "y")
-    def __init__(s, x, top, bot, t, hue, area): s.x, s.top, s.bot, s.t, s.n, s.v, s.seen, s.x0, s.t0, s.hue, s.area = x, top, bot, t, 1, None, t, x, t, hue, area; s.w = len(top); s.high, s.vy, s.solid = False, 0., False; s.y = float(bot.min() + top.max()) / 2
+    __slots__ = ("solid", "up", "high", "vy", "x", "w", "top", "bot", "t", "n", "v", "seen", "x0", "t0", "hue", "area", "y")
+    def __init__(s, x, top, bot, t, hue, area): s.x, s.top, s.bot, s.t, s.n, s.v, s.seen, s.x0, s.t0, s.hue, s.area = x, top, bot, t, 1, None, t, x, t, hue, area; s.w = len(top); s.high, s.vy, s.solid, s.up = False, 0., False, 0; s.y = float(bot.min() + top.max()) / 2
 
 class Run(Skill):
     name = "run"
@@ -176,13 +176,14 @@ class Run(Skill):
                 if d < bd and (pace is None or abs(shift - want) < .04 * w + .25 * want or o.v is None and u.high and 0 < shift < 1.6 * want): best, bd = o, d
             if best is not None:
                 old.remove(best); dt = t - best.seen
-                if u.x <= 1 and bd >= 0: v = best.v or pace or 0; u.n, u.x0, u.t0, u.v, u.top, u.bot, u.w, u.x = best.n + 1, best.x0, best.t0, best.v, best.top, best.bot, best.w, best.x - v * dt; continue      # half gone: its left edge is outside
-                u.n, u.x0, u.t0 = best.n + 1, best.x0, best.t0; v = (best.x - u.x) / dt; u.v = v if best.v is None else .4 * best.v + .6 * v; steps.append((v, u)); vy = (u.y - best.y) / dt; u.vy = vy if best.v is None else .4 * best.vy + .6 * vy
+                close = best.n > 2 and u.x < mx + 1.6 * mw and u.x + u.w > mx - 3 and bd >= 0
+                if u.x <= 1 and bd >= 0 or close: v = best.v or pace or 0; u.n, u.x0, u.t0, u.v, u.top, u.bot, u.w, u.x = best.n + 1, best.x0, best.t0, best.v, best.top, best.bot, best.w, best.x - v * dt; u.high, u.vy, u.up = best.high, best.vy, best.up; continue      # half off the screen, or partly hidden by ourselves: it is as it was
+                u.n, u.x0, u.t0 = best.n + 1, best.x0, best.t0; v = (best.x - u.x) / dt; u.v = v if best.v is None else .4 * best.v + .6 * v; steps.append((v, u)); vy = (u.y - best.y) / dt; u.vy, u.up = (.4 * best.vy + .6 * vy, best.up + 1) if vy * best.vy > 0 else (vy, 0)      # beating wings are no climb: that keeps its direction
                 if u.w == best.w and abs(u.vy) < .05 * h: u.top, u.bot = np.maximum(u.top, best.top), np.minimum(u.bot, best.bot)      # wings flap: keep the largest outline
         good = [s for s, u in steps if s > .08 * w and not u.high] or [s for s, u in steps if s > .15 * w]
         if good: m = float(np.median(good)); self.pace = m if pace is None else pace + max(-.1 * pace, min(.1 * pace, (.45 if len(good) > 1 else .3) * (m - pace)))
         for o in old:                                                          # unseen for a moment: it is still there
-            if t - o.seen < .25 and o.n > 2: o.x -= (o.v or pace or 0) * (t - o.t); o.t = t; out.append(o)
+            if t - o.seen < (.5 if o.x < mx + 1.6 * mw else .25) and o.n > 2: o.x -= (o.v or pace or 0) * (t - o.t); o.t = t; out.append(o)
         self.things = [u for u in out if u.x + u.w > mx - .1 * w]
         if self.began is not None and self.pace: self.paces[int((t - self.began) / 2)] = self.pace
 
@@ -201,8 +202,10 @@ class Run(Skill):
         """The speed of the world from the ends of the ground, when nothing stands on it."""
         s = S > -999; d = np.flatnonzero((s[1:] != s[:-1]) | (np.abs(S[1:] - S[:-1]) > 4)); now = [(int(x), bool(s[x + 1]), float(max(S[x], S[x + 1]))) for x in d if 3 < x < len(S) - 4]; was, self.ends = getattr(self, "ends", []), now; w = len(S)
         v = [(X - x) / self.eye.dt for x, a, y in now for X, A, Y in was if a == A and abs(y - Y) < 3 and .015 * w < X - x < .4 * w]
-        near = [q for q in v if abs(q - self.pace) < .3 * self.pace] if self.pace else [q for q in v if any(abs(q - z) < .08 * q for z in self.paired)]; self.paired = v      # any two ends could be a pair, so at first the same speed must come up twice
-        self.off = 0 if near or not v else self.off + 1
+        if self.pace: near = [q for q in v if abs(q - self.pace) < .25 * self.pace]; crowd = [[z for z in near if abs(z - q) < .035 * q + 3] for q in near]; near = max(crowd, key=lambda c: (len(c), -abs(c[0] - self.pace)), default=[]); near = near if len(near) > 1 or near and abs(near[0] - self.pace) < .07 * self.pace else []
+        else: near = [q for q in v if any(abs(q - z) < .06 * q for z in self.paired)]
+        self.paired = v                                                        # any two ends could be a pair: believe a speed that several agree on, and at first one that comes up twice
+        self.off = 0 if near or len(v) < 2 else self.off + 1
         if near: m = float(np.median(near)); self.pace = m if self.pace is None else .7 * self.pace + .3 * m
         elif self.off > 6: self.pace = None; self.off = 0; self.paces = {}
 
@@ -229,8 +232,8 @@ class Run(Skill):
             if c & 2 and drop is None and not c & 1 and not twice: drop = slot - s
             air = ("jump", s, y0, held, holding, drop, twice)
         p = self.heights(air, slot, SUB); last = self.heights(air, slot - 1, SUB)[-1] if air[1] < slot else y
-        for q, g in zip(p, S):
-            if q < last - 1e-6 and q <= g and last >= g - max(4, .5 * (last - q)): return None, float(g)
+        for i, (q, g) in enumerate(zip(p, S)):
+            if q < last - 1e-6 and q <= g and last >= g - max(4, .5 * (last - q)): self.down_at = slot * SUB + i; return None, float(g)
             last = q
         return air, float(p[-1])
     def send(self, keys, slot):
@@ -252,7 +255,7 @@ class Run(Skill):
             v = pace if u.v is None or u.n < 3 else u.v
             if u.v is not None and abs(u.v) < .02 * w or v < .45 * pace and u.n >= 3 and not (self.greedy and u.high): continue      # the display, and scenery far away that goes by slowly
             if u.solid: continue
-            good = self.kind.get(u.hue, 0); treat = u.high and self.greedy and good >= 0 and len(u.top) < mw and u.top.max(initial=0) - u.bot.min(initial=0) < 1.1 * mh; climb = u.vy if u.high and u.n > 2 else 0.
+            good = self.kind.get(u.hue, 0); treat = u.high and self.greedy and good >= 0 and len(u.top) < mw and u.top.max(initial=0) - u.bot.min(initial=0) < 1.1 * mh; climb = u.vy if u.high and u.up > 0 else 0.
             left = u.x - v * T; near = np.flatnonzero((left < mx + mw + ph + step) & (left + u.w > mx - ph - step))
             for j in near:
                 up = climb * min(T[j], .4)
@@ -266,7 +269,7 @@ class Run(Skill):
                     if k1 > k0:
                         t0, t1 = u.top[k0:k1].max() + up, u.bot[k0:k1].min() + up
                         if t0 > -999 and t1 < 1e3: C[j] += 60 * fade[j] * ((Y + b0 < t0 - .03 * mh) & (Y + b1 > t1 + .03 * mh))
-                C[j] += self.p["run_near"] * ((Y < top + pad) & (Y + mh > bot - pad)); g = G[j] if G[j] > -999 else 0; hit = bot < g + low - .03 * mh and top > g + .1 * mh; D[j] += 60 * fade[j] if hit else self.p["run_near"] * (bot < g + low + pad)
+                C[j] += self.p["run_near"] * ((Y < top + pad) & (Y + mh > bot - pad)); g = G[j] if G[j] > -999 else 0; hit = bot < g + low - .1 * mh and top > g + .1 * mh; D[j] += 60 * fade[j] if hit else self.p["run_near"] * (bot < g + low + pad)
         self.fade = fade; return C, D, G
     # one slot is never used: some games ignore the release of a very short press, and then it jumps highest of all
     HOLDS = [(h, d, 0) for h in (2, 3, 4, 6, 9) for d in (99, 3, 4, 5, 6, 7, 8, 9, 10, 12) if d > h]; TWICE = [(h, 99, k) for h in (2, 4) for k in (4, 6, 8, 10, 12)]
@@ -278,10 +281,11 @@ class Run(Skill):
         return c.sum(1) + .01 * land + (self.p["run_late"] * np.minimum(start + land, J) if late else 0) + .3, land, (start + land + self.safe) // SUB
     def plan(self, C, D, G, slot, air, y):
         """Fill the table of the best that can be done from standing at each slot, then read our keys out of it."""
-        H = self.eye.gray.shape[0]; P0 = self.PAST; self.safe = SUB + (1 if self.phys.err < .006 else SUB); opts = self.options(); base = self.phys.path([o[0] for o in opts], [o[1] for o in opts]) * H; V = np.zeros(N + 60); act = [None] * (N + 1)
+        H = self.eye.gray.shape[0]; P0 = self.PAST; self.safe = SUB + (2 if self.phys.err < .006 else SUB); opts = self.options(); base = self.phys.path([o[0] for o in opts], [o[1] for o in opts]) * H; V = np.zeros(N + 60); act = [None] * (N + 1)
         for i, (h, d, k) in enumerate(opts):
             if k: base[i, k * SUB:] = base[i, k * SUB - 1] + base[[o[:2] for o in opts].index((3, 99))][:AIR - k * SUB]
         C, D, G = C[P0:], D[P0:], G[P0:]; T = np.arange(1, AIR + 1) * TICK; drop0 = -self.phys.p[1] * H * T * T / 2; iy = np.clip(np.rint((G - self.y0) / 2), 0, C.shape[1] - 1).astype(int); on = C[np.arange(len(C)), iy]; hs = np.where(G > -999, G, np.nan)
+        fresh = not air and (slot * SUB - self.down_at < 3 or self.cmd.get(slot - 1, 0) & 1)
         for i in range(N - 1, -1, -1):
             s = i * SUB; g = G[s]
             if g < -999: V[i] = 60 * self.fade[s]; continue                     # nobody stands here
@@ -292,17 +296,19 @@ class Run(Skill):
             if self.down: duck = D[s:s + SUB].sum() + .12 + (run - on[s:s + SUB].sum()); best, what = (duck, "duck") if duck < best - 1e-9 else (best, what)
             c, _, to = self.fly(C, G, s, g + base); c = c + V[np.minimum(to, N + 59)]; k = int(c.argmin())
             if c[k] < best - 1e-9: best, what = c[k], k
+            if i == 0 and fresh and what not in (None, "duck"): best, what = run, None      # only just landing, or the key is still down from a press that came too early: it must come up first
             V[i], act[i] = best, what
         keys = [[] for _ in range(N + 99)]; i = 0
         if air:
             now = self.heights(air, slot, AIR)[None] + self.fix; ways = [(None, None, None)]; paths = [now]
             if air[0] == "jump":
                 _, s, y0, held, holding, drop, twice = air; since = slot - s
+                if drop is not None: ways = [(held, drop, 0)]                 # keep the down key pressed until we are there: some games stop the fast fall when it comes up
                 if not twice and drop is None:
                     ways = [(h, 99, 0) for h in ([held + q for q in range(7)] if holding else [held]) if h > 1 or not holding]
                     if self.down: ways += [(h, since + z, 0) for h in ([held, held + 1, held + 2] if holding else [held]) for z in range(9) if h > 1 and since + z >= h]
                     p = self.phys.path([a[0] for a in ways], [a[1] for a in ways]) * H; paths = [y0 + self.fix + p[:, since * SUB:]] if since * SUB < AIR - 3 else paths
-                    if since * SUB >= AIR - 3: ways = [(held, 99, 0)]
+                    if since * SUB >= AIR - 3: ways, paths = [(held, 99, 0)], [now]
                     elif self.double:
                         h = max(2, held); q = self.phys.path([3], [99])[0] * H; full = np.concatenate([[y0 + self.fix], y0 + self.fix + self.phys.path([h], [99])[0] * H])
                         for z in range(1 if holding else 0, 9): at = (since + z) * SUB; r = np.concatenate([full[since * SUB + 1:at + 1], full[min(at, AIR)] + q])[:paths[0].shape[1]]; ways.append((h, 99, since + z)); paths.append(r[None])
@@ -347,7 +353,7 @@ class Run(Skill):
         ways = [self.works] * (self.works is not None) + ways; how, what = self.tried = ways[self.tries % len(ways)]; self.tries += 1; return self.prog().hold(what, 100).hold((), 100) if how == "key" else self.prog().click(*what)
     def touches(self, u, more=0.):
         x, w, h = self.box; y = self.y or 0; return u.x < x + w * (1 + more) and u.x + u.w > x - w * more and u.bot.min() < y + h * (1 + more) and u.top.max() > y - h * more
-    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = 0; gone = 0.; strata = (); last = None
+    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = 0; down_at = -99; gone = 0.; strata = (); last = None
     def hops(self, slot): beat = round(self.eye.t / .2) % 7 == 3; self.still = self.eye.img.copy() if beat else self.still; return self.send([[self.jump] if beat and i < 2 else [] for i in range(4)], slot)
     def step(self):
         e, t = self.eye, self.eye.t; slot = round((t + .2) / SLOT); now = slot - 4; self.alive = t if self.dead < 12 else -9
@@ -393,7 +399,7 @@ class Run(Skill):
             self.y = y
         self.last = y
         if self.phys.n != getattr(self, "fitted", -1): self.fitted = self.phys.n; self.phys.fit()
-        b = int(F - (y if y is not None else guess)); body = fg.copy(); body[max(0, b - h - 1):b + 1, max(0, x - 1):x + w + (w // 2 if ducking else 1)] = 0
+        b = int(F - (y if y is not None else guess)); body = fg.copy(); body[max(0, b - (int(self.low or .6 * h) if ducking else h) - 1):b + 1, max(0, x - 1):x + w + (w // 2 if ducking else 1)] = 0
         if self.gaps and self.soil: rows = np.arange(H)[:, None]; body[rows >= np.where(S > -999, F - S, H)[None]] = 0; self.edges(S)
         else: body[int(F) + 2:] = 0
         lab, ps = self.pieces(body)

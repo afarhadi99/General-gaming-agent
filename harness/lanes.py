@@ -50,14 +50,28 @@ class Lanes(Skill):
     # ---- the things on it
     def look(self):
         e = self.eye; g = e.gray; h, w = g.shape; vx, vy = self.eyeline; L, foot, tall = self.size(); y1 = int(foot - tall); y0 = int(vy) + 2
-        far = (cv2.absdiff(g, self.med) > 22).astype(np.uint8); far[:y0] = 0; far[max(y0, y1):] = 0; Y, X = np.mgrid[0:h, 0:w]; road = np.abs(X - vx) < (self.n / 2 * L + 2) * np.maximum(Y - vy, 1) / (foot - vy) + 2; far &= road.astype(np.uint8)
+        far = (cv2.absdiff(g, self.med) > 22).astype(np.uint8); far[:y0] = 0; far[max(y0, y1):] = 0; Y, X = np.mgrid[0:h, 0:w]; road = np.abs(X - vx) < (self.n / 2 + .3) * L * np.maximum(Y - vy, 1) / (foot - vy) + 2; far &= road.astype(np.uint8)
         n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(far, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))); out = []
+        places = (X - vx) * (foot - vy) / (L * np.maximum(Y - vy, 1)) + (self.n - 1) / 2; parts = []
         for i in range(1, n):
-            x, y, bw, bh, a = map(int, st[i]); low = y + bh
+            x, y, bw, bh, a = map(int, st[i]); m = lab[y:y + bh, x:x + bw] == i; low = y + bh
             if a < 8 or low - vy < 3 or low >= y1 - 1: continue
+            if bw > 1.2 * L * (low - vy) / (foot - vy):                        # wide: one thing across the road, or a near one in front of a far one?
+                at = places[y:y + bh, x:x + bw]; ends = []
+                for l in range(self.n): r = np.flatnonzero((m & (np.abs(at - l) < .4)).any(1)); ends.append(int(r[-1]) + 1 if len(r) else 0)
+                full = [z for z in ends if z]; top = max(full, default=0); near = [l for l, z in enumerate(ends) if z and z > top - max(2, .1 * (low - vy))]
+                if full and len(near) < len(full):
+                    for g in (near, [l for l, z in enumerate(ends) if z and l not in near]): q = m & (np.abs(at - np.mean(g)) < len(g) / 2); parts.append((x, y, q))
+                    continue
+            parts.append((x, y, m))
+        for x, y, m in parts:
+            c = np.flatnonzero(m.any(0)); r = np.flatnonzero(m.any(1))
+            if len(c) < 2: continue
+            m = m[r[0]:r[-1] + 1, c[0]:c[-1] + 1]; x, y, bh, bw = x + int(c[0]), y + int(r[0]), *m.shape; low = y + bh
+            if low - vy < 3: continue
             u = (low - vy) / (foot - vy); wide = bw / (L * u); at = (x + bw / 2 - vx) / (L * u) + (self.n - 1) / 2
-            if wide < .25: continue
-            c = e.img[y:low, x:x + bw][lab[y:low, x:x + bw] == i]; hsv = cv2.cvtColor(c.reshape(1, -1, 3), cv2.COLOR_BGR2HSV)[0]; s = hsv[hsv[:, 1] > 70]; hue = int(np.median(s[:, 0])) // 15 if len(s) > .3 * len(hsv) else 20
+            if wide < .25 or not -.45 < at < self.n - .55: continue
+            hsv = cv2.cvtColor(e.img[y:low, x:x + bw][m].reshape(1, -1, 3), cv2.COLOR_BGR2HSV)[0]; s = hsv[hsv[:, 1] > 70]; hue = int(np.median(s[:, 0])) // 15 if len(s) > .3 * len(hsv) else 20
             out.append(dict(x=x + bw / 2, y=float(low), r=1 / u, at=at, wide=wide, hue=hue, t=e.t, n=1, seen=[(e.t, 1 / u)], met=False))
         used = set()
         for q in out:                                                          # the same thing a moment later is nearer, in the same lane
@@ -75,17 +89,19 @@ class Lanes(Skill):
         self.tracks = out
     def eta(self, q): return (q["r"] - 1) / max(.5, self.rate or 3) - (self.eye.t - q["t"])
     def value(self, q):
-        k = self.kind.get((q["hue"], q["wide"] > 1.7), 0); return -1 if k < 0 else (1 if self.greedy else 0) if k > 0 and q["wide"] < 1.7 else 0 if k > 0 else .8 if q["hue"] in (1, 2) and self.greedy and q["wide"] < 1.7 else -1
+        k = self.kind.get((q["hue"], q["wide"] > 1.5), 0); return -1 if k <= -1 else (1 if self.greedy else 0) if k > 0 and q["wide"] < 1.5 else 0 if k > 0 else .8 if q["hue"] in (1, 2) and self.greedy and q["wide"] < 1.5 else -1
     def learn(self):
         """What happened when something reached us?"""
         e = self.eye; t = e.t; self.calm = self.calm[-40:] + [e.change]; usual = float(np.median(self.calm)); hurt = e.change > max(.08, 2.2 * usual); lanes = {self.lane, *(l for T, l in self.moves if T > t - .5)}
         for q in self.tracks:
             if not q["met"] and self.eta(q) < .08 and q["n"] > 1:
                 q["met"] = True; up = any(-.1 < t - j < self.air + .1 for j in self.jumps)
-                if (len(lanes) == 1 and abs(q["at"] - self.lane) < .4 or q["wide"] > 1.7) and not up: self.met.append((t, (q["hue"], q["wide"] > 1.7)))
-        for T, k in [m for m in self.met]:
-            if hurt and t - T < .7: self.kind[k] = min(-1, self.kind.get(k, 0)) - 1; self.met = [m for m in self.met if t - m[0] > .7]; break
-            if t - T >= .7: self.kind[k] = max(-3, min(3, self.kind.get(k, 0) + (1 if self.kind.get(k, 0) >= 0 else .34))); self.met.remove((T, k))
+                if (len(lanes) == 1 and abs(q["at"] - self.lane) < .4 or q["wide"] > 1.5) and not up: self.met.append((t, (q["hue"], q["wide"] > 1.5)))
+        if hurt:                                                               # blame what we know least good of. A thing that proved good twice is never blamed: other things can shake the picture too
+            near = [k for T, k in self.met if t - T < .7]; proof = lambda k: self.kind.get(k, .5 * (k[0] in (1, 2))); k = min(near, key=proof, default=None)
+            if k is not None and proof(k) < 2: self.kind[k] = min(0, self.kind.get(k, 0)) - (.4 if k[0] in (1, 2) else 1)
+            self.met = [m for m in self.met if t - m[0] >= .7]
+        for T, k in [m for m in self.met if t - m[0] >= .7]: v = self.kind.get(k, 0); self.kind[k] = max(-3, min(3, v + (1 if v >= 0 else .34))); self.met.remove((T, k))
 
     def plan(self):
         """Lanes for the next moments, starting when this reply lands."""
@@ -93,7 +109,7 @@ class Lanes(Skill):
         for q in self.tracks:
             T = self.eta(q) - .2; v = self.value(q)
             if v == 0 or T < -.15: continue
-            if q["wide"] > 1.7:
+            if q["wide"] > 1.5:
                 if v < 0: need.append(T)
                 continue
             l = q["at"]; j0, j1 = int(np.floor((T - body) / STEP)), int(np.ceil((T + body * .6) / STEP))
@@ -124,7 +140,7 @@ class Lanes(Skill):
             self.why = "looking for the road and for myself"; self.sync += 1; beat = self.sync % 4
             if beat == 1: key = (self.left, self.right)[(self.sync // 4) % 2]; self.before, self.todo = g.copy(), t + .55; self.lane = max(0, min(2, self.lane + (1 if key == self.right else -1))); return p.hold((), 50).hold(key, 50).hold((), 100)
             return p.hold((), 200)
-        self.look(); self.learn(); live = any(q["n"] > 2 for q in self.tracks)
+        self.look(); self.learn(); live = any(q["n"] > 2 and q["seen"][0][1] - q["r"] > .15 * q["seen"][0][1] and q["t"] == t for q in self.tracks)
         if live: self.quiet = t
         self.alive = t if t - self.quiet < 2.5 else -9.
         if t - self.quiet > 2.5 and t - self.tap > 1.1:                        # nothing comes any more: the run is over
