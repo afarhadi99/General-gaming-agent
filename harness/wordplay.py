@@ -53,7 +53,7 @@ class Guess(Desk):
             self.none = 0; self.blank = self.colours(); self.first = self.blank.copy()
         now = self.colours(); R = len(now)
         if self.sent:
-            word, since, typed = self.sent; new = np.abs(now[self.row] - self.blank[self.row]).max(1)
+            word, since = self.sent; new = np.abs(now[self.row] - self.blank[self.row]).max(1)
             marks = [self.mark(q) for q in now[self.row]]
             if (new > (6 if any(marks) else 12)).sum() >= self.n - 1 or self.box and (self.ink(self.row) > 20).all() or any(marks) and not any(self.mark(q) for q in self.blank[self.row]):
                 self.sent = None; self.led(); self.brain.tell(word, marks); self.row += 1; self.refused = 0; self.why = f"{word}: {marks}, {int(self.brain.ok.sum())} words left"; self.blank = now
@@ -62,7 +62,6 @@ class Guess(Desk):
             if t < since + 1.2: return None
             self.sent = None; self.refused += 1; self.brain.refuse(word)
             if self.refused > 25: self.over = True; return None
-            if not typed: self.box = None
         if self.row >= R: self.over = True; return None
         word = self.brain.next(self.row == R - 1)
         if word is None: self.over = True; return None
@@ -73,7 +72,7 @@ class Guess(Desk):
             elif b and self.box is None and self.b.has(r"\b(?:box|field|input)\b"): self.box = b[0]
             if self.box: p.click(*self.box[:2])
         if self.refused: self.erase(p, self.n)
-        self.type(p, word); p.hold((), 50).tap("Enter", 50, 50); self.sent = (word, t + .2 + p.ms / 1000, True); self.why = f"{word}, {int(self.brain.ok.sum())} words fit"; return self.go(p, .1)
+        self.type(p, word); p.hold((), 50).tap("Enter", 50, 50); self.sent = (word, t + .2 + p.ms / 1000); self.why = f"{word}, {int(self.brain.ok.sum())} words fit"; return self.go(p, .1)
     def renew(self):
         """This word is over. A new grid is as empty as the first one was."""
         if not self.cells.at: self.fresh(); return None
@@ -88,7 +87,7 @@ class Hang(Desk):
     def fresh(self): self.tried = []; self.said = []; self.sent = None; self.dud = 0; self.long = None; self.usual = None; self.band = None; self.was = None
     def places(self):
         """The places of the word in reading order: None if empty, or the letter in it. Only letters we have guessed can be there."""
-        f = self.eye.full; H, W = f.shape[:2]; g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY); rows = []
+        f = self.eye.full; k = max(1.0, f.shape[1] / 1000); f = f if k == 1 else cv2.resize(f, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA); H, W = f.shape[:2]; g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
         e = np.zeros((H, W), np.uint8)
         for c in range(3): e |= cv2.Canny(f[:, :, c], 25, 70)
         cs, _ = cv2.findContours(cv2.dilate(e, np.ones((2, 2), np.uint8)), cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE); squares, bars = [], []

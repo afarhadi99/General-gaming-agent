@@ -1,6 +1,5 @@
 """Sums on the screen: read them, work them out, type the answer or click it."""
 import re
-import numpy as np
 from desk import Desk
 from labels import ALL, DIGIT
 CHARS = DIGIT + "+-×÷=/*?x"; OPS = {"+": lambda a, b: a + b, "-": lambda a, b: a - b, "*": lambda a, b: a * b, "/": lambda a, b: a / b if b else None}
@@ -10,7 +9,7 @@ def solve(text):
     s = re.sub(r"[=?]+$", "", text) if not re.search(r"\?.*=\s*\d", text) else text
     m = re.fullmatch(r"(-?\d+)((?:[-+*/]\d+)+)", s)
     if m:
-        n = [float(m[1])]; ops = []
+        n = [float(m[1])]
         for o, v in re.findall(r"([-+*/])(\d+)", m[2]):
             if o in "*/": n[-1] = OPS[o](n[-1], float(v))
             else: n.append(float(v) if o == "+" else -float(v))

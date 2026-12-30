@@ -162,7 +162,6 @@ class Tubes(Desk):
 
     # -- the hand
     def play(self):
-        t = self.eye.t
         if not self.calm and not (self.sent and self.spots and self.read() == self.sent[2]): return None      # done as planned: no need to wait for sparkles
         if self.spots is None:
             self.air = None; self.spots = self.tubes()

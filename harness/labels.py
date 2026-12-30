@@ -134,7 +134,7 @@ class Letters:
 def marks(gray, least=7, most=90, contrast=45):
     """Everything on the picture that could be a letter, dark or light: rows of words, each word a list of (x, y, w, h, look). Dots
     belong to the letter under or over them."""
-    H, W = gray.shape; out = []; g = gray.astype(np.int16)
+    H, W = gray.shape; out = []
     k = cv2.getStructuringElement(cv2.MORPH_RECT, (2 * (least + 10) + 1, 2 * (least + 10) + 1))
     for sign in (1, -1):
         hat = cv2.subtract(gray, cv2.morphologyEx(gray, cv2.MORPH_OPEN, k)) if sign > 0 else cv2.subtract(cv2.morphologyEx(gray, cv2.MORPH_CLOSE, k), gray)

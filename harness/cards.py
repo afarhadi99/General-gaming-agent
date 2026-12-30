@@ -3,7 +3,7 @@
 The eye finds white cards of one width and reads the corner of each: the rank by its letter or number, the suit by its colour and shape.
 The mind plays out moves in its head. Where all cards lie open it looks for a way to the end; where some are hidden it looks for the
 moves that turn over the most, and goes through the deck when nothing else helps."""
-import functools, re
+import functools, re, zlib
 import cv2, numpy as np
 import labels, patience, reader
 from board import Cells
@@ -53,7 +53,8 @@ def club_or_spade(g):
 
 class Table:
     """Reads the cards. All sizes are in card widths."""
-    def __init__(self): self.w = None; self.reader = labels.Letters(); self.art = False
+    MOST = 4                                                                    # so many new columns in one reply
+    def __init__(self): self.w = None; self.known = {}; self.found = {}; self.reader = labels.Letters(); self.art = False
     def white(self, f): b, g, r = cv2.split(f); low, top = cv2.min(cv2.min(b, g), r), cv2.max(cv2.max(b, g), r); return ((low > 205) & (cv2.subtract(top, low) < 32)).astype(np.uint8)
     def size(self, f):
         """The width of a card: many white things of the same width, higher than wide."""
@@ -64,20 +65,25 @@ class Table:
         return best[1] if best and best[0] >= 2 else None
     def look(self, f):
         """Every white stretch of a card's width: (x, top, bottom, [(y of the card, rank, suit, sure)])."""
-        w = self.size(f) or self.w; self.detail = {}; self.blank = []
+        w = self.size(f) or self.w; self.detail = {}; self.blank = []; self.more = False; new = 0
         if not w: return []
         if self.w is None or abs(w - self.w) > .04 * self.w: self.w = w
         w = self.w; m = cv2.morphologyEx(self.white(f), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); n, _, st, _ = cv2.connectedComponentsWithStats(m, connectivity=4); out = []
         for x, y, a, h, area in st[1:]:
             if not (.93 * w < a < 1.9 * w) or h < 1.15 * w and y + h < m.shape[0] - 3 or h < .18 * w or area < .3 * a * h: continue
             if a > 1.08 * w: x = x + a - w                                      # a fan: only the card on the right is free
-            cards = self.corners(f, int(x), int(y), int(h))
+            q = f[y:y + h, x:x + int(.82 * w)]; k = q.shape, zlib.crc32(q.tobytes()), w, int(x), int(y), self.art       # most columns look just as they did a moment ago
+            if k not in self.known:
+                if new >= self.MOST: self.more = True; continue
+                new += 1; self.found = {}; c = self.corners(f, int(x), int(y), int(h)); self.known[k] = c, self.found
+                if len(self.known) > 200: self.known.pop(next(iter(self.known)))
+            cards, found = self.known[k]; self.detail.update(found)
             if cards: out.append((float(x), float(y), float(y + h), cards))
             elif h > 1.2 * w: self.blank.append((float(x), float(y), float(y + h)))      # a card we cannot read
         return out
     def corners(self, f, x, y, h):
-        z = 2 if self.w < 100 else 1; w = self.w * z; q = f[y:y + h, x:x + int(.7 * self.w)]      # small print is read better from a larger copy
-        if z > 1: q = cv2.resize(q, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC)
+        z = 2 if self.w < 100 else 112 / self.w if self.w > 130 else 1; w = self.w * z; q = f[y:y + h, x:x + int(.7 * self.w)]      # small print is read better from a larger copy
+        if z != 1: q = cv2.resize(q, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC if z > 1 else cv2.INTER_AREA)
         q = q.astype(np.int16); dark = 255 - q.min(2); m = (dark > 90).astype(np.uint8); long, high = max(9, int(.32 * w)), max(8, int(.22 * w)); line = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((high, 1), np.uint8)); line[:, :int(.115 * w)] = 0; m[cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, long), np.uint8)) | line > 0] = 0      # the frame around a picture
         n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); marks = []
         for i in range(1, n):
@@ -116,7 +122,7 @@ class Table:
         ys = [o[0] for o in out] + [y + h]; art = [self.picture(f, x, a, min(b - a, 1.2 * w)) for a, b in zip(ys, ys[1:])]; self.art |= any(art)
         for i, (o, a) in enumerate(zip(out, art)):
             if self.art and a is not None: v = {r: q for r, q in o[4].items() if (r in "JQK") == a}; r = max(v, key=v.get); out[i] = (o[0], r, o[2], o[3], v, o[5])
-        for o in out: self.detail[x, round(o[0])] = o[4:]
+        for o in out: self.found[x, round(o[0])] = o[4:]
         return [o[:4] for o in out]
     def picture(self, f, x, y, h):
         """Does this strip of a card show a king, queen or jack in colours?"""
@@ -173,7 +179,7 @@ class Patience(Desk):
     def read(self):
         """(position for the head, the card that lies open beside the deck), or None if the table is not clear."""
         seen = self.eyes.look(self.eye.full)
-        if not seen: return None
+        if not seen or self.eyes.more: return None
         w = self.eyes.w
         if self.grid is None and not self.lay(seen): return None
         if not self.deck: return self.read_open(seen)
@@ -185,19 +191,13 @@ class Patience(Desk):
             if abs(self.grid[i] - x) > .3 * w or cols[i]: return None
             if self.deck and self.R.build == "turn": cards = self.run(cards, y0); cs = [patience.card(RANKS.index(r) + 1, s) for _, r, s, _ in cards]
             k = (cards[0][0] - self.ytab) / self.down; cols[i] = (0 if k < .4 else max(1, round(k)), tuple(cs)); self.ys[i] = [c[0] - self.off for c in cards]; sure[i] = [c[3] for c in cards]
-        mid = (self.grid[0] + self.grid[-1]) / 2 + (0 if not self.deck else -.1 * w); self.tops = tops; free = []
+        mid = (self.grid[0] + self.grid[-1]) / 2 + (0 if not self.deck else -.1 * w); self.tops = tops
         for x, y, c in tops:
             if (x > mid) != self.left: home[c & 3] = max(home[c & 3], c >> 2); self.home_at[c & 3] = (x + w / 2, y)
             elif self.deck: beside = c
-            else: free.append((x, y, c))
         cols = self.mend([c or (0, ()) for c in cols], sure, {c for _, _, c in tops}); every += [c for h, o in cols for c in o]
-        if self.cells:
-            at = self.cell_spots()
-            for x, y, c in free: i = min(range(len(at)), key=lambda i: abs(at[i][0] - x - w / 2)); cells[i] = c
-            every += [c for c in cells if c is not None]
         double = len(every) - len(set(every)) + sum(c >> 2 <= home[c & 3] for c in every)
-        if double > 2 * self.deck: return None
-        if not self.deck and len(every) + sum(home) != 52: return None
+        if double > 2: return None
         self.last = cols; return (tuple(cols), tuple(cells), tuple(home)), beside
     def run(self, cards, top):
         """With a deck, the open cards of a column always follow each other. Their places tell which are missing, and most of them together what the others are."""
@@ -227,14 +227,6 @@ class Patience(Desk):
             extra = sorted(l)[:len(l) - (c not in away)]
             for _, i, k in extra:
                 if c ^ 1 not in at and c ^ 1 not in away: out[i][1][k] = c ^ 1; at[c ^ 1] = [(0, i, k)]
-        if not self.deck:                                                        # all 52 are in sight: what is read twice must be one of those that are missing
-            flat = [(sure.get(i, [1] * 99)[k], i, k, c) for i, (h, o) in enumerate(out) for k, c in enumerate(o)]; low = {}
-            for c in away: low[c & 3] = max(low.get(c & 3, 0), c >> 2)
-            seen = {c for _, _, _, c in flat} | away; twice = [q for q in sorted(flat) if sum(z[3] == q[3] for z in flat) + (q[3] in away) > 1]; gone = [r * 4 + s for r in range(1, 14) for s in range(4) if r * 4 + s not in seen]
-            for q in twice:
-                if sum(z == q[3] for h, o in out for z in o) + (q[3] in away) < 2 or not gone: continue
-                g = min(gone, key=lambda g: (g >> 2 != q[3] >> 2) + 2 * (patience.red(g) != patience.red(q[3])))
-                if g >> 2 == q[3] >> 2 or len(gone) <= 2 and patience.red(g) == patience.red(q[3]): out[q[1]][1][q[2]] = g; gone.remove(g)
         return [(h, tuple(o)) for h, o in out]
     def read_open(self, seen):
         """All cards are in sight. Find the places first, then the best way to give each place another card."""
@@ -303,12 +295,12 @@ class Patience(Desk):
         else: p.click(*a).hold((), 100).click(*b)
         return p.hold((), 50, (3, 3))
     def play(self):
-        t = self.eye.t
         got = self.read() if self.calm or self.sent else None
         if not self.calm:                                                       # what we hoped for is there: no need to wait
             if not self.sent or got is None or self.over: return None
             was, m, card, had = self.sent
             if not (got[1] is not None and got[1] != had if m == "deck" else got[0] == patience.play(was, m)): return None
+        if got is None and self.eyes.more: self.why = "reading the cards"; return None
         if got is None:
             self.odd += 1; self.why = "the cards are not clear"
             if self.odd > (7 if self.grid is None or self.over else 30): self.odd = 3; self.grid = None; self.none += 1; return self.onward("the cards are not clear") if self.none > 1 else None
@@ -331,7 +323,7 @@ class Patience(Desk):
                 for l in (self.waste, self.stock):
                     if card in l: l.remove(card)
         return self.with_deck(s, beside) if self.deck else self.open(s)
-    def finish(self, s): self.over = True; self.end = s; self.grid_ = self.grid; self.tried = []
+    def finish(self, s): self.over = True; self.end = s; self.tried = []
     @staticmethod
     def what(s, m): return s[0][m[0][1]][1][-m[1]] if m[0][0] == "col" else s[1][m[0][1]] if m[0][0] == "cell" else m[0][1]
     def send(self, s, m, beside, why):

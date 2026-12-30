@@ -9,15 +9,13 @@ GO = r"^(?:new|play|try|start|next|continue|again|restart|retry|replay|begin|dea
 
 class Line:
     """One line of writing: where it is, and its marks grouped into words."""
-    def __init__(self, hat, sign, marks): self.sign = sign; self.marks = marks; self.x0, self.y0, self.x1, self.y1 = min(m[0] for m in marks), min(m[1] for m in marks), max(m[0] + m[2] for m in marks), max(m[1] + m[3] for m in marks); self.looks = [hat[y:y + h, x:x + w] for x, y, w, h, _ in marks]; self.h = float(np.median([m[3] for m in marks]))
-    @property
-    def mid(self): return (self.x0 + self.x1) / 2, (self.y0 + self.y1) / 2
+    def __init__(self, hat, sign, marks, k=1.0): self.k = k; self.sign = sign; self.marks = marks; self.x0, self.y0, self.x1, self.y1 = min(m[0] for m in marks), min(m[1] for m in marks), max(m[0] + m[2] for m in marks), max(m[1] + m[3] for m in marks); self.looks = [hat[y:y + h, x:x + w] for x, y, w, h, _ in marks]; self.h = float(np.median([m[3] for m in marks]))
     def words(self):
         """(first mark, one past the last) of every word."""
         out = []; i = 0
         for w in labels.words(self.marks): out.append((i, i + len(w))); i += len(w)
         return out
-    def spot(self, i, j): m = self.marks[i:j]; return (m[0][0] + m[-1][0] + m[-1][2]) / 2, (min(q[1] for q in m) + max(q[1] + q[3] for q in m)) / 2
+    def spot(self, i, j): m = self.marks[i:j]; return self.k * (m[0][0] + m[-1][0] + m[-1][2]) / 2, self.k * (min(q[1] for q in m) + max(q[1] + q[3] for q in m)) / 2
 
 class Desk(Skill):
     own_start = True; name = "desk"; MOVED = 4e-4
@@ -35,7 +33,7 @@ class Desk(Skill):
 
     # -- the text on the page
     def lines(self):
-        if self.lines_ is None: g = cv2.cvtColor(self.eye.full, cv2.COLOR_BGR2GRAY); self.lines_ = [Line(hat, sign, m) for sign, hat, l in labels.marks(g) for m in [l] if m]
+        if self.lines_ is None: k = max(1.0, self.eye.W / 1100); g = cv2.cvtColor(self.eye.full, cv2.COLOR_BGR2GRAY); g = g if k == 1 else cv2.resize(g, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA); self.lines_ = [Line(hat, sign, m, k) for sign, hat, l in labels.marks(g) for m in [l] if m]
         return self.lines_
     def words(self):
         """Every word on the page, read by the small network of reader.py."""
