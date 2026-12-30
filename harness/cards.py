@@ -5,7 +5,7 @@ The mind plays out moves in its head. Where all cards lie open it looks for a wa
 moves that turn over the most, and goes through the deck when nothing else helps."""
 import functools, re
 import cv2, numpy as np
-import labels, patience
+import labels, patience, reader
 from board import Cells
 from desk import Desk
 
@@ -34,7 +34,12 @@ def tens():
         j = next((j for j in range(i, len(cs)) if cs[j] == "0"), None)
         if j is not None: a, b = vs[i].reshape(30, 22)[3:27, 3:19], vs[j].reshape(30, 22)[3:27, 3:19]; a = cv2.resize(a, (7, 24)); m = np.hstack([a, np.full((24, 3), min(a.min(), b.min()), np.float32), b]); m = m - m.min(); out.append(labels.shape(m))
     return np.array(out)
-suits(); tens()
+suits(); tens(); reader.net(); NET = .15
+# how much ink a spade has more than a club: in 16 rows from top to bottom, then the same for the outer parts only. Fitted to the signs of 40 fonts
+MORE = np.array([-1.69, -3.24, -2.84, .09, 1.41, -.45, .4, 1.0, .02, .08, .01, .38, -.03, -.5, -.47, -.58, .68, .11, -.52, 1.36, 2.08, -.55, -.21, .75, -.12, -.1, -.49, -.13, .17, -.02, .27, .65])
+def club_or_spade(g):
+    """Above 0 for a spade, below 0 for a club."""
+    g = g * (g > 60) / max(1.0, float(g.max())); r = cv2.resize(g.astype(np.float32), (16, 16), interpolation=cv2.INTER_AREA if g.shape[0] > 16 else cv2.INTER_LINEAR); return float(np.r_[r.sum(1) / 16, (r[:, :5].sum(1) + r[:, 11:].sum(1)) / 10] @ MORE) + .28
 
 class Table:
     """Reads the cards. All sizes are in card widths."""
@@ -60,7 +65,7 @@ class Table:
             if cards: out.append((float(x), float(y), float(y + h), cards))
         return out
     def corners(self, f, x, y, h):
-        w = self.w; q = f[y:y + h, x:x + int(.7 * w)].astype(np.int16); dark = 255 - q.min(2); m = (dark > 90).astype(np.uint8); long = max(9, int(.4 * w)); m[cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, long), np.uint8)) | cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((long, 1), np.uint8)) > 0] = 0; n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); marks = []
+        w = self.w; q = f[y:y + h, x:x + int(.7 * w)].astype(np.int16); dark = 255 - q.min(2); m = (dark > 90).astype(np.uint8); long, high = max(9, int(.32 * w)), max(8, int(.22 * w)); m[cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, long), np.uint8)) | cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((high, 1), np.uint8)) > 0] = 0; n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); marks = []
         for i in range(1, n):
             a, b, c, d, area = (int(v) for v in st[i])
             if a < 1 or not .06 * w <= d <= .32 * w or c > .34 * w or a + c >= q.shape[1] - 1 or area < 8: continue
@@ -74,7 +79,7 @@ class Table:
             rank, sure, all_ = self.rank(dark, lab, mates[:2])
             if rank != "10": mates = mates[:1]
             sign = max(self.suit(q, dark, lab, k).values())
-            if sure < .6 or sign > sure + .02 or sign > .8 and sign > sure - .06: continue
+            if sure < .6 or sign > sure + .02 or sign > .8 and sign > sure - .06 and not (rank == "A" and sure > .75): continue
             a = min(o[0] for o in mates); b = max(o[0] + o[2] for o in mates); low = max(o[1] + o[3] for o in mates); near = []
             for o in marks:                                                      # the suit stands under the rank, or beside it
                 if o in mates: continue
@@ -112,10 +117,13 @@ class Table:
     def rank(self, dark, lab, mates):
         L = labels; T = self.reader.table([self.cut(dark, lab, k) for k in mates]); one = {r: T[0][L.AT[r]] for r in RANKS if r != "10"}; best = max(one, key=one.get); sure = one[best]
         if len(mates) > 1 and mates[0][2] < .62 * mates[0][3] and T[1][L.AT["0"]] > .75 and max(T[0][L.AT["1"]], T[0][L.AT["I"]], T[0][L.AT["l"]]) > .7: return "10", float(T[1][L.AT["0"]]), {**one, "10": 1.0}
-        a, b, c, d, i = mates[0]; v = L.shape(self.cut(dark, lab, mates[0])); one["10"] = float((tens() @ v).max()) if c > .7 * d else 0.0; one = self.vote("rank", v, one); best = max(one, key=one.get); return best, float(one[best]), one
+        a, b, c, d, i = mates[0]; v = L.shape(self.cut(dark, lab, mates[0])); one["10"] = float((tens() @ v).max()) if c > .7 * d else 0.0; net = reader.classify([reader.picture(self.cut(dark, lab, mates[0]))])[0]; one = {r: x + NET * (float(net[reader.CODE[r]]) if r != "10" else 0) for r, x in one.items()}; one = self.vote("rank", v, one); best = max(one, key=one.get); return best, float(one[best]), one
     def suit(self, q, dark, lab, k):
-        a, b, c, d, i = k; own = lab[b:b + d, a:a + c] == i; p = q[b:b + d, a:a + c][own]; deep = p[p.min(1) < np.percentile(p.min(1), 40) + 1]; red = float((deep[:, 2] - deep[:, :2].max(1)).mean()) > 45; v = labels.shape(self.cut(dark, lab, k)); wide = c / d; g = self.cut(dark, lab, k) > 90; across = lambda y: float(g[int(y * d)].sum()) / c; high, waist = across(.15), across(.42)      # a spade and a diamond are pointed, a club has a round head and a waist
-        fit = {"h": high - .35, "d": .5 - high, "s": .38 - high + .6 * (waist - .62), "c": high - .38 + .6 * (.62 - waist)}; return {s: (.6 * max(0, min(.2, fit[s])) - .1 + max(float(v @ t) for t in suits()[s]) if .55 < wide < 1.5 else 0.0) for s in ("hd" if red else "sc")}
+        a, b, c, d, i = k; own = lab[b:b + d, a:a + c] == i; p = q[b:b + d, a:a + c][own]; deep = p[p.min(1) < np.percentile(p.min(1), 40) + 1]; red = float((deep[:, 2] - deep[:, :2].max(1)).mean()) > 45; v = labels.shape(self.cut(dark, lab, k)); g = self.cut(dark, lab, k)
+        if not .55 < c / d < 1.5: return {z: 0.0 for z in ("hd" if red else "sc")}
+        out = {z: max(float(v @ t) for t in suits()[z]) for z in ("hd" if red else "sc")}
+        if not red: p = max(-1.0, min(1.0, club_or_spade(g))); m = max(out.values()); out = {"s": m + .12 * min(0, p), "c": m - .12 * max(0, p)}      # a spade and a club look much alike when they are small
+        return out
 
 class Patience(Desk):
     """Solitaire: columns, four piles to fill, and a deck or free cells."""
@@ -124,7 +132,7 @@ class Patience(Desk):
         super().__init__(a); b = self.b; self.eyes = Table(); self.no = set(); self.last_home = None; self.deck = b.has(r"\b(?:deck|stock|draw pile|turn over a card)\b"); n = re.search(r"\b(\w+) (?:\w+ )?(?:free ?cells?|cells?)\b", b.text.lower()); self.cells = 0 if not b.has(r"\bcells?\b") else {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "eight": 8}.get(n[1] if n else "", 4)
         build = "suit" if b.has(r"\b(?:down|built|build)\b[^.]*\b(?:by|in|same|one) suit\b") else "any" if b.has(r"\bregardless of (?:suit|colou?r)\b") else "turn"; self.R = patience.Rules(build, not b.has(r"\bany card\b[^.]*\bempty\b|\bempty\b[^.]*\bany card\b") and (self.deck or b.has(r"\bonly (?:a )?kings?\b")))
         self.left = b.has(r"\b(?:piles?|foundations?)\b[^.]*\btop left\b"); self.drag = "drag" in b.point; self.over = False; self.none = 0; self.slots = None; self.fresh()
-    def fresh(self): self.grid = None; self.sent = None; self.plan = None; self.path = []; self.bad = 0; self.banned = set(); self.waste, self.stock, self.whole, self.turns = [], [], False, 0; self.odd = 0; self.dull = 0; self.home_at = {}; self.last = []
+    def fresh(self): self.grid = None; self.sent = None; self.plan = None; self.path = []; self.bad = 0; self.banned = set(); self.waste, self.stock, self.whole, self.turns = [], [], False, 0; self.odd = 0; self.dull = 0; self.home_at = {}; self.last = []; self.been = set(); self.did = {}
     def marks(self): return [(x + self.eyes.w / 2, self.ytab, (0, 0, 255)) for x in self.grid or ()]
 
     # -- the table
@@ -160,6 +168,7 @@ class Patience(Desk):
             if cards[0][0] < self.ytab - .3 * w: tops.append((x, (y0 + y1) / 2, cs[-1])); continue
             i = min(range(len(self.grid)), key=lambda i: abs(self.grid[i] - x))
             if abs(self.grid[i] - x) > .3 * w or cols[i]: return None
+            if self.deck and self.R.build == "turn": cards = self.run(cards, y0); cs = [patience.card(RANKS.index(r) + 1, s) for _, r, s, _ in cards]
             k = (cards[0][0] - self.ytab) / self.down; cols[i] = (0 if k < .4 else max(1, round(k)), tuple(cs)); self.ys[i] = [c[0] - self.off for c in cards]; sure[i] = [c[3] for c in cards]
         mid = (self.grid[0] + self.grid[-1]) / 2 + (0 if not self.deck else -.1 * w); self.tops = tops; free = []
         for x, y, c in tops:
@@ -171,9 +180,24 @@ class Patience(Desk):
             at = self.cell_spots()
             for x, y, c in free: i = min(range(len(at)), key=lambda i: abs(at[i][0] - x - w / 2)); cells[i] = c
             every += [c for c in cells if c is not None]
-        if len(set(every)) < len(every) or any(c >> 2 <= home[c & 3] for c in every): return None
+        double = len(every) - len(set(every)) + sum(c >> 2 <= home[c & 3] for c in every)
+        if double > 2 * self.deck: return None
         if not self.deck and len(every) + sum(home) != 52: return None
         self.last = cols; return (tuple(cols), tuple(cells), tuple(home)), beside
+    def run(self, cards, top):
+        """With a deck, the open cards of a column always follow each other. Their places tell which are missing, and most of them together what the others are."""
+        ys = [c[0] for c in cards]; n = len(ys)
+        if n < 2: return cards
+        gaps = np.diff(ys); step = float(np.median(gaps)); step = step if step > .1 * self.eyes.w else float(max(gaps)); at = [round((y - ys[0]) / step) for y in ys]; above = max(0, int((ys[0] - top - self.off) / step + .35)); first, warm = {}, 0.0
+        for (y, r, s, sure), i in zip(cards, at): v = RANKS.index(r) + 1 + i; first[v] = first.get(v, 0) + sure; warm += sure * (1 if (s in "hd") == (i % 2 == 0) else -1)
+        r0 = max(first, key=first.get); have = dict(zip(at, cards)); out = []
+        if first[r0] < .5 * sum(first.values()): return cards
+        for i in range(-above, at[-1] + 1):
+            r = r0 - i
+            if not 1 <= r <= 13: continue
+            red = (warm > 0) == (i % 2 == 0); c = have.get(i); s = c[2] if c and (c[2] in "hd") == red else "h" if red else "s"
+            out.append((ys[0] + i * step if c is None else c[0], RANKS[r - 1], s, c[3] if c and c[1] == RANKS[r - 1] and c[2] == s else .01))
+        return out
     def mend(self, cols, sure, away):
         """What we read earlier, when more of the card was in sight, counts. Then no card can be there twice: the less certain one is its twin."""
         old = self.last if len(self.last) == len(cols) else [(0, ())] * len(cols); out = []
@@ -188,6 +212,14 @@ class Patience(Desk):
             extra = sorted(l)[:len(l) - (c not in away)]
             for _, i, k in extra:
                 if c ^ 1 not in at and c ^ 1 not in away: out[i][1][k] = c ^ 1; at[c ^ 1] = [(0, i, k)]
+        if not self.deck:                                                        # all 52 are in sight: what is read twice must be one of those that are missing
+            flat = [(sure.get(i, [1] * 99)[k], i, k, c) for i, (h, o) in enumerate(out) for k, c in enumerate(o)]; low = {}
+            for c in away: low[c & 3] = max(low.get(c & 3, 0), c >> 2)
+            seen = {c for _, _, _, c in flat} | away; twice = [q for q in sorted(flat) if sum(z[3] == q[3] for z in flat) + (q[3] in away) > 1]; gone = [r * 4 + s for r in range(1, 14) for s in range(4) if r * 4 + s not in seen]
+            for q in twice:
+                if sum(z == q[3] for h, o in out for z in o) + (q[3] in away) < 2 or not gone: continue
+                g = min(gone, key=lambda g: (g >> 2 != q[3] >> 2) + 2 * (patience.red(g) != patience.red(q[3])))
+                if g >> 2 == q[3] >> 2 or len(gone) <= 2 and patience.red(g) == patience.red(q[3]): out[q[1]][1][q[2]] = g; gone.remove(g)
         return [(h, tuple(o)) for h, o in out]
     def side(self, right):
         mid = (self.grid[0] + self.grid[-1] + self.eyes.w) / 2; return sorted(s for s in self.slots if (s[0] > mid) == right)
@@ -215,13 +247,16 @@ class Patience(Desk):
         return next(((x + w / 2, y) for x, y, c in self.tops if (x < (self.grid[0] + self.grid[-1]) / 2) != self.left), self.deck_spot())
     def carry(self, m):
         a, b = self.at(m[0], m[1]), self.at(m[2], to=True); p = self.prog()
-        if self.drag: p.drag(a, b, 150, rest=50)
+        if self.drag: p.drag(a, b, 100, rest=50)
         else: p.click(*a).hold((), 100).click(*b)
         return p.hold((), 50, (3, 3))
     def play(self):
         t = self.eye.t
-        if not self.calm: return None
-        got = self.read()
+        got = self.read() if self.calm or self.sent else None
+        if not self.calm:                                                       # what we hoped for is there: no need to wait
+            if not self.sent or got is None or self.over: return None
+            was, m, card, had = self.sent
+            if not (got[1] is not None and got[1] != had if m == "deck" else got[0] == patience.play(was, m)): return None
         if got is None:
             self.odd += 1; self.why = "the cards are not clear"
             if self.odd > (7 if self.grid is None or self.over else 30): self.odd = 3; self.grid = None; self.none += 1; return self.onward("the cards are not clear") if self.none > 1 else None
@@ -245,8 +280,10 @@ class Patience(Desk):
                     if card in l: l.remove(card)
         return self.with_deck(s, beside) if self.deck else self.open(s)
     def finish(self, s): self.over = True; self.end = s; self.grid_ = self.grid; self.tried = []
+    @staticmethod
+    def what(s, m): return s[0][m[0][1]][1][-m[1]] if m[0][0] == "col" else s[1][m[0][1]] if m[0][0] == "cell" else m[0][1]
     def send(self, s, m, beside, why):
-        card = s[0][m[0][1]][1][-m[1]] if m[0][0] == "col" else s[1][m[0][1]] if m[0][0] == "cell" else m[0][1]; word = lambda c: RANKS[(c >> 2) - 1] + patience.SUITS[c & 3]; self.why = f"{word(card)} to {m[2][0]} {m[2][1] + 1}, {why}"; self.sent = (s, m, card, beside); return self.go(self.carry(m))
+        card = self.what(s, m); self.did[card, m[2]] = self.did.get((card, m[2]), 0) + 1; word = lambda c: RANKS[(c >> 2) - 1] + patience.SUITS[c & 3]; self.why = f"{word(card)} to {m[2][0]} {m[2][1] + 1}, {why}"; self.sent = (s, m, card, beside); return self.go(self.carry(m))
     def open(self, s):
         """Everything lies open: find the whole way, then walk it."""
         if self.path and self.hope != s: self.path = []; self.plan = None
@@ -265,9 +302,9 @@ class Patience(Desk):
             else: self.waste.append(beside)
         elif self.waste: self.stock = self.waste + self.stock; self.waste = []; self.whole = True
         gone = {c for h, o in s[0] for c in o} | {c for c in self.waste + self.stock if c >> 2 <= s[2][c & 3]}; self.waste = [c for c in self.waste if c not in gone]; self.stock = [c for c in self.stock if c not in gone]; known = self.waste + self.stock
-        if self.plan is None or self.plan.first != (s, tuple(known)): self.plan = patience.Hidden(s, self.R, known); self.plan.first = (s, tuple(known)); self.turn = 0; self.plan.seen |= {(patience.key(patience.play(s, m)), len(known) - (m[0][0] == "deck")) for m, w in self.banned if w == s}
-        self.turn += 1
-        if not self.plan.work(120) and self.turn < 6: self.why = "thinking"; return None
+        if self.plan is None or self.plan.first != (s, tuple(known)): self.plan = patience.Hidden(s, self.R, known); self.plan.first = (s, tuple(known)); self.turn = 0; self.plan.seen |= {(k, len(known)) for k in self.been}; self.plan.seen |= {(patience.key(patience.play(s, m)), len(known) - (m[0][0] == "deck")) for m, w in self.banned if w == s} | {(patience.key(patience.play(s, m)), len(known) - (m[0][0] == "deck")) for m in patience.moves(s, self.R, known) if self.did.get((self.what(s, m), m[2]), 0) > 1}
+        self.been.add(patience.key(s)); self.turn += 1                          # never back to where we were
+        if not self.plan.work(200) and self.turn < 4: self.why = "thinking"; return None
         path = self.plan.path; way = self.plan.best[0] - self.plan.base; x, y = self.deck_spot()
         if path:
             m = path[0]
