@@ -157,7 +157,7 @@ class T(unittest.TestCase):
     def test_coach_is_slow_to_doubt(self):
         def play(points, last=400):
             a = Agent(); a.new_game({"description": "Fly your ship and aim at the enemy ships. Score is points.", "controls": "WASD moves, the mouse aims, hold the left button to fire."}); w = a.watcher
-            class Mine: label, starts, v, ups, downs = 3, 0, 1, 5, 0
+            class Mine: seen = 1e9; label, starts, v, ups, downs = 3, 0, 1, 5, 0
             w.mine = Mine(); type(w).doubtful, old = False, type(w).doubtful; who = []; first = a.coach.kind
             for i in range(last * 5): w.points += points(i * .2, a.coach.now == first); a.coach.watch(i * .2); who.append(a.coach.now == first)
             type(w).doubtful = old; return who

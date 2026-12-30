@@ -80,7 +80,7 @@ class T(unittest.TestCase):
                 return True
             def better(s, name, ours): got, s.skill = (s.skill, None) if name == "skill" else (None, s.skill); return got or ours
         a = Agent(); a.deciders = d = Advice(); d.put = []; a.new_game({"description": "Fly your ship and aim at the enemy ships. Score is points.", "controls": "WASD moves, the mouse aims, hold the left button to fire."}); w = a.watcher
-        w.mine = type("Mine", (), dict(label=3, starts=0, v=1, ups=5, downs=0))(); old, type(w).doubtful = type(w).doubtful, False; who = []
+        w.mine = type("Mine", (), dict(seen=1e9, label=3, starts=0, v=1, ups=5, downs=0))(); old, type(w).doubtful = type(w).doubtful, False; who = []
         try:
             for i in range(seconds * 5):
                 w.points += points(i * .2); a.coach.watch(i * .2)
@@ -100,7 +100,7 @@ class T(unittest.TestCase):
     def duel(self, rate, up=True, seconds=160, over=None, brief=None, label=3, ups=5):
         """A game no skill knows. rate(who) points a second. Returns who played, with the times."""
         a = Agent(); d = a.deciders = Fake(); d.up = up; a.new_game(brief or {"description": "Help the gardener finish the day. Score is flowers.", "controls": "Arrow keys walk, Space waters."}); w = a.watcher
-        w.mine = type("Mine", (), dict(label=label, starts=0, v=1, ups=ups, downs=0))(); old, type(w).doubtful = type(w).doubtful, False; who = []; have = 0.0
+        w.mine = type("Mine", (), dict(seen=1e9, label=label, starts=0, v=1, ups=ups, downs=0))(); old, type(w).doubtful = type(w).doubtful, False; who = []; have = 0.0
         try:
             for i in range(seconds * 5):
                 have += rate(a.coach.now) / 5; w.points = int(have); a.coach.watch(i * .2)
