@@ -328,6 +328,15 @@ class Roam(Skill):
             v = k * v + g * plans[s]; v = v * np.minimum(1, cap / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-6)); out.append(v)
         return np.cumsum(np.stack(out), 0)
 
+    def pursue(self, start, v, g, W, t):
+        """Paths that home in on each thing, one brisk and one gentle. Returns them and the way each one starts."""
+        i, keep, pull = self.model; q = len(g); g = np.concatenate([g, g]); near = np.repeat((3.0, 7.0), q)[:, None]; k = np.sqrt(keep); f = pull / (2 * (1 + k)); cap = (1.15 if keep < .8 else 3) * self.speed() / 2; p = np.repeat(start[None], 2 * q, 0); v = np.repeat(v[None] / 2, 2 * q, 0); out = []; way = np.zeros(2 * q, int); first = None
+        for s in range(len(t)):
+            if s % 2 == 0:                                                  # a choice holds for two short steps: take the one that brings our speed closest to what is needed
+                want = (g[:, :2] + g[:, 2:4] * t[s] - p) / near; want = want * np.minimum(1, cap / np.maximum(np.linalg.norm(want, axis=1, keepdims=True), 1e-6)); U = W / np.maximum(1, np.linalg.norm(W, axis=1, keepdims=True)) if i else W; way = np.linalg.norm(k * k * v[:, None] + f * (1 + k) * U[None] - want[:, None], axis=2).argmin(1); first = way if first is None else first
+            v = k * v + f * U[way]; v = v * np.minimum(1, cap / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-6)); p = p + v; out.append(p)
+        return np.stack(out), first
+
     # ---- what touching does ----------------------------------------------------------------------------------------------------
     def met(self, o):
         """How far apart the outlines of a thing and of us came at the closest, on its way until now."""
@@ -445,7 +454,7 @@ class Roam(Skill):
             plans = np.where(s < 2, np.where(half[None, :, None], first[A][None] * 2 * (s < 1), first[A][None]), np.where(s < T[None, :, None], W[B][None], W[C][None]))
         elif few: A, B, C = (g.ravel() for g in np.meshgrid(np.arange(k), np.arange(k), np.arange(k), indexing="ij")); s = np.arange(N)[:, None, None]; plans = np.where(s < 2, W[A][None], np.where(s < 6, W[B][None], W[C][None]))
         else: A = np.repeat(np.arange(k), k); B = np.tile(np.arange(k), k); turn = (2, 5) if k < 12 else (4,); plans = np.concatenate([np.where((np.arange(N) < c)[:, None, None], W[A][None], W[B][None]) for c in turn], 1); A = np.tile(A, len(turn))
-        lag = self.drive(self.gone, self.sent[-1]); start = self.pos + lag; path = start + self.roll(lag, plans); t = SEE + DT * (1 + np.arange(N)); m = path.shape[1]; cost = np.zeros(m); bads, goods = [], []; me = self.rad; me = max(me, .5 * self.shape[int(np.abs(W[1][1]) > 0)]) if line and self.shape else me
+        lag = self.drive(self.gone, self.sent[-1]); start = self.pos + lag; path = start + self.roll(lag, plans); t = SEE + DT * (1 + np.arange(N)); bads, goods = [], []; me = self.rad; me = max(me, .5 * self.shape[int(np.abs(W[1][1]) > 0)]) if line and self.shape else me
         for o in self.things:
             if o.age < 6 and np.hypot(*(o.p - self.pos)) < .8 * me and o.born > self.found + 1 and not self.sizes: continue      # sparks of our own
             bad, good = self.worth(o)
@@ -457,7 +466,9 @@ class Roam(Skill):
                     if z[8] == o.n: bads[i] = (*z[:2], 0.0, 0.0, *z[4:10], 0.0, 0.0)
                 bads.append((*(f[0] + f[1] * .05), *f[1], .6 * o.b.r + .3 * me, bad, 0.0, o.age, o.n, 1, *f[1]))
             if good > .05 and o.b.parts is None and o.age > 0: goods.append((*o.p, *o.v, o.r, good))
-        self.risk = 0.0
+        if goods and not line and not (self.glides() and np.hypot(*lag) > .5):      # and for each thing worth having: steer for where it will be, slowing down in time
+            g = np.array(goods); g = g[np.argsort(np.hypot(*(g[:, :2] - start).T) / (g[:, 5] + .1))[:9]]; extra, first_way = self.pursue(start, lag, g, W, t); path = np.concatenate([path, extra], 1); A = np.concatenate([A, first_way])
+        m = path.shape[1]; cost = np.zeros(m); self.risk = 0.0
         if bads:
             b = np.array(bads); d0 = np.hypot(*(b[:, :2] - self.pos).T); b = b[np.argsort(d0)[:16 if few else 44]]; b = b[np.argsort(b[:, 8], kind='stable')]; new = np.flatnonzero(np.r_[True, np.diff(b[:, 8]) > 0]); v = b[:, 2:4].copy(); q = b[:, :2].copy(); hunts = b[:, 6] > .3; sp = np.hypot(*v.T); sp[hunts] = np.maximum(sp[hunts], np.clip(self.fast, .8 * self.speed() / SEE, 1.3 * self.speed() / SEE)); w = 1.0; grow = .012 * self.W + .10 * sp * (1 + (b[:, 7] < 3)); worst = np.zeros((m, len(b)))
             for f in (0, .5, 1.0):                                           # until our answer lands
@@ -475,7 +486,7 @@ class Roam(Skill):
             if len(g): x = g[:, 1 - a] + g[:, 3 - a] * cross; gain += 1.6 * (g[:, 5] / (1 + np.abs(path[-1][:, None, 1 - a] - x) / (.05 * self.W)) * np.exp(-cross / 1.5)).max(1)
         if goods:
             g = np.array(goods); d0 = np.hypot(*(g[:, :2] - start).T); g = g[np.argsort(d0 / (g[:, 5] + .1))[:30]]; Q = g[None, :, :2] + g[None, :, 2:4] * t[:, None, None]; d = np.linalg.norm(path[:, :, None] - Q[:, None], axis=3); reach = .8 * me + .6 * g[:, 4] + 1; hit = d < reach; when = np.where(hit.any(0), hit.argmax(0), N + 9)
-            gain += (g[:, 5] * (when < N) * (1 - .035 * when)).sum(1) * 2; end = np.where(when < N, 9e9, d[-1]); near = 1 / (1 + end / (.1 * self.W)) * free.all(); gain += 1.6 * (g[:, 5] * near).max(1) + .25 * free.all() * (g[:, 5] * np.exp(-end / (.2 * self.W))).sum(1)
+            gain += (g[:, 5] * (when < N) * (1 - .035 * when)).sum(1) * 4; end = np.where(when < N, 9e9, d[-1]); near = 1 / (1 + end / (.1 * self.W)) * free.all(); gain += 4 * (g[:, 5] * near).max(1) + .25 * free.all() * (g[:, 5] * np.exp(-end / (.2 * self.W))).sum(1)
         if self.scrolls < .1:                                               # the picture is the whole field: keep off its rim, and out of its corners
             lo, hi = self.rect[:2] + self.cam + me + self.rim, self.rect[2:] + self.cam - me - self.rim; gap = np.where(np.abs(W).max(0) > 0, np.minimum(path - lo, hi - path), 1e3); cost += 3 * (np.clip(1 - gap / (.12 * self.W), 0, 1) ** 2).sum(2).mean(0) * min(1, self.enter / 4); cost += 9 * (np.clip(1 - gap / (.035 * self.W), 0, 1.6) ** 2).sum(2).max(0); cost += 14 * min(1, self.sides) * (gap.min((0, 2)) < 2); cost += .5 * (np.abs((path[-1] - lo) / np.maximum(hi - lo, 1) - .5) ** 2).sum(1)
         for i, (at, till) in enumerate(self.bound):
