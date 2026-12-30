@@ -20,7 +20,7 @@ OVER = ("GAMEOVER", "YOUDIED", "YOULOSE", "YOULOST", "YOUAREDEAD", "YOUREDEAD", 
 HALT = ("PAUSED", "GAMEPAUSED")
 GO = ("PLAYAGAIN", "TRYAGAIN", "RETRY", "REPLAY", "RESTART", "AGAIN", "NEXTLEVEL", "NEXT", "CONTINUE", "RESUME", "NEWGAME", "STARTGAME", "START", "PLAY", "BEGIN", "OK")      # written on buttons, best first
 ASK = ("PRESS", "CLICK", "TAP", "HIT")
-GOOD = {"SCORE": 3, "POINTS": 3, "POINT": 2, "PTS": 2, "KILLS": 1, "COINS": 1, "MONEY": 1, "CASH": 1, "GOLD": 1, "HITS": 1, "DISTANCE": 1, "LINES": .5, "LEVEL": -1, "STAGE": -1, "WAVE": -1, "ROOM": -1, "ROUND": -1}
+GOOD = {"SCORE": 4, "POINTS": 3, "POINT": 2, "PTS": 2, "KILLS": 1, "COINS": 1, "MONEY": 1, "CASH": 1, "GOLD": 1, "HITS": 1, "DISTANCE": 1, "LINES": .5, "LEVEL": -1, "STAGE": -1, "WAVE": -1, "ROOM": -1, "ROUND": -1}
 BAD = {w: -4 for w in ("BEST", "HIGH", "HISCORE", "HIGHSCORE", "HI", "TOP", "RECORD")} | {w: -3 for w in ("TIME", "TIMER", "LIVES", "LIFE", "HEALTH", "HP", "AMMO", "SHOTS", "MOVES", "FPS", "SPEED", "MPH", "COMBO", "LEFT", "ENERGY", "FUEL", "SHIELD", "SECONDS")}
 
 TWINS = (("S", "5"), ("Y", "4"), ("A", "4"), ("B", "8"), ("G", "6"), ("E", "6"), ("Z", "2"))      # letters that some fonts draw like a digit
@@ -29,27 +29,34 @@ class Page:
     def __init__(s, words, t):
         s.words, s.t = [w for w in words if len(w.p) < 40], t; s.at = [i for i, w in enumerate(s.words) for _ in w.p]; s.first = {i for i in range(len(s.at)) if i == 0 or s.at[i] != s.at[i - 1]}; s.P = np.concatenate([w.p for w in s.words] or [np.zeros((0, len(reader.CLASSES)))]); s.L = s.P.copy()
         for a, d in TWINS: s.L[:, reader.CODE[a]] = np.maximum(s.L[:, reader.CODE[a]], .85 * s.P[:, reader.CODE[d]])                # square fonts: a Y looks like a 4
+        s.begin = np.array(sorted(s.first), int); s.begin2 = np.array(sorted(s.first | {i + 1 for i in s.first}), int)
         s.row = np.array([w.row for w in s.words])[s.at] if s.words else np.zeros(0)
     def find(s, word):
         """Where a word (or words run together) stands: (words it is made of, how sure). It must start and end with whole words."""
         n, m = len(word), len(s.P); out = []
         if m < n: return out
-        q = s.L[np.arange(m - n + 1)[:, None] + np.arange(n), [reader.CODE[c] for c in word]]; wrong = (q < .2).sum(1); sure = q.mean(1)
-        for i in np.flatnonzero((wrong <= (n >= 5) + (n >= 10)) & (sure > .62)):
+        at = s.begin if n < 7 else s.begin2; at = at[at <= m - n]
+        if not len(at): return out
+        q = s.L[at[:, None] + np.arange(n), [reader.CODE[c] for c in word]]; ok = np.flatnonzero(q.sum(1) > .62 * n)
+        for i, j0 in zip(at[ok].tolist(), ok):
+            if int((q[j0] < .2).sum()) > (n >= 5) + (n >= 10): continue
             j = i + n; stop = lambda j: j == m or j in s.first                                 # a "!" or a bracket reads as a letter
-            if s.row[i] == s.row[j - 1] and (i in s.first or i - 1 in s.first and n > 6) and (stop(j) or stop(j + 1) and s.P[j].argmax() == 1): out.append((s.words[s.at[i]:s.at[i + n - 1] + 1], float(sure[i])))
+            if s.row[i] == s.row[j - 1] and (i in s.first or i - 1 in s.first and n > 6) and (stop(j) or stop(j + 1) and s.P[j].argmax() == 1): out.append((s.words[s.at[i]:s.at[i + n - 1] + 1], float(q[j0].mean())))
         return out
     def line(s, w): return [q for q in s.words if q.row == w.row]
 
 class Slot:
     """A place where a number stands."""
-    def __init__(s, w, t): s.move(w, t); s.v = s.new = None; s.since = t; s.label = 0.0; s.names = {}; s.ups, s.downs, s.low, s.wrote, s.steps, s.starts, s.total, s.paid, s.dip = 0, 0, 0, -9.0, [], 0, 0, 0, None
+    def __init__(s, w, t): s.move(w, t); s.v = s.new = None; s.since = t; s.label = 0.0; s.names = {}; s.ups, s.downs, s.low, s.wrote, s.steps, s.starts, s.total, s.paid, s.dip, s.flips = 0, 0, 0, -9.0, [], 0, 0, 0, None, []
     def move(s, w, t): s.x, s.y, s.w, s.h, s.light, s.seen = w.x, w.y, w.w, w.h, w.light, t
-    def near(s, w): return abs(s.y - w.y) < .35 * max(s.h, w.h) and .6 < s.h / w.h < 1.6 and abs(s.x - w.x) < .5 * (s.w + w.w) + .5 * s.h
+    def near(s, w): return abs(s.y - w.y) < .35 * max(s.h, w.h) and .6 < s.h / w.h < 1.6 and abs(s.x - w.x) < .5 * (s.w + w.w) + .5 * s.h or w.number == s.v and w.number and abs(s.y - w.y) < 1.8 * s.h and abs(s.x - w.x) < 1.8 * s.h and .8 < s.h / w.h < 1.25      # the picture may shake
     def tell(s, v, t, calm):
         """A new reading. It counts once it is seen twice, or when a number that never rests goes on rising. Returns how much it rose."""
         rising = s.new is not None and s.new < v <= s.new + max(20, .1 * s.new); sure = v if v == s.new else s.new if rising else None; s.new = v; got = 0
         if sure is None: return 0
+        old, now = str(s.v), str(sure)
+        if s.v and len(old) >= len(now) + 3 and old.startswith(now) and t - s.wrote < 60: s.flips = [q for q in s.flips if q > t - 60] + [t]; return 0      # "4" where "4 330" stood: only half of it was read
+        if s.v and len(now) >= len(old) + 3 and now.startswith(old): s.flips = [q for q in s.flips if q > t - 60] + [t]; s.v = sure; s.wrote = t; return 0
         if s.v is None: s.low = sure
         elif s.dip and sure >= s.dip[1] and sure != s.v and t - s.dip[0] < 5:                    # it was misread for a moment: only what is new counts
             got = sure - s.dip[1] if calm else 0; s.starts -= s.dip[2]; s.downs -= not s.dip[2]; s.dip = None
@@ -62,32 +69,41 @@ class Slot:
 
 class Watcher:
     def __init__(s, brief, eye):
-        s.b, s.e, s.slots, s.page, s.mine, s.points, s.got, s.n, s.changed = brief, eye, [], None, None, 0, 0, 0, -9.0; s.half, s.first, s.next, s.pressed = None, {}, None, {}
+        s.b, s.e, s.slots, s.page, s.mine, s.points, s.got, s.n, s.changed = brief, eye, [], None, None, 0, 0, 0, -9.0; s.half, s.first, s.next, s.pressed = None, {}, None, {}; s.half, s.hurry, s.seen, s.strips, s.last = [], 0, {}, {}, None
         low = brief.text.lower(); m = re.search(r"\bscore is (?:the )?([^.]*)", low); goal = m[1] if m else ""; s.timed = bool(re.search(r"\bsecond|\btime\b|\bsurviv|\blong\b|\bdistance", goal))
         s.names = {**BAD, **GOOD}
         for w in re.findall(r"[a-z]{4,}", goal):
             if w not in ("from", "with", "each", "most", "number", "different", "highest", "before", "game", "finished", "solved", "during", "earned"): s.names[w.upper()] = 3; s.names[w.upper().removesuffix("S")] = 2.5
         if re.search(r"\blevels?\b|\brooms?\b|\bpuzzles?\b|\bstages?\b|\bfloors?\b|\bwaves?\b|\brounds?\b", goal): s.names |= {w: 2.5 for w in ("LEVEL", "STAGE", "ROOM", "PUZZLE", "FLOOR", "WAVE", "ROUND")}
 
-    def scan(s, box=None):
+    def scan(s, box=None, most=350):
         """Read the whole screen, or one part of it."""
-        g = getattr(s.e, "sharp", None)
-        if g is None or s.e.sharp_t != s.e.t:
-            W = s.e.W; s.k = max(1.0, W / 960); f = s.e.full if s.k == 1 else cv2.resize(s.e.full, (round(W / s.k), round(s.e.H / s.k)), interpolation=cv2.INTER_AREA); g = s.e.sharp = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY); s.e.sharp_t = s.e.t
-        if box is None: return reader.read(g, s.k)
-        x0, y0, x1, y1 = (max(0, int(v / s.k)) for v in box); words = reader.read(g[y0:y1, x0:x1], s.k)
-        for w in words: w.x += x0 * s.k; w.y += y0 * s.k
+        W, H = s.e.W, s.e.H; k = s.k = max(1.0, W / 960); x0, y0, x1, y1 = (0, 0, W, H) if box is None else (max(0, int(v)) for v in box)
+        g = cv2.cvtColor(s.e.full[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
+        if g.size == 0: return []
+        if k > 1: g = cv2.resize(g, (max(1, round(g.shape[1] / k)), max(1, round(g.shape[0] / k))), interpolation=cv2.INTER_AREA)
+        words = reader.read(g, k, most)
+        for w in words: w.x += x0; w.y += y0
         return words
-
+    def same(s, name, box):
+        """Has this part of the screen not changed since we last read it?"""
+        k = s.e.k; x0, y0, x1, y1 = (max(0, int(v / k)) for v in box); g = s.e.gray[y0:y1 + 1, x0:x1 + 1]; old = s.seen.get(name); s.seen[name] = g.copy()
+        return old is not None and old.shape == g.shape and g.size > 0 and int((cv2.absdiff(old, g) > 16).sum()) == 0
     def look(s, t, playing, calm):
-        """Once for every picture. playing: a game is on. calm: no menu or restart lately, so a change of a number means something."""
+        """Once for every picture. playing: a game is on. calm: no menu or restart lately, so a change of a number means something.
+        Reading costs time, so it is rationed, by counting pictures: the score on every other one, and in between a strip of the screen.
+        After a big change strips follow each other without a pause. What has not changed is not read again."""
         s.n += 1; s.got = 0
-        if s.page is None or not playing: s.half = None; s.whole(s.scan(), t, calm)
-        elif s.half is not None or t - s.page.t > .35:                                  # while we play, the page is read in strips, to answer in time
-            s.half = (s.half or []) + [s.part(len(s.half or []))]
-            if len(s.half) == s.STRIPS: words, s.half = sum(s.half, []), None; s.whole(words, t, calm)
-        elif (s.mine or s.next) and playing:
-            q = s.mine or s.next; words = [w for w in reader.numbers(s.scan((q.x - q.w / 2 - 3 * q.h, q.y - 1.2 * q.h, q.x + q.w / 2 + 3.5 * q.h, q.y + 1.2 * q.h))) if q.near(w)]
+        if s.e.change > .12: s.hurry = s.STRIPS + 1
+        if s.page is None or not playing: s.half = []; s.whole(s.scan(), t, calm); return
+        q = s.mine or s.next
+        if s.hurry > 0 or s.n % 2 or q is None:
+            s.hurry -= 1; s.half.append(s.part(len(s.half)))
+            if len(s.half) == s.STRIPS: words, s.half = sum(s.half, []), []; s.whole(words, t, calm)
+        else:
+            box = (q.x - q.w / 2 - 3 * q.h, q.y - 1.2 * q.h, q.x + q.w / 2 + 3.5 * q.h, q.y + 1.2 * q.h)
+            if s.same("score", box) and s.last is q and q.new is not None: q.seen = t; s.count(q, q.tell(q.new, t, calm)); return
+            s.last = q; words = [w for w in reader.numbers(s.scan(box, 60), True) if q.near(w)]
             if words: w = min(words, key=lambda w: abs(w.x - q.x)); q.move(w, t); s.count(q, q.tell(w.number, t, calm))
     def count(s, q, got):
         if q is s.mine and got: s.got += got; s.points += got; q.paid += got; s.changed = s.e.t
@@ -95,12 +111,15 @@ class Watcher:
     STRIPS = 4
     def part(s, i):
         """The words of one strip of the screen, the first at the top."""
-        W, H = s.e.W, s.e.H; a, b = i * H / s.STRIPS, (i + 1) * H / s.STRIPS; words = [w for w in s.scan((0, a - 30, W, b + 30)) if a <= w.y < b]
+        W, H = s.e.W, s.e.H; a, b = i * H / s.STRIPS, (i + 1) * H / s.STRIPS; box = (0, a - 30, W, b + 30)
+        if s.same(i, box) and i in s.strips: return s.strips[i]
+        words = s.strips[i] = [w for w in s.scan(box, 90) if a <= w.y < b]
         for w in words: w.row += 10000 * i
         return words
     def whole(s, words, t, calm):
         s.page = p = Page(words, t); used = set(); names = [(w, v, i) for w, v in s.names.items() for hit, _ in p.find(w) for i in [hit[0]]]
-        for w in reader.numbers(p.words):
+        nums = reader.numbers(p.words)
+        for w in nums:
             v = w.number
             if w.h < 8: continue
             q = min((q for q in s.slots if id(q) not in used and q.near(w)), key=lambda q: abs(q.x - w.x), default=None)
@@ -108,17 +127,23 @@ class Watcher:
                 if len(s.slots) > 40: continue
                 q = Slot(w, t); s.slots.append(q)
             used.add(id(q)); q.move(w, t); s.count(q, q.tell(v, t, calm)); label = 0.0
-            for name, worth, a in names:                                                  # the words to its left, just above it, or to its right
+            side = [0.0, 0.0, 0.0]                                                         # what the words to its left say, those just above it, those to its right
+            for name, worth, a in names:
                 gap = w.x - w.w / 2 - a.x - a.w / 2; right = a.x - a.w / 2 - w.x - w.w / 2; level = abs(a.y - w.y) < .7 * max(a.h, w.h)
-                far = gap / w.h if level and gap > -.3 * w.h else 1 + right / w.h if level and right > -.3 * w.h else 1 + abs(a.x - w.x) / (a.w + w.w) if 0 < w.y - a.y < 2.8 * max(a.h, w.h) and abs(a.x - w.x) < .6 * (a.w + w.w) else 99
-                if far < 6: g = worth * (1 - far / 12); label = g if abs(g) > abs(label) and not label < -2 or g < -2 else label
+                if level and gap > -.3 * w.h: i, far = 0, gap / w.h
+                elif level and right > -.3 * w.h: i, far = 2, 1 + right / w.h
+                elif 0 < w.y - a.y < 2.8 * max(a.h, w.h) and abs(a.x - w.x) < .6 * (a.w + w.w): i, far = 1, 1 + abs(a.x - w.x) / (a.w + w.w)
+                else: continue
+                if far > 6 or i != 1 and any(o is not w and abs(o.y - w.y) < .5 * w.h and min(a.x, w.x) < o.x < max(a.x, w.x) for o in nums): continue          # another number between them: the word belongs to that one
+                g = worth * (1 - far / 12); side[i] = g if abs(g) > abs(side[i]) and not side[i] < -2 or g < -2 else side[i]
+            label = next((g for g in side if g), 0.0)
             q.label += (label - q.label) * (1 if q.v is None else .3)
         s.slots = [q for q in s.slots if t - q.seen < 40 or q is s.mine]
         ranked = sorted(((s.worth(q), i) for i, q in enumerate(s.slots)), reverse=True)
         s.next = s.slots[ranked[0][1]] if ranked and ranked[0][0] > -1.5 else None; old = s.mine
         if ranked and ranked[0][0] > 1.2: q = s.slots[ranked[0][1]]; s.mine = q if s.mine is None or s.mine not in s.slots or ranked[0][0] > s.worth(s.mine) + .5 else s.mine
         elif s.mine and s.worth(s.mine) < .5: s.mine = None
-        if s.mine is not old and s.mine: s.points += s.mine.total - s.mine.paid; s.mine.paid = s.mine.total                     # what it won before we knew it was the score
+        if s.mine is not old and s.mine: s.points += (s.mine.total - s.mine.paid) * (old is None and not s.points); s.mine.paid = s.mine.total                     # what it won before we knew it was the score
     def clock(s, q): return q.ups > 4 and sum(.65 < v / d < 1.5 and v < 4 for d, v in q.steps) > .55 * len(q.steps)      # one a second, as a rule
     def worth(s, q):
         n = q.ups + q.downs; clock = s.clock(q)
@@ -126,7 +151,7 @@ class Watcher:
     @property
     def doubtful(s):
         """Another number that is no clock, best score or the like is winning far more than the one we follow: we may be following the wrong one."""
-        m = s.mine; return m is None or m.downs > m.ups or any(q is not m and q.label > -1 and q.ups >= 3 and q.ups > 2 * q.downs and q.total > 5 * max(4, m.total) and not s.clock(q) and s.e.t - q.seen < 30 for q in s.slots)
+        m = s.mine; return m is None or m.downs > m.ups or len(m.flips) > 2 and m.flips[-1] > s.e.t - 30 or any(q is not m and q.label > -1 and q.ups >= 3 and q.ups > 2 * q.downs and q.total > 5 * max(4, m.total) and not s.clock(q) and s.e.t - q.seen < 30 for q in s.slots)
     @property
     def sure(s): return s.mine is not None and (s.mine.ups >= 1 and s.mine.label >= 1 or s.mine.ups >= 3)
 

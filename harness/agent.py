@@ -77,6 +77,7 @@ class Agent:
         """A panel stands there that was not there before, and no points have come since. Each one is acted on a few times, less and less often."""
         q = self.panels.now
         if not q or getattr(self.skill, "in_game", False) or not .9 < t - q["t"] or t - self.last_restart < 1 or t - self.play_since < 3 or t - self.watcher.changed < .8: return False
+        if not isinstance(self.skill, skills.Wander) and not (getattr(self.skill, "lost", False) or getattr(self.skill, "lost_long", False) or getattr(self.skill, "resign", False)): return False      # a skill that sees what it plays with knows better
         k = self.panels.key(); n, last = self.acted_on.get(k, (0, -99.0))
         if t - last < min(60, 4 * 2 ** n): return False
         self.acted_on[k] = (n + 1, t); return True
