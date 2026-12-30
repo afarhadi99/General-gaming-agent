@@ -9,7 +9,7 @@
 6. Deaths are remembered with their place. If the level starts over, plans that end the same way cost more.
 
 A level that fits on one screen is left to platform_plan.py. All work is counted in steps, never timed."""
-import re
+import copy, re
 import cv2, numpy as np
 import platform_plan as pp
 from platform_plan import DT, REPLY, SLOT, Ground, Goals
@@ -171,7 +171,8 @@ class Side(Skill):
         self.skin, self.deep, self.thru = Colours(), Colours(), Colours(); self.harm, self.safe = Colours(), Colours(); self.near = []; self.view = None; self.stirred = None; self.thin = False; self.inside = 0; self.proved = False; self.empty = 0; self.deaths = []; self.level = 0; self.best = 0.; self.tried = {}; self.roams = 0; self.first = None; self.fresh()
     def fresh(self):
         """A new place, or the start of a level."""
-        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.holding = 0; self.drift = (0, 0); self.old = []; self.k = 0; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0
+        self.recall()
+        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.holding = 0; self.drift = (0, 0); self.old = []; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0; self.steady = None; self.slides = 0
     # ---- what the screen shows ----
     def marks(self):
         if not self.mine: return self.one.marks()
@@ -184,6 +185,9 @@ class Side(Skill):
         elif sure < .28 and e.change > .25: cut = True; dx = dy = 0
         elif self.shift.rival or self.ratio: dx, dy = self.nearest(prev, cur, (dx, dy), self.shift.rival or [])
         elif dx or dy: dx, dy = finer(prev, cur, dx, dy, near)
+        if (dx or dy) and not cut:                                            # does the picture really slide, or is it water that glitters? Then most of it stays
+            m = cv2.warpAffine(prev, np.float32([[1, 0, dx], [0, 1, dy]]), (cur.shape[1], cur.shape[0]), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE); off = cv2.absdiff(m, cur)[::2, ::2] > 22; still = e.diff[::2, ::2] < 9
+            if (off & still).mean() > max(.12, 1.5 * (~still & ~off).mean()): dx = dy = 0
         self.drift = (dx, dy); self.cut = cut
         if self.mine and cur[cur.shape[0] // 5:-cur.shape[0] // 5, cur.shape[1] // 6:-cur.shape[1] // 6].std() < 5:      # one colour all over: between two scenes
             if self.mode != "blank": self.moved_on(); self.mode = "blank"
@@ -277,6 +281,17 @@ class Side(Skill):
         return [tuple(float(v) for v in s[:4]) for s in st[np.argsort(-st[:, 4])][:40]]
 
     # ---- a new place ----
+    KNOWN = ("body", "solid", "free", "skin", "deep", "thru", "phys", "size", "jumps", "thin", "proved", "usual")
+    copies = (); kept = k = fails = 0; lately = []
+    def keep(self):
+        """We go where we push, so what we have learned is worth a copy."""
+        self.fails = 0; self.kept = self.k; self.copies = (*self.copies, (self.k, copy.deepcopy({n: getattr(self, n) for n in self.KNOWN})))[-6:]
+    def recall(self):
+        """The last seconds before a new scene, a menu or a fade taught us nonsense: go back to a copy from before that."""
+        if not self.copies: return
+        old = [c for c in self.copies if c[0] < self.k - 14] or self.copies[:1]; self.copies = tuple(old)
+        for n, v in copy.deepcopy(old[-1][1]).items(): setattr(self, n, v)
+        self.log = []; self.lately = []; self.kept = self.k
     def moved_on(self):
         """The picture was replaced: we died, or finished, or a menu came."""
         if self.mode == "play" and self.path: self.died("the picture was replaced")
@@ -302,7 +317,9 @@ class Side(Skill):
 
     def stranger(self):
         """What we took for ourselves does not do what we press."""
-        self.idle_push = 0.; self.misses = 0; self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.jumps, self.log, self.doubt, self.far, self.flops, self.sizes = [], [], 0., 0., 0, []; self.fresh()
+        self.idle_push = 0.; self.misses = 0; self.fails += 1
+        if self.copies and self.fails < 4: self.fresh(); return
+        self.copies = (); self.fails = 0; self.proved = False; self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.jumps, self.log, self.doubt, self.far, self.flops, self.sizes = [], [], 0., 0., 0, []; self.fresh()
     usual = got = 0.; doubt = far = 0.; odd = flops = 0
 
     # ---- who are we ----
@@ -315,7 +332,8 @@ class Side(Skill):
             q = self.spot(None)
             if q and k > 1: self.me = (*q, 0., 0., True); self.begin(); return self.play()
             if k < 8: self.pushes.append((0, 0)); self.why = "looking for myself"; return self.prog().hold((), 200)      # running blindly kills
-        push = self.pushes[k - 2] if k > 1 else (0, 0); now = []
+        push = self.pushes[k - 2] if k > 1 else (0, 0); now = []; b = self.followed()
+        if b and self.adopt(b, self.steady > 1.2): self.why = "the view follows me"; return self.play()
         for b in self.things(.012 * W, .15 * W):
             cut = slice(int(b[1]), int(b[1] + b[3])), slice(int(b[0]), int(b[0] + b[2]))
             if (self.scene[cut] > 0).sum() > .5 * (self.moving[cut] > 0).sum(): continue      # it slides with the scenery further away
@@ -327,17 +345,38 @@ class Side(Skill):
             if .08 * H < sy < .97 * H: now.append((x, y, b[2], b[3], s, up, b, 0 if t is None else t[7] + 1, 0))
         self.tracks = now + [(*t[:8], t[8] + 1) for t in self.tracks if t[8] < 3 and not any(abs(t[0] - n[0]) + abs(t[1] - n[1]) < 25 for n in now)][:20]; good = sorted((t for t in now if t[4] > 1.4 and t[5] > 0 and t[7] > 2), key=lambda t: -t[4])
         for t in good if k > 3 else ():
-            b = t[6]; self.size = (max(6., b[2]), max(6., b[3])); self.learn_me(b); me, other = self.body.of(self.code), self.free.of(self.code); area = float((me > other + 4e-3 * self.body.total).sum())
-            if area < 12 * b[2] * b[3]: self.me = (b[0], b[1], 0., 0., False); self.begin(); self.why = "found myself"; return self.play()
-            self.size = None; self.body, self.free = Colours(), Colours(); self.tracks = [(*q[:4], -2., 0., *q[6:]) if q[:4] == t[:4] else q for q in self.tracks]      # half the picture has these colours: a piece of scenery
+            if self.adopt(t[6]): self.why = "found myself"; return self.play()
+            self.tracks = [(*q[:4], -2., 0., *q[6:]) if q[:4] == t[:4] else q for q in self.tracks]      # half the picture has these colours: a piece of scenery
         if k >= (1 if self.proved else 2) * len(self.PUSH): return self.walk()
         d, j = self.PUSH[k % len(self.PUSH)]; self.pushes.append((d, j)); self.why = f"which one am I? {len(now)} things move"
         return self.prog().hold([{1: self.R, -1: self.L}.get(d), self.jump if j else None], 200)
+    def spread(self):
+        """How much of the picture has our colours, measured in bodies."""
+        me, other = self.body.of(self.code), self.free.of(self.code); m = (me > other + 4e-3 * self.body.total).astype(np.uint8); return cv2.countNonZero(m) / (self.size[0] * self.size[1])
+    def adopt(self, b, held=None):
+        """Is this us? Not if half the picture has these colours: then it is a piece of scenery."""
+        self.size = (max(6., b[2]), max(6., b[3])); self.learn_me(b, held)
+        if 0 < self.spread() < 7: self.me = (b[0], b[1], 0., 0., False); self.begin(); return True
+        self.size = None; self.body, self.free = Colours(), Colours(); return False
+    def followed(self):
+        """Most views follow us. Then the world slides, and we stay where we are on the screen."""
+        g, prev = self.eye.gray, self.eye.prev; dx, dy = self.drift; H, W = g.shape
+        if abs(dx) + abs(dy) < 8 or self.cut or prev is None or self.eye.change < .06: return None
+        d = lambda x, y: cv2.absdiff(cv2.warpAffine(prev, np.float32([[1, 0, x], [0, 1, y]]), (W, H), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE), g); near = np.minimum.reduce([d(round(dx * f), round(dy * f)) for f in (1, .75, .67, .5, .33, .25)])      # a hill far away slides too, only less
+        q = ((cv2.erode(near, np.ones((2, 2), np.uint8)) > 22) & (d(0, 0) < 14)).astype(np.float32); self.steady = q if self.steady is None or self.steady.shape != q.shape else .75 * self.steady + q; self.slides += 1
+        if self.slides < 2 or q.mean() > .12: return None
+        n, _, st, ce = cv2.connectedComponentsWithStats(cv2.morphologyEx((self.steady > 1.2).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))); best = None
+        for (x, y, w, h, a), (cx, cy) in zip(st[1:], ce[1:]):
+            if not (.018 * W < max(w, h) < .16 * W and min(w, h) > .012 * W and a > .3 * w * h and .12 * H < cy < .95 * H and .1 * W < cx < .9 * W): continue
+            z = a * (1 - abs(cx / W - .5))
+            if best is None or z > best[0]: best = (z, (float(x), float(y), float(w), float(h)))
+        return best and best[1]
+    steady = None; slides = apart = 0; rose = None
     def begin(self):
         self.mode = "play"; self.lost = 0; self.sent = [(0, False)] * 4; self.path = []; w = self.size[0]
         self.phys = self.phys or dict(speed=9. * w, run=30. * w, stop=40. * w, air=25. * w, drift=25. * w, jump=20. * self.size[1], g=50. * self.size[1])
-    def learn_me(self, b):
-        x, y, w, h = (int(v) for v in b); H, W = self.moving.shape; x0, y0 = max(0, x), max(0, y); c = self.code[y0:y + h, x0:x + w]; m = self.moving[y0:y + h, x0:x + w] > 0; self.body.add(c[m])
+    def learn_me(self, b, held=None):
+        x, y, w, h = (int(v) for v in b); H, W = self.moving.shape; x0, y0 = max(0, x), max(0, y); c = self.code[y0:y + h, x0:x + w]; m = (self.moving if held is None else held)[y0:y + h, x0:x + w] > 0; self.body.add(c[m])
         X0, Y0, X1 = max(0, x - w), max(0, y - h // 2), min(W, x + 2 * w); a = self.code[Y0:y + h - 2, X0:X1]; ring = np.ones(a.shape, bool); ring[max(0, y - 2 - Y0):, max(0, x - 2 - X0):x + w + 2 - X0] = False; self.free.add(a[ring])
 
     def spot(self, guess, near=.12, stir=True):
@@ -375,14 +414,18 @@ class Side(Skill):
         else: self.me = (self.me[0] + self.ox, self.me[1] + self.oy, 0., 0., True)
         self.far = max(self.far, abs(self.me[0] - self.path[0][0])) if self.path else self.far
         self.trial += 1
+        if self.leap and self.leap[1] - self.me[1] > .6 * self.size[1] and not self.lost and self.leap[0] != self.rose: self.rose = self.leap[0]; self.obeyed += 1      # it jumps when we say so
         if self.obeyed < 2 and (self.trial > 9 and self.pushed > 3 or self.trial > 16):      # a menu or a map: something there only looks like us
-            if not self.proved: self.stranger(); return self.find()
-            self.fresh(); return self.walk()
+            self.fails += 1
+            if self.copies and self.fails < 6: self.fresh(); return self.walk(14)
+            self.stranger(); return self.find()
         if len(self.path) > 2 and not self.lost:                            # do we go where we push?
             d = self.sent[0][0]; go = (self.me[0] - self.path[-1][0]) * d; steady = d and all(k[0] == d for k in self.sent) and self.path[-1][2][0] == d
             if steady and not self.proved: self.idle_push = self.idle_push + (1 if go < .12 * w else -1.5)
             if not self.proved and self.idle_push > 7: self.stranger(); return self.find()      # it hardly ever goes where we push
             self.pushed += bool(steady); self.obeyed += bool(steady) and go > .15 * w
+            if steady: self.lately = (self.lately + [go > .15 * w])[-8:]
+            if self.k - self.kept > 9 and self.obeyed > 5 and sum(self.lately) > 5: self.keep()
             if steady: self.wrong = self.wrong + 1 if go < -.08 * w else 0. if go > .3 * w else self.wrong
             if self.wrong >= 3:
                 self.wrong = 0.; self.other = (self.me[0], self.me[1], e.t); far = self.spot(None)
@@ -395,7 +438,15 @@ class Side(Skill):
         self.proved |= self.far > 8 * w and len(self.path) > 25 and self.obeyed > 7
         still = len(self.path) > 1 and abs(self.path[-1][1] - self.me[1]) < .08 * h; self.floating = self.floating + 1 if still and not self.mask_under() else 0
         if self.floating > 6 and self.proved: self.quits = getattr(self, "quits", []) + [("floating", self.eye.t)]; self.fresh(); return self.walk()
-        x, y, vx, vy, gr = self.me; sx, sy = x - self.ox, y - self.oy
+        x, y, vx, vy, gr = self.me; sx, sy = x - self.ox, y - self.oy; b = self.followed(); w, h = self.size
+        if b:                                                               # the view follows something: is it what we take for ourselves?
+            off = abs(b[0] + b[2] / 2 - sx - w / 2) > .5 * (w + b[2]) or abs(b[1] + b[3] / 2 - sy - h / 2) > .5 * (h + b[3]); self.apart = self.apart + 1 if off else 0
+            if self.apart > 1:
+                self.apart = 0; old = self.body, self.size; self.body = Colours(); held = self.steady > 1.2; phys = self.phys
+                if self.adopt(b, held): self.usual = 0.; self.me = (b[0] + self.ox, b[1] + self.oy, 0., 0., False); self.life += 1; self.leap = self.plan = None; self.near = []; self.obeyed = max(self.obeyed, 2); x, y, vx, vy, gr = self.me; sx, sy = b[0], b[1]
+                else: self.body, self.size = old
+                self.phys = phys
+        elif self.k % 5 == 0 and self.spread() > 12: self.body = Colours(); self.why = "half the picture looks like me"; self.stranger(); return self.find()
         self.learn(sx, sy, vy); self.feel(sx, sy); self.ground(sx, sy); self.creatures(sx, sy); self.chart(x, y)
         if self.path: self.path.append((x, y, self.sent[0]))
         else: self.path = [(x, y, (0, False))]
@@ -625,14 +676,14 @@ class Side(Skill):
             d, j = slots[i]; p.hold([{1: self.R, -1: self.L}.get(d), self.jump if j else None, self.run if d and self.fast else None], 50 * (n - i)); i = n
         return p
 
-    def walk(self): self.mode = "roam"; self.roams = 4; self.marker = None; return self.roam()
+    def walk(self, long=36): self.mode = "roam"; self.roams = 4; self.long = long; self.marker = None; return self.roam()
     # ---- not a side view: perhaps a map between levels, or a menu that we do not understand ----
     def roam(self):
         """Walk each way in turn from every place we come to, least tried first, and press the jump key there: that enters a level on most maps."""
         H, W = self.eye.gray.shape; b = max(self.things(.012 * W, .2 * W), key=lambda b: b[2] * b[3], default=None); self.roams += 1; q = self.roams % 6; self.alive = self.eye.t      # a map stands still, and that is fine
         if b is not None and q in (2, 3): self.marker = (round((b[0] + b[2] / 2 + self.ox) / (.03 * W)), round((b[1] + b[3] / 2 + self.oy) / (.03 * W)))
         if q == 5: self.shown = self.eye.gray.copy()
-        if self.roams > 36 or self.shown is not None and self.shown.shape == self.eye.gray.shape and float((cv2.absdiff(self.shown, self.eye.gray) > 25).mean()) > .5: self.fresh(); return self.find()      # another scene
+        if self.roams > self.long or self.shown is not None and self.shown.shape == self.eye.gray.shape and float((cv2.absdiff(self.shown, self.eye.gray) > 25).mean()) > .5: self.fresh(); return self.find()      # another scene
         self.why = f"not a side view? walking about, at {self.marker}"
         if q == 1:
             ways = [k for k in (self.R, self.U, self.D, self.L) if k]; k = min(ways, key=lambda k: self.tried.get((self.marker, k), 0)); self.tried[self.marker, k] = self.tried.get((self.marker, k), 0) + 1; return self.prog().hold(k, 200)
