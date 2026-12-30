@@ -51,7 +51,7 @@ class Crawl(Skill):
     name, own_start = "crawl", True
     def __init__(self, a):
         super().__init__(a); self.grid = None; self.looks = []; self.kinds = []; self.me_kinds = set(); self.me = None; self.read_no = Counter(); self.until = 0.0; self.tried = 0; self.empty = 0; self.fuel = None; self.cap = None
-        self.used = 0; self.plan = []; self.floors = 0; self.pace, self.due, self.want, self.slow = 150, None, None, 0; self.halfway = False; self.spare = None; self.since = None; self.trust = 0; self.wide = {}; self.first = True; self.field = None; self.seen_at = {}; self.ref = None; self.clear()
+        self.used = 0; self.plan = []; self.floors = 0; self.pace, self.due, self.want, self.slow = 150, None, None, 0; self.halfway = False; self.waited = self.extra = self.fine = 0; self.asked = 0.0; self.spare = None; self.since = None; self.trust = 0; self.wide = {}; self.first = True; self.field = None; self.seen_at = {}; self.ref = None; self.clear()
     def clear(self):
         self.lab = None; self.things = {}; self.sent = None; self.floor = None; self.shape = None; self.box = None; self.jam = {}; self.under = None; self.still = {}; self.idle = 0; self.last_dir = None
     def marks(self):
@@ -262,11 +262,11 @@ class Crawl(Skill):
         return out
     # ---- one decision ------------------------------------------------------------------------------------------------------------
     def push(self, d, more=()):
-        wait = .4 + .2 * int(np.ceil(len(more) * self.pace / 200))
+        wait = .4 + .2 * int(np.ceil(len(more) * self.pace / 200)) + .2 * self.extra
         if more:                                                                # nothing to learn from these: only where we end up
             p = self.prog(); at = self.me
             for q in (d, *more): p.hold(self.b.dirs.get(q), 100).hold((), self.pace - 100); at = (at[0] + VEC[q][0], at[1] + VEC[q][1])
-            self.until = self.eye.t + wait; self.sent = None; self.used += 1 + len(more); self.due = at; self.why += f", {1 + len(more)} steps at once"; return p
+            self.until = self.eye.t + wait; self.sent = None; self.asked = self.eye.t; self.used += 1 + len(more); self.due = at; self.why += f", {1 + len(more)} steps at once"; return p
         self.until = self.eye.t + wait; c = self.me; to = (c[0] + VEC[d][0], c[1] + VEC[d][1]) if c else None; self.sent = (d, c, to, self.things.get(to), dict(self.things), self.fuel, self.eye.t); self.used += 1; return self.prog().hold(self.b.dirs.get(d), 100).hold((), 50)
     def other_key(self):
         """No turn passes any more, or we are nowhere to be seen: a menu, or the end of a run."""
@@ -297,9 +297,15 @@ class Crawl(Skill):
         self.lab = lab; now = self.survey(lab); boxes = self.outside(); text = [gray[y0:y1, x0:x1] for x0, y0, x1, y1 in boxes]; old = getattr(self, "text", None)
         self.turned = bool(old and len(old) == len(text) and any(a.shape == b.shape and int((cv2.absdiff(a, b) > 60).sum()) > 5 for a, b in zip(old, text)))
         wander = self.sent and any(self.kinds[k].rate > .3 and c not in self.sent[4] for c, k in now.items()); self.turned = self.turned or bool(wander)
-        if self.sent and not new and not self.turned and now == self.sent[4] and t < self.sent[6] + .59: self.until = t + .2; return None      # nothing has happened yet: the key may have come late
-        self.text = text
         mine = [c for c, k in now.items() if k in self.me_kinds]
+        counts = self.read_no.fuel is not None; asked = self.sent[6] if self.sent else self.asked if self.due else None          # a counter that ticks every turn tells us for certain whether a step has been taken
+        if self.sent: slow = not self.turned and (self.sent[1] in mine or not self.me_kinds and now == self.sent[4])
+        else: slow = bool(self.due) and self.due not in mine and counts and self.want is not None and (self.read_no.see(gray, boxes, False).get(self.read_no.fuel) or 0) > self.want
+        if asked is not None and not new and slow and t < self.until + (.59 if counts else .19): self.waited += 1; return None      # nothing has happened yet: the key may have come late
+        if asked is not None:                                                   # do our keys usually come late? Then look later, and now and then try sooner again
+            self.fine = 0 if self.waited else self.fine + 1; self.extra = min(3, self.extra + 1) if self.waited and not slow else self.extra - 1 if self.extra and self.fine > 12 else self.extra; self.fine *= self.fine <= 12
+        self.waited = 0
+        self.text = text
         if len(mine) == 2 and abs(mine[0][0] - mine[1][0]) + abs(mine[0][1] - mine[1][1]) == 1 and not self.halfway: self.halfway = True; self.until = t + .2; return None      # between two tiles: the step is not over yet
         self.halfway = False; self.find_me(now); plain = bool(self.sent and self.sent[3] is None and not new and self.turned)
         self.nums = self.read_no.now or {}; numbers = self.read_no.see(gray, boxes, plain); fuel = numbers.get(self.read_no.fuel)
