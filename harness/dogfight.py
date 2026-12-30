@@ -96,7 +96,7 @@ class Dogfight(Skill):
             elif known and len(self.proof) > 100 and m[1] < .04: self.scrolls, self.proof = 0, []      # hard to take back: explosions shake the background too
         self.cam = self.cam + shift; self.pan = shift / self.dt
         if np.hypot(*shift) > .004 * self.W and self.scrolls >= 3:            # what keeps its place on the glass while the view moves is a label or a bar, not a thing
-            now = (cv2.resize(self.mask * 255, (100, round(100 * self.H / self.W)), interpolation=cv2.INTER_AREA) > 8).astype(np.float32); self.rounds += 1; self.glass = now if self.glass is None else self.glass + max(.03, 1 / self.rounds) * (now - self.glass)
+            now = self.coarse(); self.rounds += 1; self.glass = now if self.glass is None else self.glass + max(.03, 1 / self.rounds) * (now - self.glass)
         self.was_at = [(b.sx, b.sy) for b in blobs]
         lo, hi = self.cam, self.cam + (self.W, self.H); self.seen_lo = np.minimum(self.seen_lo, lo); self.seen_hi = hi.copy() if self.seen_hi is None else np.maximum(self.seen_hi, hi)
         if self.scrolls >= 3 and self.pos is not None and self.seen_me > t - .5:
@@ -107,9 +107,10 @@ class Dogfight(Skill):
                     if r > .7: self.ends[a + 2] = float(hi[a])
             more = .2 * self.W; m = .02 * self.W; e = self.ends
             self.box = np.array([(e[a] + m if e[a] is not None else self.seen_lo[a] - more) for a in (0, 1)] + [(e[a + 2] - m if e[a + 2] is not None else self.seen_hi[a] + more) for a in (0, 1)])
-    def on_glass(self, b):
+    def coarse(self): return (cv2.resize(self.mask * 255, (100, round(100 * self.H / self.W)), interpolation=cv2.INTER_AREA) > 8).astype(np.float32)
+    def on_glass(self, b, now):
         if self.rounds < 8: return False
-        k = 100 / self.W; x0, x1, y0, y1 = int((b.sx - b.w / 2) * k), int((b.sx + b.w / 2) * k) + 1, int((b.sy - b.h / 2) * k), int((b.sy + b.h / 2) * k) + 1; g = self.glass[max(0, y0):y1, max(0, x0):x1]; return g.size > 0 and (g > .45).mean() > .6
+        k = 100 / self.W; x0, x1, y0, y1 = int((b.sx - b.w / 2) * k), int((b.sx + b.w / 2) * k) + 1, int((b.sy - b.h / 2) * k), int((b.sy + b.h / 2) * k) + 1; at = slice(max(0, y0), y1), slice(max(0, x0), x1); n = now[at]; return n.sum() > 0 and float((n * (self.glass[at] > .45)).sum()) > .6 * n.sum()
     def labels(self):
         """Lines of large letters that stand in a column: the words on a menu's buttons, however faint the buttons themselves are. Largest letters first, top to bottom."""
         e = self.eye; g = cv2.cvtColor(e.full, cv2.COLOR_BGR2GRAY); k = max(1.0, e.W / 800); g = cv2.resize(g, (round(e.W / k), round(e.H / k)), interpolation=cv2.INTER_AREA) if k > 1 else g; H, W = g.shape
@@ -338,7 +339,7 @@ class Dogfight(Skill):
     # ---- deciding
     def step(self):
         e, t = self.eye, self.eye.t; self.W, self.H = e.W, e.H; self.dt = min(.6, max(.05, t - getattr(self, "last_t", t - .2))); self.last_t = t; self.was = getattr(self, "was", -9)
-        self.box = np.array((.03 * e.W, .03 * e.W, .97 * e.W, e.H - .03 * e.W)) if self.box is None else self.box; blobs = [b for b in self.blobs() if not self.on_glass(b)] if self.glass is not None else self.blobs(); mean = (self.size or .05 * e.W) ** 2; big, small = [], []
+        self.box = np.array((.03 * e.W, .03 * e.W, .97 * e.W, e.H - .03 * e.W)) if self.box is None else self.box; blobs = self.blobs(); now = self.coarse() if self.glass is not None else None; blobs = [b for b in blobs if now is None or not self.on_glass(b, now)]; mean = (self.size or .05 * e.W) ** 2; big, small = [], []
         for b in blobs: s = b.area < .075 * mean or b.axis is not None and b.area < .35 * mean; b.kind = self.classify(b, s); (small if s else big).append(b)
         big = [b for b in big if not any(o is not b and b.area < .5 * o.area and abs(o.x - b.x) < .4 * o.w and abs(o.y - b.y) < .4 * o.h for o in big)]                       # the core of a ring belongs to the ring
         self.follow_view(big, blobs, t)
