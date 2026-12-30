@@ -7,7 +7,7 @@
  "genre": "Launch",
  "link": "https://play.js13kgames.com/unicorn-launcher/",
  "description": "Launch the unicorn so that it hits the cloud. The cloud is somewhere else each time, and further away in later levels. Score is the number of clouds hit.",
- "controls": "Click to start. Hold the left mouse button and drag to aim and set the power, release to launch. Click in flight to flap, up to 3 times. After a launch, click to try again.",
+ "controls": "Click to start. Hold the left mouse button and drag toward where the unicorn should fly: a longer drag launches harder. Release to launch. Click in flight to flap, up to 3 times. After a launch, click to try again.",
  "read": "globalThis.__s||0",
  "human": 7,
  "human10": 60,
