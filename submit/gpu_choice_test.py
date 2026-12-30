@@ -12,7 +12,8 @@ import gpu_test as g
 from gpu_test import HERE, OUT, RESULTS, keep, left, say, spread, table
 PRETEND = os.environ.get("PRETEND", os.environ.get("NO_GPU_CHECK", "")) not in ("", "0"); MANY = int(os.environ.get("BRIEFS", 999)); REPEAT = int(os.environ.get("REPEAT", 10)); running = {}
 PAIRS = [(("drex", 8101), ("gemma-12b", 8102)), (("drex", 8101), ("gemma-31b-4bit", 8103)), (("drex-8bit", 8104), ("gemma-31b", 8105))]
-CUT = (.5, .6, .7, .8, .9, .95)
+CUT = (.5, .6, .7, .8, .9, .95); WHO = "drex"          # gpu_test.py puts the same questions to its own model: it changes WHO and passes itself in the place of a port
+says_how_sure = lambda who: getattr(who, "sure", True)
 
 def ask(port, path, body, wait=60):
     """(the answer or None, seconds)"""
@@ -21,8 +22,10 @@ def ask(port, path, body, wait=60):
         with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}{path}", json.dumps(body).encode(), {"Content-Type": "application/json"}), timeout=wait) as r: return json.loads(r.read()), time.time() - t
     except Exception as e: RESULTS.setdefault("failures", []).append(f"{path} {type(e).__name__}: {e}"[:150]); return None, time.time() - t
 def choose(port, state, instructions, options, jpegs=()):
+    if hasattr(port, "choose"): return port.choose(state, instructions, options, jpegs)
     d, s = ask(port, "/choose", dict(state=state, instructions=instructions, options=options, images=[base64.b64encode(j).decode() for j in jpegs])); p = (d or {}).get("probabilities") or {}; k = max(p, key=p.get, default=None); return k, p.get(k, 0.0), s
 def write(port, system, content, limit):
+    if hasattr(port, "write"): return port.write(system, content, limit)
     d, s = ask(port, "/v1/chat/completions", dict(messages=[{"role": "system", "content": system}, {"role": "user", "content": content}], temperature=0, max_tokens=limit)); return ((d or {}).get("choices") or [{}])[0].get("message", {}).get("content") or "", s
 def smaller(jpeg, side):
     import cv2, numpy as np
@@ -81,23 +84,25 @@ def trust(title, answers):
 
 # ---- c: which skill fits a brief ---------------------------------------------------------------------------------------------------------------
 READER = {}
-def c_briefs(drex, gemma, name):
+def c_briefs(drex, gemma, name, parts=("exam", "work")):
     import score_briefs as sb
     from adviser import ABOUT, corrected, form, reader
     from brief import Brief
     new = "drex briefs" not in RESULTS; rows = []; none = {"none": "none of these really fits"}
     for part, step, note in (("exam", 1, "never used to build our reader"), ("work", 9, "our reader was BUILT on these")):
-        if part == "work" and not new: continue
+        if part not in parts or part == "work" and not new: continue
         briefs = sb.load(part)[::step][:MANY]; own = [Brief(b[2], b[3]) for b in briefs]; gold = [b[1] for b in briefs]; say(f"C. {part}: {len(briefs)} briefs, {note}"); worth = lambda picks: [sb.worth(k or "unknown", q) for k, q in zip(picks, gold)]
         def line(who, picks, secs=()): v = worth(picks); n = max(1, len(v)); rows.append([part, who, len(v), f"{sum(x == 1 for x in v) / n:.0%}", f"{sum(x >= .7 for x in v) / n:.0%}", f"{sum(x == 0 for x in v) / n:.0%}", f"{sum(v) / n:.3f}", f"{sorted(secs)[len(secs) // 2]:.2f}" if secs else "-"])
         if new:
             line("our reader", [b.kind for b in own])
-            for who, options in (("drex, our reader's best 8", lambda b: {k: ABOUT[k] for k in list(dict.fromkeys([k for _, o, k, _ in b.ranked if o and k in ABOUT] + b.others))[:8]}), ("drex, all kinds", lambda b: dict(ABOUT))):
+            for who, options in ((f"{WHO}, our reader's best 8", lambda b: {k: ABOUT[k] for k in list(dict.fromkeys([k for _, o, k, _ in b.ranked if o and k in ABOUT] + b.others))[:8]}), (f"{WHO}, all kinds", lambda b: dict(ABOUT))):
                 got = [choose(drex, f"Description: {q[2]}\nControls: {q[3]}", "Several programs can each play one kind of browser game. Which one fits the game described here?", {**options(b), **none}) for q, b in zip(briefs, own) if left() > 900]; picks = [None if k == "none" else k for k, _, _ in got]; line(who, picks, [s for _, _, s in got])
                 if part == "exam":
-                    ok = worth(picks); trust(f"C. {who}", [(p, w >= .7) for (_, p, _), w in zip(got, ok)])
-                    for c in (.5, .7, .9): line(f"ours, unless {who.split(',')[0]} ({who.split(',')[1].strip()}) is {c:.0%} sure", [k if p >= c else b.kind for k, (_, p, _), b in zip(picks, got, own)])
+                    ok = worth(picks)
+                    if says_how_sure(drex): trust(f"C. {who}", [(p, w >= .7) for (_, p, _), w in zip(got, ok)])
+                    for c in (.5, .7, .9) if says_how_sure(drex) else (): line(f"ours, unless {who.split(',')[0]} ({who.split(',')[1].strip()}) is {c:.0%} sure", [k if p >= c else b.kind for k, (_, p, _), b in zip(picks, got, own)])
                     line(f"ours, {who.split(',')[0]} only where ours finds none", [k if b.kind == "unknown" else b.kind for k, b in zip(picks, own)])
+        if gemma is None: continue
         end = time.time() + 600; got = []
         for q in briefs:
             if left() < 900 or time.time() > end: break
@@ -123,9 +128,10 @@ def d_pages(drex, gemma, name):
             ours.append(("over" if any(k[0] in ("GAMEOVER", "YOUDIED", "TIMEISUP", "YOULOSE") for k in w.said) else "menu") if told else "playing")
         line("our code", ours)
         for side in (448, 768):
-            got = [choose(drex, f"The game: {p['brief']}", "What does this picture of a browser game show right now?", PAGES, [smaller((HERE / "pages" / p["file"]).read_bytes(), side)]) for p in known if left() > 600]; line(f"drex, picture {side}", [k for k, _, _ in got], [s for _, _, s in got]); trust(f"D. drex {side}, playing or not", [(p, (k == "playing") == (q["page"] == "game")) for (k, p, _), q in zip(got, known)])
-    got = [write(gemma, PAGER, [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode((HERE / "pages" / p["file"]).read_bytes()).decode()}}, {"type": "text", "text": f"Brief: {p['brief']}\nThe picture is now."}], 70) for p in known if left() > 600]
-    line(name, [{"game": "playing", "menu": "menu", "end": "over", "story": "waiting"}.get(re.sub(r"[^a-z]", "", form(t).get("PAGE", "").lower())[:5].replace("playi", "game"), "?") for t, _ in got], [s for _, s in got]); say("D. what page is this?"); table(["who", "pictures", "playing or not: right", "exactly right", "seconds"], rows); keep(f"d pages {name}", rows); keep("drex pages", True)
+            got = [choose(drex, f"The game: {p['brief']}", "What does this picture of a browser game show right now?", PAGES, [smaller((HERE / "pages" / p["file"]).read_bytes(), side)]) for p in known if left() > 600]; line(f"{WHO}, picture {side}", [k for k, _, _ in got], [s for _, _, s in got])
+            if says_how_sure(drex): trust(f"D. {WHO} {side}, playing or not", [(p, (k == "playing") == (q["page"] == "game")) for (k, p, _), q in zip(got, known)])
+    got = [write(gemma, PAGER, [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode((HERE / "pages" / p["file"]).read_bytes()).decode()}}, {"type": "text", "text": f"Brief: {p['brief']}\nThe picture is now."}], 70) for p in known if left() > 600] if gemma is not None else []
+    if got: line(name, [{"game": "playing", "menu": "menu", "end": "over", "story": "waiting"}.get(re.sub(r"[^a-z]", "", form(t).get("PAGE", "").lower())[:5].replace("playi", "game"), "?") for t, _ in got], [s for _, s in got]); say("D. what page is this?"); table(["who", "pictures", "playing or not: right", "exactly right", "seconds"], rows); keep(f"d pages {name}", rows); keep("drex pages", True)
 
 # ---- e: which action next -------------------------------------------------------------------------------------------------------------------------
 def scenes(n):
@@ -146,7 +152,7 @@ def e_actions(drex):
     for k, (state, question, options) in GAMES.items():
         for side in (448, 768):
             got = [(choose(drex, state, question, options, [smaller(j, side)]), want) for j, want in s[k] if left() > 300]; ok = [(p, a == want) for (a, p, _), want in got]; rows.append([k, f"picture {side}", len(options), len(got), f"{1 / len(options):.0%}", f"{sum(q for _, q in ok) / max(1, len(ok)):.0%}", f"{sorted(x[0][2] for x in got)[len(got) // 2]:.2f}" if got else "-"])
-        trust(f"E. {k}, picture 768", ok)
+        if says_how_sure(drex): trust(f"E. {k}, picture 768", ok)
     say("E. the next action"); table(["game", "asked with", "options", "asked", "chance", "right", "seconds"], rows); keep("e actions", rows)
 
 def end(why):

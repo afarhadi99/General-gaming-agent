@@ -83,15 +83,19 @@ from kaggle_evaluation.gga.gga_inference_server import GGAInferenceServer
 server = GGAInferenceServer()
 server.run()'''
 
+def pack(src):
+    """The cell that writes the player's files."""
+    files = {}
+    for f in sorted([*src.glob("*.py"), *src.glob("*.json")]): files["player.py" if f.name == "agent.py" else f.name] = f.read_text(); assert "/home/" not in f.read_text(), f
+    text = base64.b64encode(zlib.compress(json.dumps(files).encode(), 9)).decode(); lines = "\n".join(text[k:k + 200] for k in range(0, len(text), 200))      # Kaggle notebooks can hold about 1 MB
+    return UNPACK.replace("@DATA@", lines).replace("@FROM@", str(src.relative_to(ROOT)))
+
 def build(src, gpu=False, wait=10):
     cells = [("markdown", f"# Generalist Gaming Agent\n\nOne agent for browser games it has never seen. It reads the brief, picks a skill for that kind of game, and plays from the picture alone. "
               f"{'The skills come first.' if gpu else 'No model and no GPU.'} Built from `{src.relative_to(ROOT)}` of https://github.com/afarhadi99/General-gaming-agent" + (INPUTS if gpu else "")), ("code", SETUP)]
-    pack = {}
-    for f in sorted([*src.glob("*.py"), *src.glob("*.json")]): pack["player.py" if f.name == "agent.py" else f.name] = f.read_text(); assert "/home/" not in f.read_text(), f
-    text = base64.b64encode(zlib.compress(json.dumps(pack).encode(), 9)).decode(); lines = "\n".join(text[k:k + 200] for k in range(0, len(text), 200))      # Kaggle notebooks can hold about 1 MB
-    cells.append(("code", UNPACK.replace("@DATA@", lines).replace("@FROM@", str(src.relative_to(ROOT)))))
+    cells.append(("code", pack(src)))
     cells += [("code", "%%writefile /kaggle/working/agent.py\n" + AGENT), ("code", TRY)]
-    if gpu: assert "model_player.py" in pack, f"{src} has no model player: build a newer version"; cells += [("code", "%%writefile /kaggle/working/model_server.py\n" + (ROOT / "submit/model_server.py").read_text()), ("code", MODEL.replace("@WAIT@", str(wait)))]
+    if gpu: assert (src / "model_player.py").exists(), f"{src} has no model player: build a newer version"; cells += [("code", "%%writefile /kaggle/working/model_server.py\n" + (ROOT / "submit/model_server.py").read_text()), ("code", MODEL.replace("@WAIT@", str(wait)))]
     cells.append(("code", SERVE))
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}, "language_info": {"name": "python"}},
             "cells": [{"cell_type": k, "id": f"c{i}", "metadata": {}, "source": s.splitlines(True), **({"outputs": [], "execution_count": None} if k == "code" else {})} for i, (k, s) in enumerate(cells)]}
