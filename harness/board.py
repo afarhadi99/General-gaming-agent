@@ -368,7 +368,7 @@ class Flip(Duel):
 class Push(Table):
     """A figure walks and pushes boxes onto marked places. Walk a step to see who we are, sort the cells by how much floor they show, then plan pushes."""
     name = "push"; LOOSE = True; WHOLE = True; PART = .8; NEAR = 11; WAY = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
-    def __init__(self, a): super().__init__(a); self.looks = []; self.seen_ = None; self.role = {}; self.slow = self.fails = self.starts = 0
+    def __init__(self, a): super().__init__(a); self.looks = []; self.seen_ = None; self.role = {}; self.slow = self.fails = self.starts = self.good_ = self.floor_ = 0; self.eased = False
     def fresh(self): self.me = self.origin = None; self.test = None; self.asks = 0; self.plan = None; self.map = None; self.over = 0; self.expect = None
     def found(self): self.b_.settle(self.eye.full)
     def sort(self, P):
@@ -426,6 +426,8 @@ class Push(Table):
         if self.me is None:
             if self.test is None:
                 known = [tuple(q) for q in np.argwhere(np.isin(N, [k for k, z in self.role.items() if z in ("me", "meon")])).tolist()]
+                if len(known) != 1:                                                # a little different from before, looking another way perhaps
+                    us = [self.looks[k] for k, z in self.role.items() if z in ("me", "meon")]; known = [(r, c) for r in range(N.shape[0]) for c in range(N.shape[1]) if self.role.get(int(N[r, c])) not in ("floor", "wall", "goal", "box", "boxon") and any(np.abs(P[r, c] - u).mean() < 16 for u in us)]
                 if len(known) == 1 and any(z == "floor" for z in self.role.values()): self.me = self.origin = known[0]; return self.think(P, N)
                 if self.asks > 7: self.fails += 1; self.role = {}; return self.next("nothing here obeys the keys")
                 w = ways[self.asks % len(ways)]; self.asks += 1; self.test = (P, N, w); self.why = f"who are we? try {w}"; return self.go(self.walk(p, [w], 100), .15)
@@ -475,15 +477,19 @@ class Push(Table):
             now, then = {tuple(q) for q in np.argwhere(np.isin(N, [k for k, z in self.role.items() if z in ("box", "boxon")])).tolist()}, box
             for c in then - now:
                 k = int(N[c]); n = self.role.get(k)
-                if n is None and self.cover(self.looks[k]) > .4: self.role[k] = "boxon" if c in goals else "box"; now.add(c)
+                if n is None and self.cover(self.looks[k]) > .4: n = self.role[k] = "boxon" if c in goals else "box"
+                if n in ("box", "boxon"): now.add(c)
             ok = now == set(then) and self.role.get(int(N[me])) not in ("floor", "wall", "goal", "box", "boxon")
             if ok and int(N[me]) not in self.role: self.role[int(N[me])] = "meon" if me in goals else "me"
         if ok:
             self.me, self.box = me, box
             if box <= goals: self.over += 1; self.expect = (me, box, None); self.fails = 0; self.why = "level done"; return self.next("level done: go on", True) if self.over > 2 else None
+            self.good_ += 1
+            if self.good_ > 3 and self.slow > self.floor_: self.slow -= 1; self.good_ = 0; self.eased = True
             if self.moves: return self.act()
         elif box <= goals: self.fails = 0; q = self.next("level done: go on", True) if self.onward else None; return q or self.again_look()
-        self.slow = min(3, self.slow + 1); old = self.map; self.fresh(); self.map = old if N.shape == self.plan_shape(old) else None; self.why = "that went differently: look again"; return None
+        if self.eased: self.floor_ = self.slow + 1
+        self.eased = False; self.good_ = 0; self.slow = min(3, self.slow + 1); old = self.map; self.fresh(); self.map = old if N.shape == self.plan_shape(old) else None; self.why = "that went differently: look again"; return None
     def plan_shape(self, m): return self.b_.at[5], self.b_.at[6]
     def again_look(self): self.pressed_ = 0; self.fresh(); self.b_.at = None; self.why = "a new level"; return None
 
