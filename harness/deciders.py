@@ -11,7 +11,7 @@ long it takes). None means not measured yet: the answer can be looked at with an
 import base64, json, math, os, queue, threading, time, urllib.request
 from pathlib import Path
 
-LIMITS = {"skill": None, "page": None, "act": None}                 # name: (least probability, greatest age in seconds)
+LIMITS = {"skill": None, "page": (.70, 1.0), "act": None}               # name: (least probability, greatest age in seconds)
 GIVE_UP = {"act": 2.0}                                              # seconds until a question is dropped; 10 for the others
 
 def address():
@@ -36,9 +36,16 @@ class Deciders:
                 try:
                     with urllib.request.urlopen(s.url + "/v1/models", timeout=3) as r: ok = r.status == 200
                 except Exception: ok = False
-                if ok: wait = min(30.0, wait * 2) if s.fails >= 3 else 1.0; s.fails = 0; s.up = True
+                if ok: s.warm(); wait = min(30.0, wait * 2) if s.fails >= 3 else 1.0; s.fails = 0; s.up = True
                 else: wait = min(10.0, wait * 1.3)
             time.sleep(wait)
+    def warm(s):
+        """The very first picture takes the model seconds. Better now than in the middle of a game."""
+        try:
+            import cv2, numpy as np
+            body = dict(state="A test.", instructions="Is this a test?", options={"yes": None, "no": None}, images=[base64.b64encode(cv2.imencode(".jpg", np.full((280, 448, 3), 90, np.uint8))[1].tobytes()).decode()])
+            urllib.request.urlopen(urllib.request.Request(s.url + "/choose", json.dumps(body).encode(), {"Content-Type": "application/json"}), timeout=30).read()
+        except Exception: pass                                      # it will show again with the first real question
     def new_game(s):
         with s.lock:
             s.game += 1

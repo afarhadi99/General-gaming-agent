@@ -13,7 +13,9 @@ def server(reply, delay=0.0):
         def send(self, text): self.send_response(200); self.end_headers(); self.wfile.write(text.encode())
         def do_GET(self): self.send("{}")
         def do_POST(self):
-            q = json.loads(self.rfile.read(int(self.headers["Content-Length"]))); seen.append(q); time.sleep(delay)
+            q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if q["state"] == "A test.": return self.send(sure(q))           # the warm-up is no question of ours
+            seen.append(q); time.sleep(delay)
             try: self.send(reply(q))
             except OSError: pass
         def log_message(self, *a): pass
@@ -61,8 +63,8 @@ class T(unittest.TestCase):
             d = Deciders(f"http://127.0.0.1:{port}"); self.assertFalse(d.ask("page", "s", "i", OPTIONS)); self.assertTrue(until(lambda: d.up, 20)); self.assertTrue(d.ask("page", "s", "i", OPTIONS)); self.settled(d)
             o, chance, age = d.answer("page"); self.assertIn(o, OPTIONS); self.assertTrue(0 < chance <= 1 and age < 10)
         finally: p.terminate(); p.wait()
-    def test_no_limits_were_guessed(self):
-        """Whoever fills these in: take them from the tables of a real run of submit/gpu_choice_test.py, then change this test."""
-        self.assertEqual(set(LIMITS.values()), {None})
+    def test_limits_were_measured(self):
+        """From a run of submit/gpu_choice_test.py on the real card: pages were always right from .70 on. What is None has not been measured in play."""
+        self.assertEqual(LIMITS, {"skill": None, "page": (.70, 1.0), "act": None})
 
 if __name__ == "__main__": unittest.main()

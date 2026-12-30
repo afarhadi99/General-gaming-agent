@@ -49,7 +49,7 @@ class Coach:
     adrift, gone, quits = 0.0, 0.0, 0
     def resigned(s, dt):
         """A skill that cannot find what it plays with says so: resign, or lost_long, is True. After half a minute somebody else takes over."""
-        k = s.a.skill; out = bool(getattr(k, "resign", False) or getattr(k, "lost_long", False)) and type(k) is not skills.Wander
+        k = s.a.skill; out = bool(getattr(k, "resign", False) or getattr(k, "lost_long", False)) and not isinstance(k, skills.Wander)
         s.adrift += dt * out; s.gone = 0.0 if out else s.gone + dt
         if s.gone > 5: s.adrift = 0.0                                                          # it has been fine for a while
         if s.adrift < 30 or s.a.watcher.doubtful is False and s.dry < 15: return False            # points come in all the same
