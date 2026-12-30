@@ -36,7 +36,7 @@ FITS = {    # a word can mislead ("hold longer", "park the car", "avoid the mine
     "flap": lambda b: bool(b.jump or b.act) or CLICK(b), "runner": lambda b: not {"left", "right"} <= set(b.dirs) and bool(b.jump or b.act or "up" in b.dirs) or CLICK(b), "drop": lambda b: (bool(b.act) or CLICK(b)) and not (STEER(b) and b.has(r"\bshoot")),
     "towers": lambda b: "click" in b.point, "defense": lambda b: "click" in b.point, "aim": lambda b: (b.mouse and STEER(b) or bool(b.fire_dirs)) and not b.jump and not b.has(r"\bbubbles?\b|\bgroups? of\b"), "shooter": lambda b: {"left", "right"} <= set(b.dirs) and not b.fire_dirs and bool(b.fire or b.act),
     "platform": lambda b: {"left", "right"} <= set(b.dirs) and bool(b.jump or "up" in b.dirs), "fight": lambda b: STEER(b) and not b.fire_dirs,
-    "gunner": lambda b: STEER(b) and not b.fire_dirs and not b.jump and not b.has(r"\baims?\b|\brotat|\bthrust|\bturns?\b") and (bool(b.fire or b.act) or b.has(r"(?:fires?|shoots?|firing|shooting) (?:by (?:it|them)sel|on (?:its|their) own|automatic|all the time)|\bauto\w*[- ]?(?:fire|shoot)"))}
+    "gunner": lambda b: STEER(b) and not b.fire_dirs and not b.jump and not b.has(r"\baims?\b|\brotat|\bthrust|\bturns?\b|\bballs?\b|\bpuck\b|\bgoalie|\bkeeper\b|\brooms?\b") and (bool(b.fire or b.act) or CLICK(b) or b.has(r"(?:fires?|shoots?|firing|shooting) (?:by (?:it|them)sel|on (?:its|their) own|automatic|all the time)|\bauto\w*[- ]?(?:fire|shoot)"))}
 COLORS = "red|orange|yellow|green|blue|purple|pink|white|black|cyan|grey|gray|brown|gold"
 NAMED = r"(?:space(?:bar)?|enter|return|esc(?:ape)?|shift|ctrl|control|tab|backspace|wasd|arrow keys?|arrows|(?:left|right|up|down) arrows?)\b"
 ONE_KEY = rf"(?:(?i:{NAMED})|(?-i:['\"]?[A-Z]['\"]?|[0-9])(?![a-z0-9]))"

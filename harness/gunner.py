@@ -43,11 +43,17 @@ class Flow:
         g = np.where((dd < near)[:, :, None, None], self.go[idx], np.nan); known = ~np.isnan(g[..., 0]); n = known.sum(1); out = np.where(known[..., None], g, 0).sum(1) / np.maximum(n, 1)[..., None]
         spread = np.where(known[..., None], np.abs(g - out[:, None]), 0).max((1, 3)); return np.where(((n > 0) & (spread < 2.5 * near))[..., None], out, np.nan)
 
+def pick(a):
+    """A ship that keeps to one line under marching rows, or one that turns, is for shooter.py. One that flies up, down and sideways is for us."""
+    import shooter
+    b = a.brief; return (Gunner if {"left", "right", "up", "down"} <= set(b.dirs) and not b.has(r"\brotat|\bthrust|\bturns?\b|\baccelerat|\binvaders?\b") else shooter.Gunship)(a)
+
 class Gunner(Skill):
     name = "gunner"
     def __init__(self, a):
         super().__init__(a); b = self.b; low = b.text.lower(); d = set(b.dirs); self.mouse = any(str(k).startswith("@") for k in b.dirs.values())
         self.ax = {"left", "right"} <= d; self.ay = {"up", "down"} <= d; self.fire = b.fire or (b.act if b.act not in b.start or b.act == "Space" else None)
+        if not self.fire and any(how in ("click", "hold") and "fire" in roles for how, _, roles, _ in b.uses): self.fire = "@click"
         side = re.search(r"side[- ]?scroll|sideways|left to right|(?:from|on) the right|horizontal", low); up = re.search(r"vertical|from (?:above|the top)|upwards?|at the bottom|top[- ]down", low)
         self.face = None if side and up else "right" if side else "up" if up else None
         if self.ax != self.ay: self.face = self.face if self.face == ("up" if self.ax else "right") else None

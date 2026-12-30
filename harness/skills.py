@@ -425,7 +425,7 @@ class Platform(Skill):
 
 def route():
     """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
-    import ballmaze, commander, crawl, dig, dogfight, dungeon, fight, flap, follow, gunner, maze, mines, paddle, platform_plan, puzzles, shooter, tiles, timing, towers
+    import ballmaze, commander, crawl, dig, dogfight, dungeon, fight, flap, follow, gunner, maze, mines, paddle, platform_plan, puzzles, tiles, timing, towers
     return {
         "aim": Aim,
         "command": commander.Commander,
@@ -447,7 +447,7 @@ def route():
         "race": Race,
         "roll": ballmaze.Roll,
         "runner": Runner,
-        "shooter": shooter.Gunship,
+        "shooter": gunner.pick,
         "slide": tiles.Tiles,
         "snake": puzzles.Snake,
         "towers": towers.Towers,
