@@ -1,6 +1,6 @@
 # Games tested
 
-35 games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.
+37 games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.
 
 - **Baseline** and **Now** are average points over 3 one-minute runs: the first agent, then the best one.
 - **Score** puts every game on one scale. 1.00 is our rough guess at a good one-minute run, not a measured human score.
@@ -38,6 +38,8 @@ Average score: 0.08 at baseline, 0.65 now, with v08.
 
 | Game | Type | Controls | Baseline | Now | Gain | Score |
 |---|---|---|--:|--:|---|--:|
+| [Star Drift](https://github.com/welcomeansh09-crypto/star-drift) | Shooter | Click Play to start. Arrow keys or WASD fly the ship, or move the mouse to fly it. After a game over, click Play again. | 145 | 433 | 3.0 times | 0.48 |
+| [Generic Space Shooter](https://github.com/Jafnee/Generic-Space-Shooter) | Shooter | Click Start Game in the menu. Up and down arrows move the ship, hold Space to shoot. The mouse also moves it, and holding the left button shoots. P pauses. After a game over, click Restart. | 0 | 2,955 | From 0 | 0.37 |
 | [racer (js13k)](https://github.com/js13kGames/games/tree/main/games/racer) | Racing | Arrow keys drive: up accelerates, down brakes, left and right steer. X is turbo, Z is the handbrake. Press X to start. When the race is over, press Z to restart. | 20 | 364 | 18.2 times | 0.30 |
 | [Your Car Is the Worst](https://github.com/js13kGames/games/tree/main/games/a-driving-game-where-actually-your-car-is-the-worst) | Racing | Press the left or right arrow once to move one lane over. Hold the up arrow to accelerate, press down to brake. Press any key to start, and to play again after a crash. | 22 | 304 | 13.7 times | 0.25 |
 | [Rainbow Dash Runner](https://js13kgames.com/2026/games/rainbow-dash-runner) | Runner | The game starts by itself. Left and right arrows change lanes. Up arrow or Space jumps. Click to play again after a game over. | 42 | 38 | 0.9 times | 0.25 |
