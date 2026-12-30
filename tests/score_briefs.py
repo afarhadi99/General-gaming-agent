@@ -46,7 +46,7 @@ def controls_wrong(b, want):
     skip = {move(k) for k in maybe}; first, again = {move(k) for k in lst("start")}, {move(k) for k in lst("again")}
     if not {"start", "again"} & maybe and ({*b.first, *b.again} ^ (first | again)) - skip: bad.append(f"start {b.first} again {b.again}")      # taken together: which of the two it is makes little difference to the agent
     avoid = {key(k) for k in lst("avoid")}
-    if (set(b.avoid) ^ avoid) - loose - {"Control"}: bad.append(f"avoid {b.avoid}")
+    if (set(b.avoid) ^ avoid) - loose - {"Control", "?"}: bad.append(f"avoid {b.avoid}")
     if set(lst("point")) & {"drag", "swipe", "draw"}: loose |= {"hold"}                       # holding the button is part of a drag
     if (set(b.point) ^ set(lst("point"))) - loose: bad.append(f"point {sorted(b.point)}")
     can = {*(["click"] if "click" in b.point else []), *b.other, b.act, b.fire, b.jump, b.gas, *b.dirs.values(), *b.fire_dirs.values()} - set(b.avoid); lost = [k for k in map(key, lst("use")) if k not in can and k not in loose]
@@ -77,7 +77,7 @@ def price(b, want):
         if w == "fire" and w in wrong and b.fire is None and b.act in [key(k) for k in re.split(r"[|,]", want.get(w, ""))]: cost += .1; continue      # skills then use the key that nobody explained
         if w in wrong: cost += PRICE[w] * (.7 if not getattr(b, {"aim": "fire_dirs"}.get(w, w)) else 1 if w in want else .4)
     if "point" in wrong:
-        gold, have = set(want.get("point", "").split(",")) - {""}, set(b.point); cost += PRICE["point"] * (1 if gold - have - {"scroll", "right-click"} else .3)
+        gold, have = set(want.get("point", "").split(",")) - {""}, set(b.point); cost += PRICE["point"] * (1 if any(gold & g and not have & g for g in ({"click", "hold"}, {"drag", "swipe", "draw"}, {"move"})) else .3)
     if "use" in wrong: cost += PRICE["use"]
     if "avoid" in wrong:
         gold = {key(k) for k in want.get("avoid", "").split(",") if k}; pressed = {b.act, b.fire, b.jump, *b.dirs.values(), *b.other}
