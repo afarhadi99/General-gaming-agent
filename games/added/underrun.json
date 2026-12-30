@@ -1,0 +1,30 @@
+{
+ "title": "Underrun",
+ "genre": "Shooter",
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/underrun/index.html",
+ "link": "https://js13kgames.com/entries/underrun",
+ "description": "Explore the dark rooms of a facility seen from above, shoot the robots that attack you and walk up to every computer that is offline to restart it. When all are running you go one floor further. Score is 1 point for each robot destroyed and 10 for each computer restarted.",
+ "controls": "WASD or arrow keys move. The mouse aims, hold the left button to shoot. Click to start. After you are destroyed the floor starts again by itself.",
+ "read": "globalThis.__s||0",
+ "human": 15,
+ "human10": 120,
+ "patch": [
+  [
+   "games/underrun/index.html",
+   "_(){this.t||(this.t=!0,O.push(this))}",
+   "_(){this.t||(this.t=!0,O.push(this),(this instanceof ct||this instanceof ft)&&(globalThis.__s=(globalThis.__s||0)+1))}"
+  ],
+  [
+   "games/underrun/index.html",
+   "instanceof ot){this.h=10;",
+   "instanceof ot){this.h=10;globalThis.__s=(globalThis.__s||0)+10;"
+  ]
+ ],
+ "viewport": [
+  960,
+  600
+ ],
+ "group": "added"
+}
