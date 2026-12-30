@@ -588,6 +588,7 @@ class Side(Skill):
             tops = line.copy(); tops[1:] &= ~line[:-1]; self.tops = tops; tops = wide(tops)
             t = self.share(self.thru); walk = cv2.blur(((t > .004) & (t > .15 * self.share(self.solid)))[c].astype(np.float32), (k, k)) > .4; m = m & ~walk; m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((max(3, int(.6 * h)), max(3, int(.5 * w))), np.uint8))      # what we never walked in front of blocks us as usual
             for x, y, a, b in self.bumps: m[max(0, int(y - self.oy)):max(0, int(y - self.oy + b)), max(0, int(x - self.ox)):max(0, int(x - self.ox + a))] = 1
+        self.surface = self.tops if self.tops is not None else np.diff(m, axis=0, prepend=m[:1]) == 1
         self.G = Land(wide(m), max(4, int(.8 * w)), max(4, int(.9 * h)), .3 * h, tops); self.G.dn = np.minimum(self.G.dn, self.G.H - 2)
 
     def creatures(self, sx, sy):
@@ -631,7 +632,7 @@ class Side(Skill):
             if i == REPLY - 1: there = tuple(v[0].item() for v in s)
         self.before = self.sent[-1]
         self.was = self.sent[-1][1]; S = tuple(v[0].item() for v in s); self.expect = (there[0] - pad - ix + self.ox, there[1] - iy + self.oy, there[2], there[3], there[4]); m = len(foes); T = np.arange(330) * DT + (REPLY + slow) * DT
-        g = Goals(np.stack([f[0] - self.ox + pad + (f[2] - G.w) / 2 + np.clip(f[4], -8 * w, 8 * w) * T for f in foes], 1), np.tile([f[1] - self.oy + f[3] - G.h for f in foes], (330, 1)), np.array([(f[2] + G.w) / 2 + .35 * w for f in foes]), np.array([(f[3] + G.h) / 2 for f in foes]), np.ones(m, bool), np.full(m, self.kill)) if m else None
+        g = self.hazards(foes, T)
         K = GROUND if S[4] else pp.FALL
         if S[4] and not self.jumps and len(self.path) > 1: K = K[:, (K[3] > 0) & (K[4] < 6)]; self.plan = None      # measure a jump first: it also proves who we are
         if self.plan is not None: K = np.concatenate([K, self.plan[:, None]], 1)      # going on as planned is one of the choices, and wins a near tie
@@ -659,6 +660,30 @@ class Side(Skill):
         self.sent = slots; c = self.spots(x, y); self.count[c] = self.count.get(c, 0) + 1; self.why = f"{'looking for a way, ' * self.search}at {x / w:.0f},{y / h:.0f} {'on ground' if gr else 'in the air'}, {m} creatures, cost {total[b]:.1f}, speed {P['speed'] / w:.0f} {P['run'] / w:.0f} {P['stop'] / w:.0f} {P['air'] / w:.0f} {P['drift'] / w:.0f} jump {P['jump'] ** 2 / 2 / P['g'] / h:.1f}"
         return self.press(slots)
     before = (0, False)
+    def floor(self, x, y):
+        """The first ground under a place on the screen, or None."""
+        H, W = self.surface.shape; c = self.surface[max(0, int(y)):, min(max(0, int(x)), W - 1)]; k = np.nonzero(c)[0]; return max(0, int(y)) + int(k[0]) if len(k) else None
+    def hazards(self, foes, T):
+        """Where the creatures will be. One walks on along its floor. At the edge it may turn round or fall: both are possible, so we keep clear of both."""
+        if not foes: return None
+        G, pad = self.G, self.pad; w, h = self.size; X, Y, A, B = [], [], [], []; n = len(T); AWAY = 9e4; g = self.phys["g"]
+        def add(x, foot, fw, fh): X.append(x); Y.append(foot - G.h); A.append((fw + G.w) / 2 + .35 * w); B.append(fh)
+        for f in foes:
+            v = float(np.clip(f[4], -8 * w, 8 * w)); cx, foot = f[0] - self.ox + f[2] / 2, f[1] - self.oy + f[3]; hh = (f[3] + G.h) / 2; to = lambda x: x + pad - G.w / 2; way = 1 if v > 0 else -1
+            near = abs(cx - self.me[0] + self.ox) < 9 * w; under = self.floor(cx, foot - .3 * h) if near else None; down = f[10] > .2 * h; fall = None
+            if near and (down or under is None or under > foot + .4 * h): fall = 0., cx, max(0., f[10] / self.eye.dt)      # in the air already
+            elif near and abs(v) > .4 * w:
+                for k in range(1, 14):                                       # does the floor end on its way?
+                    x = cx + way * k * .4 * w; q = self.floor(x, foot - .3 * h)
+                    if q is None or q > foot + .4 * h: fall = (abs(x - cx) + .2 * w) / abs(v), x + way * .2 * w, 0.; break
+            if fall is None: add(to(cx + v * T), foot, f[2], hh); continue
+            t0, x0, v0 = fall
+            if t0 > 0: add(np.where(T < t0, to(cx + v * T), to(x0 - .4 * w * way)), foot, f[2], hh)      # it walks to the edge, and may stay
+            q = self.floor(x0, foot + .2 * h); low = q if q is not None else foot + 4 * h; deep = max(0., low - foot); parts = 4 if deep > h else 2; last = t0
+            for k in range(parts):
+                d = deep * (k + 1) / parts; t = t0 + (-v0 + (v0 * v0 + 2 * g * d) ** .5) / g; on = (T >= last - .05) & (T <= t + .05); add(np.where(on, to(x0 + v * (T - t0)), AWAY), foot + d - deep / parts / 2, f[2], hh + deep / parts / 2); last = t
+            if q is not None: add(np.where(T > last - .05, to(x0 + v * (T - t0)), AWAY), low, f[2], hh)
+        m = len(X); return Goals(np.stack(X, 1), np.tile(np.array(Y), (n, 1)), np.array(A), np.array(B), np.ones(m, bool), np.full(m, self.kill))
     def known(self, x, y):
         w, h = self.size; X, Y = x - self.pad - .1 * w + self.ox, y + self.oy; out = np.array([self.count.get(self.spots(a, b), 0) for a, b in zip(X, Y)], float); return np.minimum(out, 40) * .12
     def price(self, x0, x, y, t, dead, landed, K):
