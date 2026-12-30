@@ -34,6 +34,12 @@ class Board:
             if len(T) and (np.maximum(np.abs(T[:, h:] - T[:, :-h]).mean((1, 2, 3)), np.abs(T[:, :, h:] - T[:, :, :-h]).mean((1, 2, 3))) < self.SAME / 2).mean() > .5: s //= k; X %= s; Y %= s
         for _ in range(2):                                                     # and so does the right position
             X = min({(X + q) % s for q in (-2, -1, 0, 1, 2)} | {(int(q) + 1) % s for q in fold(gx, s).argsort()[-5:]}, key=lambda q: pictures(q, Y, s, .08)); Y = min({(Y + q) % s for q in (-2, -1, 0, 1, 2)} | {(int(q) + 1) % s for q in fold(gy, s).argsort()[-6:]}, key=lambda q: pictures(X, q, s, .08))
+        for _ in range(2):                                                     # half tiles fit the edges as well as whole ones: does twice the size explain the board with fewer pictures?
+            if 2 * s > W // 10: break
+            n = pictures(X, Y, s, .08); x, y = min(((x, y) for x in (X, X + s) for y in (Y, Y + s)), key=lambda q: pictures(*q, 2 * s, .08))
+            x = min((x, x - 1, x + 1), key=lambda q: pictures(q % (2 * s), y, 2 * s, .08)) % (2 * s); y = min((y, y - 1, y + 1), key=lambda q: pictures(x, q % (2 * s), 2 * s, .08)) % (2 * s)
+            if pictures(x, y, 2 * s, .08) >= n: break
+            X, Y, s = x, y, 2 * s
         self.grid = X, Y, s, (W - X) // s, (H - Y) // s; self.last = self.now = None; self.looks = self.looks[:0]; self.used = []
 
     def tiles(self, picture):

@@ -23,7 +23,7 @@ class Towers(Skill):
         self.tested = []; self.best = None; self.top = 0.0; self.fast_on = False; self.fast_at = self.FIRST; self.towers = []; self.games = 1; self.why = "looking for the start button"
         b = self.b; low = b.controls.lower(); taps = [(k, c, roles) for how, k, roles, c in b.uses if how == "tap" and k]; up = re.search(r"upgrad\w*\s*\(\W?(\w)\W?\)|\b(\w)\b[^\w.;]*(?:key )?(?:to |= ?|: ?|- ?)?upgrad", low); up = up and (up[1] or up[2])
         self.picks = [("key", k) for k in sorted({k for k, c, _ in taps if k.isdigit() and not re.search(r"speed|fast", c)})]; self.up_key = up if up in b.other else None      # what the brief says about choosing and upgrading
-        self.waves = [k for k, c, roles in taps if not k.isdigit() and "avoid" not in roles and re.search(r"\bwaves?\b|\brounds?\b", c)]; self.begun = False; self.dear = {}; self.up_miss = 0; self.keyed = 0
+        self.waves = [k for k, c, roles in taps if not k.isdigit() and "avoid" not in roles and re.search(r"\bwaves?\b|\brounds?\b", c)]; self.begun = False; self.dear = {}; self.up_miss = 0; self.keyed = 0; self.called = -99.0
     def marks(self): return [(t.x, t.y, (0, 200, 0)) for t in self.towers] + [(x, y, (0, 0, 255)) for x, y, _ in self.trail[::6]]
 
     # ---- one reply after another: the plan is a generator that hands out one input program at a time ----
@@ -53,7 +53,7 @@ class Towers(Skill):
         for b in e.track(self.movers()):
             v = float(np.hypot(b.vx, b.vy)); x, y = min(W - 1, int(b.x / e.k)), min(H - 1, int(b.y / e.k))
             if self.road is not None and not self.road[y, x]: continue
-            if max(b.w, b.h) < .08 * e.W and self.road is not None: self.walked = t
+            if max(b.w, b.h) < .08 * e.W and self.road is not None and b.age >= 2 and v > .01 * e.W: self.walked = t      # smoke stays where it is
             if b.age >= 3 and .01 * e.W < v < .6 * e.W and max(b.w, b.h) < .08 * e.W and .03 * e.H < b.y < .97 * e.H:
                 self.walked = t; self.speeds = (self.speeds + [(t, v)])[-60:]
                 if self.road is None: self.trail = (self.trail + [(b.x, b.y, t)])[-300:]
@@ -68,6 +68,8 @@ class Towers(Skill):
                 if self.share(self.board, 25) > .04: self.road = None; self.trail = []                        # another board: learn the road again
                 return
             if self.eye.t - self.walked > 5: yield from self.begin()                                   # a quiet road: the next wave may want a press
+            if self.waves and poor >= 2 and self.eye.t - self.called > 8:                              # no money, and money only comes from what walks: call the next wave
+                self.called = self.eye.t; self.why = "calling a wave"; yield self.prog().tap(self.waves[0], 100, 100); continue
             if len(self.towers) >= self.fast_at and (yield from self.hurry()): continue
             done = yield from self.spend(poor)
             if done == "poor":

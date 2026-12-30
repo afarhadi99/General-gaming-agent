@@ -107,7 +107,7 @@ class Dig(skills.Skill):
     name = "dig"
     THINK, DEEP = 260, 60                                                      # states looked at for one decision; the longest plan
     def __init__(self, a): super().__init__(a); self.board = Board(); self.age = 0; self.stat = {}; self.thing = []; self.mine = set(); self.flips = {}; self.seen = {}; self.pulse = Pulse(); self.rolls = [[1, 0], [1, 0]]; self.new_level(); self.old = None; self.me = None; self.sides = {}; self.heave = 4.0; self.level = self.odd = self.first = 0; self.count = -1; self.born = {}; self.shapes = {}
-    def new_level(self): self.me = None; self.ban = {}; self.bans = {}; self.blink = {}; self.doors = {}; self.stay = 0; self.since = self.eye.t; self.lost = 0; self.votes = {}; self.C = self.calm = None; self.poised = []; self.trail = []; self.brave = 0; self.plan = []; self.fresh = None; self.way = []; self.foes = {}
+    def new_level(self): self.me = None; self.ban = {}; self.bans = {}; self.blink = {}; self.doors = {}; self.stay = 0; self.since = self.eye.t; self.lost = 0; self.votes = {}; self.C = self.calm = None; self.poised = []; self.trail = []; self.brave = 0; self.plan = []; self.fresh = None; self.way = []; self.foes = {}; self.few = None; self.gain = self.doubt = self.eye.t; self.doubts = 0; self.shun = {}
     def marks(self):
         if not self.board.grid or not self.me: return []
         return [(*self.board.at(self.me), (0, 0, 255))] + [(*self.board.at(c), (255, 0, 0)) for c in self.way]
@@ -169,10 +169,10 @@ class Dig(skills.Skill):
     def isempty(self, k): return bool(self.voids[k])
     def classes(self, now, T):
         """What every tile is to the planner."""
-        m, n = now.shape; ids, count = np.unique(T, return_counts=True); kind = np.full(self.count + 2, WALL, np.uint8); self.unknown = set(); common = next((k for k, c in zip(ids, count) if c > .04 * m * n and self.of(k)["in"] > 1.5 * self.of(k)["no"] and not self.of(k)["fell"]), None)
+        m, n = now.shape; ids, count = np.unique(T, return_counts=True); kind = np.full(self.count + 2, WALL, np.uint8); self.unknown = set(); void = {self.thing[q] for q in np.flatnonzero(self.voids)}; common = next((k for k, c in zip(ids, count) if c > .04 * m * n and self.of(k)["in"] > 1.5 * self.of(k)["no"] and not self.of(k)["fell"]), None)
         for k, c in sorted(zip(ids.tolist(), count.tolist()), key=lambda q: -q[1]):
             s = self.of(k)
-            if self.voids[k]: kind[k] = EMPTY; continue
+            if k in void: kind[k] = EMPTY; continue
             if s["alive"] > 1 and s["alive"] > .5 * s["fell"]: kind[k] = FOE; continue
             shut = s["no"] > 1.5 * s["in"] + 1
             if s["in"] > 0 and not shut: kind[k] = LOOT if c <= .06 * m * n and k != common else SOIL
@@ -224,7 +224,7 @@ class Dig(skills.Skill):
 
     def step(self):
         p, b, t, B = self.prog(), self.b, self.eye.t, self.board; self.age += 1; self.way = []; self.why = ""
-        if B.grid is None or (self.me is None and not self.mine and self.age % 40 == 0): B.find(self.eye.full); self.thing = []; self.stat = {}; self.old = None; self.shapes = {}; self.flips = {}; self.seen = {}; self.born = {}
+        if B.grid is None or (self.me is None and not self.mine and not self.doubts and self.age % 40 == 0): B.find(self.eye.full); self.thing = []; self.count = -1; self.stat = {}; self.old = None; self.shapes = {}; self.flips = {}; self.seen = {}; self.born = {}
         seen = self.count; now = B.read(self.eye.full).copy(); old = self.old; self.tick = round(t * 60)
         if old is not None and self.odd == 0 and (now != old).mean() > .25: self.first = seen
         self.learn_looks(); self.voids = np.array([B.flat(k) < 6 or self.of(self.thing[k])["empty"] > 2 for k in range(len(self.thing))]); self.known = {k for k in range(len(self.thing)) if any(self.of(self.thing[k])[q] for q in ("in", "no", "fell", "hung", "alive"))}
@@ -274,9 +274,21 @@ class Dig(skills.Skill):
             k = W.step(w, act, me, d, foes)
             if k[2] is None: break
             w, act, me, _, foes = k
+        left = sum(k in (LOOT, LOOTDROP) for k in w)
+        if self.few is None or left < self.few: self.few = left; self.gain = self.doubt = t; self.doubts = 0
+        if t - self.doubt > 15:                                                # nothing collected for long: is that tile really me? Can that thing be reached at all? In the end, start over
+            self.doubt = t; self.doubts += 1
+            if self.doubts % 2: self.mine = set(); self.me = None; self.gone = -99; self.votes = {}; self.calm = None; self.plan = []; self.why = "am I really there?"; return None
+            self.shun[self.goal] = t + 40
+            keys = [k for g, k in b.again + b.first if g == "key"]
+            if self.doubts >= 6 and keys: self.new_level(); self.old = None; self.why = "stuck: starting over"; return p.tap(keys[0], 100, 100)
         self.trail = (self.trail + [(x, y)])[-20:]
         if len(self.trail) == 20 and t > self.brave + 4 and len(set(self.trail)) < 5 and self.stay < 6: self.brave = t      # going round in circles: be less careful for a while
         self.plan = self.think(W, w, act, me, foes)
+        q = (me % n, me // n); self.goal = None
+        for d in self.plan:
+            q = (q[0] + VEC[d][0], q[1] + VEC[d][1]) if d else q
+            if 0 <= q[1] * n + q[0] < len(w) and w[q[1] * n + q[0]] in (LOOT, LOOTDROP, DOOR): self.goal = q
         q = (me % n, me // n)
         for d in self.plan: q = (q[0] + VEC[d][0], q[1] + VEC[d][1]) if d else q; self.way.append(q)
         if not self.plan and self.stay > 8:                                    # nothing to do: poke around, but never into death
@@ -353,7 +365,7 @@ class Dig(skills.Skill):
     # ---- where to go -------------------------------------------------------------------------------------------------------------
     def field(self, w, n):
         """Steps from everywhere to the nearest thing we want. Loose things in the way can sometimes be pushed or dropped, at a price."""
-        INF = 1e9; dist = [INF] * len(w); heap = []; t = self.eye.t; busy = t - self.since; loot = [p for p, k in enumerate(w) if k in (LOOT, LOOTDROP)]; doors = [p for p in self.sure if w[p] == DOOR]; maybe = [p for p, k in enumerate(w) if k == DOOR and p not in self.sure]
+        INF = 1e9; dist = [INF] * len(w); heap = []; t = self.eye.t; busy = t - self.since; loot = [p for p, k in enumerate(w) if k in (LOOT, LOOTDROP) and self.shun.get((p % n, p // n), 0) < t]; doors = [p for p in self.sure if w[p] == DOOR]; maybe = [p for p, k in enumerate(w) if k == DOOR and p not in self.sure]
         for p in loot: dist[p] = 0.0 if not doors or busy < 90 else 60.0; heap.append((dist[p], p))
         for p in doors: dist[p] = 30.0 if busy < 90 else 0.0; heap.append((dist[p], p))
         for p in maybe: dist[p] = 90.0; heap.append((90.0, p))
