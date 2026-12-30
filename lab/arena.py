@@ -180,6 +180,6 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
     if folder: (folder / f"{stem}.jpg").write_bytes(last_img)
     if log: log.close()
     cx.close(); waits.sort()
-    return {"game": gid, "seed": seed, "raw": best, "score": round(min(1.0, best / (g["human"] or 1e9)), 4), "curve": curve, "seconds": seconds,
+    return {"game": gid, "seed": seed, "raw": best, "score": round(min(1.0, best / ((g.get("human10") or 10 * (g["human"] or 0) if seconds >= 300 else g["human"]) or 1e9)), 4), "curve": curve, "seconds": seconds,
             "decisions": len(waits), "ms_p50": round(waits[len(waits) // 2], 1), "ms_p95": round(waits[int(len(waits) * .95)], 1),
             "refused": len(refused), "refusals": refused[:3], "crashes": crashes, "reloads": reloads, "page_errors": errors[:3], "tools": tools_used}
