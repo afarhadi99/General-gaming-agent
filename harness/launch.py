@@ -78,7 +78,7 @@ class Launch(Skill):
             if self.intro: return self.start_screen()
         if self.quiet < 2 and t - self.since < (6 if self.golf else 3.5): self.why = f"waiting for things to stop"; return None
         if self.stone >= 4 or self.fails >= 14 and self.fails % 5 == 0:                                                  # nothing works any more: the keys that games restart with
-            ks = self.b.start + ["r", "Backspace", "Enter"]; k = ks[self.rescue % len(ks)]; self.rescue += 1; self.fails += 1; self.stone = 0 if self.rescue % len(ks) == 0 else 3; self.boxes = 0; self.since, self.quiet = t, 0; self.why = f"stuck: trying {k}"; p = self.prog().tap(k, 100, 700); p.commit = True; return p
+            ks = self.b.start + ["r", "Backspace", "Enter"]; k = ks[self.rescue % len(ks)]; self.rescue += 1; self.fails += 1; self.ball_like, self.ball, self.home, self.duds, self.portrait, self.carry = [], None, None, {}, None, []; self.stone = 0 if self.rescue % len(ks) == 0 else 3; self.boxes = 0; self.since, self.quiet = t, 0; self.why = f"stuck: trying {k}"; p = self.prog().tap(k, 100, 700); p.commit = True; return p
         if self.fails >= 3 and self.fails % 4 == 3 or self.fails == 1 and self.menu_helps and self.result0 == "hit": return self.menu()
         if self.tap and self.need_tap: self.need_tap = False; self.since = t; self.quiet = 0; self.why = "a click to go on"; p = self.prog().click(*(self.ball or (e.W / 2, .6 * e.H))).hold((), 200); p.commit = True; return p
         return self.shoot(t)
@@ -456,6 +456,7 @@ class Launch(Skill):
             d = np.linalg.norm(at(h, q)[:, None] - (ps - b)[None], axis=2); j = d.argmin(1); d = d.min(1); ok = d < tol; near.append(np.where(ok, j, -1)); above = at(h, q)[:, 1] + b[1] < .02 * H; live &= ok | above | (slack > 0); slack -= ~ok & ~above; run += live & ok; holes += np.where(live & ok, hole, 0); hole = np.where(ok, 0, ~above); cost += np.where(live & ok, d, 0)
         dev = np.abs(wrap(np.arctan2(h[:, 1], h[:, 0]) - self.want)); known = self.seen_long > 1                    # it flies along the line of the pull, one way or the other: anything else is a bounce or another thing
         if self.how != "keys" or known: run = np.where((dev < .3) | (not known) & (run > 2) & (dev > math.pi - .3), run, 0)
+        run = np.where((run < 2) & (np.hypot(h[:, 0], h[:, 1]) > 3 * max(H, W)), 0, run)                          # something seen once and very fast: more likely another thing
         rank = run - .5 * cost / np.maximum(run, 1) / tol - .6 * holes; i = int(rank.argmax()); n = int(run[i]); need = 1
         if n < need: return None
         T, X, Z, miss, gap = [], [], [], 0, 0
@@ -467,7 +468,7 @@ class Launch(Skill):
                 continue
             T.append(q); X.append(ps[j[i]] - b); Z.append(sizes[len(T) - 1 + miss + gap][j[i]]); big = Z[-1] / (2 * self.r + 2 * self.eye.k)
         while len(T) > 2 and np.hypot(*(X[-1] - X[-2])) < 3 + .05 * self.r: T.pop(); X.pop()
-        if len(T) < 2 and (not .4 < big < 2.2 or math.hypot(h[i][0], h[i][1]) > 3 * max(H, W)): return None                                       # seen once, and not the size of the ball
+        if len(T) < 2 and (not .4 < big < 2.2): return None                                       # seen once, and not the size of the ball
         self.size = max(.3 * self.r, float(np.median(Z)) / 2 - self.eye.k); T, X = np.array(T), np.array(X); par = list(h[i])
         if golf:
             s = np.linalg.norm(X, axis=1); best = min((float(np.abs(s - (f := (1 - np.exp(-k * T)) / k) * (s @ f) / (f @ f)).mean()), k, float((s @ f) / (f @ f))) for k in np.arange(.1, 6, .1)); c = X.sum(0); a = math.atan2(c[1], c[0]); par = [best[2] * math.cos(a), best[2] * math.sin(a), best[1] if len(T) > 2 else self.drag_k(), 0.0]
@@ -507,6 +508,10 @@ class Launch(Skill):
         self.stone = self.stone + 1 if f is None and self.spot and math.hypot(self.spot[0] - self.at[0], self.spot[1] - self.at[1]) < 3 and not any(len(o[1]) for o in self.obs) else 0; self.spot = self.at
         if f is None:
             self.fails += 1
+            if self.carry and self.carry[-1] > .05 and not self.golf:                                  # it came along with the mouse, so it is the ball, even if we lost sight of the flight
+                self.home = self.ball = self.at
+                if getattr(self, "me", None) and all(self.me.like(q) < .6 for q in self.ball_like): self.ball_like = (self.ball_like + [self.me])[-6:]
+                self.done = (self.done + [(self.want, self.m)])[-12:]; self.result = "flight not seen"; return
             if self.test: self.anywhere = False
             elif not self.turn and self.fails % 2 and self.how == "drag": self.sign = -self.sign          # perhaps it flew into the ground: pull the other way
             elif max((s for _, _, s, _ in self.obs), default=0) < .004: self.duds[key] = self.duds.get(key, 0) + 1
