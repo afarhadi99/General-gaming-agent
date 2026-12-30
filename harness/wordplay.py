@@ -84,7 +84,7 @@ class Guess(Desk):
 class Hang(Desk):
     """Places for letters, empty or filled. After each guess we look which places it fills."""
     name = "guess letters"
-    def __init__(self, a): super().__init__(a); self.fresh(); self.none = 0; self.shut = False
+    def __init__(self, a): super().__init__(a); self.fresh(); self.none = 0; self.shut = self.bars = False
     def fresh(self): self.tried = []; self.said = []; self.sent = None; self.dud = 0; self.long = None; self.usual = None; self.band = None; self.was = None
     def places(self):
         """The places of the word in reading order: None if empty, or the letter in it. Only letters we have guessed can be there."""
@@ -99,16 +99,18 @@ class Hang(Desk):
         for kind, list_ in (("box", squares), ("bar", bars)):
             for q in self.even(list_):
                 if self.band and self.said and abs(q[0][1] + q[0][3] / 2 - self.band[0]) > self.band[1]: continue      # a word stays where it is; other rows of letters may be a keyboard
+                if kind == "bar" and self.usual is not None and not self.bars: continue
                 v = [self.inside(g, s, kind) for s in q]
                 step = [b[0] + b[2] / 2 - a[0] - a[2] / 2 for a, b in zip(q, q[1:]) if b[0] > a[0]]
                 if any(a == "?" for a in v) or kind == "box" and step and max(step) > 1.5 * min(step): continue      # one of them was overlooked
                 s = len(q) + (3 if kind == "box" else 0) + .5 * sum(a is not None for a in v)
-                if best is None or s > best[0]: best = (s, v, q)
+                if best is None or s > best[0]: best = (s, v, q); found = kind == "bar"
+        if best and self.usual is None: self.bars = found                       # boxes or lines: a game has one or the other
         return best and best[1:]
     def even(self, items):
         """Groups of things of one size on one line; lines right below each other belong together."""
         items = sorted(set(items)); keep = []
-        for q in sorted(items, key=lambda q: (abs(q[2] - q[3]) > .12 * q[3] and q[3] > 12, -q[2] * q[3])):                      # an outline has an inside and an outside
+        for q in sorted(items, key=lambda q: (abs(q[2] - q[3]) > .06 * q[3] and q[3] > 12, -q[2] * q[3])):                      # an outline has an inside and an outside
             if all(abs(q[0] + q[2] / 2 - o[0] - o[2] / 2) > .5 * o[2] or abs(q[1] + q[3] / 2 - o[1] - o[3] / 2) > .5 * o[3] + 3 for o in keep): keep.append(q)
         lines = []
         for q in sorted(keep):

@@ -59,13 +59,15 @@ class Table:
         if self.w is None or abs(w - self.w) > .04 * self.w: self.w = w
         w = self.w; m = cv2.morphologyEx(self.white(f), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); n, _, st, _ = cv2.connectedComponentsWithStats(m, connectivity=4); out = []
         for x, y, a, h, area in st[1:]:
-            if not (.93 * w < a < 1.9 * w) or h < .18 * w or area < .3 * a * h: continue
+            if not (.93 * w < a < 1.9 * w) or h < 1.15 * w and y + h < m.shape[0] - 3 or h < .18 * w or area < .3 * a * h: continue
             if a > 1.08 * w: x = x + a - w                                      # a fan: only the card on the right is free
             cards = self.corners(f, int(x), int(y), int(h))
             if cards: out.append((float(x), float(y), float(y + h), cards))
         return out
     def corners(self, f, x, y, h):
-        w = self.w; q = f[y:y + h, x:x + int(.7 * w)].astype(np.int16); dark = 255 - q.min(2); m = (dark > 90).astype(np.uint8); long, high = max(9, int(.32 * w)), max(8, int(.22 * w)); m[cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, long), np.uint8)) | cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((high, 1), np.uint8)) > 0] = 0; n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); marks = []
+        z = 2 if self.w < 100 else 1; w = self.w * z; q = f[y:y + h, x:x + int(.7 * self.w)]      # small print is read better from a larger copy
+        if z > 1: q = cv2.resize(q, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC)
+        q = q.astype(np.int16); dark = 255 - q.min(2); m = (dark > 90).astype(np.uint8); long, high = max(9, int(.32 * w)), max(8, int(.22 * w)); m[cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, long), np.uint8)) | cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((high, 1), np.uint8)) > 0] = 0; n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); marks = []
         for i in range(1, n):
             a, b, c, d, area = (int(v) for v in st[i])
             if a < 1 or not .06 * w <= d <= .32 * w or c > .34 * w or a + c >= q.shape[1] - 1 or area < 8: continue
@@ -74,7 +76,7 @@ class Table:
         if not left: return []
         out = []; used = set(); left.sort(key=lambda k: (k[1], k[0]))
         for k in left:
-            if k in used or out and y + k[1] - out[-1][0] < .7 * k[3]: continue
+            if k in used or out and y + k[1] / z - out[-1][0] < .7 * k[3] / z: continue
             mates = [k] + [o for o in marks if o != k and o not in used and 0 < o[0] - k[0] < .3 * w and abs(o[1] - k[1]) < .25 * k[3] and .75 < o[3] / k[3] < 1.33 and o[0] - k[0] - k[2] < .1 * w]; mates.sort()
             rank, sure, all_ = self.rank(dark, lab, mates[:2])
             if rank != "10": mates = mates[:1]
@@ -87,12 +89,12 @@ class Table:
                 if under or beside: near.append((max(self.suit(q, dark, lab, o).values()) + .05 * under, o))
             if not near:                                                        # squeezed so tightly that the small sign is covered: the large one, or at least the colour
                 if sure < .72: continue
-                big = [(max(v.values()), i, v) for i, z in enumerate(marks) if z not in mates and z not in used and a + .08 * w < z[0] < .4 * w and k[1] - .05 * w < z[1] < k[1] + .15 * w and z[3] > .08 * w for v in [self.suit(q, dark, lab, z)]]; own = self.suit(q, dark, lab, k); v = max(big)[2] if big and max(big)[0] > .6 else {z: .3 for z in own}
-                best = max(v, key=v.get); used |= {*mates}; out.append((float(y + k[1]), rank, best, min(sure, .5 * v[best]), all_)); continue
-            s, o = max(near); used |= {*mates, o}; small = self.suit(q, dark, lab, o); v = small; pair = tuple(small); big = [z for z in marks if z not in used and z[2] * z[3] > 1.4 * o[2] * o[3] and z[3] < .3 * w and k[1] - .05 * w < z[1] < k[1] + .22 * w and tuple(self.suit(q, dark, lab, z)) == pair]
-            big = [(max(a.values()), i, a) for i, z in enumerate(big) for a in [self.suit(q, dark, lab, z)]]
+                big = [(max(v.values()), i, v) for i, o in enumerate(marks) if o not in mates and o not in used and a + .08 * w < o[0] < .4 * w and k[1] - .05 * w < o[1] < k[1] + .15 * w and o[3] > .08 * w for v in [self.suit(q, dark, lab, o)]]; own = self.suit(q, dark, lab, k); v = max(big)[2] if big and max(big)[0] > .6 else {r: .3 for r in own}
+                best = max(v, key=v.get); used |= {*mates}; out.append((float(y + k[1] / z), rank, best, min(sure, .5 * v[best]), all_)); continue
+            s, o = max(near); used |= {*mates, o}; small = self.suit(q, dark, lab, o); v = small; pair = tuple(small); big = [g for g in marks if g not in used and g[2] * g[3] > 1.4 * o[2] * o[3] and g[3] < .3 * w and k[1] - .05 * w < g[1] < k[1] + .22 * w and tuple(self.suit(q, dark, lab, g)) == pair]
+            big = [(max(a.values()), i, a) for i, g in enumerate(big) for a in [self.suit(q, dark, lab, g)]]
             if big and max(big)[0] > .8: v = max(big)[2]                        # the large sign on the card is easier to read than the small one
-            best = max(v, key=v.get); out.append((float(y + k[1]), rank, best, min(sure, v[best]), all_))
+            best = max(v, key=v.get); out.append((float(y + k[1] / z), rank, best, min(sure, v[best]), all_))
         ys = [o[0] for o in out] + [y + h]; art = [self.picture(f, x, a, min(b - a, 1.2 * w)) for a, b in zip(ys, ys[1:])]; self.art |= any(art)
         for i, (o, a) in enumerate(zip(out, art)):
             if self.art and a is not None: v = {r: q for r, q in o[4].items() if (r in "JQK") == a}; r = max(v, key=v.get); out[i] = (o[0], r, o[2], o[3], o[4])
@@ -107,7 +109,11 @@ class Table:
     def rank(self, dark, lab, mates):
         L = labels; T = self.reader.table([self.cut(dark, lab, k) for k in mates]); one = {r: T[0][L.AT[r]] for r in RANKS if r != "10"}; best = max(one, key=one.get); sure = one[best]
         if len(mates) > 1 and mates[0][2] < .62 * mates[0][3] and T[1][L.AT["0"]] > .75 and max(T[0][L.AT["1"]], T[0][L.AT["I"]], T[0][L.AT["l"]]) > .7: return "10", float(T[1][L.AT["0"]]), {**one, "10": 1.0}
-        a, b, c, d, i = mates[0]; v = L.shape(self.cut(dark, lab, mates[0])); one["10"] = float((tens() @ v).max()) if c > .7 * d else 0.0; net = reader.classify([reader.picture(self.cut(dark, lab, mates[0]))])[0]; one = {r: x + NET * (float(net[reader.CODE[r]]) if r != "10" else 0) for r, x in one.items()}; best = max(one, key=one.get); return best, float(one[best]), one
+        a, b, c, d, i = mates[0]; v = L.shape(self.cut(dark, lab, mates[0])); one["10"] = float((tens() @ v).max()) if c > .7 * d else 0.0; net = reader.classify([reader.picture(self.cut(dark, lab, mates[0]))])[0]; one = {r: x + NET * (float(net[reader.CODE[r]]) if r != "10" else 0) for r, x in one.items()}; 
+        if c > .55 * d:
+            ink = self.cut(dark, lab, mates[0]).sum(0) / 255 / d; i, j = max(1, int(.15 * c)), int(.55 * c) + 1
+            if len(ink[i:j]) and ink[i:j].min() < .16 and ink[:i + 1].max() > .3: one["10"] = max(one["10"], .75) + .25      # a gap after a first stroke: two digits
+        best = max(one, key=one.get); return best, float(min(1.0, one[best])), one
     def suit(self, q, dark, lab, k):
         a, b, c, d, i = k; own = lab[b:b + d, a:a + c] == i; p = q[b:b + d, a:a + c][own]; deep = p[p.min(1) < np.percentile(p.min(1), 40) + 1]; red = float((deep[:, 2] - deep[:, :2].max(1)).mean()) > 45; v = labels.shape(self.cut(dark, lab, k)); g = self.cut(dark, lab, k)
         if not .55 < c / d < 1.5: return {z: 0.0 for z in ("hd" if red else "sc")}
