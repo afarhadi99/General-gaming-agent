@@ -132,7 +132,7 @@ class Wander(Skill):
             bored = t - max(getattr(self, "news", 0), self.a.play_since) > 25 and self.n % 2 == 0             # no points and no new picture for long: whatever we do here is not it
             self.gain = 0.0; self.until = t + 4 + 4 * bored; self.plan = "explore" if bored and "explore" in plans else self.plans.pick(plans, lambda k: {"sway": .3, "fetch": .8, "level": .7 if fx > .2 and fx > fy else .3, "under": .7 if fy > .2 and fy > fx else .2, "explore": .6 if self.roomy else .2}.get(k, 0) if isinstance(k, str) else .5 if k[1] == "up" and self.uphill else -.25 if self.roomy else -.1); self.turn = 0.0
         plan = self.plan; near = lambda o: math.hypot(o.x - me[0], o.y - me[1]); things = [o for o in e.tracks if o.area < .05 * W * H and o.age] if me or b.likes else []
-        size = self.me.size or .05 * W; others = [o for o in things if o.id != self.avatar.id and (not me or self.known or near(o) > .8 * size)]; foes = [o for o in others if abs(o.vx) + abs(o.vy) > .03 * W and .3 * size < max(o.w, o.h) < 5 * size and not (me and max(o.w, o.h) < .6 * size and o.vx * (o.x - me[0]) + o.vy * (o.y - me[1]) > 0)]      # small and flying away: our own shot
+        size = self.me.size or .05 * W; others = [o for o in things if o.id != self.avatar.id and (not me or self.known or near(o) > .8 * size)]; foes = [o for o in others if (abs(o.vx) + abs(o.vy) > .03 * W or e.lively(o)) and .3 * size < max(o.w, o.h) < 5 * size and not (me and max(o.w, o.h) < .6 * size and o.vx * (o.x - me[0]) + o.vy * (o.y - me[1]) > 0)]      # small and flying away: our own shot
         value = {id(o): self.likes(o) for o in others} if me else {}
         if me:
             if self.got > 0 and self.a.board.sure:
@@ -141,7 +141,7 @@ class Wander(Skill):
             self.near = [q for q in self.near if q[0] > t - .7] + [(t, self.kind_of(o), o.id) for o in others if near(o) < 1.2 * size + .6 * max(o.w, o.h) + .2 * self.pace][:20]
         foes = [o for o in foes if value.get(id(o), 0) < .3]
         want = [0.0, 0.0]; toward = lambda o, g: [want.__setitem__(0, want[0] + g * (o.x - me[0]) / max(size, near(o))), want.__setitem__(1, want[1] + g * (o.y - me[1]) / max(size, near(o)))]
-        for o in foes[:12]: v = abs(o.vx) + abs(o.vy); self.flow = [self.flow[0] * .98 + .02 * o.vx / v, self.flow[1] * .98 + .02 * o.vy / v]
+        for o in [o for o in foes if abs(o.vx) + abs(o.vy) > .03 * W][:12]: v = abs(o.vx) + abs(o.vy); self.flow = [self.flow[0] * .98 + .02 * o.vx / v, self.flow[1] * .98 + .02 * o.vy / v]
         i = 0 if plan == "level" else 1; coming = [o for o in foes if (o.x - me[0], o.y - me[1])[i] * self.flow[i] < 0] if me and plan in ("level", "under") and abs(self.flow[i]) > .2 else []
         foe = min(coming or foes, key=near) if me and foes else None
         if coming or me and plan in ("level", "under") and abs(self.flow[i]) > .2: far = .85 if self.flow[i] > 0 else .15; want[i] += max(-.8, min(.8, 4 * (far - me[i] / (W, H)[i])))      # keep our distance from where they appear
