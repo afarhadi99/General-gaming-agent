@@ -66,11 +66,7 @@ class Shift:
         c = cv2.idft(cv2.mulSpectrums(F, oldF, 0, conjB=True), flags=cv2.DFT_SCALE)[..., 0]; H, W = self.shape; mx, my = W // 3, H // 4
         q = np.roll(c, (my, mx), (0, 1))[:2 * my + 1, :2 * mx + 1]; ys, xs = np.mgrid[-my:my + 1, -mx:mx + 1]
         q = q / ((1 - np.abs(xs) / W) * (1 - np.abs(ys) / H)); n = float(min((E ** 2).sum(), (old ** 2).sum())) + 1
-        far = np.abs(xs - guess[0] / 2) + np.abs(ys - guess[1] / 2); j, i = np.unravel_index((q - n * trust * np.minimum(far, 60)).argmax(), q.shape); X, Y = int(i - mx), int(j - my); self.rival = None; z = q.copy(); self.tops = []
-        for _ in range(6):                                                   # other good answers: tiles repeat
-            b, a = np.unravel_index(z.argmax(), z.shape)
-            if z[b, a] < .5 * q[j, i]: break
-            self.tops.append((int(a - mx) * 2, int(b - my) * 2)); z[max(0, b - 3):b + 4, max(0, a - 3):a + 4] = -1
+        far = np.abs(xs - guess[0] / 2) + np.abs(ys - guess[1] / 2); j, i = np.unravel_index((q - n * trust * np.minimum(far, 60)).argmax(), q.shape); X, Y = int(i - mx), int(j - my); self.rival = None
         # another layer of the picture that slides the same way, only faster? The nearest one is the ground
         ok = ((xs * X > 0) & (np.abs(xs) > 1.3 * abs(X)) if abs(X) > 1 else (np.abs(xs) > 1) & (abs(Y) < 1)) & (np.abs(ys - Y) < 3) | ((ys * Y > 0) & (np.abs(ys) > 1.3 * abs(Y)) & (np.abs(xs - X) < 3) if abs(Y) > 1 else False); z = np.where(ok, q, -1); more = []
         for _ in range(5):
@@ -202,7 +198,6 @@ class Side(Skill):
         elif sure < .28 and e.change > .25: cut = True; dx = dy = 0
         elif self.shift.rival or self.ratio: dx, dy = self.nearest(prev, cur, (dx, dy), self.shift.rival or [])
         elif dx or dy: dx, dy = finer(prev, cur, dx, dy, near)
-        if not cut and prev is not None and prev.shape == cur.shape and e.change > .02: dx, dy = self.simplest(prev, cur, (dx, dy))
         if (dx or dy) and not cut:                                            # does the picture really slide, or is it water that glitters? Then most of it stays
             m = cv2.warpAffine(prev, np.float32([[1, 0, dx], [0, 1, dy]]), (cur.shape[1], cur.shape[0]), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE); part = busy(prev, cur); off = cv2.absdiff(m, cur)[part] > 22; still = e.diff[part] < 9
             if (off & still).mean() > max(.12, 1.5 * (~still & ~off).mean()): dx = dy = 0
@@ -226,21 +221,6 @@ class Side(Skill):
         self.stir(prev, dx, dy, cut); self.k += 1
         return {"find": self.find, "play": self.play, "roam": self.roam}[self.mode]()
 
-    def simplest(self, prev, cur, a):
-        """Bricks repeat, and a shift that is wrong by one brick explains the bricks as well as the right one, but not the rest of the picture."""
-        H, W = cur.shape; m, k = W // 5, H // 8; T = [a, self.drift, (0, 0)] + list(getattr(self.shift, "tops", ())); best = None
-        def left(x, y):
-            X0, X1, Y0, Y1 = max(4, x), W + min(-4, x), max(k, y), H + min(-4, y)
-            if X1 - X0 < W // 3 or Y1 - Y0 < H // 3: return 1.
-            return float((cv2.absdiff(cur[Y0:Y1:3, X0:X1:2].copy(), prev[Y0 - y:Y1 - y:3, X0 - x:X1 - x:2].copy()) > 22).mean())
-        first = left(*a)
-        if self.ratio or not .03 < first < .13: return a                      # more than that is a second layer, and nearest() deals with layers
-        for t in dict.fromkeys(T[1:]):
-            if abs(t[0] - a[0]) + abs(t[1] - a[1]) < 5: continue
-            for d in ((0, 0), (1, 0), (-1, 0)):
-                q = left(t[0] + d[0], t[1])
-                if best is None or q < best[0]: best = q, (t[0] + d[0], t[1])
-        return best[1] if best and best[0] < .75 * first else a
     def nearest(self, prev, cur, a, more):
         """Layers far away slide more slowly than the ground, always by the same ratio, and often they fill more of the picture. Tiles that repeat
         look like a second layer too, but they are off by a fixed distance. So a ratio that holds at several speeds is a real layer."""
@@ -248,8 +228,9 @@ class Side(Skill):
         if R: more = more + [(round(R * a[0]), round(R * a[1]))]
         elif abs(a[ax]) > 3: more = more + [(2 * a[0], 2 * a[1])]
         def off(s): M = np.float32([[1, 0, s[0]], [0, 1, s[1]]]); return cv2.absdiff(cv2.warpAffine(prev, M, (W, H), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0), cur)[::2, ::2]
-        A = off(a); m, k = (min(n // 5, max(max(abs(s[i]) for s in more), abs(a[i])) // 2 + 2) for i, n in ((0, W), (1, H))); p = busy(prev, cur); cut = tuple(slice(max(e, (q.start or 0) // 2), max(max(e, (q.start or 0) // 2) + 8, min(N // 2 - e, (q.stop or N) // 2))) for e, q, N in ((k, p[0], H), (m, p[1], W))); far = A[cut] > 20;  good = A[cut] < 10; area = far.size; best = None; found = []
-        if far.mean() < .015 or far.size < .04 * W * H: return a                                       # one layer explains it all
+        A = off(a); step = (0, 1) if ax else (1, 0); A = np.minimum(A, np.minimum(off((a[0] + step[0], a[1] + step[1])), off((a[0] - step[0], a[1] - step[1]))))      # the picture was made smaller, so a shift can fall between two pixels
+        m, k = (min(n // 5, max(max(abs(s[i]) for s in more), abs(a[i])) // 2 + 2) for i, n in ((0, W), (1, H))); p = busy(prev, cur); cut = tuple(slice(max(e, (q.start or 0) // 2), max(max(e, (q.start or 0) // 2) + 8, min(N // 2 - e, (q.stop or N) // 2))) for e, q, N in ((k, p[0], H), (m, p[1], W))); rich = cv2.subtract(cv2.dilate(cur, BOX), cv2.erode(cur, BOX))[::2, ::2][cut] > 25; plain = A[cut] > 20; far = plain & rich; good = (A[cut] < 10) & rich; area = far.size; best = None; found = []
+        if plain.mean() < .015 or far.size < .04 * W * H: return a                                       # one layer explains it all. Only places with a pattern count: a plain place fits every shift
         for s in dict.fromkeys(more):
             top = None
             for t in [(s[0] + i, s[1] + j) for i in (-1, 0, 1) for j in ((-1, 0, 1) if s[1] else (0,))]:
@@ -314,7 +295,7 @@ class Side(Skill):
     stepped = 0.; stalls = []; rested = 0; copies = (); kept = k = fails = 0; lately = []
     def keep(self):
         """We go where we push, so what we have learned is worth a copy."""
-        self.fails = self.failed = 0; self.kept = self.k; self.copies = (*self.copies, (self.k, copy.deepcopy({n: getattr(self, n) for n in self.KNOWN})))[-6:]
+        self.fails = self.failed = 0; self.kept = self.k; self.broad = self.broad or self.size; self.copies = (*self.copies, (self.k, copy.deepcopy({n: getattr(self, n) for n in self.KNOWN})))[-6:]
     def recall(self):
         """The last seconds before a new scene, a menu or a fade taught us nonsense: go back to a copy from before that."""
         if not self.copies: return
@@ -356,7 +337,7 @@ class Side(Skill):
         """What we took for ourselves does not do what we press."""
         self.idle_push = 0.; self.misses = 0; self.fails += 1
         if self.copies and self.fails < 4: self.fresh(); return
-        self.copies = (); self.fails = 0; self.proved = False; self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.lessons = []; self.peaks = []; self.jumps, self.log, self.doubt, self.far, self.flops, self.sizes = [], [], 0., 0., 0, []; self.fresh()
+        self.copies = (); self.fails = 0; self.broad = None; self.proved = False; self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.lessons = []; self.peaks = []; self.jumps, self.log, self.doubt, self.far, self.flops, self.sizes = [], [], 0., 0., 0, []; self.fresh()
     usual = got = 0.; doubt = far = 0.; odd = flops = 0
 
     # ---- who are we ----
@@ -567,14 +548,19 @@ class Side(Skill):
             if q and abs(b[0] + b[2] / 2 - q[0] - w / 2) < .5 * w and abs(b[1] + b[3] - q[1] - h) < .35 * h and colour > .35: self.sizes = (self.sizes + [(b[2], b[3])])[-11:]
             if self.idle >= 3 and colour > .45 and a > .15 and (best is None or a * b[2] * b[3] > best[0]): best = (a * b[2] * b[3], b)
         if best:
-            b = best[1]; self.idle = 0; self.size = (max(6., .75 * w, b[2]), max(6., .75 * h, b[3])); self.sizes = []; self.life += 1; self.leap = self.plan = None; self.expect = (b[0] + self.ox, b[1] + self.oy, 0., 0., False); return b[0], b[1]
+            b = best[1]; self.idle = 0; self.size = self.fit(max(.75 * w, b[2]), max(.75 * h, b[3])); self.sizes = []; self.life += 1; self.leap = self.plan = None; self.expect = (b[0] + self.ox, b[1] + self.oy, 0., 0., False); return b[0], b[1]
         if len(self.sizes) > 8:
             low, high = (float(np.percentile([v[1] for v in self.sizes], q)) for q in (25, 75)); W, H = (float(np.median([v[i] for v in self.sizes])) for i in (0, 1))
             if low > 1.3 * h or high < .72 * h:                             # most looks agree: dust and coins beside us are soon gone
-                W = float(np.clip(W, .8 * w, 1.25 * w)); self.size = (max(6., W), max(6., H)); self.sizes = []; d = h - H      # taller or smaller, but hardly wider
+                W = float(np.clip(W, .8 * w, 1.25 * w)); self.size = self.fit(W, H); self.sizes = []; d = h - H      # taller or smaller, but hardly wider
                 if q: q = q[0], q[1] + d; x, y, *v = self.expect; self.expect = (x, y + d, *v); self.path = [(a, b + d, k) for a, b, k in self.path]
         return q
     idle = 0; paces = []; sizes = []; wrong = idle_push = 0.; other = None; misses = 0
+    def fit(self, w, h):
+        """Once we have run and jumped at some size, we may grow or shrink, but not become a stranger: often only a part of us is seen to move."""
+        if self.broad: w, h = float(np.clip(w, .75 * self.broad[0], 1.6 * self.broad[0])), float(np.clip(h, .5 * self.broad[1], 2.4 * self.broad[1]))
+        return max(6., w), max(6., h)
+    broad = None
     def upward(self, Y, y, ly, vy, T):
         """Our vertical speed now, from two places and the curve of our jumps."""
         g, j, h = self.phys["g"], self.phys["jump"], self.size[1]
