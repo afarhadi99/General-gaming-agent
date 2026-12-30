@@ -154,10 +154,10 @@ class Falling(Skill):
         """Small pictures of pieces beside the well, in the colours pieces have. Returns (x, y, shape)."""
         x, y, w, h = self.well; img = self.eye.img; cell = w / self.size[1]; out = []; pad = int(cell / 2)
         for c in self.colors:
-            m = cv2.inRange(img, np.clip(c - 22, 0, 255), np.clip(c + 22, 0, 255)); m[max(0, y - pad):y + h + pad, max(0, x - pad):x + w + pad] = 0; m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)); n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+            m = cv2.inRange(img, np.clip(c - 22, 0, 255), np.clip(c + 22, 0, 255)); m[max(0, y - pad):y + h + pad, max(0, x - pad):x + w + pad] = 0; join = max(3, int(.3 * cell) | 1); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((join, join), np.uint8)); n, lab, st, _ = cv2.connectedComponentsWithStats(m)      # join the cells over the lines between them
             for i in range(1, min(n, 60)):
                 a, b, u, v, s = st[i]
-                if s < 40 or max(u, v) > 5 * cell or max(u, v) < .8 * cell: continue
+                if s < 40 or max(u, v) > 5 * cell or max(u, v) < 1.15 * cell: continue      # one cell alone is no piece
                 for q in ALL:
                     qh, qw = q.shape; su, sv = u / qw, v / qh
                     if abs(su - sv) > .16 * max(su, sv): continue
@@ -250,7 +250,7 @@ class Falling(Skill):
             self.lost_long = idle > 1.2 and B[:4].any() or idle > 4
             return p.hold((), 200) if idle < 2 else p.tap(self.down, 50, 150)
         self.none_since = None; self.lost_long = False; r, c, q = got
-        same = was is not None and self.S is not None and r >= was[0] and (S == self.S).all() and e.dt < .3; col = tuple(look[r + int(np.flatnonzero(q[:, 0])[0]), c]); col = np.array(col)
+        same = was is not None and self.S is not None and r >= was[0] - 2 * (key(q) != key(was[2]) and any(self.turn in f for f in done)) and (S == self.S).all() and e.dt < .3; col = tuple(look[r + int(np.flatnonzero(q[:, 0])[0]), c]); col = np.array(col)
         if all(np.abs(col - k).max() > 18 for k in self.colors) and len(self.colors) < 14: self.colors.append(col)
         if same: self.learn(was, got, done)
         else:
