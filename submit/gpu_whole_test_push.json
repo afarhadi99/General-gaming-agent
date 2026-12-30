@@ -1,0 +1,21 @@
+{
+ "slug": "<YOUR KAGGLE NAME>/gga-whole-test",
+ "newTitle": "GGA whole test",
+ "text": "<the content of submit/gpu_whole_test.ipynb, as one string>",
+ "language": "python",
+ "kernelType": "notebook",
+ "isPrivate": true,
+ "enableGpu": true,
+ "enableTpu": false,
+ "enableInternet": false,
+ "machineShape": "NvidiaRtxPro6000",
+ "competitionDataSources": [
+  "generalist-gaming-agent"
+ ],
+ "datasetDataSources": [],
+ "modelDataSources": [
+  "nace-ai/drex-max/Transformers/v1/1"
+ ],
+ "kernelDataSources": [],
+ "categoryIds": []
+}
