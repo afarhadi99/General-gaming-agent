@@ -288,7 +288,7 @@ class Side(Skill):
         return [tuple(float(v) for v in s[:4]) for s in st[np.argsort(-st[:, 4])][:40]]
 
     # ---- a new place ----
-    KNOWN = ("body", "solid", "free", "skin", "deep", "thru", "phys", "size", "jumps", "paces", "thin", "proved", "usual")
+    KNOWN = ("body", "solid", "free", "skin", "deep", "thru", "phys", "size", "jumps", "paces", "thin", "proved", "usual", "peaks")
     stepped = 0.; stalls = []; rested = 0; copies = (); kept = k = fails = 0; lately = []
     def keep(self):
         """We go where we push, so what we have learned is worth a copy."""
@@ -298,7 +298,7 @@ class Side(Skill):
         if not self.copies: return
         old = [c for c in self.copies if c[0] < self.k - 14] or self.copies[:1]; self.copies = tuple(old)
         now = copy.deepcopy(old[-1][1])
-        if len(self.jumps) >= len(now["jumps"]): now.update(jumps=self.jumps, phys=self.phys or now["phys"])      # how we jump, seen many times, is no nonsense: without it every life would make the same mistake again
+        if len(self.jumps) >= len(now["jumps"]): now.update(jumps=self.jumps, peaks=self.peaks, phys=self.phys or now["phys"])      # how we jump, seen many times, is no nonsense: without it every life would make the same mistake again
         for n, v in now.items(): setattr(self, n, v)
         for c in self.lessons: self.unlearn(c)                                # but not what the fall itself has taught us
         self.lessons = []
@@ -334,7 +334,7 @@ class Side(Skill):
         """What we took for ourselves does not do what we press."""
         self.idle_push = 0.; self.misses = 0; self.fails += 1
         if self.copies and self.fails < 4: self.fresh(); return
-        self.copies = (); self.fails = 0; self.proved = False; self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.lessons = []; self.jumps, self.log, self.doubt, self.far, self.flops, self.sizes = [], [], 0., 0., 0, []; self.fresh()
+        self.copies = (); self.fails = 0; self.proved = False; self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.lessons = []; self.peaks = []; self.jumps, self.log, self.doubt, self.far, self.flops, self.sizes = [], [], 0., 0., 0, []; self.fresh()
     usual = got = 0.; doubt = far = 0.; odd = flops = 0
 
     # ---- who are we ----
@@ -581,18 +581,18 @@ class Side(Skill):
     def landed(self, ground):
         """The jump is over: what did it look like?"""
         P, h = self.phys, self.size[1]; t = np.array(self.air).reshape(-1, 2); t = t[:-1] if ground else t; t = t[(t[:, 1] > -h) & (t[:, 0] > .02)]; self.leap = None; self.air = []      # when we stand, the last one is the ground, wherever that was
-        if len(t) >= 2 and t[:, 1].max() > .5 * h: self.jumps = (self.jumps + [t])[-8:]; P["jump"], P["g"] = self.curve(P["jump"], P["g"])
-    steps = (); lately_way = 0
+        if len(t) >= 2 and t[:, 1].max() > .5 * h: self.jumps = (self.jumps + [t])[-8:]; self.peaks = (self.peaks + [t[:, 1].max()])[-20:]; P["jump"], P["g"] = self.curve(P["jump"], P["g"])
+    steps = (); lately_way = 0; peaks = []
     def curve(self, j, g):
         """The one curve that fits the last jumps best, when each may have begun a moment earlier or later than we think."""
-        h = self.size[1]; off = np.arange(-.08, .081, .01); best = None; tall = max(t[:, 1].max() for t in self.jumps)
+        h = self.size[1]; off = np.arange(-.08, .081, .01); best = None; tall = max(t[:, 1].max() for t in self.jumps); reach = min(sorted(self.peaks)[-2] if len(self.peaks) > 1 else 0., 1.2 * tall)      # a ceiling makes some jumps low: we can go as high as we have been seen twice
         for a in (.12, .18, .25, .35, .5):                                  # the time to the top, to begin with
             top = max(t[:, 1].max() for t in self.jumps); g0 = 2 * top / a ** 2; q = np.array([g0 * a, g0])
             for _ in range(5):
                 X, Y, C, late = [], [], .02 * h * len(self.jumps), []
                 for t in self.jumps:
                     T = t[:, 0][None] + off[:, None]; r = q[0] * T - .5 * q[1] * T * T - t[:, 1]; c = np.minimum(np.abs(r), h).sum(1) + 1. * h * np.abs(off); i = int(c.argmin()); C += c[i]; late.append(-off[i]); X += list(T[i]); Y += list(t[:, 1])
-                C += 4 * max(0., q[0] ** 2 / 2 / max(q[1], 1.) - 1.3 * tall - .3 * h)      # not much higher than we have ever been seen
+                C += 4 * max(0., q[0] ** 2 / 2 / max(q[1], 1.) - 1.3 * tall - .3 * h) + 10 * max(0., reach - q[0] ** 2 / 2 / max(q[1], 1.)) + 20 * h * max(0., .4 - 2 * q[0] / max(q[1], 1.))      # not much higher than we have ever been seen
                 if best is None or C < best[0]: best = (C, *q, float(np.median(late)))
                 X, Y = np.array(X), np.array(Y); (u, v), *_ = np.linalg.lstsq(np.stack([X, -.5 * X * X], 1), Y, rcond=None)
                 if v < 5 * h or u < 2 * h: break
