@@ -25,7 +25,7 @@ class Commander(Skill):
         n = 2 * MID; self.sig = np.zeros((n, n, 3), np.float32); self.seen = np.zeros((n, n), bool); self.open = np.zeros((n, n), bool); self.busy = np.full((n, n), -99.0, np.float32); self.stamp = self.busy.copy()
         self.cam = np.zeros(2); self.size = None; self.org = None; self.hud = (0, None); self.me = None; self.tpl = self.big = None; self.twins, self.watch = [], 0.0; self.lost = self.strange = 0
         self.ground, self.solid = [], []; self.foes, self.marks = [], []; self.stage, self.wait, self.tested = "scroll", 0.0, []
-        self.rate = None; self.edge = {}; self.pushed = None; self.slid = np.zeros(2); self.job = None; self.stats = {}; self.spots, self.kinds = {}, []; self.trail = []; self.goal = None; self.dry = 0; self.ordered = -9.0; self.rest = -9.0; self.nudge = 0; self.probe = -9.0; self.born = self.eye.t; self.friends, self.aliens, self.gifts = [], [], []; self.testing = None; self.dull = []; self.home = None; self.hold, self.free = {}, {}; self.recall = None; self.under = False; self.spent = -9.0
+        self.rate = None; self.edge = {}; self.pushed = None; self.slid = np.zeros(2); self.job = None; self.stats = {}; self.spots, self.kinds = {}, []; self.trail = []; self.goal = None; self.dry = 0; self.ordered = -9.0; self.rest = -9.0; self.nudge = 0; self.probe = -9.0; self.born = self.eye.t; self.friends, self.aliens, self.gifts = [], [], []; self.testing = None; self.dull = []; self.home = None; self.hold, self.free = {}, {}; self.recall = None; self.under = False; self.spent = -9.0; self.wild = []      # wild: kinds of ground first met on the enemy's side
 
     # --- where things are -------------------------------------------------------------------------------------------------------------
     def cell(self, w): return int(np.floor((w[0] - self.org[0]) / self.size + .5)) + MID, int(np.floor((w[1] - self.org[1]) / self.size + .5)) + MID
@@ -260,6 +260,9 @@ class Commander(Skill):
             ux, uy = mx - f["x"], my - f["y"]; n = np.hypot(ux, uy); go = 0 if big else min(2.5, n) / max(n, .1); d = np.hypot(X - f["x"] - ux * go, Y - f["y"] - uy * go); L += np.clip((far - d) / (far - near), 0, 1) ** 1.5 + 4 * (d < near)
         self.D, self.L = D, L
     LEASH = .25
+    def outside(self):
+        """Which places around us are the enemy's kind of ground: known, but no place to run to."""
+        return self.like(self.sig[self.y0:self.y0 + self.D.shape[0], self.x0:self.x0 + self.D.shape[1]], self.wild, 6.5) if self.wild else np.zeros(self.D.shape, bool)
     def flee(self):
         t = self.eye.t; hx, hy = self.here; ok = self.open[self.y0:self.y0 + self.D.shape[0], self.x0:self.x0 + self.D.shape[1]].copy(); i, j = hy - self.y0, hx - self.x0; ok[i, j] = True
         room = cv2.blur(ok.astype(np.float32), (7, 7), borderType=cv2.BORDER_CONSTANT); self.room = room; tight = room[i, j] < .4; now = float(self.D[i, j]); soon = float(self.L[i, j])
@@ -268,14 +271,14 @@ class Commander(Skill):
         self.why = f"calm, nearest {near:.0f}"
         if not danger: return None
         if t - self.ordered < .55 or self.pushed: self.why = f"getting away, danger {now:.1f}"; return self.frame_up() or self.build(4) or self.park(self.prog())
-        cost, prev = self.paths(ok, (i, j)); best = None; sx, sy = self.side; H, W = ok.shape; ys, xs = np.nonzero(np.isfinite(cost))
+        wild = self.outside(); cost, prev = self.paths(ok, (i, j)); best = None; sx, sy = self.side; H, W = ok.shape; ys, xs = np.nonzero(np.isfinite(cost))
         lean = .12 * ((xs - j) * sx + (ys - i) * sy) + self.LEASH * np.maximum(0, np.hypot(xs + self.x0 - MID, ys + self.y0 - MID) - 9);       # where we began, our buildings stand: do not run far from there
-        S = .30 * cost[ys, xs] + 7 * self.L[ys, xs] + 5 * np.clip(.6 - room[ys, xs], 0, 1) + lean
+        S = .30 * cost[ys, xs] + 7 * self.L[ys, xs] + 5 * np.clip(.6 - room[ys, xs], 0, 1) + lean + 4 * wild[ys, xs]
         k = int(np.argmin(S)); goal = (int(ys[k]), int(xs[k]))
         if self.goal and self.fleeing(t):                                                     # keep to the plan unless a new one is clearly better
             gy, gx = self.goal_far[1] - self.y0, self.goal_far[0] - self.x0
             if 0 <= gy < H and 0 <= gx < W and np.isfinite(cost[gy, gx]):
-                s = .30 * cost[gy, gx] + 7 * self.L[gy, gx] + 5 * max(0, .6 - room[gy, gx]) + .12 * ((gx - j) * sx + (gy - i) * sy) + self.LEASH * max(0, np.hypot(gx + self.x0 - MID, gy + self.y0 - MID) - 9)
+                s = .30 * cost[gy, gx] + 7 * self.L[gy, gx] + 5 * max(0, .6 - room[gy, gx]) + .12 * ((gx - j) * sx + (gy - i) * sy) + self.LEASH * max(0, np.hypot(gx + self.x0 - MID, gy + self.y0 - MID) - 9) + 4 * wild[gy, gx]
                 if s < S[k] + 2: goal = (gy, gx)
         self.goal_far = (goal[1] + self.x0, goal[0] + self.y0); self.fled = t; c = self.toward(prev, (i, j), goal, ok)
         self.why = f"getting away, danger {now:.1f} soon {soon:.1f}, {len(self.bad)} seen"
@@ -316,14 +319,15 @@ class Commander(Skill):
         for g in [g for g in self.gifts if t > g[2] + 2.8]:                                       # did something of ours come out of that block?
             self.gifts.remove(g); self.stats[g[1]][2] += any(f["ours"] and f["walks"] and f["first"] > g[2] - .5 and np.hypot(f["ox"] - g[0][0], f["oy"] - g[0][1]) < 3 for f in self.foes)
         if self.job: return self.follow()                                      # one thing at a time: whoever builds while digging spends everything at once, and then nothing can be dug
-        if self.ground and t > self.probe:
+        if self.ground and t > self.probe and self.near > 12:                       # not while somebody hunts us
             p = self.try_surface()
             if p: return p
         p = self.build()
         if p: return p
         if t < self.rest or not self.ground: return None
         ok = self.open[self.y0:self.y0 + self.D.shape[0], self.x0:self.x0 + self.D.shape[1]].copy(); i, j = hy - self.y0, hx - self.x0; ok[i, j] = True; cost, prev = self.paths(ok, (i, j)); best = None
-        ys, xs = np.nonzero(np.isfinite(cost)); pop = {}
+        ys, xs = np.nonzero(np.isfinite(cost) & ~self.outside()); pop = {}
+        if not len(ys): self.why = "nowhere to work"; return None
         for y, x in zip(ys, xs):
             if cost[y, x] > 30 or self.L[y, x] > .05: continue
             for dx, dy in NEAR4:
@@ -331,7 +335,7 @@ class Commander(Skill):
                 if not (0 < a < 2 * MID and 0 < b < 2 * MID) or self.open[b, a] or not self.seen[b, a] or t < self.busy[b, a] or (a, b) in self.spots or not self.shows(self.spot((a, b))): continue
                 k = self.kind(self.sig[b, a]); tr, won, gift = self.stats[k]
                 if k not in pop: pop[k] = int(self.like(self.sig[self.seen], [self.kinds[k]], 10).sum())
-                v = 2 * (won + 1) / (tr + 1) + 2 * (gift + 1) / (tr + 1) - .3 * np.log(pop[k]) - .07 * cost[y, x]      # what could be dug before, what gave us something, the unusual before the common, the near before the far
+                v = 2 * (won + 1) / (tr + 1) + 2 * (gift + 1) / (tr + 1) - .3 * np.log(pop[k]) - .07 * cost[y, x] - .05 * np.clip(self.out((a, b)), -10, 10)      # what could be dug before, what gave us something, the unusual before the common, the near before the far, our side before theirs
                 if t < self.hold.get(k, 0): continue
                 if self.dry: v += 1.5 * self.free.get(k, 0)                               # short of something: blocks that could still be dug then
                 if best is None or v > best[0]: best = (v, (a, b), k, cost[y, x])
@@ -346,7 +350,7 @@ class Commander(Skill):
         t = self.eye.t; j = self.job; c = j["cell"]; now = self.sig[c[1], c[0]]; self.why = f"waiting for kind {j['kind']} to be dug"
         if j.get("probe"):
             d = max(abs(self.here[0] - c[0]), abs(self.here[1] - c[1]))
-            if d == 0: self.add_ground(j["was"]); self.job = None; self.rest = t + .4
+            if d == 0: self.add_ground(j["was"]); self.wild += [j["was"]] * (self.out(c) >= 4); self.job = None; self.rest = t + .4
             elif t > j["until"]: self.solid.append(j["was"]); self.job = None
             return None
         if float(np.abs(now - j["was"]).sum()) > 10:
