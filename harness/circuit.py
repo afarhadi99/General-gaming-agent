@@ -63,6 +63,8 @@ class Circuit(Skill):
         if not (H // 4 < y < self.M.shape[0] - H * 5 // 4 and W // 4 < x < self.M.shape[1] - W * 5 // 4): self.recentre(H, W); x, y = self.at
         M, N = self.M[y:y + H, x:x + W], self.N[y:y + H, x:x + W]; K = np.ones((3, 3), np.uint8); a, b, c = cv2.split(cv2.max(cv2.subtract(I, cv2.dilate(M, K)), cv2.subtract(cv2.erode(M, K), I))); diff = cv2.max(cv2.max(a, b), c) > 22; known = N > 0      # a pixel off is not a movement
         if abs(dx) + abs(dy) > 5 and e.prev is not None: self.hud += .12 * ((diff & known & (e.diff < 8)).astype(np.float32) * 1.6 - self.hud)      # it does not slide along: it belongs to the screen
+        self.hud[int(.28 * H):int(.72 * H), int(.28 * W):int(.72 * W)] = 0                # but in the middle that is our car
+        if self.me is not None: q, i, j = int(self.me.L) + 2, int(self.me.y) - y, int(self.me.x) - x; self.hud[max(0, i - q):max(0, i + q), max(0, j - q):max(0, j + q)] = 0
         ok = self.hud < .5; F = diff & known & ok; same = ~diff | ~known
         N[same & ok] = np.minimum(N[same & ok] + 1, 12); keep = F.copy()
         if self.me is not None: q, i, j = int(.8 * self.me.L) + 2, int(self.me.y) - y, int(self.me.x) - x; keep[max(0, i - q):max(0, i + q), max(0, j - q):max(0, j + q)] = False      # our car may stand still: it is not part of the map
@@ -76,7 +78,10 @@ class Circuit(Skill):
             a, b, w, h, area = st[i]
             if area < 9: break
             if area > .04 * H * W: continue
-            m = cv2.moments((lab[b:b + h, a:a + w] == i).astype(np.uint8), True); A = m["m00"]; sxx, syy, sxy = m["mu20"] / A, m["mu02"] / A, m["mu11"] / A; q = np.sqrt(((sxx - syy) / 2) ** 2 + sxy ** 2); l1, l2 = (sxx + syy) / 2 + q, max(.1, (sxx + syy) / 2 - q)
+            mask = lab[b:b + h, a:a + w] == i; b0, a0, b1, a1 = max(0, b - 2), max(0, a - 2), b + h + 2, a + w + 2; now, old = self.eye.img[b0:b1, a0:a1], self.M[oy:oy + H, ox:ox + W][b0:b1, a0:a1]      # edges now, or only in the map?
+            rough = [float(cv2.absdiff(cv2.dilate(q, K3), cv2.erode(q, K3)).max(2)[2:-2, 2:-2].mean()) if min(q.shape[:2]) > 5 else 0. for q in (now, old)]
+            if rough[1] > 1.6 * rough[0] + 6: self.M[oy + b:oy + b + h, ox + a:ox + a + w][mask] = self.eye.img[b:b + h, a:a + w][mask]; self.N[oy + b:oy + b + h, ox + a:ox + a + w][mask] = 6; continue      # what stood there has left: mend the map
+            m = cv2.moments(mask.astype(np.uint8), True); A = m["m00"]; sxx, syy, sxy = m["mu20"] / A, m["mu02"] / A, m["mu11"] / A; q = np.sqrt(((sxx - syy) / 2) ** 2 + sxy ** 2); l1, l2 = (sxx + syy) / 2 + q, max(.1, (sxx + syy) / 2 - q)
             seen.append((ox + ce[i][0], oy + ce[i][1], 3.46 * np.sqrt(l1), 3.46 * np.sqrt(l2), .5 * np.arctan2(2 * sxy, sxx - syy)))
         pairs = sorted((np.hypot(o.x + o.vx * dt - s[0], o.y + o.vy * dt - s[1]) + .5 * abs(o.L - s[2]) + 3 * (o is not self.me), j, k) for j, o in enumerate(self.movers) for k, s in enumerate(seen)); used, got = set(), set(); steer = self.cmd[0][0]
         for d, j, k in pairs:
@@ -112,7 +117,7 @@ class Circuit(Skill):
         self.size = (o.L, o.B) if self.size is None else (self.size[0] + .1 * (o.L - self.size[0]), self.size[1] + .1 * (o.B - self.size[1])); lim = 4 * self.eye.img.shape[1]
         if o.v < lim:
             if how == 3: self.fast = o.v if self.fast is None else self.fast + .3 * (o.v - self.fast)
-            elif self.cmd[1][1] != 3: self.top = o.v if self.top is None else max(o.v * .3 + self.top * .7, o.v, self.top * .9995) if o.v < 1.5 * self.top else self.top * 1.1
+            elif self.cmd[1][1] != 3: self.top = o.v if self.top is None else max(o.v * .3 + self.top * .7, o.v, self.top * .9995) if o.v < 1.5 * self.top else self.top * 1.3
         if abs(steer) == 1 and self.was == steer and o.v > .3 * (self.top or 1e9) and not self.back: q = o.turn * steer; self.w += .08 * (np.clip(q, .3, 9) - self.w) if q > 0 else 0
         self.was = steer
     was = 0
