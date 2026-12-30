@@ -1,0 +1,19 @@
+{
+ "repo": "dicipler-pixel/rhythm-game-one",
+ "commit": "7c062b8a692748e770952c94b2359ee7c5cdda47",
+ "entry": "index.html",
+ "title": "Rhythm Game One",
+ "genre": "Rhythm",
+ "link": "https://github.com/dicipler-pixel/rhythm-game-one",
+ "description": "Notes fall down four lanes. Press the key of a lane at the moment its note crosses the line. The closer to the right moment, the more points, and an unbroken run of hits doubles them. A song lasts a minute. Score is points in the best song.",
+ "controls": "D, F, J and K hit the notes in the four lanes, from left to right. Click Play to start, and Play Again after the song. Escape quits the song.",
+ "read": "Number((document.querySelector('#hud .score')||{textContent:'0'}).textContent.replace(/\\D/g,''))||0",
+ "human": 60000,
+ "human10": 100000,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added"
+}
