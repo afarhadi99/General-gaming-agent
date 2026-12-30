@@ -161,12 +161,12 @@ class Side(Skill):
         self.skin, self.deep = Colours(), Colours(); self.harm, self.safe = Colours(), Colours(); self.near = []; self.view = None; self.stirred = None; self.thin = False; self.inside = 0; self.proved = False; self.empty = 0; self.deaths = []; self.level = 0; self.best = 0.; self.tried = {}; self.roams = 0; self.first = None; self.fresh()
     def fresh(self):
         """A new place, or the start of a level."""
-        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.holding = 0; self.drift = (0, 0); self.old = []; self.k = 0; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []
+        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.holding = 0; self.drift = (0, 0); self.old = []; self.k = 0; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0
     # ---- what the screen shows ----
     def marks(self):
         if not self.mine: return self.one.marks()
         k = self.eye.k; w, h = self.size or (0, 0); m = [((self.me[0] - self.ox + w / 2) * k, (self.me[1] - self.oy + h / 2) * k, (0, 0, 255))] if self.me else []
-        return m + [((f[0] - self.ox + f[2] / 2) * k, (f[1] - self.oy + f[3] / 2) * k, (0, 255, 0)) for f in self.foes]
+        return m + [((f[0] - self.ox + f[2] / 2) * k, (f[1] - self.oy + f[3] / 2) * k, (0, 255, 0)) for f in self.foes if f[8]]
     def step(self):
         e = self.eye; cur = e.gray; prev = e.prev; self.code = codes(e.img); dx, dy, sure = self.shift.see(cur, *self.expected()); cut = False
         if prev is None or prev.shape != cur.shape: dx = dy = 0; cut = prev is not None
@@ -279,7 +279,7 @@ class Side(Skill):
             b = t[6]; self.size = (max(6., b[2]), max(6., b[3])); self.learn_me(b); me, other = self.body.of(self.code), self.free.of(self.code); area = float((me > other + 4e-3 * self.body.total).sum())
             if area < 12 * b[2] * b[3]: self.me = (b[0], b[1], 0., 0., False); self.begin(); self.why = "found myself"; return self.play()
             self.size = None; self.body, self.free = Colours(), Colours(); self.tracks = [(*q[:4], -2., 0., *q[6:]) if q[:4] == t[:4] else q for q in self.tracks]      # half the picture has these colours: a piece of scenery
-        if k >= (1 if self.proved else 2) * len(self.PUSH): self.mode = "roam"; self.roams = 0; self.marker = None; return self.roam()
+        if k >= (1 if self.proved else 2) * len(self.PUSH): return self.walk()
         d, j = self.PUSH[k % len(self.PUSH)]; self.pushes.append((d, j)); self.why = f"which one am I? {len(now)} things move"
         return self.prog().hold([{1: self.R, -1: self.L}.get(d), self.jump if j else None], 200)
     def begin(self):
@@ -323,22 +323,27 @@ class Side(Skill):
                 self.measure(X, Y, mx, my); self.err = ((X - x) / w, (Y - y) / h); self.me = (X, Y, .7 * (vx + 1.0 * (X - x) / T) + .3 * mx if abs(X - x) > 1 else vx, self.upward(Y, y, ly, vy, T), self.me_stands); self.log = (self.log + [(X, self.me[2], self.sent, self.me_stands, self.life, self.blocked > 0 or abs(X - lx) < .05 * w and abs(x - lx) > .3 * w)])[-50:]
         else: self.me = (self.me[0] + self.ox, self.me[1] + self.oy, 0., 0., True)
         self.far = max(self.far, abs(self.me[0] - self.path[0][0])) if self.path else self.far
+        self.trial += 1
+        if self.obeyed < 2 and (self.trial > 9 and self.pushed > 3 or self.trial > 16):      # a menu or a map: something there only looks like us
+            if not self.proved: self.stranger(); return self.find()
+            self.fresh(); return self.walk()
         if len(self.path) > 2 and not self.lost:                            # do we go where we push?
             d = self.sent[0][0]; go = (self.me[0] - self.path[-1][0]) * d; steady = d and all(k[0] == d for k in self.sent) and self.path[-1][2][0] == d
             if steady and not self.proved: self.idle_push = self.idle_push + (1 if go < .12 * w else -1.5)
             if not self.proved and self.idle_push > 7: self.stranger(); return self.find()      # it hardly ever goes where we push
+            self.pushed += bool(steady); self.obeyed += bool(steady) and go > .15 * w
             if steady: self.wrong = self.wrong + 1 if go < -.08 * w else 0. if go > .3 * w else self.wrong
             if self.wrong >= 3:
                 self.wrong = 0.; self.other = (self.me[0], self.me[1], e.t); far = self.spot(None)
                 if far: self.me = (far[0] + self.ox, far[1] + self.oy, 0., 0., False); self.path = []; self.life += 1; self.leap = self.plan = None; self.near = []
         if self.doubt > (12 if self.proved else 7):                                                  # it does not do what we press: a map between levels, or never us
             self.doubt = 0.; self.flops = 0; self.odd += 1; self.quits = getattr(self, "quits", []) + [("doubt", self.eye.t)]
-            if self.proved and self.odd % 8 or self.far > 25 * w and self.odd % 4: self.fresh(); self.mode = "roam"; self.roams = 0; return self.roam()
+            if self.proved and self.odd % 8 or self.far > 25 * w and self.odd % 4: self.fresh(); return self.walk()
             self.why = "that was not me"; self.stranger(); return self.find()
         if self.far > 25 * w and len(self.path) > 50: self.odd = 0
-        self.proved |= self.far > 8 * w and len(self.path) > 25
+        self.proved |= self.far > 8 * w and len(self.path) > 25 and self.obeyed > 7
         still = len(self.path) > 1 and abs(self.path[-1][1] - self.me[1]) < .08 * h; self.floating = self.floating + 1 if still and not self.mask_under() else 0
-        if self.floating > 6 and self.proved: self.quits = getattr(self, "quits", []) + [("floating", self.eye.t)]; self.fresh(); self.mode = "roam"; self.roams = 0; return self.roam()
+        if self.floating > 6 and self.proved: self.quits = getattr(self, "quits", []) + [("floating", self.eye.t)]; self.fresh(); return self.walk()
         x, y, vx, vy, gr = self.me; sx, sy = x - self.ox, y - self.oy
         self.learn(sx, sy, vy); self.feel(sx, sy); self.ground(sx, sy); self.creatures(sx, sy); self.chart(x, y)
         if self.path: self.path.append((x, y, self.sent[0]))
@@ -469,7 +474,8 @@ class Side(Skill):
         c = self.code; H, W = c.shape; w, h = self.size; s, f = self.solid.of(c), self.free.of(c); s = s / max(1e-6, self.solid.total); f = f / max(1e-6, self.free.total); p = (s + 5e-4) / (s + f + 1e-3)
         x0, y0 = int(sx - .15 * w), int(sy - .1 * h); a = self.moving > 0; p = np.where(a, .2, p).astype(np.float32); p[max(0, y0):max(0, int(sy + h - 1)), max(0, x0):max(0, int(sx + 1.15 * w))] = 0
         k = max(3, int(min(w, h) * .3)) | 1; m = (cv2.blur(p, (k, 3)) > .55).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((max(3, int(.25 * h)), max(3, int(.4 * w))), np.uint8))
-        for f in self.foes: m[max(0, int(f[1] - self.oy)):max(0, int(f[1] - self.oy + f[3] - 1)), max(0, int(f[0] - self.ox)):max(0, int(f[0] - self.ox + f[2]))] = 0
+        for f in self.foes:
+            if f[8]: m[max(0, int(f[1] - self.oy)):max(0, int(f[1] - self.oy + f[3] - 1)), max(0, int(f[0] - self.ox)):max(0, int(f[0] - self.ox + f[2]))] = 0
         for x, y, a, b in self.bumps: m[max(0, int(y - self.oy)):max(0, int(y - self.oy + b)), max(0, int(x - self.ox)):max(0, int(x - self.ox + a))] = 1
         x1 = self.frame()[2]; m[:, x1 - 2:] = m[:, x1 - 4:x1 - 3]; self.mask = m; self.tops = None; self.pad = pad = int(4 * w); wide = lambda m: np.hstack([np.repeat(m[:, 2:3], pad, 1), m, np.repeat(m[:, -3:-2], pad, 1)]) > 0; tops = None
         if self.thin:
@@ -486,28 +492,33 @@ class Side(Skill):
             q = self.danger[self.code].astype(np.uint8) * 255; bad = self.things(.4 * min(w, h), 6 * max(w, h), cv2.morphologyEx(q, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)))
             bad = [b for b in bad if (q[int(b[1]):int(b[1] + b[3]), int(b[0]):int(b[0] + b[2])] > 0).sum() > .06 * w * h and min(b[2], b[3]) > .25 * min(w, h)]
         for b in bad:
-            x, y = b[0] + self.ox, b[1] + self.oy; f = min((f for f in self.foes if abs(f[0] + f[4] * T - x) < 1.2 * w and abs(f[1] - y) < 1.2 * h), key=lambda f: abs(f[0] + f[4] * T - x) + abs(f[1] - y), default=None); v = float(np.clip((x - f[0]) / T, -8 * w, 8 * w)) if f else 0.; now.append((x, y, b[2], b[3], .5 * f[4] + .5 * v if f and f[6] else v, 0, 1 if f is None else f[6] + 1))
+            x, y = b[0] + self.ox, b[1] + self.oy; f = min((f for f in self.foes if abs(f[0] + f[4] * T - x) < 1.2 * w and abs(f[1] - y) < 1.2 * h), key=lambda f: abs(f[0] + f[4] * T - x) + abs(f[1] - y), default=None); v = float(np.clip((x - f[0]) / T, -8 * w, 8 * w)) if f else 0.; now.append((x, y, b[2], b[3], .5 * f[4] + .5 * v if f and f[6] else v, 0, 1 if f is None else f[6] + 1, 0, True, 0., 0.))
         for b in self.things(.35 * min(w, h), 3 * max(w, h), self.lively):
             if any(b[0] < q[0] - self.ox + q[2] and b[0] + b[2] > q[0] - self.ox and b[1] < q[1] - self.oy + q[3] and b[1] + b[3] > q[1] - self.oy for q in now[:len(bad)]): continue
             if b[0] < sx + 1.1 * w and b[0] + b[2] > sx - .1 * w and b[1] < sy + 1.1 * h and b[1] + b[3] > sy - .1 * h: continue
             if min(b[2], b[3]) < .3 * min(w, h): continue
             if self.known_colour is not None:                               # an edge of the ground in front of far hills changes too, but it has the colours of ground and hills
                 cut = slice(int(b[1]), int(b[1] + b[3])), slice(int(b[0]), int(b[0] + b[2])); on = self.lively[cut] > 0
-                if self.known_colour[self.code[cut][on]].mean() > .7: continue
+                plain = float(self.known_colour[self.code[cut][on]].mean())
+                if plain > .8: continue
             x, y = b[0] + self.ox, b[1] + self.oy; near = [f for f in self.foes if abs(f[0] + f[4] * T - x) < 1.2 * w and abs(f[1] - y) < 1.2 * h]; f = min(near, key=lambda f: abs(f[0] + f[4] * T - x) + abs(f[1] - y), default=None)
             slid = -self.drift[0]                                            # how far the view moved. What keeps pace with a part of it is scenery
             if f and abs(slid) > 5 and .3 < (x - f[0]) / slid < 1.1: self.scenery += 1; continue
             if f is None and (not self.mask_below(b) or len(self.path) > 5 and abs(b[0] + b[2] / 2 - sx - w / 2) < 3.2 * w): continue      # nothing real appears right beside us
-            v = float(np.clip((x - f[0]) / T, -15 * w, 15 * w)) if f else 0.; v = .5 * f[4] + .5 * v if f and f[6] else v; now.append((x, y, b[2], b[3], v, 0, 0 if f is None else f[6] + 1))
-        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, f[6]) for f in self.foes if f[5] < 4 and f[6] > 0 and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]; self.foes = (now + kept)[:12]
+            v = float(np.clip((x - f[0]) / T, -15 * w, 15 * w)) if f else 0.; v = .5 * f[4] + .5 * v if f and f[6] else v; now.append((x, y, b[2], b[3], v, 0, 0 if f is None else f[6] + 1, *self.goes(f, x, y)))
+        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, *f[6:]) for f in self.foes if f[5] < 4 and f[6] > 0 and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]; self.foes = sorted(now + kept, key=lambda f: not f[8])[:14]
 
+    def goes(self, f, x, y):
+        """A creature goes on the way it went, step by step. The edge of a wall seems to move, but here and there."""
+        if f is None: return 0, False, 0., 0.
+        w, h = self.size; dx, dy = x - f[0], y - f[1]; on = lambda d, old, s: .04 * s < abs(d) < 1.1 * s and (d * old > 0 or old == 0); n = f[7] + 1 if on(dx, f[9], w) or on(dy, f[10], h) else max(0, f[7] - 1); return n, f[8] or n > 2, dx, dy
     def mask_below(self, b): x, y = int(b[0] + b[2] / 2), int(b[1] + b[3]); h = self.size[1]; return bool(self.mask[max(0, y - int(.2 * h)):y + int(.4 * h), max(0, min(x, self.mask.shape[1] - 1))].any())
     scenery = 0
 
     # ---- the next move ----
     def spots(self, x, y): return int(x // (2 * self.size[0])), int(y // (2 * self.size[1]))
     def decide(self):
-        P = self.phys; x, y, vx, vy, gr = self.me; G, pad = self.G, self.pad; foes = self.foes; w, h = self.size; ix, iy = .1 * w, .1 * h; par = [P[q] for q in ("speed", "run", "stop", "air", "drift", "g", "jump")] + [0.]
+        P = self.phys; x, y, vx, vy, gr = self.me; G, pad = self.G, self.pad; foes = [f for f in self.foes if f[8]]; w, h = self.size; ix, iy = .1 * w, .1 * h; par = [P[q] for q in ("speed", "run", "stop", "air", "drift", "g", "jump")] + [0.]
         X, Y = x - self.ox + pad + ix, y - self.oy + iy; col = int(np.clip(round(X), 0, G.W - 1)); near = [r for r in range(max(0, int(Y - .35 * h)), min(G.H - 1, int(Y + .35 * h))) if G.stand[r, col]]; row = min(near, key=lambda r: abs(r - Y), default=None)
         if row is not None and (self.me_stands or vy >= 0 and self.leap is None and abs(row - Y) < .2 * h): Y, vy, gr = float(row), 0., True
         else: gr = self.me_stands and row is not None
@@ -558,6 +569,7 @@ class Side(Skill):
             d, j = slots[i]; p.hold([{1: self.R, -1: self.L}.get(d), self.jump if j else None, self.run if d and self.fast else None], 50 * (n - i)); i = n
         return p
 
+    def walk(self): self.mode = "roam"; self.roams = 4; self.marker = None; return self.roam()
     # ---- not a side view: perhaps a map between levels, or a menu that we do not understand ----
     def roam(self):
         """Walk each way in turn from every place we come to, least tried first, and press the jump key there: that enters a level on most maps."""
