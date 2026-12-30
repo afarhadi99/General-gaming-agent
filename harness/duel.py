@@ -1,150 +1,230 @@
-"""Fights seen from the side: one against one, or a brawl with enemies from both sides. Fighters are whatever moves when the scrolling
-of the place behind them is taken away. The one that goes where our keys send it is us."""
-import re
-import cv2, numpy as np
-import labels
-from fight import controls
-from movers import Stage
-from skills import Luck, Skill
+"""Rules and searches for board games, without any pictures. Every search does a fixed amount of work per call and carries on at the next one."""
+import heapq
+import numpy as np
 
-def side(b):
-    """Seen from the side, or from above? Whoever can jump, or cannot walk up and down, fights on a floor."""
-    return b.has(r"\bfrom the side\b|\bside[- ]view\b|\bjump") or not {"up", "down"} <= set(b.dirs) or b.has(r"\b(?:down|up)\b[^.;,]*\b(?:duck|crouch|block|defend)")
-def pick(a):
-    from fight import Arena
-    return Fighter(a) if side(a.brief) else Arena(a)
-
-def button_names(text):
-    """Names of buttons the brief tells us to click: "Click Start to begin, and Next Enemy after each win"."""
-    out = []
-    for s in re.split(r"[.;]", text):
-        m = re.search(r"\b(?:[Cc]lick|[Pp]ress|[Tt]ap|[Cc]hoose|[Ss]elect)\b", s)
-        if not m or re.search(r"\bkeys?\b|\barrows?\b", s): continue
-        for n in re.findall(r"(?:(?:on|the|and|or|then|[Cc]lick|[Pp]ress|[Tt]ap|[Cc]hoose|[Ss]elect) )+[\"'“]?((?:[A-Z][A-Za-z]+ ?){1,3})", s[m.start():]):
-            n = n.strip()
-            if not re.fullmatch(r"(?i)(?:space|enter|escape|shift|ctrl|[a-z]|wasd|left|right|up|down)(?: .*)?", n): out.append(n)
-    return list(dict.fromkeys(out))
-def jobs(b):
-    """The keys that guard, and the ones that jump, even when they are arrows: "Up arrow defends", "S blocks"."""
-    out = {"guard": [], "jump": []}
-    for c in re.split(r"[.;,]|\band (?=(?:the )?(?:[A-Z]\b|\w+ arrow|[Ss]pace|[Ss]hift))", b.controls):
-        for job, words in (("guard", r"\bblock|\bguard|\bshield|\bparr|\bdefen[dcs]"), ("jump", r"\bjump")):
-            if re.search(words, c.lower()): out[job] += b._keys(c)
-    return out
-class Doors:
-    """Buttons that bear one of the names, however small they are."""
-    def __init__(self, names): self.names = names
-    def find(self, e):
-        if not self.names: return None
-        k = max(1.0, e.W / 1000); g = cv2.cvtColor(e.full, cv2.COLOR_BGR2GRAY); g = cv2.resize(g, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA) if k > 1 else g; H, W = g.shape
-        cs, _ = cv2.findContours(cv2.dilate(cv2.Canny(g, 40, 120), np.ones((2, 2), np.uint8)), cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE); spots = []
-        for c in cs:
-            x, y, w, h = cv2.boundingRect(c)
-            if .03 * W < w < .6 * W and .018 * H < h < .2 * H and 1.4 < w / h < 12 and cv2.contourArea(c) > .6 * w * h and all(abs(x + w / 2 - a) + abs(y + h / 2 - b) > 10 for a, b in spots): spots.append((x + w / 2, y + h / 2))
-        like = labels.best(e.full, [(x * k, y * k) for x, y in spots[:12]], self.names); at = max(like, key=like.get, default=None)
-        return at if at and like[at] > .6 else None
-
-class Bars:
-    """Health bars: thin strips of one strong colour near the top or bottom that only get shorter during a fight. The left one is ours."""
-    def __init__(s): s.slots = []; s.n = 0
-    def runs(s, row):
-        """Stretches of one strong colour in a row of the picture."""
-        c = row.astype(np.int16); same = np.abs(np.diff(c, axis=0)).max(1) < 14; cut = np.concatenate([[-1], np.nonzero(~same)[0], [len(row) - 1]])
-        for a, b in zip(cut[:-1] + 1, cut[1:] + 1):
-            if b - a >= .1 * len(row) and a > 2 and b < len(row) - 2 and np.ptp(c[(a + b) // 2]) > 60 and b - a < .6 * len(row): yield int(a), int(b)
-    def look(s, e):
-        """Share of each bar that is left, ours first, or None when we do not see them."""
-        im = e.img; H, W = im.shape[:2]; s.n += 1
-        if s.n % 4 == 1:
-            for y in [*range(2, int(.24 * H)), *range(int(.88 * H), H - 3)]:
-                for a, b in s.runs(im[y]):
-                    x = (a + b) // 2; m = im[y, x].astype(np.int16); low = y
-                    while low + 1 < H and low - y < .06 * H and np.abs(im[low + 1, x].astype(np.int16) - m).max() < 40: low += 1
-                    t = max(4, int(.02 * H)); up, down = im[max(0, y - t), x].astype(np.int16), im[min(H - 1, low + t), x].astype(np.int16)
-                    if low == y or low - y >= .06 * H or min(np.abs(m - up).max(), np.abs(m - down).max()) < 50: continue                 # a hairline, or a wide patch of colour
-                    old = next((q for q in s.slots if abs((y + low) // 2 - q[0]) < .05 * H and a < q[2] and b > q[1]), None)
-                    if old is None: s.slots.append([(y + low) // 2, a, b, 0])
-                    elif b - a > old[2] - old[1]: old[:3] = (y + low) // 2, min(a, old[1]), max(b, old[2])
-            for q in s.slots: q[3] = min(40, q[3] + (4 if s.left(im, q) > .02 else -3))
-            s.slots = sorted([q for q in s.slots if q[3] > -9], key=lambda q: q[1])[:4]
-        good = [q for q in s.slots if q[3] > 0]
-        return [s.left(im, q) for q in good[:2]] or None
-    def left(s, im, q):
-        y, a, b, _ = q; r = im[y, a:b].astype(np.int16); best = 0.0; t = int(.05 * len(im)) + 2; out = im[y - t if y >= t else y + t, a:b].astype(np.int16)
-        for z, o in ((r, out), (r[::-1], out[::-1])):
-            c = z[min(3, len(z) - 1)]
-            if np.ptp(c) > 60 and np.abs(c - o[3]).max() > 50: off = np.abs(np.diff(z, axis=0)).max(1) > 40; off[:3] = off[-2:] = False; best = max(best, (int(off.argmax()) + 1 if off.any() else len(z)) / len(z))
+class Stop(Exception): pass
+class Search:
+    """Alpha-beta, one level deeper each time. What was found is kept, so a search that was cut off soon gets back to where it was."""
+    def __init__(self, rules): self.rules = rules; self.kept = {}; self.depth = 0; self.best = None; self.value = 0.0; self.sure = False; self.left = 0
+    def work(self, nodes):
+        self.left = nodes
+        try:
+            while not self.sure and self.depth < 40: v = self.look(self.rules.start, self.depth + 1, -1e9, 1e9, 0); self.depth += 1; self.value = v; self.best = self.kept[self.rules.start][3]; self.sure = abs(v) > 9e5 or self.depth >= self.rules.empty
+        except Stop: pass
+        if self.best is None: got = self.kept.get(self.rules.start); self.best = got[3] if got else None
+    def look(self, s, d, a, b, ply):
+        self.left -= 1
+        if self.left < 0: raise Stop
+        old = self.kept.get(s); first = None
+        if old:
+            if old[0] >= d and (old[1] == 0 or old[1] > 0 and old[2] >= b or old[1] < 0 and old[2] <= a): return old[2]
+            first = old[3]
+        end = self.rules.end(s)
+        if end is not None: return end - ply if end > 0 else end + ply if end < 0 else 0.0
+        if d <= 0: return self.rules.worth(s)
+        moves = self.rules.moves(s); a0 = a; best = -1e9; good = None
+        if not moves: return -self.look((s[1], s[0]), d - 1, -b, -a, ply + 1)      # pass
+        if first in moves: moves.remove(first); moves.insert(0, first)
+        for m in moves:
+            v = -self.look(self.rules.play(s, m), d - 1, -b, -a, ply + 1)
+            if v > best: best, good = v, m
+            a = max(a, v)
+            if a >= b: break
+        if len(self.kept) < 200000: self.kept[s] = (d, 0 if a0 < best < b else 1 if best >= b else -1, best, good)
         return best
 
-class Fighter(Skill):
-    """Walk up to the nearest foe, face it, and hit. Which attack, and whether to guard in between, is learned from the health bars."""
-    name = "duel"
-    def __init__(self, a):
-        super().__init__(a); self.stage = Stage(); us = controls(self.b); hits = [u[1] for u in us if u[2] == "strike"]; names = button_names(self.b.controls); self.doors = Doors(names); self.own_start = bool(names)
-        self.hits = list(dict.fromkeys(hits)) or [("key", self.b.fire or self.b.act or "Space")]; does = jobs(self.b); self.guard = ("key", does["guard"][0]) if does["guard"] else next((u[1] for u in us if u[2] == "guard"), None)
-        self.deep = {"up", "down"} <= set(self.b.dirs) and not {self.b.dirs["up"], self.b.dirs["down"]} & {*does["guard"], *does["jump"]} and not self.b.has(r"\bduck|\bcrouch")      # up and down lead into the picture
-        self.me = None; self.team = []; self.mine = self.theirs = None; self.alone = 0.0; self.face = 1; self.way = [0, 0, 0]; self.next_door = 0.0; self.seen = -9.0; self.fought = 0.0; self.n = 0; self.reach = .75; self.bars = Bars(); self.plan = "mash"; self.until = 0.0; self.health = None; self.pay = 0.0; self.luck = Luck(self.rng, .25); self.beat = 0; self.roam = 1; self.why = ""
-    def marks(self):
-        k = self.stage.k; return [(b.x * k, b.y * k, (255, 0, 0) if b is self.me else (0, 0, 255)) for b in self.team]
-    def press(self, p, what, ms, keys=()): return p.hold(list(keys) + [what[1]], ms) if what[0] == "key" else p.hold(keys, ms, None, what[1])
-    def walk(self, v): return [self.b.dirs["right" if v > 0 else "left"]] if v and "left" in self.b.dirs else []
-    def who(self):
-        """The body that obeys best is us, and we look the way we looked before. Until that is clear: the left one of two, or the middle one of many."""
-        top = max((b.e for b in self.stage.bodies), default=0); me = self.me
-        level = lambda b: me is not None and (abs(b.y + b.h / 2 - me.y - me.h / 2) < .3 * me.h or self.deep) and .4 < b.h / me.h < 1.7      # stands on our floor and is about our size
-        bs = [b for b in self.stage.bodies if b.hits > 2 and (b is me or level(b) and (b.e > .04 * top or b.t < self.eye.t) or b.e > (.6 if me else .22) * top)]; self.team = bs; t = self.eye.t
-        if self.me not in bs: self.me = None
-        if not bs: self.alone = t; return []
-        if len(bs) < 2 and self.me is None and t - self.alone < 1.2: return []                 # wait until everybody has shown up
-        like = lambda b: 0.0 if b.look is None else sum(k * float(b.look @ m) / (float(np.linalg.norm(m)) + 1e-6) for k, m in ((1, self.mine), (-1, self.theirs)) if m is not None) if self.mine is not None and self.theirs is not None else 0.0
-        sure = {b: max(-6, min(6, b.obey)) + 14 * like(b) for b in bs}; best = max(bs, key=sure.get)
-        if self.me is None: self.me = best if sure[best] > 2.5 else min(bs, key=lambda b: b.x) if len(bs) < 3 else min(bs, key=lambda b: abs(b.x - self.stage.WIDE / 2))
-        elif best is not self.me and sure[best] > max(3, sure[self.me] + 3.5): self.me = best
-        other = max((b.obey for b in bs if b is not self.me), default=0)
-        if self.me.obey > other + 3 and self.me.obey > 3:                                      # quite sure: remember our looks, and theirs
-            for b in bs:
-                if b.look is None or b.hits < 8: continue
-                if b is self.me: self.mine = b.look.copy() if self.mine is None else .97 * self.mine + .03 * b.look
-                elif b.e > .4 * top: self.theirs = b.look.copy() if self.theirs is None else .97 * self.theirs + .03 * b.look
-        out = []
-        for b in bs:
-            if b is self.me or not (self.deep or abs(b.y - self.me.y) < .9 * self.me.h + 4): continue
-            b.far = getattr(b, "far", False) or b.hits > 2 and abs(b.x - self.me.x) > .8 * self.me.h      # what was never seen apart from us is probably our own arm or leg
-            if b.far or b.hits > 14: out.append(b)
+class Lines:
+    """k in a row on an R x C board, with or without falling. A position is (stones of the side to move, stones of the other)."""
+    def __init__(self, B, k, fall):
+        R, C = B.shape; self.R, self.C, self.k, self.fall = R, C, k, fall; self.W = C + 1; bit = lambda r, c: 1 << (r * self.W + c); self.full = sum(bit(r, c) for r in range(R) for c in range(C)); self.empty = int((B == 0).sum())
+        self.start = tuple(sum(bit(int(r), int(c)) for r, c in np.argwhere(B == v)) for v in (1, 2)); mid = lambda q: abs(q[1] - (C - 1) / 2) + (0 if fall else abs(q[0] - (R - 1) / 2)); self.cells = sorted(((r, c) for r in range(R) for c in range(C)), key=mid); self.cols = sorted(range(C), key=lambda c: abs(c - (C - 1) / 2)); self.bit = {q: bit(*q) for q in self.cells}
+        self.ways = (1, self.W, self.W + 1, self.W - 1); self.ring = [self.W - 1, self.W, self.W + 1, 1]
+        self.col = {c: [(r, self.bit[r, c]) for r in range(R - 1, -1, -1)] for c in range(C)}
+    def line(self, b):
+        for w in self.ways:
+            m = b
+            for i in range(1, self.k): m &= b >> (w * i)
+            if m: return True
+        return False
+    def won(self): return self.line(self.start[0]) or self.line(self.start[1])
+    def end(self, s): return -1e6 if self.line(s[1]) else 0.0 if s[0] | s[1] == self.full else None
+    def threats(self, b, free):
+        """Free cells that would complete a line of b."""
+        out = 0; k = self.k
+        for w in self.ways:
+            for gap in range(k):                                                # the cell at place `gap` of the line is missing
+                m = -1
+                for i in range(k):
+                    if i != gap: m &= (b >> (w * (i - gap)) if i > gap else b << (w * (gap - i)))
+                out |= m & free
         return out
-    def learn(self, t):
-        """Every few seconds of fighting: did this way of fighting cost them more than us?"""
-        now = self.bars.look(self.eye) if self.n % 2 == 0 and self.stage.bodies else self.health
-        if now and self.health and len(now) == len(self.health):
-            for i, (a, b) in enumerate(zip(self.health, now)):
-                if .01 < a - b < .7: self.pay += (a - b) * (-1.0 if i == 0 else 1.0)
-        self.health = now
-        if t < self.until: return
-        if self.until and self.fought > self.until - 1.5 and self.health: self.luck.tell(self.plan, self.pay)
-        plans = ["mash", "poke"] + ["guard"] * bool(self.guard) + ["other"] * (len(self.hits) > 1); self.pay = 0.0; self.until = t + 4; self.beat = 0
-        self.plan = self.luck.pick(plans, lambda k: .05 * (k == "mash")) if self.health and len(self.health) > 1 else "mash"
-    def blow(self, p, v):
-        """One move of the plan we are trying, close to the foe."""
-        k = self.beat; self.beat += 1; hit = self.hits[1] if self.plan == "other" and k % 2 else self.hits[0]
-        if self.plan == "guard" and k % 4 < 2: return self.press(p, self.guard, 200)
-        if self.plan == "poke" and k % 5 > 2: self.way[-1] = -v; return p.hold(self.walk(-v), 200)
-        return self.press(self.press(p, hit, 50).hold((), 50), hit, 50).hold((), 50)
-    def step(self):
-        e, t = self.eye, self.eye.t; p = self.prog(); self.stage.look(e, self.way[1]); self.way = self.way[1:] + [0]; self.n += 1; self.learn(t); foes = self.who(); me = self.me
-        if t >= self.next_door:
-            self.next_door = t + (1.2 if not foes else 2.4); at = self.doors.find(e)
-            if at: self.why = "a button the brief names"; self.stage.__init__(); self.me = None; self.alive = t; self.next_door = t + 2; p.click(*at).hold((), 400); p.commit = True; return p
-        if foes: self.seen = t
-        if self.me is None: self.why = "who is who?"; v = 1 if self.n % 6 < 4 else -1; self.way[-1] = v; return p.hold(self.walk(v), 200)      # see who obeys
-        if not foes:
-            self.why = "nobody here"
-            if t - self.fought < 1.2 and self.fought > 0: self.why = "still hitting"; return self.press(self.press(p, self.hits[0], 50, self.walk(self.face)).hold((), 50), self.hits[0], 50).hold((), 50)
-            if t - self.seen > 2: self.roam = -self.roam; self.seen = t
-            v = self.roam if t - self.seen > .4 else self.face; self.way[-1] = v; return p.hold(self.walk(v), 200)
-        near = lambda b: abs(b.x - me.x + 2 * (b.step - me.step)) + 4 * (np.sign(b.x - me.x) != self.face)             # where they will be when this reply is acted on
-        f = min(foes, key=near); gap = f.x - me.x; soon = gap + 2 * (f.step - me.step); d = min(abs(gap), abs(soon)) if soon * gap > 0 else 0; v = 1 if gap > 0 else -1; reach = self.reach * me.h; self.why = f"foe at {gap:.0f} of {len(foes)}, reach {reach:.0f} {self.plan} {[round(h, 2) for h in self.health or []]}"; self.fought = t; hit = self.hits[0]
-        across = f.y + f.h / 2 - me.y - me.h / 2; aside = [self.b.dirs["down" if across > 0 else "up"]] if self.deep and abs(across) > .2 * me.h else []
-        if aside and d < 1.2 * reach: return p.hold(aside, 200)                                 # get in line first
-        if d > 1.6 * reach: self.face = v; self.way[-1] = v; return p.hold(self.walk(v) + aside, 200)
-        if v != self.face or d > 1.1 * reach: self.face = v; self.way[-1] = .4 * v; return self.press(p.hold(self.walk(v), 50).hold((), 50), hit, 50).hold((), 50)      # a small step or a turn, never through them
-        return self.blow(p, v)
+    def worth(self, s):
+        """Lines still open to each side, counted by how many stones they have, and cells that would win."""
+        free = self.full & ~(s[0] | s[1]); v = 0.0
+        for b, sign in ((s[0], 1), (s[1], -1)):
+            t = self.threats(b, free); v += sign * 12 * bin(t).count("1"); room = b | free
+            for w in self.ways:
+                m = room
+                for i in range(1, self.k): m &= room >> (w * i)
+                pair = b & (b >> w); v += sign * (.4 * bin(m).count("1") + 1.5 * bin(pair & (m | m << w | m << 2 * w)).count("1"))
+        return v
+    def moves(self, s):
+        taken = s[0] | s[1]
+        if self.fall:
+            out = []
+            for c in self.cols:
+                for r, b in self.col[c]:
+                    if not taken & b: out.append((r, c)); break
+        else:
+            out = [q for q in self.cells if not taken & self.bit[q]]
+            if len(out) > 20 and taken:                                         # on a big board only cells near a stone matter
+                near = taken
+                for _ in range(1): near |= near << 1 | near >> 1; near |= near << self.W | near >> self.W
+                out = [q for q in out if near & self.bit[q]] or out
+        free = self.full & ~taken; win = self.threats(s[0], free); must = self.threats(s[1], free); now = [q for q in out if win & self.bit[q]] or [q for q in out if must & self.bit[q]]
+        return now or out
+    def play(self, s, m): return s[1], s[0] | self.bit[m]
+
+class Discs:
+    """Discs caught in a straight line between two of the other side change colour. A position is (discs of the side to move, discs of the other)."""
+    def __init__(self, B):
+        R, C = B.shape; self.R, self.C = R, C; W = self.W = C + 1; self.bit = {(r, c): 1 << (r * W + c) for r in range(R) for c in range(C)}; self.cellof = {b: q for q, b in self.bit.items()}; self.full = sum(self.bit.values()); self.start = tuple(sum(self.bit[tuple(int(v) for v in q)] for q in np.argwhere(B == v)) for v in (1, 2)); self.empty = int((B == 0).sum()); self.ways = (1, W, W + 1, W - 1)
+        k = [(r, c) for r in (0, R - 1) for c in (0, C - 1)]; self.corner = sum(self.bit[q] for q in k); self.near = [(self.bit[r, c], sum(self.bit[q] for q in ((r, abs(c - 1)), (abs(r - 1), c), (abs(r - 1), abs(c - 1))))) for r, c in k]; self.edge = sum(b for (r, c), b in self.bit.items() if r in (0, R - 1) or c in (0, C - 1)) & ~self.corner
+    def able(self, a, b):
+        """Cells where side a may place a disc."""
+        free = self.full & ~(a | b); out = 0
+        for w in self.ways:
+            x = b & a << w; y = b & a >> w
+            for _ in range(max(self.R, self.C) - 3): x |= b & x << w; y |= b & y >> w
+            out |= x << w | y >> w
+        return out & free
+    def end(self, s):
+        if self.able(*s) or self.able(s[1], s[0]): return None
+        d = bin(s[0]).count("1") - bin(s[1]).count("1"); return 1e6 + 100 * d if d > 0 else -1e6 + 100 * d if d < 0 else 0.0
+    def moves(self, s):
+        m = self.able(*s); out = []
+        while m: b = m & -m; m ^= b; out.append(b)
+        out.sort(key=lambda b: 0 if b & self.corner else 3 if any(b & n and not c & (s[0] | s[1]) for c, n in self.near) else 1 if b & self.edge else 2); return [self.cellof[b] for b in out]
+    def play(self, s, m):
+        a, b = s; p = self.bit[m]; got = 0
+        for w in self.ways:
+            for up in (True, False):
+                x = p; run = 0
+                while True:
+                    x = x << w if up else x >> w
+                    if not x & b: break
+                    run |= x
+                if run and x & a: got |= run
+        return b & ~got, a | p | got
+    def worth(self, s):
+        a, b = s; n = lambda v: bin(v).count("1"); full = n(a | b) / (self.R * self.C); v = 90 * (n(a & self.corner) - n(b & self.corner)) + 7 * (n(self.able(a, b)) - n(self.able(b, a))) + 6 * (n(a & self.edge) - n(b & self.edge)) + (12 * full ** 3 - 1) * (n(a) - n(b))
+        for c, near in self.near:
+            if not c & (a | b): v -= 22 * (n(a & near) - n(b & near))
+        return v
+
+class Pushes:
+    """The way to push every box onto a goal: best first over pushes, with the figure's own walking filled in afterwards.
+    A set of cells is one whole number with a bit for each cell, so that flooding the room takes a few steps however large it is."""
+    WAY = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
+    def __init__(self, shape, wall, goals, boxes, me):
+        self.shape = shape; R, C = shape; W = self.W = C + 2; self.bit = lambda q: 1 << ((q[0] + 1) * W + q[1] + 1); self.cell = lambda b: (lambda i: (i // W - 1, i % W - 1))(b.bit_length() - 1); bits = lambda qs: sum(map(self.bit, qs))
+        self.floor = {(r, c) for r in range(R) for c in range(C)} - set(wall); self.room = bits(self.floor); self.goal = bits(set(goals) & self.floor); self.boxes, self.me = frozenset(boxes), me; self.path = None; self.step = {"left": -1, "right": 1, "up": -W, "down": W}; self.far = []
+        for g in goals:                                                          # how many pushes from every cell to this goal, if nothing else stood there
+            d = {g: 0}; todo = [g]
+            for q in todo:
+                for dr, dc in self.WAY.values():
+                    a, b = (q[0] - dr, q[1] - dc), (q[0] - 2 * dr, q[1] - 2 * dc)
+                    if a in self.floor and b in self.floor and a not in d: d[a] = d[q] + 1; todo.append(a)
+            self.far.append((self.bit(g), {self.bit(q): v for q, v in d.items()}))
+        self.live = 0
+        for _, d in self.far:
+            for q in d: self.live |= q
+        self.near = {}
+        for q in self.floor: self.near[self.bit(q)] = sorted((d[self.bit(q)], g) for g, d in self.far if self.bit(q) in d)
+        box = bits(boxes); at = self.bit(me); s = (box, self.first(self.flood(self.room & ~box, at))); self.seen = {s: None}; self.n = self.load = 0; self.heap = [(self.guess(box), 0, 0, s, at)]
+    @staticmethod
+    def first(m): return m & -m
+    def flood(self, free, at):
+        W = self.W
+        while True:
+            n = at | (at << 1 | at >> 1 | at << W | at >> W) & free
+            if n == at: return at
+            at = n
+    def guess(self, boxes):
+        """Each box to a goal of its own, nearest pairs first."""
+        pairs = []
+        while boxes: b = boxes & -boxes; boxes ^= b; pairs += [(d, b, g) for d, g in self.near[b]]
+        pairs.sort(); used = taken = total = 0
+        for d, b, g in pairs:
+            if not used & b and not taken & g: used |= b; taken |= g; total += d
+        return total
+    def jammed(self, z, boxes):
+        """A square of four walls and boxes can never move again."""
+        W = self.W; solid = ~self.room | boxes
+        for i in (1, -1):
+            for j in (W, -W):
+                four = z | (z << 1 if i > 0 else z >> 1); four |= four << W if j > 0 else four >> W
+                if solid & four == four and boxes & four & ~self.goal: return True
+        return False
+    def work(self, positions):
+        """True when a way is found, or when there is none. The limit counts the positions looked at, new or not."""
+        self.load = 0; push = [(w, k) for w, k in self.step.items()]
+        while self.heap and self.load < positions:
+            _, _, g, s, me = heapq.heappop(self.heap); box = s[0]
+            if not box & ~self.goal: self.trace(s, me); return True
+            near = self.flood(self.room & ~box, me); left = box
+            while left:
+                b = left & -left; left ^= b
+                for w, k in push:
+                    a, z = (b >> k, b << k) if k > 0 else (b << -k, b >> -k)
+                    if not a & near or not z & self.live or z & box: continue
+                    new = box ^ b | z; self.load += 1
+                    if self.jammed(z, new): continue
+                    n = (new, self.first(self.flood(self.room & ~new, b)))
+                    if n in self.seen: continue
+                    self.seen[n] = (s, me, b, w); self.n += 1; heapq.heappush(self.heap, (g + 1 + 2.5 * self.guess(new), self.n, g + 1, n, b))
+            if len(self.seen) > 300000: self.heap = []
+        return not self.heap
+    def walk(self, box, me):
+        seen = {me: None}; todo = [me]; free = self.room & ~box
+        for q in todo:
+            for w, k in self.step.items():
+                a = q << k if k > 0 else q >> -k
+                if a & free and a not in seen: seen[a] = (q, w); todo.append(a)
+        return seen
+    def trace(self, s, me):
+        out = []
+        while self.seen[s] is not None:
+            old, stood, b, w = self.seen[s]; k = self.step[w]; q = b >> k if k > 0 else b << -k; near = self.walk(old[0], stood); steps = [w]
+            while near[q] is not None: q, way = near[q]; steps.append(way)
+            out = steps[::-1] + out; s = old
+        self.path = out
+
+class Slides:
+    """Numbered tiles and a gap (0). `path` lists the cells to move into the gap, one after another."""
+    def __init__(self, R, C, B):
+        self.R, self.C, self.first = R, C, tuple(B); self.goal = tuple(list(range(1, R * C)) + [0]); self.path = None; self.n = 0; self.next = [[j for j in (i - C, i + C, i - 1 if i % C else -1, i + 1 if i % C < C - 1 else -1) if 0 <= j < R * C] for i in range(R * C)]; self.home = [(R * C - 1 if v == 0 else v - 1) for v in range(R * C)]; self.seen = {self.first: None}; self.heap = [(self.guess(self.first), 0, 0, self.first)]
+        if not self.possible(): self.heap = []
+    def possible(self):
+        b = [v for v in self.first if v]; turns = sum(b[i] > b[j] for i in range(len(b)) for j in range(i + 1, len(b))); row = self.R - 1 - self.first.index(0) // self.C; return (turns + (row if self.C % 2 == 0 else 0)) % 2 == 0
+    def guess(self, s):
+        C = self.C; d = 0
+        for i, v in enumerate(s):
+            if v: h = v - 1; d += abs(i // C - h // C) + abs(i % C - h % C)
+        for r in range(self.R):
+            row = [s[r * C + c] for c in range(C)]; mine = [v for v in row if v and (v - 1) // C == r]; d += 2 * sum(any(a > b for b in mine[i + 1:]) for i, a in enumerate(mine))
+        return d
+    def work(self, nodes):
+        while self.heap and nodes > 0:
+            _, _, g, s = heapq.heappop(self.heap); nodes -= 1
+            if s == self.goal:
+                out = []
+                while self.seen[s] is not None: s, c = self.seen[s]; out.append(c)
+                self.path = out[::-1]; return True
+            z = s.index(0)
+            for j in self.next[z]:
+                b = list(s); b[z], b[j] = b[j], 0; b = tuple(b)
+                if b in self.seen: continue
+                self.seen[b] = (s, j); self.n += 1; heapq.heappush(self.heap, (g + 1 + 3 * self.guess(b), self.n, g + 1, b))
+            if len(self.seen) > 400000: self.heap = []
+        return not self.heap

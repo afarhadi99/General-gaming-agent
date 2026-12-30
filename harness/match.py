@@ -66,17 +66,20 @@ class Board:
         if 4 in ways:
             e = cv2.morphologyEx((g > 40).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)); cs, _ = cv2.findContours(e, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
             yield cv2.drawContours(np.zeros_like(e), cs, -1, 1, -1)
+        if 5 in ways:                                                 # strong colours on a pale picture, and what differs from its surroundings: for shaded pieces on a painted background
+            v = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)[..., 1]; v = cv2.absdiff(v, np.full_like(v, int(np.median(v)))); yield (v > 90).astype(np.uint8); yield (v > 50).astype(np.uint8)
+            yield (cv2.absdiff(im, cv2.blur(im, (61, 61))).max(2) > 60).astype(np.uint8)
 
     def find(self, full):
         """Keeps the cut that makes the largest, fullest lattice. The work is shared between three pictures, unless an early one
-        already shows a board without a hole."""
+        already shows a board without a hole. If all three find nothing, a fourth tries other cuts."""
         k = max(1.0, full.shape[1] / 800); im = cv2.resize(full, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA) if k > 1 else full
         hi = min(im.shape[:2]) / 4; best = self.best if self.part else None
-        for m in self.masks(im, ((0,), (1, 2), (3, 4))[self.part]):
+        for m in self.masks(im, ((0,), (1, 2), (3, 4), (5,))[self.part]):
             for e in (0, 1, 3, 5):
                 f = lattice(boxes(cv2.erode(m, np.ones((2 * e + 1, 2 * e + 1), np.uint8)) if e else m, 9, hi))
                 if f and (best is None or f[0] > best[0] * 1.05): best = f
-        self.best = best; self.part = (self.part + 1) % 3
+        self.best = best; self.part = (self.part + 1) % (4 if best is None or self.part == 3 else 3)
         if best is None or self.part and not (best[6] * best[7] >= 36 and best[0] > .94 * best[6] * best[7]): return False
         self.part = 0
         s, x0, y0, px, py, sh, R, C, size, self.cells = best; new = (x0 * k, y0 * k, px * k, py * k, sh, R, C)
@@ -139,7 +142,7 @@ class Board:
 def pieces(a):
     """Which skill the brief describes: these three with the mouse, or blocks that fall."""
     t = a.brief.text.lower()
-    if not a.brief.mouse: return spin.Spin(a) if re.search(r"\b(?:turn|rotat|spin)\w*\b.{0,30}\b(?:hexagon|octagon|pentagon|wheel|ring|cent(?:er|re))\b", t) else puzzles.Falling(a)
+    if not a.brief.mouse: return spin.Spin(a) if re.search(r"\b(?:turn|rotat|spin)\w*\b.{0,30}\b(?:hexagon|octagon|pentagon|wheel|ring|cent(?:er|re))\b", t) else __import__("stack").Falling(a)
     if re.search(r"\b(?:shoot|fire|launch|aim)\w*\b", t) and re.search(r"\b(?:bubbles?|balls?|orbs?|marbles?)\b", t): return Shots(a)
     if re.search(r"\b(?:swap|switch|exchange|trade)\w*\b", t): return Swaps(a)
     return Groups(a)

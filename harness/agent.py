@@ -38,8 +38,9 @@ class Agent:
         if t < self.busy - .2001: return Action("skip", {})
         self.follow(); p = self.act(t)
         if p is None or not p.steps: self.sent = None; return Action("skip", {})
-        if self.mode == "play":                                                 # pause, mute and restart keys are not for playing with
-            for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in self.hands_off]
+        if self.mode == "play":                                                 # pause and mute are not for playing with. Neither is a restart key, unless a skill that knows its game presses it on purpose
+            off = self.hands_off if isinstance(self.skill, skills.Wander) else set(self.brief.avoid)
+            for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in off]
         self.busy = t + .2 + p.ms / 1000 if getattr(p, "commit", False) else 0; self.sent = p.steps, bool(self.busy)
         self.log = self.log[-15:] + [(t + .2, {k for s in p.steps[:4] for k in s["keys"]})]
         return Action("sequence", {"steps": p.steps})
@@ -81,12 +82,13 @@ class Agent:
     def menu_button(self, t):
         """A menu can hide behind an animation. If the brief says to click to start and a button sits unchanged for 3 seconds, press it."""
         if getattr(self.skill, "own_start", False) or getattr(self.skill, "in_game", False) or not self.brief.click_start or t < self.next_look or (t - self.play_since > 8 and not getattr(self.skill, "lost", False)): return None
-        self.next_look = t + 3; now = self.eye.buttons()[:3]; old, self.looked = getattr(self, "looked", None), (now, self.eye.gray.copy())
+        self.next_look = t + 3; now = self.buttons()[:3]; old, self.looked = getattr(self, "looked", None), (now, self.eye.gray.copy())
         for b in now if old and old[1].shape == self.eye.gray.shape else ():
             k = (round(b[0] / 20), round(b[1] / 20))
             if self.pressed.get(k, 0) < 2 and any(abs(b[0] - o[0]) + abs(b[1] - o[1]) < 10 for o in old[0]) and self.patch_changed(b, old[1]) < 3: self.pressed[k] = self.pressed.get(k, 0) + 1; return b
         return None
 
+    def buttons(self): return getattr(self.skill, "menu_spots", self.eye.buttons)()      # a skill may have a better eye for its kind of menu
     def thumb(self, img=None): return cv2.resize(self.eye.gray if img is None else img, (48, 30), interpolation=cv2.INTER_AREA)
     def alike(self, a, b): return float((cv2.absdiff(a, b) > 18).mean())
     def menu_again(self, t):
@@ -108,8 +110,9 @@ class Agent:
             self.menu = e.gray.copy(); self.laps = 0; self.how = None; again = [k for g, k in b.again if g == "key" and k in b.start]; keys = [k for k in b.start if k not in again]
             strokes = [("drag", w) for g, w in b.first + (b.again if self.frozen else []) if g in ("drag", "swipe") and w]
             self.queue = strokes + [("key", k) for k in (again + keys if self.frozen else keys)[:2 + len(again) * self.frozen]]
-            if b.click_start or not b.start and not strokes: self.queue += [("click", s) for s in e.buttons()[:4]]
+            if b.click_start or not b.start and not strokes: self.queue += [("click", s) for s in self.buttons()[:4]]
             if self.vague: self.queue = [("key", "Space"), ("key", "Enter")] + self.queue
+            if self.frozen: self.queue += [m for m in b.guesses if m[0] == "key" and m not in self.queue and m[1] not in ("Space", "Enter")]      # keys the brief names without saying clearly that they begin the game
             if not b.start and not self.queue or self.frozen: self.queue += [("click", (e.W / 2, e.H / 2)), ("key", "Space"), ("key", "Enter")]
             if self.frozen and self.fails: self.queue += [("key", k) for k in b.avoid[:2]] + [("drag", w) for w in ("left", "up") if not b.dirs]      # perhaps it is paused, or wants a swipe
             if self.frozen: self.queue = self.suspects() + self.queue
@@ -122,7 +125,7 @@ class Agent:
             if self.how != "click" and float((cv2.absdiff(self.menu, e.gray) > 25).mean()) > .02: return self.through(True)
             if self.how == "click" and self.patch_changed(self.spot, self.menu) > 14: return self.through(True)      # the button we clicked is gone
             k = self.name((self.how, self.spot)); self.luck[k] = min(0, self.luck.get(k, 0)) - 1
-            if not self.queue and b.click_start and self.laps < 4: self.laps += 1; self.menu = e.gray.copy(); self.queue = [("click", s) for s in e.buttons()[:4]] or [("click", (e.W / 2, e.H / 2))]
+            if not self.queue and b.click_start and self.laps < 4: self.laps += 1; self.menu = e.gray.copy(); self.queue = [("click", s) for s in self.buttons()[:4]] or [("click", (e.W / 2, e.H / 2))]
         if not self.queue: return self.through(False)
         self.how, what = self.queue.pop(0); self.spot = what; self.tries += 1; p = self.prog()
         if self.how == "key": p.tap(what, 100, 50)

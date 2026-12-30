@@ -1,0 +1,32 @@
+{
+ "human": 20,
+ "repo": "knagaitsev/slither.io-clone",
+ "commit": "48c3df820b5b5012e4827f95dfe2becf1d6498fa",
+ "entry": "slither-io/index.html",
+ "title": "Slither Clone",
+ "genre": "Snake",
+ "link": "https://github.com/knagaitsev/slither.io-clone/tree/master/slither-io",
+ "description": "Steer your snake to eat the red dots and grow longer. Other snakes leave dots when they crash. Running your head into another snake ends the game for good, but your own body is harmless. Score is dots eaten.",
+ "controls": "The snake always moves forward and turns toward the mouse pointer. Hold Space to go faster.",
+ "read": "Math.max(0,(Phaser.GAMES[0].snakes.find(s=>s instanceof PlayerSnake)||{snakeLength:31}).snakeLength-31)",
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "human10": 100,
+ "load_s": 0,
+ "first": {
+  "v00": [
+   36,
+   3,
+   1
+  ],
+  "v08": [
+   5,
+   3,
+   1
+  ]
+ }
+}

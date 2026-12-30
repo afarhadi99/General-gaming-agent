@@ -284,29 +284,6 @@ def scenery_free(eye, long=.12):
     lines = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, max(9, int(W * long))), np.uint8))
     m[lines > 0] = 0; return cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 3), np.uint8))
 
-class Runner(Skill):
-    """Something runs toward us from the right: jump so that we are at the top when it passes under."""
-    name = "runner"
-    def __init__(self, a): super().__init__(a); self.speed, self.me_x, self.jumped, self.floor, self.rows = None, None, -9, None, []
-    def step(self):
-        e, t = self.eye, self.eye.t; bs = [b for b in e.track(e.blobs(scenery_free(e), 10)) if b.h > .04 * e.H and b.w < .3 * e.W]
-        fast = [b for b in bs if b.age and b.vx < -.15 * e.W]
-        for b in fast:                                        # a mismatched pair gives a wild speed, so use the middle of the last nine
-            self.seen = (getattr(self, "seen", []) + [-b.vx])[-9:]; self.speed = sorted(self.seen)[len(self.seen) // 2]
-        still = [b for b in bs if b.age >= 2 and abs(b.vx) < 20 and b.x < .4 * e.W]
-        if still: m = max(still, key=lambda b: b.h * min(b.w, b.h * 1.5)); self.rows = self.rows[-14:] + [(m.right, m.bottom, m.h)]; self.me_x, self.floor, self.size = (sorted(r[i] for r in self.rows)[len(self.rows) // 2] for i in range(3))
-        if self.me_x is None: self.me_x, self.floor, self.size = .14 * e.W, .85 * e.H, .2 * e.H
-        v = self.speed or .6 * e.W; p = self.prog(); self.why = f"nothing coming, speed {v:.0f}"
-        ahead = sorted((b for b in bs if b.left > self.me_x + 2 and b.bottom > self.floor - .75 * self.size and b not in still), key=lambda b: b.left)
-        for b in ahead:
-            eta = (b.left - self.me_x) / v - .2; lead = self.p["jump_lead_s"] - .5 * b.w / v                      # seconds from when this reply lands
-            wait = eta - lead
-            if wait > .2: break
-            if t - self.jumped > .35:
-                self.jumped = t + .2 + max(0, wait); self.why = f"jump, contact in {eta:.2f}s"; wait = max(0, 50 * round(wait * 20))
-                p.hold((), wait).hold(self.b.jump or self.b.fire or "Space", 200); p.commit = True; return p
-        return p.hold((), 200)
-
 class Aim(Skill):
     """Mouse shooter: point at the nearest threat, lead it, hold fire, and back away from the crowd."""
     name = "aim"
@@ -425,21 +402,25 @@ class Platform(Skill):
 
 def route():
     """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
-    import ballmaze, chase, circuit, commander, crawl, dig, dogfight, drive, duel, dungeon, fight, flap, follow, launch, match, maze, mines, paddle, platform_plan, puzzles, shooter, side_scroll, snake, stack, tiles, timing, towers
+    import arena_run, ballmaze, board, brawl, chase, circuit, commander, crawl, dig, dogfight, drive, dungeon, flap, follow, gunner, launch, match, maze, mines, paddle, platform_plan, puzzles, reaction, run, run_lanes, shooter, side_scroll, snake, stack, tiles, timing, towers
     return {
         "aim": Aim,
+        "board": board.pick,
+        "catch": reaction.Catch,
+        "clicker": reaction.Clicker,
         "command": commander.Commander,
         "crawl": crawl.Crawl,
         "defense": puzzles.Poke,
         "dig": dig.Dig,
         "dogfight": dogfight.Dogfight,
         "drop": timing.pick,
-        "duel": duel.pick,
         "dungeon": dungeon.Dungeon,
         "falling": stack.Falling,
-        "fight": duel.pick,
+        "fight": brawl.pick,
         "flap": flap.Flap,
         "follow": follow.Follow,
+        "gunner": gunner.Gunner,
+        "lanes": run_lanes.Lanes,
         "maze": chase.Chase,
         "match": match.pieces,
         "mines": mines.Mines,
@@ -447,10 +428,13 @@ def route():
         "platform": side_scroll.Side,
         "race": circuit.Car,
         "launch": launch.Launch,
+        "rhythm": reaction.Rhythm,
+        "roam": arena_run.Roam,
         "roll": ballmaze.Roll,
-        "runner": Runner,
-        "shooter": shooter.Gunship,
+        "runner": run.pick,
+        "shooter": gunner.pick,
         "slide": tiles.Tiles,
         "snake": snake.Snake,
+        "targets": reaction.Targets,
         "towers": towers.Towers,
     }
