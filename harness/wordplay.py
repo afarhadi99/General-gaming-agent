@@ -160,7 +160,7 @@ class Hang(Desk):
 class Typing(Desk):
     """Read words that move, type the one nearest to the ground."""
     name = "typing"
-    def __init__(self, a): super().__init__(a); self.seen = []; self.typed = {}; self.last = -9.0; self.quiet = 0.0; self.enter = self.b.has(r"\b(?:enter|return|space)\b[^.]*\b(?:submit|send|confirm|after (?:each|every|a|the) word)"); self.last_word = ""; self.spot = None
+    def __init__(self, a): super().__init__(a); self.seen = []; self.typed = {}; self.last = -9.0; self.quiet = 0.0; self.enter = self.b.has(r"\b(?:enter|return|space)\b[^.]*\b(?:submit|send|confirm|after (?:each|every|a|the) word)"); self.last_word = ""; self.spot = None; self.unsure = False
     def play(self):
         t = self.eye.t; new, falls = [], []
         for w in self.words():
@@ -177,12 +177,13 @@ class Typing(Desk):
             if word[1] < .5: continue
             tries = self.typed.get(word[0], (0, -9))
             if t - tries[1] < 1.0: continue
-            if tries[1] > t - 6 and tries[0] and raw[0] != word[0]: word = raw       # it did not go away: perhaps not a word we know
-            if best is None or y > best[0]: best = (y, word[0], tries); at = (w.x, w.y)
+            if tries[1] > t - 6 and tries[0] % 3 == 2 and raw[0] != word[0]: tries = self.typed.get(word[0]); word = raw       # twice it did not go away: perhaps not a word we know
+            if best is None or y > best[0]: best = (y, word[0], tries); at = (w.x, w.y); unsure = raw[0].replace("l", "i") != word[0].replace("l", "i") or word[1] < .8
         if best is None: return None
         left = self.last_word if self.spot and any(abs(w.x - self.spot[0]) < .7 * w.h and 0 < w.y - self.spot[1] < .5 * self.eye.H for w in falls) else ""      # the word we typed still falls, so its letters still stand in the box
+        if best[2][0] or self.unsure: left = left or self.last_word
         y, word, tries = best; self.typed[word] = ((tries[0] if t - tries[1] < 6 else 0) + 1, t); self.typed = {k: v for k, v in self.typed.items() if t - v[1] < 8}; p = self.prog()
         if left: self.erase(p, len(left) + 1)
         self.type(p, word)
         if self.enter: p.tap("Enter", 50, 50)
-        self.last_word, self.spot = word, at; self.why = word; return self.go(p)
+        self.last_word, self.spot, self.unsure = word, at, unsure; self.why = word; return self.go(p)
