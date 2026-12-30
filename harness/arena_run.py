@@ -29,9 +29,9 @@ class Roam(Skill):
         self.snaky = bool(re.search(r"\b(?:snake|worm|always mov\w+|keeps? moving|turns? toward)", low)); self.last_boxes = []; self.why_queue = False; self.sizes = bool(re.search(r"\b(?:small|big|larg)(?:er)?\b[^.;]*\b(?:eat|avoid|grow|touch|than|swallow|absorb)|\b(?:eat|swallow|absorb|consume)\w*\b[^.;]*\b(?:small|big|larg)", low)); self.limit = .93
         self.shoots = bool(re.search(r"\b(?:mouse aims|aim|shoot|fire)\w*\b", b.controls.lower())); self.ways = ROUND if self.by_mouse else np.array([w for w in WAYS if (w[0] == 0 or {"left", "right"} <= set(b.dirs)) and (w[1] == 0 or {"up", "down"} <= set(b.dirs))])
         from follow import BAD, GOOD, colour_words
-        self.words = colour_words(b.text); self.wary = bool(re.search(BAD, low)) and not re.search(GOOD, low); self.took = None; self.catch = bool(re.search(r"\bcatch\w*\b|\b(?:collect|grab|eat|pick|gather)\w*\b[^.;]*\b(?:falling|flying|moving|dropping|swimming)\b|\b(?:falling|flying|dropping)\b[^.;]*\b(?:collect|grab|eat|pick|gather)", low)); self.pool = {False: [0.0, 0.0], True: [0.0, 0.0]}      # a brief that names only dangers: touch nothing unknown
+        self.words = colour_words(b.text); self.wary = bool(re.search(BAD, low)) and not re.search(GOOD, low); self.under = []; self.risky = bool(re.search(BAD, low) or re.search(r"\benem|\bmonster|\bzombie|\bhorde", low)); self.took = None; self.catch = bool(re.search(r"\bcatch\w*\b|\b(?:collect|grab|eat|pick|gather)\w*\b[^.;]*\b(?:falling|flying|moving|dropping|swimming)\b|\b(?:falling|flying|dropping)\b[^.;]*\b(?:collect|grab|eat|pick|gather)", low)); self.pool = {False: [0.0, 0.0], True: [0.0, 0.0]}      # a brief that names only dangers: touch nothing unknown
         self.pos = self.look = self.size = None; self.lost = 0; self.mid = 0.0; self.moves = [[np.diag([.02, 1e-4, 1e-4]), np.zeros(3), 0.0] for _ in range(2)]; self.gone = np.zeros(2); self.speeds = []; self.turns = []; self.rim = 0.0
-        self.trail, self.camtrail = [], []; self.scrolls = 0.0; self.idle = 0; self.queue, self.pressed, self.good, self.wait = [], None, None, 0; self.blocks = []; self.near = []; self.spread = {}; self.page = []; self.push = np.zeros(2); self.found = 0; self.fixed = self.swung = 0; self.bump = [0] * 4; self.bound = [(0.0, -1)] * 4; self.shape = None; self.n0 = 0; self.doubt = 0.0; self.known = None; self.seen_cards = None; self.refused = []; self.sides = 1.0 if re.search(r"\b(?:edges?|walls?|borders?|sides?)\b[^.;]*\b(?:ends?|kill|die|los\w+|crash|hurts?|deadly)|\b(?:hit|touch|leav|crash)\w*[^.;]*\b(?:edges?|walls?|borders?)\b", low) else .1; self.fast = 0.0; self.hunt = .2 if re.search(r"\b(?:chas|stalk|hunt|pursu)\w*|\bafter you\b|\b(?:come|comes|coming) (?:at|for) you\b", low) else 0.0; self.count = 0; self.enter = 0.0; self.path_back = []; self.old_mask = None; self.boxes = []; self.alive = 0.0
+        self.trail, self.camtrail = [], []; self.scrolls = 0.0; self.idle = 0; self.queue, self.pressed, self.good, self.wait = [], None, None, 0; self.blocks = []; self.near = []; self.spread = {}; self.page = []; self.push = np.zeros(2); self.found = 0; self.fixed = self.swung = 0; self.bump = [0] * 4; self.bound = [(0.0, -1)] * 4; self.shape = None; self.n0 = 0; self.doubt = 0.0; self.known = None; self.seen_cards = None; self.refused = []; self.sides = 1.0 if re.search(r"\b(?:edges?|walls?|borders?|sides?)\b[^.;]*\b(?:ends?|kill|die|los\w+|crash|hurts?|deadly)|\b(?:hit|touch|leav|crash)\w*[^.;]*\b(?:edges?|walls?|borders?)\b", low) else .1; self.fast = 0.0; self.hunt = .2 if re.search(r"\b(?:chas|stalk|hunt|pursu)\w*|\bafter you\b|\b(?:come|comes|coming) (?:at|for) you\b", low) else .12 if self.sizes else 0.0; self.count = 0; self.enter = 0.0; self.path_back = []; self.old_mask = None; self.boxes = []; self.alive = 0.0
 
     # ---- seeing ------------------------------------------------------------------------------------------------------------
     def learn_ground(self, inside=False):
@@ -151,7 +151,9 @@ class Roam(Skill):
         """+1 or -1 when the brief names this colour as good or bad."""
         if not self.words.get("good") and not self.words.get("bad"): return 0
         from follow import paint
-        hsv = cv2.cvtColor(np.uint8([[c]]), cv2.COLOR_BGR2HSV); return -1 if paint(hsv, self.words["bad"]).any() else 1 if paint(hsv, self.words["good"]).any() else 0
+        hsv = cv2.cvtColor(np.uint8([[c]]), cv2.COLOR_BGR2HSV); plain = {"white", "black", "grey", "gray", "silver", "brown"}
+        if not plain & set(self.words["good"] + self.words["bad"]) and (hsv[0, 0, 1] < 90 or hsv[0, 0, 2] < 110): return 0      # a dark or pale thing is not what a colour word means
+        return -1 if paint(hsv, self.words["bad"]).any() else 1 if paint(hsv, self.words["good"]).any() else 0
     def track(self, blobs):
         old, dt = self.things, self.eye.dt; new = []; used = set()
         if old and blobs:
@@ -350,8 +352,16 @@ class Roam(Skill):
                 d = self.met(o); v = np.hypot(*o.v)
                 if o.age > 2 and not o.b.edge and d > .5 * (self.rad + o.r) + .05 * self.W: o.kind.far += 1      # it can end without us: more likely shot than taken
                 if d < 3 - (.2 * (self.rad + o.r) if self.sizes else -.1 * (self.rad + o.r)) and o.age > 0 and not o.b.edge:
-                    self.took = (o.kind, self.n); w = (1 if o.toward < .8 or self.sizes or self.catch else .15) * (.2 if self.wary else 1); o.kind.good += w; self.pool[bool(v > .02 * self.W)][0] += w
+                    fast = v > .02 * self.W; self.took = (o.kind, self.n); w = (1 if self.sizes or self.catch or not fast or not self.risky else .1) * (.2 if self.wary else 1)
+                    if fast: o.kind.good += w; self.pool[True][0] += w
+                    else: self.under = self.under[-30:] + [(o.kind, o.p, o.r, self.n, w)]                                # taken, or only hidden under us? See when we have moved on
                     if self.sizes and o.b.parts is None and .3 < o.big / self.size < 1.1: self.limit = min(1.0, max(self.limit, min(self.limit + .01, o.big / self.size)))
+            wait = []
+            for q in self.under:
+                k, at, wide, n, w = q
+                if np.hypot(*(at - self.pos)) < 1.7 * (self.rad + wide) + 8: wait += [q] if self.n - n < 40 else []; continue
+                back = any(np.hypot(*(o.p - at)) < 5 and not o.miss and np.abs(o.color - k.color).max() < 45 for o in self.things); k.dud += back; k.good += w * (not back); self.pool[False][0] += w * (not back)
+            self.under = wait
             for o in self.things:
                 if o.miss: continue
                 q = o.p if o.b.parts is None else o.b.parts[np.hypot(*(o.b.parts - self.pos).T).argmin()]
@@ -368,12 +378,12 @@ class Roam(Skill):
         """(how bad, how good) it is to touch this thing, each 0 to 1."""
         k = o.kind; v = np.hypot(*o.v); moving = v > .02 * self.W or k.moved > .5
         if k.hint < 0: return 1.0, 0.0
-        if k.hint and o.b.parts is None and not k.bad and (self.size is None or o.size < 1.4 * self.size): return 0.0, 1.0 if not k.dud else max(0, 1 - k.dud / (.5 + k.good))
+        if k.hint and o.b.parts is None and not k.bad and not (moving and o.toward > .4 and self.size and o.size > .4 * self.size) and (self.size is None or o.size < 1.4 * self.size): return 0.0, 1.0 if not k.dud else max(0, 1 - k.dud / (.5 + k.good))
         if self.sizes and self.size and (moving or np.hypot(*(o.p - o.first)) > .02 * self.W or k.dud < .4):
             r = o.big / self.size; bad = 1 / (1 + np.exp(-(r - self.limit) / .035)); bad = max(bad, .8) if o.b.edge and r > .4 or o.age < 1 and r > .5 else bad
             return bad, (1 - bad) ** 3 * min(1, .3 + r)
-        a, b = (.25, 2.5) if moving and o.toward > .5 and o.hunt + self.hunt > .08 or moving and o.b.parts is not None else (1.0, .5) if moving and self.catch else (.1, 1.5) if moving and self.wary else (.4, 1.2) if moving else (.1, 1.0) if self.wary else (.6, .25); g, h = self.pool[bool(moving)]; g, h = g * min(1, 3 / (g + h + 1e-6)), h * min(1, 3 / (g + h + 1e-6)); a, b = a + .5 * g, b + .7 * h; sure = k.good / (k.good + k.far + .01) if moving else 1; good, bad = k.good * sure + a, 2.0 * k.bad + b; share = bad / (good + bad)
-        if not moving: return share if k.bad or self.wary or h > g + 1 else 0.0, (0 if self.sizes and not k.good or self.wary and not k.good else 1) * (1 - share) * (.5 + .5 * min(1, k.good)) * max(0, 1 - 1.0 * min(1, k.dud / (.5 + k.good))) * (o.touch < 3)
+        a, b = (.25, 2.5) if moving and o.toward > .5 and o.hunt + self.hunt > .08 or moving and o.b.parts is not None else (1.0, .5) if moving and self.catch else (.15, 1.5) if moving and (self.wary or self.risky) else (.4, 1.2) if moving else (.1, 1.0) if self.wary else (.6, .25); g, h = self.pool[bool(moving)]; g, h = g * min(1, 3 / (g + h + 1e-6)), h * min(1, 3 / (g + h + 1e-6)); a, b = a + .5 * g, b + .7 * h; sure = k.good / (k.good + k.far + .01) if moving else 1; good, bad = k.good * sure + a, 2.0 * k.bad + b; share = bad / (good + bad)
+        if not moving: return share if k.bad or self.wary or h > g + 1 else 0.0, (0 if self.sizes and not k.good or self.wary and not k.good else .3 if self.words["good"] and not k.good else 1) * (1 - share) * (.5 + .5 * min(1, k.good)) * max(0, 1 - 1.0 * min(1, k.dud / (.5 + k.good))) * (o.touch < 3)
         return share, max(0, 1 - 1.6 * share)
 
     # ---- deciding -------------------------------------------------------------------------------------------------------------
@@ -458,7 +468,7 @@ class Roam(Skill):
         for o in self.things:
             if o.age < 6 and np.hypot(*(o.p - self.pos)) < .8 * me and o.born > self.found + 1 and not self.sizes: continue      # sparks of our own
             bad, good = self.worth(o)
-            if not self.sizes and good > .2 and bad < .5: bad = 0          # worth a try, and trying is how we learn
+            if not self.sizes and (self.catch or not self.risky) and good > .2 and bad < .5: bad = 0          # worth a try, and trying is how we learn
             if bad > .12: bads += [(*(q), *(o.u if o.hunt + self.hunt > .08 and o.age > 2 else o.v), o.r, bad, float(o.hunt + self.hunt > .08), o.age, o.n, 1 if o.b.parts is None else len(o.b.parts), *o.long) for q in (o.b.parts if o.b.parts is not None else [o.p])]
             f = getattr(o, "front", None)
             if bad > .12 and f is not None and f[1] is not None:
