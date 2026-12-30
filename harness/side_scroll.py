@@ -163,7 +163,7 @@ class Side(Skill):
 
     def stranger(self):
         """What we took for ourselves does not do what we press."""
-        self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.jumps, self.log, self.doubt, self.far, self.flops = [], [], 0., 0., 0; self.fresh()
+        self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.jumps, self.log, self.doubt, self.far, self.flops, self.sizes = [], [], 0., 0., 0, []; self.fresh()
     usual = got = 0.; doubt = far = 0.; odd = flops = 0
 
     # ---- who are we ----
@@ -216,9 +216,10 @@ class Side(Skill):
     def play(self):
         e = self.eye; H, W = e.gray.shape; w, h = self.size
         if self.path:                                                       # where the model expects us
-            x, y, vx, vy, gr = self.expect; self.said = x; q = self.spot((x - self.ox, y - self.oy)); good = self.got if q else 0.
+            x, y, vx, vy, gr = self.expect; self.said = x; w, h = self.size; q = self.spot((x - self.ox, y - self.oy)); good = self.got if q else 0.
             if good < .55 * self.usual:                                     # poor: are we somewhere else?
                 far = self.spot(None); q = far if far and self.got > max(.7 * self.usual, 1.4 * good) else q if good > .35 * self.usual else None; good = self.got if far and q is far else good
+            q = self.regain(q); w, h = self.size; x, y, vx, vy, gr = self.expect
             if q: self.usual = .95 * self.usual + .05 * good if self.usual else good
             if q is None:
                 self.lost += 1; self.me = (x, y, vx, vy, gr); far = self.spot(None) if self.lost > 1 else None
@@ -249,6 +250,25 @@ class Side(Skill):
             self.solid.add(self.code[max(0, Y + int(.3 * h)):max(0, Y + int(.9 * h)), max(0, X):max(0, X + int(.5 * w))].ravel(), .7)
     blocked = 0; said = 0.
 
+    def regain(self, q):
+        """We press keys and nothing moves where we think we are, but something with our colours moves elsewhere: that is us. We may also have grown."""
+        w, h = self.size; c = self.code; me = self.body.of(c); other = self.solid.of(c) + self.free.of(c); mine = me / (me + .5 * other + 2e-3 * max(1e-3, self.body.total)); on = self.moving > 0
+        def share(b): x, y = max(0, int(b[0])), max(0, int(b[1])); k = slice(y, max(y + 1, int(b[1] + b[3]))), slice(x, max(x + 1, int(b[0] + b[2]))); return (mine[k] * on[k]).sum() / (b[2] * b[3]), (mine[k] * on[k]).sum() / max(1, on[k].sum())
+        still = q is None or share((*q, w, h))[0] < .05; keys = any(d or j for d, j in self.sent); self.idle = self.idle + 1 if still and keys else 0; best = None
+        for b in self.things(.5 * min(w, h), 2.4 * max(w, h)):
+            if min(b[2], b[3]) < .4 * min(w, h): continue
+            a, colour = share(b)
+            if q and abs(b[0] + b[2] / 2 - q[0] - w / 2) < .5 * w and abs(b[1] + b[3] - q[1] - h) < .35 * h and colour > .35: self.sizes = (self.sizes + [(b[2], b[3])])[-11:]
+            if self.idle >= 3 and colour > .45 and a > .15 and (best is None or a * b[2] * b[3] > best[0]): best = (a * b[2] * b[3], b)
+        if best:
+            b = best[1]; self.idle = 0; self.size = (max(6., .75 * w, b[2]), max(6., .75 * h, b[3])); self.sizes = []; self.life += 1; self.leap = self.plan = None; self.expect = (b[0] + self.ox, b[1] + self.oy, 0., 0., False); return b[0], b[1]
+        if len(self.sizes) > 8:
+            W, H = (float(np.percentile([v[i] for v in self.sizes], 70)) for i in (0, 1))
+            if H > 1.3 * h or H < .72 * h:
+                self.size = (max(6., W), max(6., H)); self.sizes = []; d = h - H
+                if q: q = q[0], q[1] + d; x, y, *v = self.expect; self.expect = (x, y + d, *v); self.path = [(a, b + d, k) for a, b, k in self.path]
+        return q
+    idle = 0; sizes = []
     def upward(self, Y, y, ly, vy, T):
         """Our vertical speed now, from two places and the curve of our jumps."""
         g, j, h = self.phys["g"], self.phys["jump"], self.size[1]
