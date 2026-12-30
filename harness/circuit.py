@@ -309,16 +309,17 @@ class Car(Skill):
             c.see(); self.no = self.no + 1 if c.miss > .12 * part else max(0, self.no - .3)
             self.good = self.good + (c.miss < .04 * part and c.me is not None)
             if c.me is not None: self.a.next_look = e.t + 3                            # we are driving: there is no menu to click away
-            if self.no < 12 + min(self.good, 200) / 5: return c.drive()
+            self.since += 1; idle = self.since > 50 and (c.top or 0) < 10                   # nothing has driven for ten seconds: a mistake
+            if self.no < 12 + min(self.good, 200) / 5 and not idle: return c.drive()
             self.now = self.drive; self.yes, self.no, self.went, self.good = -5, 0, (0, 0), 0; self.drive.__init__(self.a)
         elif not self.sure:
             ok = c.see(); dx, dy = c.shift; side_ = abs(dx) > 2
-            if ok and c.miss < .04 * part and (dx or dy or e.change < .02):          # judged on the living part of the page; with nothing sliding, only a car or two may move
-                far = [o for o in c.movers if o.age >= 3 and o.h is not None and np.hypot(o.x - o.at[0], o.y - o.at[1]) > 1.3 * o.L and .012 * e.gray.shape[1] < o.L < .2 * e.gray.shape[1] and o.v < 3 * e.gray.shape[1] and (abs(o.x - o.at[0]) > .25 * abs(o.y - o.at[1]) or c.miss < .006 and e.change < .01 and abs(o.y - o.at[1]) > 4 * o.L)]      # straight up or down could be traffic on a road that scrolls
+            if ok and c.miss < .04 * part and (dx or dy or .0003 < e.change < .02):          # judged on the living part of the page; with nothing sliding, only a car or two may move
+                far = [o for o in c.movers if o.age >= 3 and o.h is not None and np.hypot(o.x - o.at[0], o.y - o.at[1]) > 1.3 * o.L and .012 * e.gray.shape[1] < o.L < .2 * e.gray.shape[1] and 1.2 * o.L < o.v < 3 * e.gray.shape[1] and (abs(o.x - o.at[0]) > .25 * abs(o.y - o.at[1]) or c.miss < .006 and e.change < .01 and abs(o.y - o.at[1]) > 4 * o.L)]      # straight up or down could be traffic on a road that scrolls
                 self.went = self.went[0] + dx, self.went[1] + dy; side = (dx or dy) and (abs(self.went[0]) > max(.03 * e.gray.shape[1], .12 * abs(self.went[1])))      # a road that scrolls by only ever comes straight down, and its dashes look the same going up
                 self.yes += 1 if side else 1 + any(np.hypot(o.x - o.at[0], o.y - o.at[1]) > 4 * o.L for o in far) if far and not (dx or dy) else 0
             elif e.change > .03 * part: self.no += 1; self.yes = max(0, self.yes - 2)
-            if self.yes >= 3: self.now = c; self.no = 0; return c.drive()
+            if self.yes >= 3 + self.no / 3: self.now = c; self.no = self.since = 0; return c.drive()
             if ok and c.miss < .01 and len(c.movers) < 3 and abs(dy) > 2 and self.no < 3 and c.me is not None and c.me.L > .035 * e.gray.shape[1] and self.tried < 3 and self.at_home < 8:             # straight up so far: steer along the road and see whether the view turns with us
                 q = c.drive(); self.tried += abs(c.cmd[1][0]); return q
             self.down += abs(dy) if ok and not side_ else 0
