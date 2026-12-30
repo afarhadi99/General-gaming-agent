@@ -1,7 +1,14 @@
 """Follows what is written on the screen: which number is our score, and whether a page tells us that the game is over or how to go on.
 
 A number is known by its place. Which one is the score follows from the words beside it, from what the brief says the score is, and from
-how it behaves: a score rises, by uneven steps, and starts again with the game; a clock ticks; lives fall."""
+how it behaves: a score rises, by uneven steps, and starts again with the game; a clock ticks; lives fall.
+
+How to ask, once agent.step() has seen the picture (agent.board is this object; look() runs once for every picture):
+    board.points   all points won so far in these ten minutes, over all games. Take the difference between two moments to judge who played better
+    board.got      points won since the picture before
+    board.sure     True once the score has been found and has risen. While it is False, points = 0 means "cannot tell", not "nothing won"
+    board.mine     the place of the score, or None. board.mine.v is the number on the screen now, and board.mine.starts counts how often it began again
+    board.message()  what the page says if play has stopped ("GAMEOVER", ...), or None; board.ways() lists the keys and buttons it names"""
 import re
 import cv2, numpy as np
 import reader
