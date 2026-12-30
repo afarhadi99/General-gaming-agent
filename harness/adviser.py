@@ -6,7 +6,7 @@
               find, give way only if our reading found no kind of game, or if a score is in sight and still nothing was won after DOUBT seconds.
   the page    when the whole picture changed, or nothing we press does anything: is this a menu, an end page, or the game? What gets us on?"""
 import copy, re
-import brief as reading
+import brief as reading, skills
 from model_player import HELP, compile, key, show, understand
 
 ABOUT = {   # what our skills can do, in words a stranger would use
@@ -14,8 +14,11 @@ ABOUT = {   # what our skills can do, in words a stranger would use
     "shooter": "ship at one edge shoots at rows or waves", "dogfight": "fly freely with keys, aim and shoot with the mouse", "aim": "walk from above, aim and shoot with the mouse", "dungeon": "rooms from above, walk, shoot or hit monsters", "fight": "hand to hand fighting", "crawl": "turn-based, one square a key press",
     "race": "drive a car on a track or road", "lanes": "change lanes to avoid traffic", "follow": "stay on a line or path that comes toward us", "paddle": "a bat keeps a ball in play", "falling": "falling pieces fill rows", "slide": "equal numbered tiles slide and merge", "match": "boards of coloured pieces to match or clear",
     "mines": "minefield with number clues", "board": "pairs, lights out, box pushing, four in a row, reversi, sliding puzzle", "roll": "roll a ball through a maze", "dig": "dig tunnels, collect, rocks fall", "launch": "aim, set the power, let go: golf, slingshot, cannon", "drop": "press at the right moment: swinging, stacking, claws",
+    "clicker": "click as fast as possible and buy upgrades", "rhythm": "press the key of a lane when its note arrives", "targets": "click or slice what pops up before it is gone", "catch": "move a basket under falling things", "gunner": "fly or drive freely, shoot straight ahead",
     "towers": "build towers beside a road against waves", "defense": "defend something with the mouse", "command": "send one unit, dig and build"}
-READER = f"""You prepare a program for a browser game. It sees only the screen. From the brief, fill in this form. Use only keys that the brief names, written like
+def reader(kinds):
+    """The form, with the skills there are."""
+    return f"""You prepare a program for a browser game. It sees only the screen. From the brief, fill in this form. Use only keys that the brief names, written like
 ArrowLeft, Space, Enter, w. Write "none" where the brief says nothing. Do not explain.
 
 SKILL: the best of the skills below, or none if none really fits
@@ -30,7 +33,7 @@ GOOD: colours of things to touch or collect, if the brief names colours
 BAD: colours of things to avoid
 
 Skills:
-""" + "\n".join(f"{k}: {v}" for k, v in ABOUT.items())
+""" + "\n".join(f"{k}: {v}" for k, v in ABOUT.items() if k in kinds)
 PAGER = f"""You see one picture of a browser game that a program is playing. Decide what kind of page it is, and what gets the program into play.
 
 {HELP}
@@ -45,9 +48,9 @@ def form(text):
     """The filled-in lines of a form."""
     return {m[1].upper(): m[2].strip(" `*.\t\r") for m in re.finditer(r"(?m)^\W*([A-Za-z]+)\W*?:[ \t]*(.*)$", text)}
 
-def corrected(old, f, full=True):
+def corrected(old, f, full=True, kinds=None):
     """(a new Brief with what the model read, whether it differs). Unless full, only what we had not found ourselves is taken. Whatever is missing or not in the brief stays as we had it."""
-    b = copy.deepcopy(old)
+    b = copy.deepcopy(old); kinds = kinds or skills.route()
     named = {k for k in old._keys(old.text)} | {k for k in old.dirs.values()} | {k for k in old.start + old.other + old.avoid} | ({"Space", "Enter"} if re.search(r"\b(?:any|a) key\b", old.text.lower()) else set())
     def control(word):
         """One control of the form: a key the brief names, or a click."""
@@ -67,7 +70,7 @@ def corrected(old, f, full=True):
             else: b.start = [c] + [k for k in b.start if k != c] if field == "first" and (full or not b.start) else b.start + [c] * (c not in b.start)
     b.again = [m for m in b.again if m not in b.first]; b.act = b.fire or b.jump or b.act if full or not old.act else old.act
     for word, field in (("GOOD", "likes"), ("BAD", "shuns")): setattr(b, field, list(dict.fromkeys(getattr(b, field) + [c for c in re.findall(rf"\b({reading.COLORS})\b", f.get(word, "").lower()) if c in old.text.lower()])))
-    fits = lambda k: k in ABOUT and reading.FITS.get(k, lambda q: True)(b); pick = [k for k in (re.sub(r"[^a-z]", "", (f.get(w) or "").lower()) for w in ("SKILL", "SECOND"))]
+    fits = lambda k: k in ABOUT and k in kinds and reading.FITS.get(k, lambda q: True)(b); pick = [k for k in (re.sub(r"[^a-z]", "", (f.get(w) or "").lower()) for w in ("SKILL", "SECOND"))]
     if full: b.kind = pick[0] if fits(pick[0]) else "unknown" if pick[0] == "none" else old.kind
     b.second = pick[1] if fits(pick[1]) and pick[1] != b.kind else None
     same = all(getattr(b, k) == getattr(old, k) for k in ("kind", "dirs", "jump", "fire", "first", "again", "avoid", "start", "likes", "shuns", "act", "click_start"))
@@ -89,7 +92,7 @@ class Adviser:
         if self.link.free("read"):
             if not self.read:
                 self.read = True
-                if t < 200 and not self.scoring(): text = f"Brief: {a.brief.text}"; self.ask("brief", t, READER, text, 170)
+                if t < 200 and not self.scoring(): text = f"Brief: {a.brief.text}"; self.ask("brief", t, reader(skills.route()), text, 170)
             elif t - self.asked > (2.0 if self.tries else self.gap) and len(self.tries) < TRIES and (self.cut is not None and .5 < t - self.cut < 9 or t - self.moved > 1.6 or getattr(a.skill, "lost_long", False)):
                 self.cut = None; now = a.thumb(); self.tries = self.tries if self.seen is not None and a.alike(now, self.seen) < .1 else []; self.seen = now; tried = "; ".join(self.tries); self.ask("page", t, PAGER, f"Brief: {a.brief.text}" + (f"\nTried on this page without effect: {tried}" if tried else "") + "\nThe picture is now.", 70, a.jpeg)
         return p
