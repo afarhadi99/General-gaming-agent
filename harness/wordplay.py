@@ -160,7 +160,7 @@ class Hang(Desk):
 class Typing(Desk):
     """Read words that move, type the one nearest to the ground."""
     name = "typing"
-    def __init__(self, a): super().__init__(a); self.seen = []; self.typed = {}; self.last = -9.0; self.quiet = 0.0; self.enter = self.b.has(r"\b(?:enter|return|space)\b[^.]*\b(?:submit|send|confirm|after (?:each|every|a|the) word)"); self.last_word = ""
+    def __init__(self, a): super().__init__(a); self.seen = []; self.typed = {}; self.last = -9.0; self.quiet = 0.0; self.enter = self.b.has(r"\b(?:enter|return|space)\b[^.]*\b(?:submit|send|confirm|after (?:each|every|a|the) word)"); self.last_word = ""; self.spot = None
     def play(self):
         t = self.eye.t; new, falls = [], []
         for w in self.words():
@@ -171,19 +171,18 @@ class Typing(Desk):
         if not falls:
             if t - self.last > 2.5: self.why = "no word is falling"; return self.onward("no word is falling")
             return None
-        self.last = t; self.led(); best = None; read = set()
+        self.last = t; self.led(); best = None
         for w in falls:
             y = w.y; known, raw = wordbook.spell(w.p[:, SPOTS]); word = known if known[1] > raw[1] - .2 else raw
-            read |= {known[0], raw[0]}
             if word[1] < .5: continue
             tries = self.typed.get(word[0], (0, -9))
             if t - tries[1] < 1.0: continue
             if tries[1] > t - 6 and tries[0] and raw[0] != word[0]: word = raw       # it did not go away: perhaps not a word we know
-            if best is None or y > best[0]: best = (y, word[0], tries)
+            if best is None or y > best[0]: best = (y, word[0], tries); at = (w.x, w.y)
         if best is None: return None
-        left = self.last_word if any(self.last_word and t - at_ < 6 and w_ == self.last_word for w_, (k, at_) in self.typed.items()) and self.last_word in read else ""      # what we typed did not go away: it still stands in the box
+        left = self.last_word if self.spot and any(abs(w.x - self.spot[0]) < .7 * w.h and 0 < w.y - self.spot[1] < .5 * self.eye.H for w in falls) else ""      # the word we typed still falls, so its letters still stand in the box
         y, word, tries = best; self.typed[word] = ((tries[0] if t - tries[1] < 6 else 0) + 1, t); self.typed = {k: v for k, v in self.typed.items() if t - v[1] < 8}; p = self.prog()
         if left: self.erase(p, len(left) + 1)
         self.type(p, word)
         if self.enter: p.tap("Enter", 50, 50)
-        self.last_word = word; self.why = word; return self.go(p)
+        self.last_word, self.spot = word, at; self.why = word; return self.go(p)
