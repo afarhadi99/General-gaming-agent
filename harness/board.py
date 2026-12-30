@@ -385,15 +385,20 @@ class Push(Table):
     def found(self): self.b_.settle(self.eye.full)
     def sort(self, P):
         """The number of every cell's look. A thin ring is a small part of a cell, but clear where it is, so the largest difference counts as well."""
-        Q = P.reshape(-1, *P.shape[2:]); N = np.full(len(Q), -1); tried = 0
+        Q = P.reshape(-1, *P.shape[2:]); N = np.full(len(Q), -1); tried = 0; spare = None; tint = Q.mean((1, 2))
         if self.seen_ is not None and self.seen_[0].shape == P.shape: same = np.abs(P - self.seen_[0]).max((2, 3, 4)).ravel() < 3; N[same] = self.seen_[1].ravel()[same]
         while (N < 0).any():
             left = np.flatnonzero(N < 0)
             if tried < len(self.looks):
-                L = np.stack(self.looks[tried:]); d = np.abs(Q[left][:, None] - L[None]).max(-1); m = d.mean((2, 3)) + 99 * (d.max((2, 3)) > 30); k = m.argmin(1); ok = m[np.arange(len(left)), k] < self.NEAR; N[left[ok]] = k[ok] + tried; tried = len(self.looks); left = left[~ok]
+                L = np.stack(self.looks[tried:]); far = np.abs(tint[left][:, None] - L.mean((1, 2))[None]).max(-1); m = np.full(far.shape, 99.0); i, j = np.nonzero(far < self.NEAR)      # average colours that differ rule a pair out at once
+                if len(i): d = np.abs(Q[left[i]] - L[j]).max(-1); m[i, j] = d.mean((1, 2)) + 99 * (d.max((1, 2)) > 30)
+                k = m.argmin(1); ok = m[np.arange(len(left)), k] < self.NEAR; N[left[ok]] = k[ok] + tried; tried = len(self.looks); left = left[~ok]
                 if not len(left): break
             if len(self.looks) < 160: self.looks.append(Q[left[0]].copy()); N[left[0]] = len(self.looks) - 1; self.use.append(0); continue
-            k = min((k for k in range(160) if not (N == k).any()), key=lambda k: (k in self.role and self.role[k] != "wall", self.use[k])); self.role.pop(k, None); self.looks[k] = Q[left[0]].copy(); self.use[k] = self.eye.t; N[left[0]] = k; N[left[np.abs(Q[left] - self.looks[k]).max(-1).max((1, 2)) < 12]] = k      # full: forget the one not seen for longest
+            if spare is None: here = set(N[N >= 0].tolist()); spare = iter(sorted((k for k in range(160) if k not in here), key=lambda k: (k in self.role and self.role[k] != "wall", self.use[k])))
+            k = next(spare, None)
+            if k is None: N[left] = 0; break
+            self.role.pop(k, None); self.looks[k] = Q[left[0]].copy(); self.use[k] = self.eye.t; N[left[0]] = k; left = left[np.abs(tint[left] - tint[left[0]]).max(-1) < 12]; N[left[np.abs(Q[left] - self.looks[k]).max(-1).max((1, 2)) < 12]] = k      # full: forget the one not seen for longest
         for k in np.unique(N): self.use[k] = self.eye.t
         self.seen_ = P, N.reshape(P.shape[:2]); return self.seen_[1]
     def walk(self, p, ways, ms=50):
