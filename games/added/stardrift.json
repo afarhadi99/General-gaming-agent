@@ -1,0 +1,31 @@
+{
+ "human": 900,
+ "repo": "welcomeansh09-crypto/star-drift",
+ "commit": "57a9ff54f3ba31015349a28667f42b005eaf4a31",
+ "entry": "index.html",
+ "title": "Star Drift",
+ "genre": "Shooter",
+ "link": "https://github.com/welcomeansh09-crypto/star-drift",
+ "description": "Fly a small ship at the bottom that shoots by itself, and blast the blobs that come down from above before they hit you. Green diamonds give a triple shot for a while. You have three lives. Score is points from kills.",
+ "controls": "Click Play to start. Arrow keys or WASD fly the ship, or move the mouse to fly it. After a game over, click Play again.",
+ "read": "Number(score)||0",
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   80,
+   220,
+   135
+  ],
+  "v08": [
+   725,
+   275,
+   300
+  ]
+ },
+ "human10": 8000
+}

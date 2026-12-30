@@ -1,0 +1,25 @@
+{
+ "repo": "ChineseDron/fruit-ninja",
+ "commit": "7d1960f4bac60022a8590944a27247df4547ac40",
+ "entry": "release/index.html",
+ "title": "Fruit Ninja",
+ "genre": "Reaction",
+ "link": "https://github.com/ChineseDron/fruit-ninja",
+ "description": "Fruit is thrown up from below. Slice every piece before it falls out of sight. Three missed pieces end the game, and so does slicing a bomb. Score is the most fruit sliced in one game.",
+ "controls": "Hold the left mouse button and drag across fruit to slice it. In the menu, slice the watermelon in the middle to start a new game. After a game over, click to go back to the menu.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "release/scripts/all.js",
+   "score.number( ++ scoreNumber );",
+   "score.number( ++ scoreNumber ); globalThis.__s = Math.max(globalThis.__s||0, scoreNumber);"
+  ]
+ ],
+ "human": 60,
+ "human10": 200,
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added"
+}

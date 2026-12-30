@@ -1,0 +1,31 @@
+{
+ "repo": "maaz-star/BallonPop",
+ "commit": "c6be268a75eaf690af32bc195b619d4e9c2ed0d6",
+ "entry": "index.html",
+ "title": "Balloon Pop",
+ "genre": "Reaction",
+ "link": "https://github.com/maaz-star/BallonPop",
+ "description": "Balloons float up from the bottom of the play area. Pop as many as you can before they get away. Every balloon is worth 1 point. Score is the most balloons popped in one 30-second round.",
+ "controls": "Click a balloon to pop it. Click Start Game to start, and Play Again after a round.",
+ "read": "Number(game.score)||0",
+ "human": 36,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   2,
+   4,
+   5
+  ],
+  "v08": [
+   5,
+   6,
+   7
+  ]
+ },
+ "human10": 41
+}
