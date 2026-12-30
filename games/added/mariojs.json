@@ -1,0 +1,26 @@
+{
+ "repo": "reruns/mario",
+ "commit": "08074829a16830051143339ea05b5082a5c43b2f",
+ "entry": "index.html",
+ "title": "Mario.js",
+ "genre": "Platformer",
+ "link": "https://github.com/reruns/mario",
+ "description": "Run and jump to the flag at the right end of a side-on level. Falling into a gap or touching an enemy loses a life and starts the level over; landing on most enemies beats them. Finishing starts the level again. Score is 100 for each time the flag is reached plus the percentage covered of the current level.",
+ "controls": "Left and right arrows move. X jumps, higher when held. Hold Z to go faster. Down arrow ducks and goes into some pipes. The level starts by itself.",
+ "read": "100*(globalThis.__clears||0)+(!player.exiting&&level&&level.exit?Math.max(0,Math.min(99,100*player.pos[0]/(level.exit*16)))||0:0)",
+ "human": 150,
+ "human10": 1000,
+ "patch": [
+  [
+   "js/player.js",
+   "this.exiting = true;",
+   "this.exiting = true; globalThis.__clears = (globalThis.__clears || 0) + 1;"
+  ]
+ ],
+ "viewport": [
+  780,
+  740
+ ],
+ "group": "added",
+ "first": {}
+}

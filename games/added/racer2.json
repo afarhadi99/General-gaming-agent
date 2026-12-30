@@ -1,0 +1,37 @@
+{
+ "human": 1200,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/racer/index.html",
+ "title": "racer (js13k)",
+ "genre": "Racing",
+ "link": "https://github.com/js13kGames/games/tree/main/games/racer",
+ "description": "Race against other cars on a winding road, seen from behind the car. Leaving the road or hitting another car slows you down. A race is two laps, then the next one can be started. Score is the distance driven.",
+ "controls": "Arrow keys drive: up accelerates, down brakes, left and right steer. X is turbo, Z is the handbrake. Press X to start. When the race is over, press Z to restart.",
+ "read": "Math.round((globalThis.__s||0)/1000)",
+ "patch": [
+  [
+   "games/racer/index.html",
+   "this.z=l0(this.z,t*this.v7*v,v3.r2())",
+   "globalThis.__s=(globalThis.__s||0)+t*this.v7*v,this.z=l0(this.z,t*this.v7*v,v3.r2())"
+  ]
+ ],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "human10": 12000,
+ "first": {
+  "v00": [
+   20,
+   20,
+   20
+  ],
+  "v08": [
+   364,
+   364,
+   364
+  ]
+ }
+}
