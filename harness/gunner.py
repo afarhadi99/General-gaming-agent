@@ -15,7 +15,7 @@ from skills import Skill
 
 LOOK, H, K = .2, .1, 16                                         # our answer starts this long after the picture; the plan has K steps of H seconds
 FAR = 31                                                         # paths are foretold for this many steps
-HIT = 60.0                                                       # one hit costs as much as this many kills
+HIT = 240.0                                                       # one hit costs as much as this many kills
 
 class Thing:
     __slots__ = ("x", "y", "w", "h", "area", "col", "vx", "vy", "age", "small", "born", "still", "kind", "tone", "path", "hit", "gift", "obey", "id", "risk", "alien", "path0")
@@ -170,7 +170,9 @@ class Gunner(Skill):
                 if mine and (self.my.sum() < 6 or self.my[o.tone] > .12 * self.my.sum()): o.kind = "ours"; f = self.unit(); v = self.shot_speed(); o.vx, o.vy = f[0] * v, f[1] * v
                 else:
                     o.kind = "theirs" if close else "speck"; self.near[o.tone] += close; self.luck[o.tone] += share      # share: how often chance alone would put it there
-                    f = self.unit(); v = self.their_speed(); o.vx, o.vy = np.median(self.fly[o.tone], 0) if len(self.fly.get(o.tone, ())) > 4 else (-f[0] * v, -f[1] * v) if close else (0.0, 0.0)
+                    f = self.unit(); v = self.their_speed(); u = np.median(self.fly[o.tone], 0) if len(self.fly.get(o.tone, ())) > 4 else np.array([-f[0] * v, -f[1] * v]) if close else np.zeros(2); i = 0 if f[0] else 1
+                    if close and self.miss < 5 and u[i] * (self.me[i] - (o.x, o.y)[i]) < 0: u[i] = -u[i]      # from behind they shoot the other way
+                    o.vx, o.vy = float(u[0]), float(u[1])
             elif not o.small and any(abs(o.x - x) + abs(o.y - y) < 1.5 * s + .2 * W * dt and (float(np.abs(o.col - c).max()) > 45 or not .6 < o.w * o.h / a < 1.7) for x, y, _, a, c in self.graves) and not self.known_foe(o): o.kind = "puff"      # an explosion, or a present
             else: o.kind = "foe"
         self.gone = [o for q, o in enumerate(old) if q not in used and o.age and o.hit == 0 and o.kind in ("theirs", "foe")]
