@@ -34,6 +34,16 @@ def tens():
         j = next((j for j in range(i, len(cs)) if cs[j] == "0"), None)
         if j is not None: a, b = vs[i].reshape(30, 22)[3:27, 3:19], vs[j].reshape(30, 22)[3:27, 3:19]; a = cv2.resize(a, (7, 24)); m = np.hstack([a, np.full((24, 3), min(a.min(), b.min()), np.float32), b]); m = m - m.min(); out.append(labels.shape(m))
     return np.array(out)
+def assign(S):
+    """One card for each place, so that the sum of S is as high as possible (the Hungarian method)."""
+    n = len(S); C = -S; u, v = np.zeros(n + 1), np.zeros(n + 1); match = np.zeros(n + 1, int); way = np.zeros(n + 1, int)
+    for i in range(1, n + 1):
+        match[0] = i; j = 0; low = np.full(n + 1, 1e9); used = np.zeros(n + 1, bool)
+        while True:
+            used[j] = True; k = match[j]; cur = C[k - 1] - u[k] - v[1:]; better = ~used[1:] & (cur < low[1:]); low[1:][better] = cur[better]; way[1:][better] = j; free = np.where(used, 1e9, low); free[0] = 1e9; j2 = int(free.argmin()); d = free[j2]; u[match[used]] += d; v[used] -= d; low[~used] -= d; j = j2
+            if match[j] == 0: break
+        while j: match[j] = match[way[j]]; j = way[j]
+    out = np.zeros(n, int); out[match[1:] - 1] = np.arange(n); return out
 suits(); tens(); reader.net(); NET = .15
 # how much ink a spade has more than a club: in 16 rows from top to bottom, then the same for the outer parts only. Fitted to the signs of 40 fonts
 MORE = np.array([-1.69, -3.24, -2.84, .09, 1.41, -.45, .4, 1.0, .02, .08, .01, .38, -.03, -.5, -.47, -.58, .68, .11, -.52, 1.36, 2.08, -.55, -.21, .75, -.12, -.1, -.49, -.13, .17, -.02, .27, .65])
@@ -54,7 +64,7 @@ class Table:
         return best[1] if best and best[0] >= 2 else None
     def look(self, f):
         """Every white stretch of a card's width: (x, top, bottom, [(y of the card, rank, suit, sure)])."""
-        w = self.size(f) or self.w
+        w = self.size(f) or self.w; self.detail = {}
         if not w: return []
         if self.w is None or abs(w - self.w) > .04 * self.w: self.w = w
         w = self.w; m = cv2.morphologyEx(self.white(f), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); n, _, st, _ = cv2.connectedComponentsWithStats(m, connectivity=4); out = []
@@ -90,16 +100,16 @@ class Table:
             if not near:                                                        # squeezed so tightly that the small sign is covered: the large one, or at least the colour
                 if sure < .72: continue
                 big = [(max(v.values()), i, v) for i, o in enumerate(marks) if o not in mates and o not in used and a + .08 * w < o[0] < .4 * w and k[1] - .05 * w < o[1] < k[1] + .15 * w and o[3] > .08 * w for v in [self.suit(q, dark, lab, o)]]; own = self.suit(q, dark, lab, k); v = max(big)[2] if big and max(big)[0] > .6 else {r: .3 for r in own}
-                best = max(v, key=v.get); used |= {*mates}; out.append((float(y + k[1] / z), rank, best, min(sure, .5 * v[best]), all_)); continue
+                best = max(v, key=v.get); used |= {*mates}; out.append((float(y + k[1] / z), rank, best, min(sure, .5 * v[best]), all_, v)); continue
             s, o = max(near); used |= {*mates, o}; small = self.suit(q, dark, lab, o); v = small; pair = tuple(small); big = [g for g in marks if g not in used and g[2] * g[3] > 1.4 * o[2] * o[3] and g[3] < .3 * w and k[1] - .05 * w < g[1] < k[1] + .22 * w and tuple(self.suit(q, dark, lab, g)) == pair]
             big = [(max(a.values()), i, a) for i, g in enumerate(big) for a in [self.suit(q, dark, lab, g)]]
             if big and max(big)[0] > .8: v = max(big)[2]                        # the large sign on the card is easier to read than the small one
-            best = max(v, key=v.get); out.append((float(y + k[1] / z), rank, best, min(sure, v[best]), all_))
+            best = max(v, key=v.get); out.append((float(y + k[1] / z), rank, best, min(sure, v[best]), all_, v))
         ys = [o[0] for o in out] + [y + h]; art = [self.picture(f, x, a, min(b - a, 1.2 * w)) for a, b in zip(ys, ys[1:])]; self.art |= any(art)
         for i, (o, a) in enumerate(zip(out, art)):
-            if self.art and a is not None: v = {r: q for r, q in o[4].items() if (r in "JQK") == a}; r = max(v, key=v.get); out[i] = (o[0], r, o[2], o[3], o[4])
-        out = [o[:4] for o in out]
-        return out
+            if self.art and a is not None: v = {r: q for r, q in o[4].items() if (r in "JQK") == a}; r = max(v, key=v.get); out[i] = (o[0], r, o[2], o[3], v, o[5])
+        for o in out: self.detail[x, round(o[0])] = o[4:]
+        return [o[:4] for o in out]
     def picture(self, f, x, y, h):
         """Does this strip of a card show a king, queen or jack in colours?"""
         w = self.w; q = f[int(y + .06 * w):int(y + h), int(x + .24 * w):int(x + .8 * w)].astype(int)
@@ -158,6 +168,7 @@ class Patience(Desk):
         if not seen: return None
         w = self.eyes.w
         if self.grid is None and not self.lay(seen): return None
+        if not self.deck: return self.read_open(seen)
         cols = [None] * len(self.grid); self.ys = [[] for _ in self.grid]; home = [0] * 4; cells = [None] * self.cells; beside = None; tops = []; every = []; sure = {}
         for x, y0, y1, cards in sorted(seen):
             cs = [patience.card(RANKS.index(r) + 1, s) for _, r, s, _ in cards]
@@ -217,6 +228,37 @@ class Patience(Desk):
                 g = min(gone, key=lambda g: (g >> 2 != q[3] >> 2) + 2 * (patience.red(g) != patience.red(q[3])))
                 if g >> 2 == q[3] >> 2 or len(gone) <= 2 and patience.red(g) == patience.red(q[3]): out[q[1]][1][q[2]] = g; gone.remove(g)
         return [(h, tuple(o)) for h, o in out]
+    def read_open(self, seen):
+        """All cards are in sight. Find the places first, then the best way to give each place another card."""
+        w = self.eyes.w; high = float(np.median([y1 - c[-1][0] for x, y0, y1, c in seen])); places = [[] for _ in self.grid]; self.ys = [[] for _ in self.grid]; home = [0] * 4; self.tops = []; cells = {}; mid = (self.grid[0] + self.grid[-1]) / 2; free = []
+        for x, y0, y1, cards in sorted(seen):
+            look = [(c[0], self.eyes.detail.get((int(x), round(c[0])))) for c in cards]
+            if cards[0][0] < self.ytab - .3 * w:
+                c = patience.card(RANKS.index(cards[-1][1]) + 1, cards[-1][2]); self.tops.append((x, (y0 + y1) / 2, c))
+                if (x > mid) != self.left:                                      # a pile keeps its suit, and no two have the same
+                    k = c & 3; was = next((q for q, v in self.home_at.items() if abs(v[0] - x - w / 2) < .3 * w), None); k = was if was is not None else k if not home[k] and k not in self.home_at else k ^ 1; home[k] = c >> 2; self.home_at[k] = (x + w / 2, (y0 + y1) / 2)
+                else: free.append((x, look[-1][1]))
+                continue
+            i = min(range(len(self.grid)), key=lambda i: abs(self.grid[i] - x))
+            if abs(self.grid[i] - x) > .3 * w or places[i]: return None
+            ys = [y for y, _ in look]; step = float(np.median(np.diff(ys))) if len(ys) > 1 else .35 * w; first = self.ytab if ys[0] - self.ytab > .6 * step else ys[0]; last = max(ys[-1], y1 - high if y1 < self.eye.H - 4 else 0) if y1 - high - ys[-1] > .6 * step else ys[-1]; n = round((last - first) / step) + 1 if step > .1 * w else len(ys); at = {round((y - first) / step): d for y, d in look}
+            places[i] = [at.get(k) for k in range(n)]; self.ys[i] = [first + k * (last - first) / max(1, n - 1) - self.off for k in range(n)]
+        spots = self.cell_spots()
+        for x, d in free: cells[min(range(len(spots)), key=lambda i: abs(spots[i][0] - x - w / 2))] = d
+        left = [r * 4 + s for r in range(1, 14) for s in range(4) if r > home[s]]; where = [(i, k, d) for i, p in enumerate(places) for k, d in enumerate(p)] + [(-1, i, d) for i, d in cells.items()]
+        if len(left) != len(where): self.why = f"{len(where)} places for {len(left)} cards"; return None
+        hope = getattr(self, "hope", None) if self.path or self.sent else None; S = np.zeros((len(where), len(left)))
+        if hope and hope[2] == tuple(home) and [len(o) for _, o in hope[0]] == [len(p) for p in places] and [c is not None for c in hope[1]] == [i in cells for i in range(self.cells)]: return hope, None      # as planned: no need to read the cards again
+        for a, (i, k, d) in enumerate(where):
+            old = (self.last[i][1][k] if i >= 0 and self.last and i < len(self.last) and k < len(self.last[i][1]) else None)
+            for b, c in enumerate(left):
+                if d: S[a, b] = d[0].get(RANKS[(c >> 2) - 1], 0) + d[1].get(patience.SUITS[c & 3], -.4)
+                S[a, b] += .5 * (c == old)
+        got = assign(S); cols = [[None] * len(p) for p in places]; cell = [None] * self.cells
+        for (i, k, d), b in zip(where, got):
+            if i < 0: cell[k] = left[b]
+            else: cols[i][k] = left[b]
+        self.last = [(0, tuple(c)) for c in cols]; return (tuple(self.last), tuple(cell), tuple(home)), None
     def side(self, right):
         mid = (self.grid[0] + self.grid[-1] + self.eyes.w) / 2; return sorted(s for s in self.slots if (s[0] > mid) == right)
     @property
