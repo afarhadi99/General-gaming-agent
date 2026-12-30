@@ -10,42 +10,60 @@ import cv2
 from brief import Brief
 from program import Program
 from vision import Eye
+from model_player import Pilot
+from adviser import Adviser
 from watcher import Watcher
 from coach import Coach
 from pages import Panels
+from chooser import Chooser
+from deciders import Deciders
+from page_judge import Judge
 import skills
 
 OVER_FOR_SURE = ("GAMEOVER", "YOUDIED", "YOULOSE", "YOULOST", "YOUAREDEAD", "YOUREDEAD", "YOUCRASHED", "TIMEISUP", "TIMESUP", "TIMEUP", "OUTOFTIME", "TRYAGAIN", "PLAYAGAIN", "FINALSCORE")
 PARAMS = json.loads(Path(__file__).with_name("params.json").read_text())
 
 class Agent:
-    def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""; skills.route()      # loads every skill now, not during the first reply
+    judging = True
+    def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""; self.deciders = Deciders(); skills.route()      # loads every skill now, not during the first reply
 
     def new_game(self, info):
-        self.rng = random.Random(0); self.eye = Eye(); self.brief = b = Brief(info.get("description", ""), info.get("controls", "")); self.length = float(info.get("remaining_s") or 600)
+        self.rng = random.Random(0); self.eye = Eye(); self.deciders.new_game(); self.judge = Judge(self, self.deciders); self.judge.on = self.judging; self.brief = b = Brief(info.get("description", ""), info.get("controls", "")); self.length = float(info.get("remaining_s") or 600)
         self.mode, self.tries, self.busy, self.still_since, self.last_restart, self.frozen = "start", 0, 0.0, None, -99.0, False
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
-        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.skill = self.choose(); self.coach = Coach(self)
+        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self); self.adviser = Adviser(self)
+        if self.params.get("general"): self.coach.others = []
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
-    def choose(self): return skills.route().get(self.brief.kind, skills.Wander)(self)
+    def adopt(self, b):
+        """A better reading of the brief has come: start afresh with it, except that menus we got past stay behind us."""
+        self.brief = self.watcher.b = b; self.hands_off = set(b.avoid) | {k for g, k in b.again if g == "key" and k not in b.both}; self.vague = False; self.skill = self.choose(); self.coach = Coach(self)
+        self.second_choice(b.second)
+        if self.mode == "start": self.tries = 0
+        if getattr(self.skill, "own_start", False): self.mode = "play"
+    def second_choice(self, k):
+        if k and k not in (self.coach.kind, self.coach.now): self.coach.others = [k] + [q for q in self.coach.others if q != k] if self.coach.kind != "model" else self.coach.others[:1] + [k] + [q for q in self.coach.others[1:] if q != k]
+    def choose(self):
+        g = self.params.get("general")                                        # for tests: "wander", "direct" or "guided" plays everything, whatever the brief says
+        if g: return skills.Wander(self) if g == "wander" else Chooser(self, self.deciders, g)
+        return skills.route().get(self.brief.kind, skills.Wander)(self)
     def prog(self): return Program(self.eye.W, self.eye.H, self.cursor)
 
     def step(self, obs, tools):
         t = obs.elapsed_s
         if self.last_t is None or t < self.last_t: self.new_game(obs.info)      # one instance plays every game
-        self.last_t = t; self.eye.see(obs.image, t)
+        self.last_t = t; self.jpeg = obs.image; self.eye.see(obs.image, t)
         self.still_since = t if self.still_since is None or self.eye.news > .00004 else self.still_since
         if (obs.last_action or {}).get("ok") is False: self.busy = 0
         ready = t >= self.busy - .2001; self.panels.look(self.eye, t)
         if ready or self.mode == "play": self.watcher.look(t, self.mode == "play", self.mode == "play" and t - self.play_since > 1.5)
         if not ready: return Action("skip", {})
-        self.follow(); p = self.act(t)
+        self.follow(); self.judge.look(t); p = self.act(t)
         if p is None or not p.steps: self.sent = None; return Action("skip", {})
         if self.mode == "play":                                                 # pause and mute are not for playing with. Neither is a restart key, unless a skill that knows its game presses it on purpose
-            off = self.hands_off if isinstance(self.skill, skills.Wander) else set(self.brief.avoid)
+            off = self.hands_off if isinstance(getattr(self.skill, "filler", self.skill), skills.Wander) and not getattr(p, "free", False) else set(self.brief.avoid)
             for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in off]
         self.busy = t + .2 + p.ms / 1000 if getattr(p, "commit", False) else 0; self.sent = p.steps, bool(self.busy)
         for s in p.steps: self.used.update({k: t for k in s["keys"]}); self.used.update({"@" + ("click" if q == "left" else "right-click"): t for q in s["buttons"]})
@@ -105,17 +123,21 @@ class Agent:
             left -= s["duration_ms"]
 
     def act(self, t):
+        p = self.adviser.step(t)
+        if p:
+            if p.page == "end": self.game_over()
+            self.mode, self.note = "play", p.why; self.still_since = self.play_since = t; return p
         if self.mode == "start":
-            p = self.start_try()
+            p = self.through(True) if self.tries and self.judge.playing(t) else self.start_try()
             if p: self.note = f"start: try {self.tries}"; return p
             self.mode = "play"; self.still_since = self.play_since = t
-        self.still_since = max(self.still_since, getattr(self.skill, "alive", -9)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
-        lost = getattr(self.skill, "lost_long", False) and (self.brief.start or self.brief.first)                    # the skill cannot find what it plays with: probably a menu
+        self.still_since = max(self.still_since, getattr(self.skill, "alive", -9), min(t, self.adviser.alive), min(t, self.judge.alive)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
+        lost = getattr(self.skill, "lost_long", False) and (self.brief.start or self.brief.first) and not self.judge.playing(t)                    # the skill cannot find what it plays with: probably a menu
         if t - self.still_since > min(wait, 1.4) and not self.thaws and self.probed != self.still_since and not lost:
             p = self.probe(t)                                                   # perhaps it only waits for us
             if p: return p
         if (t - self.still_since > wait or lost) and t - self.last_restart > wait:
-            if self.fails >= 2 and not isinstance(self.skill, skills.Wander): self.skill = skills.Wander(self)      # neither this skill nor any restart does anything: explore instead
+            if self.fails >= 2 and not isinstance(self.skill, skills.Wander) and not getattr(self.skill, "stays", False): self.skill = skills.Wander(self)      # neither this skill nor any restart does anything: explore instead
             held = getattr(self.skill, "held", None); self.hunting = lost and held is not None and t - self.still_since <= wait
             if self.hunting:                                                    # one try at a time, then see whether anything obeys us again
                 if held > self.last_restart and self.asked: self.luck[self.asked] = max(0, self.luck.get(self.asked, 0)) + 3; self.hunt = 0
@@ -124,6 +146,11 @@ class Agent:
             self.game_over(); return self.start_try()
         told = self.heed(self.watcher.message(), t)                               # the page says that the game is over, or which key goes on
         if told and t - self.last_restart > .7: self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
+        kind = self.judge.page(t)
+        if kind:
+            self.mode, self.tries, self.frozen, self.hunting = "start", 0, kind != "menu", False; self.last_restart = t; self.note = f"the model sees a page: {kind}"
+            if kind == "over": self.game_over()
+            return self.start_try()
         if self.new_panel(t): self.mode, self.tries, self.frozen, self.hunting, self.told, self.panel = "start", 0, True, False, False, True; self.last_restart = t; self.note = "a panel has appeared"; self.game_over(); return self.start_try()
         if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; self.game_over(); return self.start_try()
         way = None if getattr(self.skill, "in_game", False) or not (self.adrift(t) or t - self.play_since > 10) else self.watcher.menu(self.play_since)
@@ -180,7 +207,7 @@ class Agent:
             if self.frozen: self.queue += [m for m in b.guesses if m[0] == "key" and m not in self.queue and m[1] not in ("Space", "Enter")]      # keys the brief names without saying clearly that they begin the game
             if not b.start and not self.queue or self.frozen: self.queue += [("click", (e.W / 2, e.H / 2)), ("key", "Space"), ("key", "Enter")]
             if self.frozen and self.fails: self.queue += [("key", k) for k in b.avoid[:2]] + [("drag", w) for w in ("left", "up") if not b.dirs]      # perhaps it is paused, or wants a swipe
-            if self.frozen and self.fails: self.queue += [q for q in [("click", s) for s in e.buttons()[:3]] if q not in self.queue]                      # perhaps it wants us to choose something
+            if self.frozen and self.fails: self.queue += [q for q in [("click", s) for s in self.buttons()[:3]] if q not in self.queue]                      # perhaps it wants us to choose something
             if self.frozen: self.queue = self.suspects() + self.queue
             self.queue.sort(key=lambda q: -self.luck.get(self.name(q), 0) if abs(self.luck.get(self.name(q), 0)) > 2 else 0)      # what worked before goes first, what failed three times last
             if self.panel:                                                                          # what the brief says starts again, in its own way; what worked on a panel before goes first

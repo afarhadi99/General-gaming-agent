@@ -212,6 +212,10 @@ def weigh(b):
             (out if not missing else b.unfit).append((round(sum(w for w, _ in why) - UNFIT * missing, 2), own, k, why))
     out.sort(key=lambda q: (-q[0], not q[1])); return out
 
+def able(b):
+    """Every kind whose skill could work with these controls, whatever the words say."""
+    return {k for _, own, k, _ in weigh(b) if own}
+
 def choose(b):
     """(the kind, the other kinds worth trying, best first). 'unknown' when nothing fits well, or when a kind of game without a skill fits better."""
     ranked = weigh(b); b.ranked = ranked; ours = [(s, k) for s, own, k, _ in ranked if own]; foreign = max((s for s, own, _, _ in ranked if not own), default=0)

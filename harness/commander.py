@@ -166,7 +166,9 @@ class Commander(Skill):
                 if hit is not None:
                     self.me = hit + self.cam; self.org = self.me.copy(); r = int(round(.36 * self.size)); x, y = int(hit[0]), int(hit[1]); self.tpl = e.img[y - r:y + r + 1, x - r:x + r + 1].copy(); self.stage, self.born = "play", t; self.why = "found my unit"; self.trail = [(self.cell(self.start_at + self.cam), t)]; return self.park(self.prog())
                 self.before = None
-            i = len(self.tested); self.tested.append(i); dx, dy = NEAR4[(2, 0, 1, 3)[i % 4]]; r = (2.5, 4, 6)[i // 4 % 3] * self.size; self.target = np.array([w / 2 + dx * r, (self.hud[0] + end) / 2 + dy * r - (self.cam[1] if i % 2 else 0)])
+            i = len(self.tested); self.tested.append(i); ways = [NEAR4[j] for j in (2, 0, 1, 3)]; safe = [d for d in ways if d != self.side]; far = i // 4 % 3      # not towards the enemy, unless nothing else works
+            if len(safe) == 3 and i < 9: ways, far = safe, i // 3
+            dx, dy = ways[i % len(ways)]; r = (2.5, 4, 6)[far] * self.size; self.target = np.array([w / 2 + dx * r, (self.hud[0] + end) / 2 + dy * r - (self.cam[1] if i % 2 else 0)])
             if i > 24: self.clean(); self.wait = t + 1; return self.park(self.prog())
             self.before = e.img.copy(); self.wait = t + 2.6; self.why = "sending my unit somewhere to see which one it is"; return self.prog().click(*(self.target * e.k), "right")
         return self.park(self.prog())
@@ -222,7 +224,7 @@ class Commander(Skill):
         danger = soon > .12 or tight and near < 9
         self.why = f"calm, nearest {near:.0f}"
         if not danger: return None
-        if t - self.ordered < .55 or self.pushed: self.why = f"getting away, danger {now:.1f}"; return self.frame_up() or self.park(self.prog())
+        if t - self.ordered < .55 or self.pushed: self.why = f"getting away, danger {now:.1f}"; return self.frame_up() or self.build() or self.park(self.prog())
         cost, prev = self.paths(ok, (i, j)); best = None; sx, sy = self.side; H, W = ok.shape; ys, xs = np.nonzero(np.isfinite(cost))
         lean = .12 * ((xs - j) * sx + (ys - i) * sy); S = .30 * cost[ys, xs] + 7 * self.L[ys, xs] + 5 * np.clip(.6 - room[ys, xs], 0, 1) + lean
         k = int(np.argmin(S)); goal = (int(ys[k]), int(xs[k]))
@@ -233,7 +235,7 @@ class Commander(Skill):
                 if s < S[k] + 2: goal = (gy, gx)
         self.goal_far = (goal[1] + self.x0, goal[0] + self.y0); self.fled = t; c = self.toward(prev, (i, j), goal, ok)
         self.why = f"getting away, danger {now:.1f} soon {soon:.1f}, {len(self.bad)} seen"
-        if c == self.here or c == self.goal and t - self.ordered < 1.6: return self.frame_up() or self.park(self.prog())
+        if c == self.here or c == self.goal and t - self.ordered < 1.6: return self.frame_up() or self.build() or self.park(self.prog())      # building needs only the mouse, so go on with it while we keep away
         return self.go(c)
     def toward(self, prev, start, goal, ok):
         """The furthest point of the way that lies in a straight line from us, so that the unit walks our way and not the game's own."""
@@ -269,7 +271,7 @@ class Commander(Skill):
         t = self.eye.t; hx, hy = self.here
         for g in [g for g in self.gifts if t > g[2] + 2.8]:                                       # did something of ours come out of that block?
             self.gifts.remove(g); self.stats[g[1]][2] += any(f["ours"] and f["walks"] and f["first"] > g[2] - .5 and np.hypot(f["ox"] - g[0][0], f["oy"] - g[0][1]) < 3 for f in self.foes)
-        if self.job: return self.follow()
+        if self.job: return self.follow() or self.build()                      # digging takes a while: build in the meantime
         if self.ground and t > self.probe:
             p = self.try_surface()
             if p: return p
@@ -305,7 +307,7 @@ class Commander(Skill):
             return None
         if float(np.abs(now - j["was"]).sum()) > 10:
             k = j["kind"]; self.stats[k][1] += 1; self.job = None; self.free[k] = self.free.get(k, 0) + (self.dry > 0); self.hold.pop(k, None); self.dry = max(0, self.dry - 1); self.gifts.append((c, j["kind"], t)); self.marks.append((c[0], c[1], t))
-            if not self.like(now, self.ground, 6.5): self.spots[c] = dict(built=None, kind=j["kind"], look=now.copy(), n=0, next=t + 2.5, real=False if len(self.dull) > 1 and self.like(now, self.dull, 6) else None)
+            if not self.like(now, self.ground, 6.5): self.spots[c] = dict(empty=now.copy(), built=None, kind=j["kind"], look=now.copy(), n=0, next=t + 2.5, real=False if len(self.dull) > 1 and self.like(now, self.dull, 6) else None)
             return None
         if t > j["until"]:
             self.job = None; self.busy[c[1], c[0]] = t + 25; self.dry = min(4, self.dry + 1); tr, won, _ = self.stats[j["kind"]]; self.hold[j["kind"]] = t + (12 if won else 12 * 2 ** min(tr, 5))      # never dug so far: try it ever less often
@@ -337,6 +339,9 @@ class Commander(Skill):
             if s.get("asked") and t > s["asked"] + .9:
                 s["asked"] = None; now = self.sig[c[1], c[0]]
                 if s["real"] and float(np.abs(now - s["look"]).sum()) > 12: s["built"] = s["key"] if s["built"] is None else s["built"]; s["look"] = now.copy(); s["n"] = 0
+            if s["built"] is not None and self.stamp[c[1], c[0]] > t - .3:       # does it look empty again? Then what stood here was destroyed
+                bare = float(np.sqrt(((self.sig[c[1], c[0]] - s["empty"]) ** 2).sum())) < 6; s["bare"] = s.get("bare", 0) + 1 if bare else 0
+                if s["bare"] > 8: s["built"], s["n"], s["next"], s["look"], s["bare"] = None, 0, t, self.sig[c[1], c[0]].copy(), 0
         for c, s in sorted(self.spots.items(), key=lambda q: q[1]["real"] is not None):      # untried places first
             if s["real"] is False or s.get("asked") or t < s["next"] or not self.shows(self.spot(c)) or self.pushed: continue
             done = sum(q["built"] is not None for q in self.spots.values()); like = done % 2 if done > 1 else 0            # the first keys usually make money, so two of those first, then in turn

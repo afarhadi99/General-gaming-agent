@@ -49,7 +49,8 @@ class Replay:
     def close(self):
         if self.p: self.p.stdin.close(); self.p.wait()
 
-def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=False, real_latency=False, inspect=None):
+def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=False, real_latency=False, inspect=None, pace=False):
+    """pace: the game runs on the real clock, as in the competition, for players with helpers that think in the background. A computer that is too slow makes the game slower."""
     g = GAMES[gid]; w, h = g["viewport"]
     base = (ROOT / "games/files" / g["repo"].replace("/", "+")).resolve()
     patches = {}
@@ -175,7 +176,10 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
             except PlaywrightError: pass         # the page is reloading; advance() deals with that
         held = new
 
+    clock, began = time.time() - f / FPS, time.time()
     while f < total:
+        if pace:
+            ahead = clock + f / FPS - time.time(); time.sleep(max(0, ahead)); clock -= min(0, ahead)      # behind: from here on everything is later
         if pending is not None and f >= lands:
             last = {"tool": pending.tool, "ok": True, "error": None}
             if pending.tool != "skip":
@@ -224,4 +228,4 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
     cx.close(); waits.sort()
     return {"game": gid, "seed": seed, "raw": best, "score": round(min(1.0, best / ((g.get("human10") or 10 * (g["human"] or 0) if seconds >= 300 else g["human"]) or 1e9)), 4), "curve": curve, "seconds": seconds,
             "decisions": len(waits), "ms_p50": round(waits[len(waits) // 2], 1), "ms_p95": round(waits[int(len(waits) * .95)], 1),
-            "refused": len(refused), "refusals": refused[:3], "crashes": crashes, "reloads": reloads, "page_errors": errors[:3], "tools": tools_used}
+            "refused": len(refused), "refusals": refused[:3], "crashes": crashes, "reloads": reloads, "page_errors": errors[:3], "real_s": round(time.time() - began, 1), "tools": tools_used}

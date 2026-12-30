@@ -22,5 +22,8 @@ elif __name__ == "__main__":
     import arena
     from playwright.sync_api import sync_playwright
     from agent import Agent
+    a = Agent(); a.params["general"] = os.environ.get("GENERAL", "")                # wander, direct or guided: that player plays everything
     d, c = BRIEFS[name]; arena.GAMES[name] = {"title": name, "description": d, "controls": c, "read": "best", "viewport": [800, 600], "repo": "made/up", "entry": name + ".html", "patch": [], "group": "test", "human": 1}
-    with sync_playwright() as pw: b = arena.launch(pw); print(json.dumps(arena.play(b, name, Agent(), float(seconds), int(seed), out, record=bool(os.environ.get("RECORD"))))); b.close()
+    if os.environ.get("NO_JUDGE"): a.judging = False                                # the decision model may choose moves, but not say what page this is
+    with sync_playwright() as pw: b = arena.launch(pw); r = arena.play(b, name, a, float(seconds), int(seed), out, record=bool(os.environ.get("RECORD")), pace=bool(os.environ.get("PACE"))); b.close()
+    print(json.dumps({**r, "model": a.deciders.stats, "choices": getattr(a.skill, "count", None)}))

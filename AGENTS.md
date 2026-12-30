@@ -162,11 +162,17 @@ Things that catch people out:
 | `brief.py` | Turns the brief into keys |
 | `kinds.py` | Which skill suits the brief: every kind lists what it needs and what speaks for it. `words.json` adds what was learned from test briefs. `python tests/score_briefs.py` measures both |
 | `vision.py` | Finds things and movement in the picture |
+| `model_player.py` | A vision model behind the skills, for games none of them know. Does nothing unless `MODEL_URL` is set. Try it without a GPU: `python tests/stand_in_model.py` pretends to be one, `python tests/test_model_player.py` checks it |
 | `skills.py` and most other files: `chase.py`, `paddle.py`, `match.py`, `board.py`, `side_scroll.py`, ... | One class for each kind of game. `route()` in `skills.py` matches them up |
 | `reader.py`, `letters.json` | Reads words and numbers on the screen in any ordinary font. `lab/train_reader.py` trains it |
 | `watcher.py` | Which number is the score, and what a menu or a "game over" page says |
 | `coach.py` | Gives another skill a turn when the one in charge scores nothing, and keeps the best |
 | `whoami.py` | Finds the thing that answers to our keys, for games no skill knows |
+| `adviser.py` | Asks that model two short things: how it reads the brief, and whether a page is a menu and how to get past it. `python tests/test_adviser.py` checks it |
+| `deciders.py` | Puts a choice between a few options to a decision model in the background. Our own answer is the default. Does nothing without an address. `python tests/test_deciders.py` checks it |
+| `page_judge.py` | Asks that model what kind of page we see: the game, a menu, the end, or something that waits for us |
+| `chooser.py` | A general player that lets that model choose the next action or aim. Used only in tests so far. `python tests/test_chooser.py` checks both |
+| `autopilot.py` | Runs small programs the model writes for fast games. They are never handed to Python: a strict little interpreter reads them. `python tests/test_autopilot.py` checks that nothing gets out |
 | `params.json` | Numbers worth tuning. `python lab/sweep.py <name> 10-13 "key=value" "key=value"` compares settings |
 
 Only the maintainer runs `loop.py round`, after merging.

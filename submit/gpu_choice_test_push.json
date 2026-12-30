@@ -1,0 +1,23 @@
+{
+ "slug": "<YOUR KAGGLE NAME>/gga-choice-test",
+ "newTitle": "GGA choice test",
+ "text": "<the content of submit/gpu_choice_test.ipynb, as one string>",
+ "language": "python",
+ "kernelType": "notebook",
+ "isPrivate": true,
+ "enableGpu": true,
+ "enableTpu": false,
+ "enableInternet": false,
+ "machineShape": "NvidiaRtxPro6000",
+ "competitionDataSources": [
+  "generalist-gaming-agent"
+ ],
+ "datasetDataSources": [],
+ "modelDataSources": [
+  "nace-ai/drex-max/Transformers/v1/1",
+  "google/gemma-4/Other/gemma-4-12b-it-qat-w4a16-ct/2",
+  "google/gemma-4/Other/gemma-4-31b-it-qat-w4a16-ct/2"
+ ],
+ "kernelDataSources": [],
+ "categoryIds": []
+}

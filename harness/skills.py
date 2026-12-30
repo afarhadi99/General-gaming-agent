@@ -83,7 +83,8 @@ class Wander(Skill):
         if board.sure: self.plans.curious = .3                                       # real points tell plans apart faster than guesses do
         if won or self.eye.change > .3: self.news = self.eye.t
         if board.sure: self.got = self.worth(won)                              # we can read the score, so points are what counts
-        self.gain += self.got
+        self.gain += self.got; return self.do()
+    def do(self):
         return self.type() if self.b.types and not self.b.point - {"click"} else self.point() if self.pointing else self.steer() if self.b.dirs else self.press()
 
     def worth(self, got):
@@ -488,7 +489,7 @@ class Platform(Skill):
 
 def route():
     """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
-    import arena_run, ballmaze, board, chase, circuit, commander, crawl, dig, dogfight, drive, dungeon, fight, flap, follow, gunner, launch, match, maze, mines, paddle, platform_plan, puzzles, reaction, run, run_lanes, shooter, side_scroll, snake, stack, tiles, timing, towers
+    import arena_run, ballmaze, board, chase, circuit, commander, crawl, dig, dogfight, drive, dungeon, fight, flap, follow, gunner, launch, match, maze, mines, model_player, paddle, platform_plan, puzzles, reaction, run, run_lanes, shooter, side_scroll, snake, stack, tiles, timing, towers
     return {
         "aim": Aim,
         "board": board.pick,
@@ -510,6 +511,7 @@ def route():
         "maze": chase.Chase,
         "match": match.pieces,
         "mines": mines.Mines,
+        "model": model_player.Model,                      # never chosen by a brief, only by coach.py
         "paddle": paddle.Rally,
         "platform": side_scroll.Side,
         "race": circuit.Car,
