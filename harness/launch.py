@@ -129,7 +129,7 @@ class Launch(Skill):
             if same > 5 and not self.good: s -= .5
             self.targets.append((s, p))
         known = self.sure
-        if known and not self.golf and not any(p.like(q) > .15 for _, p in self.targets for q in known): self.targets = []           # what we are after is not in the picture
+        if known and not self.golf and not any(p.like(q) > .3 for _, p in self.targets for q in known): self.targets = []           # what we are after is not in the picture
         self.targets = sorted(self.targets, key=lambda q: -q[0])[:14]; top = self.targets[0][0] if self.targets else 0
         self.targets = [(math.exp(2.5 * (s - top)), p) for s, p in self.targets if s > top - 1.4]
 
@@ -160,9 +160,9 @@ class Launch(Skill):
     def fit_pull(self):
         """Where is the pull measured from? Usually from where we press, sometimes from a fixed point of the figure: the one that makes all flights follow the line of the pull."""
         F = np.array(self.flown, float); L = F[F[:, 4] > 1]
-        if self.how == "drag" and not self.golf and len(L) > 3 and np.ptp(np.unwrap(L[:, 2])) > .12:
+        if self.how == "drag" and not self.golf and len(L) > 4 and np.ptp(np.unwrap(L[:, 2])) > .12:
             g = np.arange(-5, 6) * .012 * self.eye.W; cx, cy = np.meshgrid(g, g); e = wrap(L[:, 2] - np.arctan2(L[:, 1] - cy[..., None], L[:, 0] - cx[..., None])); e = np.minimum(np.abs(e), math.pi - np.abs(e)); cost = np.minimum(e * e, .06).mean(-1) + 3e-4 * (cx ** 2 + cy ** 2) / g[-1] ** 2
-            i = np.unravel_index(cost.argmin(), cost.shape); self.grip = (float(cx[i]), float(cy[i])) if cost[i] < .3 * cost[5, 5] and cost[5, 5] > 4e-3 else (0.0, 0.0)
+            i = np.unravel_index(cost.argmin(), cost.shape); self.grip = (float(cx[i]), float(cy[i])) if cost[i] < .2 * cost[5, 5] and cost[5, 5] > 4e-3 and math.hypot(cx[i], cy[i]) < .35 * float(np.median(np.hypot(L[:, 0], L[:, 1]))) else (0.0, 0.0)
         x, y = F[:, 0] - self.grip[0], F[:, 1] - self.grip[1]; self.speeds = [(float(a), v, l) for a, v, l in zip(np.hypot(x, y), F[:, 3], F[:, 4])]; self.turn = [float(wrap(f - q)) for f, q in zip(F[:, 2], np.arctan2(y, x))]; self.fit_speed()
     def off(self):
         """How the flight is turned against the pull."""
@@ -266,7 +266,7 @@ class Launch(Skill):
             return PX, PY, B, D, st
         def judge(ang):
             PX, PY, B, D, st = roll(ang); s = (np.arange(len(PX)) + 1)[:, None] * st; d = np.hypot(PX - gx, PY - gy); ok = (d < gr) & ~D; first = np.where(ok.any(0), ok.argmax(0), -1); best = []
-            stop = np.clip((reach / st).astype(int) - 1, 0, len(PX) - 1); G = dist[np.clip((PY[stop] / q).astype(int), 0, sm.shape[0] - 1), np.clip((PX[stop] / q).astype(int), 0, sm.shape[1] - 1)] + 60 * D[stop] + 3 * B[stop]; wide = np.array([self.room(a, m) for a in ang]).T; G = np.where(wide > 0, G + 40 * (1 - wide), 9e3)
+            stop = np.clip((reach / st).astype(int) - 1, 0, len(PX) - 1); G = dist[np.clip((PY[stop] / q).astype(int), 0, sm.shape[0] - 1), np.clip((PX[stop] / q).astype(int), 0, sm.shape[1] - 1)] + 60 * D[stop] + 3 * B[stop]; wide = self.room(ang[None, :], m[:, None]); G = np.where(wide > 0, G + 40 * (1 - wide), 9e3)
             for a in range(len(ang)):
                 f = first[a]
                 if f >= 0:
@@ -305,6 +305,7 @@ class Launch(Skill):
         if self.gone and self.absent < 3:
             if t - self.since < (2 if self.result == "hit" or self.golf else 7): self.why = "the ball is not back yet"; return None
             self.absent += 1; return self.menu() if not self.golf else None
+        if self.golf and not self.targets and t - self.since < 5: self.why = "no hole yet"; return None      # the next one is still appearing
         self.absent = 0
         if not self.golf: self.known_walls()
         a, m = self.plan_roll() if self.golf else self.plan_flight(); p = self.prog(); m = m if self.speeds or not self.shots else max(float(self.pulls()[0]), m * max(.3, .75 ** self.shots)); far = lambda x, y: (max(2, min(e.W - 3, x)), max(2, min(e.H - 3, y)))
@@ -421,10 +422,11 @@ class Launch(Skill):
             for i, q, r in P:
                 for k in (.0, .3, .6, .9, 1.3, 1.8, 2.5, 3.5, 5.0): f = (1 - math.exp(-k * q)) / k if k else q; hyp.append((r[0] / f, r[1] / f, k, 0.0))
         else:
+            g0 = self.grav()
             for i, q, r in P:
-                g = self.grav(); hyp.append((r[0] / q - g[0] * q / 2, r[1] / q - g[1] * q / 2, *g))
+                g = g0; hyp.append((r[0] / q - g[0] * q / 2, r[1] / q - g[1] * q / 2, *g))
                 for j, s, z in far if len(P) * len(far) < 3000 else P:
-                    if j > i: a1, a2 = r / q, z / s; g = 2 * (a2 - a1) / (s - q); hyp += [(*(a1 - g * q / 2), *g)] if (-.1 * H < g[1] < 6 * H if len(self.acc) < 3 else abs(g[1] - self.grav()[1]) < .35 * abs(self.grav()[1])) and abs(g[0]) < (.5 if self.windy else .06) * abs(g[1]) + (.1 if self.windy else .02) * W else []
+                    if j > i: a1, a2 = r / q, z / s; g = 2 * (a2 - a1) / (s - q); hyp += [(*(a1 - g * q / 2), *g)] if (-.1 * H < g[1] < 6 * H if len(self.acc) < 3 else abs(g[1] - g0[1]) < .35 * abs(g0[1])) and abs(g[0]) < (.5 if self.windy else .06) * abs(g[1]) + (.1 if self.windy else .02) * W else []
         hyp = [h for h in hyp if .06 * W < math.hypot(h[0], h[1]) < fastest]
         if not hyp: return None
         h = np.array(hyp); run, live, cost = np.zeros(len(h)), np.ones(len(h), bool), np.zeros(len(h)); slack = np.ones(len(h)); hole, holes = np.zeros(len(h)), np.zeros(len(h))
