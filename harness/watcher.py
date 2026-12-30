@@ -8,6 +8,7 @@ How to ask, once agent.step() has seen the picture (agent.watcher is this object
     watcher.got      points won since the picture before
     watcher.sure     True once the score has been found and has risen. While it is False, points = 0 means "cannot tell", not "nothing won"
     watcher.mine     the place of the score, or None. watcher.mine.v is the number on the screen now, and watcher.mine.starts counts how often it began again
+    watcher.doubtful True while another number seems to be the better one: do not judge anyone then
     watcher.message()  what the page says if play has stopped ("GAMEOVER", ...), or None; watcher.ways() lists the keys and buttons it names"""
 import re
 import cv2, numpy as np
@@ -39,7 +40,7 @@ class Page:
 
 class Slot:
     """A place where a number stands."""
-    def __init__(s, w, t): s.move(w, t); s.v = s.new = None; s.since = t; s.label = 0.0; s.names = {}; s.ups, s.downs, s.low, s.wrote, s.steps, s.starts = 0, 0, 0, -9.0, [], 0
+    def __init__(s, w, t): s.move(w, t); s.v = s.new = None; s.since = t; s.label = 0.0; s.names = {}; s.ups, s.downs, s.low, s.wrote, s.steps, s.starts, s.total, s.paid, s.dip = 0, 0, 0, -9.0, [], 0, 0, 0, None
     def move(s, w, t): s.x, s.y, s.w, s.h, s.light, s.seen = w.x, w.y, w.w, w.h, w.light, t
     def near(s, w): return abs(s.y - w.y) < .35 * max(s.h, w.h) and .6 < s.h / w.h < 1.6 and abs(s.x - w.x) < .5 * (s.w + w.w) + .5 * s.h
     def tell(s, v, t, calm):
@@ -47,16 +48,18 @@ class Slot:
         rising = s.new is not None and s.new < v <= s.new + max(20, .1 * s.new); sure = v if v == s.new else s.new if rising else None; s.new = v; got = 0
         if sure is None: return 0
         if s.v is None: s.low = sure
-        elif sure <= s.low < s.v: s.starts += 1                                         # back at the beginning: a new game
+        elif s.dip and sure >= s.dip[1] and sure != s.v and t - s.dip[0] < 5:                    # it was misread for a moment: only what is new counts
+            got = sure - s.dip[1] if calm else 0; s.starts -= s.dip[2]; s.downs -= not s.dip[2]; s.dip = None
+        elif sure <= s.low < s.v: s.dip = (t, s.v, 1); s.starts += 1                                         # back at the beginning: a new game
         elif sure != s.v and calm:
             if sure > s.v:
                 got = sure - s.v; s.ups += 1; s.steps = s.steps[-11:] + [(t - s.wrote, got)]; s.wrote = t
-            else: s.downs += 1; s.wrote = t
-        s.v = sure; return got
+            else: s.dip = (t, s.v, 0); s.downs += 1; s.wrote = t
+        s.v = sure; s.total += got; return got
 
 class Watcher:
     def __init__(s, brief, eye):
-        s.b, s.e, s.slots, s.page, s.mine, s.points, s.got, s.n, s.changed = brief, eye, [], None, None, 0, 0, 0, -9.0; s.half, s.first = None, {}
+        s.b, s.e, s.slots, s.page, s.mine, s.points, s.got, s.n, s.changed = brief, eye, [], None, None, 0, 0, 0, -9.0; s.half, s.first, s.next = None, {}, None
         low = brief.text.lower(); m = re.search(r"\bscore is (?:the )?([^.]*)", low); goal = m[1] if m else ""; s.timed = bool(re.search(r"\bsecond|\btime\b|\bsurviv|\blong\b|\bdistance", goal))
         s.names = {**BAD, **GOOD}
         for w in re.findall(r"[a-z]{4,}", goal):
@@ -80,11 +83,11 @@ class Watcher:
         elif s.half is not None or t - s.page.t > .35:                                  # while we play, the page is read in strips, to answer in time
             s.half = (s.half or []) + [s.part(len(s.half or []))]
             if len(s.half) == s.STRIPS: words, s.half = sum(s.half, []), None; s.whole(words, t, calm)
-        elif s.mine and playing:
-            q = s.mine; words = [w for w in s.scan((q.x - q.w / 2 - 2.5 * q.h, q.y - 1.2 * q.h, q.x + q.w / 2 + 3 * q.h, q.y + 1.2 * q.h)) if w.number is not None and q.near(w)]
+        elif (s.mine or s.next) and playing:
+            q = s.mine or s.next; words = [w for w in reader.numbers(s.scan((q.x - q.w / 2 - 3 * q.h, q.y - 1.2 * q.h, q.x + q.w / 2 + 3.5 * q.h, q.y + 1.2 * q.h))) if q.near(w)]
             if words: w = min(words, key=lambda w: abs(w.x - q.x)); q.move(w, t); s.count(q, q.tell(w.number, t, calm))
     def count(s, q, got):
-        if q is s.mine and got: s.got += got; s.points += got; s.changed = s.e.t
+        if q is s.mine and got: s.got += got; s.points += got; q.paid += got; s.changed = s.e.t
 
     STRIPS = 4
     def part(s, i):
@@ -94,9 +97,9 @@ class Watcher:
         return words
     def whole(s, words, t, calm):
         s.page = p = Page(words, t); used = set(); names = [(w, v, i) for w, v in s.names.items() for hit, _ in p.find(w) for i in [hit[0]]]
-        for w in p.words:
+        for w in reader.numbers(p.words):
             v = w.number
-            if v is None or w.h < 8: continue
+            if w.h < 8: continue
             q = min((q for q in s.slots if id(q) not in used and q.near(w)), key=lambda q: abs(q.x - w.x), default=None)
             if q is None:
                 if len(s.slots) > 40: continue
@@ -109,11 +112,18 @@ class Watcher:
             q.label += (label - q.label) * (1 if q.v is None else .3)
         s.slots = [q for q in s.slots if t - q.seen < 40 or q is s.mine]
         ranked = sorted(((s.worth(q), i) for i, q in enumerate(s.slots)), reverse=True)
+        s.next = s.slots[ranked[0][1]] if ranked and ranked[0][0] > -1.5 else None; old = s.mine
         if ranked and ranked[0][0] > 1.2: q = s.slots[ranked[0][1]]; s.mine = q if s.mine is None or s.mine not in s.slots or ranked[0][0] > s.worth(s.mine) + .5 else s.mine
         elif s.mine and s.worth(s.mine) < .5: s.mine = None
+        if s.mine is not old and s.mine: s.points += s.mine.total - s.mine.paid; s.mine.paid = s.mine.total                     # what it won before we knew it was the score
+    def clock(s, q): return q.ups > 4 and sum(.65 < v / d < 1.5 and v < 4 for d, v in q.steps) > .55 * len(q.steps)      # one a second, as a rule
     def worth(s, q):
-        n = q.ups + q.downs; clock = q.ups > 4 and sum(.65 < v / d < 1.5 and v < 4 for d, v in q.steps) > .55 * len(q.steps)      # one a second, as a rule
+        n = q.ups + q.downs; clock = s.clock(q)
         return q.label + 1.6 * min(1, q.ups / 2) - 4 * q.downs / (n + 1) - 2.5 * (clock and not s.timed) - (1.0 if not n else 0) - (q.h > .09 * s.e.H) * 1.0
+    @property
+    def doubtful(s):
+        """Another number that is no clock, best score or the like is winning far more than the one we follow: we may be following the wrong one."""
+        m = s.mine; return m is None or m.downs > m.ups or any(q is not m and q.label > -1 and q.ups >= 3 and q.ups > 2 * q.downs and q.total > 5 * max(4, m.total) and not s.clock(q) and s.e.t - q.seen < 30 for q in s.slots)
     @property
     def sure(s): return s.mine is not None and (s.mine.ups >= 1 and s.mine.label >= 1 or s.mine.ups >= 3)
 
