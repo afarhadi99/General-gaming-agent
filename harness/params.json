@@ -4,7 +4,6 @@
  "restart_wait_s": 1.0,
  "steer_gain": 3.0,
  "steer_damp": 4.0,
- "jump_lead_s": 0.28,
  "fall_g": 1.5,
  "flap_v": 0.44,
  "blocked_memory_s": 2.5,
@@ -52,5 +51,10 @@
  "chase_shell": 0.2,
  "dog_guess": 0.3,
  "dog_shy": 6.0,
- "dog_room": 1.0
+ "dog_room": 1.0,
+ "run_side": 0.12,
+ "run_near": 0.6,
+ "run_late": 0.02,
+ "run_slack": 2.0,
+ "run_treat": 0.3
 }

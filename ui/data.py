@@ -16,7 +16,7 @@ def state(video=lambda run, g: f"/runs/{run}/{g}-s0.mp4"):
         """A game's scores in one round, or its first scores if it was added after that round."""
         d = r and (r["games"].get(g) or first(GAMES[g], r["version"])); return {**d, "version": r["version"], "video": video(r["run"], g)} if d else None
     order = listing.in_loop(GAMES)
-    games = {g: {"title": GAMES[g]["title"], "description": GAMES[g]["description"], "controls": GAMES[g]["controls"], "human": GAMES[g]["human"], "added": GAMES[g]["group"] == "added",
+    games = {g: {"title": GAMES[g]["title"], "description": GAMES[g]["description"], "controls": GAMES[g]["controls"], "human": GAMES[g].get("human10") or GAMES[g]["human"], "added": GAMES[g]["group"] == "added",
                  "order": i, "confirmed": s.get("confirmed", {}).get(g), "baseline": side(base, g), "best": side(best, g)} for i, g in enumerate(order)}
     return {"rounds": s["rounds"], "games": games, "status": status(), "proof": {**notes(), "confirmed": s.get("confirmed", {}), "held": s.get("held_out"), "repeat": again(s)}, "requests": json.loads(REQUESTS.read_text()) if REQUESTS.exists() else {}}
 
