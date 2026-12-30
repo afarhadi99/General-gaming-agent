@@ -157,7 +157,7 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
     state = (frozenset(), frozenset(), w // 2, h // 2); held = state
     total, f = int(seconds * FPS), 0
     program, pending, lands, last, history = [], None, 0, {}, []
-    best, curve, refused, waits, crashes, tools_used = 0.0, [], [], [], [], {}
+    also = None; best, curve, refused, waits, crashes, tools_used = 0.0, [], [], [], [], {}
 
     def inputs(new):
         nonlocal held
@@ -203,7 +203,7 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
             lands = f + (GRID if not real_latency else GRID * max(1, -(-(int(ms // 50) + 1) // GRID)))
             tools_used[pending.tool] = tools_used.get(pending.tool, 0) + 1
             history = history[-7:] + [(t, img)]; video.add(img); note = getattr(agent, "note", "")
-            if log: log.write(json.dumps({"t": t, "tool": pending.tool, "params": pending.params, "note": note, "score": best, "ms": round(ms, 1), "pic": hashlib.md5(img).hexdigest()[:8]}) + "\n")
+            if log: log.write(json.dumps({"t": t, "tool": pending.tool, "params": pending.params, "note": note, "score": best, "ms": round(ms, 1), **({"also": also} if g.get("also") else {}), "pic": hashlib.md5(img).hexdigest()[:8]}) + "\n")
             if folder and record: (folder / stem / f"{f:05d}.jpg").write_bytes(img)
             if live and (len(waits) % 5 == 1):
                 Path(live + ".jpg").write_bytes(img)
@@ -218,6 +218,9 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
             run += 1
         r = advance(run * TICKS); f += GRID
         if r["score"] is not None: best = max(best, r["score"])
+        if g.get("also"):                        # a second thing to write down for a test, never shown to the agent
+            try: also = page.evaluate(g["also"])
+            except PlaywrightError: pass
         for e in r["errors"]:
             if len(errors) < 5: errors.append(e)
         if f % (FPS * 2) == 0: curve.append(best)

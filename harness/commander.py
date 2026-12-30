@@ -25,7 +25,7 @@ class Commander(Skill):
         n = 2 * MID; self.sig = np.zeros((n, n, 3), np.float32); self.seen = np.zeros((n, n), bool); self.open = np.zeros((n, n), bool); self.busy = np.full((n, n), -99.0, np.float32); self.stamp = self.busy.copy()
         self.cam = np.zeros(2); self.size = None; self.org = None; self.hud = (0, None); self.me = None; self.tpl = self.big = None; self.twins, self.watch = [], 0.0; self.lost = self.strange = 0
         self.ground, self.solid = [], []; self.foes, self.marks = [], []; self.stage, self.wait, self.tested = "scroll", 0.0, []
-        self.rate = None; self.edge = {}; self.pushed = None; self.slid = np.zeros(2); self.job = None; self.stats = {}; self.spots, self.kinds = {}, []; self.trail = []; self.goal = None; self.dry = 0; self.ordered = -9.0; self.rest = -9.0; self.nudge = 0; self.probe = -9.0; self.born = self.eye.t; self.friends, self.aliens, self.gifts = [], [], []; self.testing = None; self.dull = []; self.home = None; self.hold, self.free = {}, {}
+        self.rate = None; self.edge = {}; self.pushed = None; self.slid = np.zeros(2); self.job = None; self.stats = {}; self.spots, self.kinds = {}, []; self.trail = []; self.goal = None; self.dry = 0; self.ordered = -9.0; self.rest = -9.0; self.nudge = 0; self.probe = -9.0; self.born = self.eye.t; self.friends, self.aliens, self.gifts = [], [], []; self.testing = None; self.dull = []; self.home = None; self.hold, self.free = {}, {}; self.recall = None; self.under = False; self.spent = -9.0; self.wild = []      # wild: kinds of ground first met on the enemy's side
 
     # --- where things are -------------------------------------------------------------------------------------------------------------
     def cell(self, w): return int(np.floor((w[0] - self.org[0]) / self.size + .5)) + MID, int(np.floor((w[1] - self.org[1]) / self.size + .5)) + MID
@@ -56,17 +56,20 @@ class Commander(Skill):
             out.append((v, x0 + px + r, y0 + py + r)); m[max(0, py - r):py + r + 1, max(0, px - r):px + r + 1] = -1
         return out
     def track(self):
-        """Find our unit again. Others may look nearly the same in the small picture, so the sharp one decides between them, and those that only look like it are remembered."""
-        e = self.eye; h, w = e.img.shape[:2]; x, y = self.me - self.cam; r = self.tpl.shape[0] // 2; s = 1.6 * self.size + r
-        def pick(found, sure):
+        """Find our unit again. Others may look nearly the same in the small picture, so the sharp one decides between them, and those that only look like it are remembered.
+        Messages and passing helpers cover it now and then: near where it was, a rough likeness is enough, as long as it is not more like somebody else."""
+        e = self.eye; h, w = e.img.shape[:2]; x, y = self.me - self.cam; r = self.tpl.shape[0] // 2; s = (1.6 + min(6, .35 * self.lost)) * self.size + r      # it may have walked on while we did not see it
+        def pick(found, sure, slack):
             best = None
             for v, a, b in found:
                 own = self.crop((a, b), self.big) if self.big is not None else v
-                if self.twins and own < max(self.crop((a, b), T) for T in self.twins): continue             # that is somebody else
-                if own >= sure and (best is None or own > best[0]): best = (own, a, b)
+                if self.twins and own < max(self.crop((a, b), T) for T in self.twins) - slack: continue     # that is somebody else
+                n = own - .06 * np.hypot(a - x, b - y) / self.size
+                if own >= sure and (best is None or n > best[3]): best = (own, a, b, n)
             return best
-        q = pick(self.alike(x - s, y - s, x + s, y + s, .55), -1) or pick(self.alike(0, 0, w, h, .7), .8 if self.twins else -1)
-        if not q: self.lost += 1; return
+        q = pick(self.alike(x - s, y - s, x + s, y + s, .5), .5 if self.twins else -1, .03) or pick(self.alike(0, 0, w, h, .6), .74 if self.twins else -1, 0)
+        if not q:                                                                                  # is somebody else standing right on top of it?
+            self.lost += 1; z = .8 * self.size + r; self.under = any(self.crop((a, b), T) > .75 for v, a, b in self.alike(x - z, y - z, x + z, y + z, .5) for T in self.twins); return
         self.me = np.array([q[1] + .5, q[2] + .5]) + self.cam; self.lost = 0; self.alive = e.t
         if self.big is not None and q[0] > .85 and e.t > self.watch:                                 # who else is there that could be taken for us?
             self.watch = e.t + 1
@@ -149,20 +152,35 @@ class Commander(Skill):
             if np.abs(self.slid).sum() < .4 * self.rate * self.pushed[1]: self.edge[d] = self.cam[ax]
             self.pushed = None
         self.track()
-        if self.lost > 25: self.clean(); self.why = "lost my unit: starting afresh"; return self.park(self.prog())
+        if self.lost > self.GIVE_UP: self.clean(); self.why = "lost my unit: starting afresh"; return self.park(self.prog())
         self.survey()
         if self.strange:
             if self.strange > 5: self.clean(); self.in_game = False; self.alive = -9.0; self.why = "the map is gone"
             return self.park(self.prog())
         self.learn_ground(); here = self.cell(self.me); self.here = here
-        if self.lost: self.why = "looking for my unit"; return self.park(self.prog())
-        self.field(); p = self.flee()
+        self.field()
+        if self.lost and not (self.under and 2 < self.lost < 25): self.job = None if self.lost > 10 else self.job; q = self.flee() if self.lost <= 10 else self.call(); self.why = self.why if q else "looking for my unit"; return q or self.park(self.prog())      # keep running from what hunts us, also blind. When a helper hides it, carry on: the next order brings it out
+        self.recall = None if not self.lost else self.recall
+        p = self.flee()
         if p: self.job = None; return p
         p = self.frame_up()
         if p: self.why += " (moving the view)"; return p
         if self.pushed: return self.park(self.prog())
         return self.work() or self.park(self.prog())
 
+    GIVE_UP = 200                                        # pictures without our unit before we forget the map as well
+    def call(self):
+        """Our unit has been out of sight for long. The map still holds, so order it somewhere near where it was and see what goes there."""
+        e = self.eye; t = e.t; h, w = e.gray.shape; top, end = self.hud[0], self.hud[1] or h
+        if self.lost < 10 or self.pushed: return None
+        if not self.shows(self.me, 2 * self.size): return self.frame_up()                  # look where it must be first
+        if self.recall and t < self.recall[2]: return None
+        if self.recall:
+            old, to, _ = self.recall; self.recall = None; hit = self.who_moved(old, to) if old.shape == e.img.shape and np.abs(self.cam - self.recall_cam).max() < 1 else None
+            if hit is not None and not (self.twins and self.big is not None and max(self.crop(hit, T) for T in self.twins) > max(.85, self.crop(hit, self.big))): self.me = hit + self.cam; self.lost = 0; self.alive = t; self.why = "found my unit again"; return None
+        self.calls = getattr(self, "calls", 0) + 1; hx, hy = self.here; near = [(a, b) for a in range(hx - 5, hx + 6) for b in range(hy - 5, hy + 6) if 2 <= max(abs(a - hx), abs(b - hy)) and self.open[b, a] and self.shows(self.spot((a, b)), self.size)]
+        if not near: return None
+        near.sort(key=lambda c: 20 * float(self.L[c[1] - self.y0, c[0] - self.x0]) + np.hypot(c[0] - hx, c[1] - hy)); c = near[self.calls * 5 % min(12, len(near))]; self.recall = (e.img.copy(), self.spot(c) - self.cam, t + 2.6); self.recall_cam = self.cam.copy(); self.why = "calling my unit"; return self.click_at(c, "right")
     def learn(self):
         """The first seconds: what scrolls, how big a cell is, and which thing goes where we send it."""
         e, t = self.eye, self.eye.t; h, w = e.gray.shape
@@ -241,6 +259,10 @@ class Commander(Skill):
             big = f["size"] > .95 and not f["walks"]; near, far = (4.0, 8.5) if big else (1.8, 5.5); d = np.hypot(X - f["x"], Y - f["y"]); D += np.clip((far - d) / (far - near), 0, 1) ** 1.5 + 4 * (d < near)
             ux, uy = mx - f["x"], my - f["y"]; n = np.hypot(ux, uy); go = 0 if big else min(2.5, n) / max(n, .1); d = np.hypot(X - f["x"] - ux * go, Y - f["y"] - uy * go); L += np.clip((far - d) / (far - near), 0, 1) ** 1.5 + 4 * (d < near)
         self.D, self.L = D, L
+    LEASH = .25
+    def outside(self):
+        """Which places around us are the enemy's kind of ground: known, but no place to run to."""
+        return self.like(self.sig[self.y0:self.y0 + self.D.shape[0], self.x0:self.x0 + self.D.shape[1]], self.wild, 6.5) if self.wild else np.zeros(self.D.shape, bool)
     def flee(self):
         t = self.eye.t; hx, hy = self.here; ok = self.open[self.y0:self.y0 + self.D.shape[0], self.x0:self.x0 + self.D.shape[1]].copy(); i, j = hy - self.y0, hx - self.x0; ok[i, j] = True
         room = cv2.blur(ok.astype(np.float32), (7, 7), borderType=cv2.BORDER_CONSTANT); self.room = room; tight = room[i, j] < .4; now = float(self.D[i, j]); soon = float(self.L[i, j])
@@ -248,18 +270,19 @@ class Commander(Skill):
         danger = soon > .12 or tight and near < 9
         self.why = f"calm, nearest {near:.0f}"
         if not danger: return None
-        if t - self.ordered < .55 or self.pushed: self.why = f"getting away, danger {now:.1f}"; return self.frame_up() or self.build() or self.park(self.prog())
-        cost, prev = self.paths(ok, (i, j)); best = None; sx, sy = self.side; H, W = ok.shape; ys, xs = np.nonzero(np.isfinite(cost))
-        lean = .12 * ((xs - j) * sx + (ys - i) * sy); S = .30 * cost[ys, xs] + 7 * self.L[ys, xs] + 5 * np.clip(.6 - room[ys, xs], 0, 1) + lean
+        if t - self.ordered < .55 or self.pushed: self.why = f"getting away, danger {now:.1f}"; return self.frame_up() or self.build(4) or self.park(self.prog())
+        wild = self.outside(); cost, prev = self.paths(ok, (i, j)); best = None; sx, sy = self.side; H, W = ok.shape; ys, xs = np.nonzero(np.isfinite(cost))
+        lean = .12 * ((xs - j) * sx + (ys - i) * sy) + self.LEASH * np.maximum(0, np.hypot(xs + self.x0 - MID, ys + self.y0 - MID) - 9);       # where we began, our buildings stand: do not run far from there
+        S = .30 * cost[ys, xs] + 7 * self.L[ys, xs] + 5 * np.clip(.6 - room[ys, xs], 0, 1) + lean + 4 * wild[ys, xs]
         k = int(np.argmin(S)); goal = (int(ys[k]), int(xs[k]))
         if self.goal and self.fleeing(t):                                                     # keep to the plan unless a new one is clearly better
             gy, gx = self.goal_far[1] - self.y0, self.goal_far[0] - self.x0
             if 0 <= gy < H and 0 <= gx < W and np.isfinite(cost[gy, gx]):
-                s = .30 * cost[gy, gx] + 7 * self.L[gy, gx] + 5 * max(0, .6 - room[gy, gx]) + .12 * ((gx - j) * sx + (gy - i) * sy)
+                s = .30 * cost[gy, gx] + 7 * self.L[gy, gx] + 5 * max(0, .6 - room[gy, gx]) + .12 * ((gx - j) * sx + (gy - i) * sy) + self.LEASH * max(0, np.hypot(gx + self.x0 - MID, gy + self.y0 - MID) - 9) + 4 * wild[gy, gx]
                 if s < S[k] + 2: goal = (gy, gx)
         self.goal_far = (goal[1] + self.x0, goal[0] + self.y0); self.fled = t; c = self.toward(prev, (i, j), goal, ok)
         self.why = f"getting away, danger {now:.1f} soon {soon:.1f}, {len(self.bad)} seen"
-        if c == self.here or c == self.goal and t - self.ordered < 1.6: return self.frame_up() or self.build() or self.park(self.prog())      # building needs only the mouse, so go on with it while we keep away
+        if c == self.here or c == self.goal and t - self.ordered < 1.6: return self.frame_up() or self.build(4) or self.park(self.prog())      # building needs only the mouse, so go on with it while we keep away
         return self.go(c)
     def toward(self, prev, start, goal, ok):
         """The furthest point of the way that lies in a straight line from us, so that the unit walks our way and not the game's own."""
@@ -295,15 +318,16 @@ class Commander(Skill):
         t = self.eye.t; hx, hy = self.here
         for g in [g for g in self.gifts if t > g[2] + 2.8]:                                       # did something of ours come out of that block?
             self.gifts.remove(g); self.stats[g[1]][2] += any(f["ours"] and f["walks"] and f["first"] > g[2] - .5 and np.hypot(f["ox"] - g[0][0], f["oy"] - g[0][1]) < 3 for f in self.foes)
-        if self.job: return self.follow() or self.build()                      # digging takes a while: build in the meantime
-        if self.ground and t > self.probe:
+        if self.job: return self.follow()                                      # one thing at a time: whoever builds while digging spends everything at once, and then nothing can be dug
+        if self.ground and t > self.probe and self.near > 12:                       # not while somebody hunts us
             p = self.try_surface()
             if p: return p
         p = self.build()
         if p: return p
         if t < self.rest or not self.ground: return None
         ok = self.open[self.y0:self.y0 + self.D.shape[0], self.x0:self.x0 + self.D.shape[1]].copy(); i, j = hy - self.y0, hx - self.x0; ok[i, j] = True; cost, prev = self.paths(ok, (i, j)); best = None
-        ys, xs = np.nonzero(np.isfinite(cost)); pop = {}
+        ys, xs = np.nonzero(np.isfinite(cost) & ~self.outside()); pop = {}
+        if not len(ys): self.why = "nowhere to work"; return None
         for y, x in zip(ys, xs):
             if cost[y, x] > 30 or self.L[y, x] > .05: continue
             for dx, dy in NEAR4:
@@ -311,7 +335,7 @@ class Commander(Skill):
                 if not (0 < a < 2 * MID and 0 < b < 2 * MID) or self.open[b, a] or not self.seen[b, a] or t < self.busy[b, a] or (a, b) in self.spots or not self.shows(self.spot((a, b))): continue
                 k = self.kind(self.sig[b, a]); tr, won, gift = self.stats[k]
                 if k not in pop: pop[k] = int(self.like(self.sig[self.seen], [self.kinds[k]], 10).sum())
-                v = 2 * (won + 1) / (tr + 1) + 2 * (gift + 1) / (tr + 1) - .3 * np.log(pop[k]) - .07 * cost[y, x]      # what could be dug before, what gave us something, the unusual before the common, the near before the far
+                v = 2 * (won + 1) / (tr + 1) + 2 * (gift + 1) / (tr + 1) - .3 * np.log(pop[k]) - .07 * cost[y, x] - .05 * np.clip(self.out((a, b)), -10, 10)      # what could be dug before, what gave us something, the unusual before the common, the near before the far, our side before theirs
                 if t < self.hold.get(k, 0): continue
                 if self.dry: v += 1.5 * self.free.get(k, 0)                               # short of something: blocks that could still be dug then
                 if best is None or v > best[0]: best = (v, (a, b), k, cost[y, x])
@@ -326,7 +350,7 @@ class Commander(Skill):
         t = self.eye.t; j = self.job; c = j["cell"]; now = self.sig[c[1], c[0]]; self.why = f"waiting for kind {j['kind']} to be dug"
         if j.get("probe"):
             d = max(abs(self.here[0] - c[0]), abs(self.here[1] - c[1]))
-            if d == 0: self.add_ground(j["was"]); self.job = None; self.rest = t + .4
+            if d == 0: self.add_ground(j["was"]); self.wild += [j["was"]] * (self.out(c) >= 4); self.job = None; self.rest = t + .4
             elif t > j["until"]: self.solid.append(j["was"]); self.job = None
             return None
         if float(np.abs(now - j["was"]).sum()) > 10:
@@ -349,7 +373,7 @@ class Commander(Skill):
         if best is None: return None
         self.probe = t + 1
         c = best[1]; self.job = dict(cell=c, kind=-1, was=best[2], until=t + 3 + .6 * (abs(c[0] - hx) + abs(c[1] - hy)), probe=True); self.why = "trying to walk on a new surface"; return self.go(c) if self.shows(self.spot(c)) else None
-    def build(self):
+    def build(self, pause=0):
         """Press the build keys over places that look like nothing else we dug, one key after the other, and see whether something appears."""
         t = self.eye.t
         if not self.keys: return None
@@ -359,17 +383,18 @@ class Commander(Skill):
             now = self.above(c); self.testing = None; s = self.spots[c]; s["real"] = was is not None and now is not None and was.shape == now.shape and float((np.abs(now - was) > 12).mean()) > .12
             if s["real"]: self.stats[s["kind"]][2] += 1.5
             else: self.dull = (self.dull + [s["look"]])[-12:]
+        if t < self.spent + pause: return None                              # while we keep away there is time to build, but not to press the keys all the time
         for c, s in self.spots.items():
             if s.get("asked") and t > s["asked"] + .9:
                 s["asked"] = None; now = self.sig[c[1], c[0]]
                 if s["real"] and float(np.abs(now - s["look"]).sum()) > 12: s["built"] = s["key"] if s["built"] is None else s["built"]; s["look"] = now.copy(); s["n"] = 0
             if s["built"] is not None and self.stamp[c[1], c[0]] > t - .3:       # does it look empty again? Then what stood here was destroyed
                 bare = float(np.sqrt(((self.sig[c[1], c[0]] - s["empty"]) ** 2).sum())) < 6; s["bare"] = s.get("bare", 0) + 1 if bare else 0
-                if s["bare"] > 8: s["built"], s["n"], s["next"], s["look"], s["bare"] = None, 0, t, self.sig[c[1], c[0]].copy(), 0
+                if s["bare"] > 8: s["built"], s["next"], s["look"], s["bare"] = None, t + 8, self.sig[c[1], c[0]].copy(), 0
         for c, s in sorted(self.spots.items(), key=lambda q: q[1]["real"] is not None):      # untried places first
             if s["real"] is False or s.get("asked") or t < s["next"] or not self.shows(self.spot(c)) or self.pushed: continue
             done = sum(q["built"] is not None for q in self.spots.values()); like = done % 2 if done > 1 else 0            # the first keys usually make money, so two of those first, then in turn
-            key = self.keys[((like + (s["n"] % 4 == 3)) % min(2, len(self.keys))) if s["built"] is None else s["n"] % len(self.keys)]; s["n"] += 1; s["key"] = key; s["asked"] = t; s["look"] = self.sig[c[1], c[0]].copy(); s["next"] = t + (2 if s["built"] is None else 9 if s["n"] < 5 else 40); self.why = f"pressing {key} on a building spot"
+            key = self.keys[((like + (s["n"] % 4 == 3)) % min(2, len(self.keys))) if s["built"] is None else s["n"] % len(self.keys)]; s["n"] += 1; s["key"] = key; s["asked"] = self.spent = t; s["look"] = self.sig[c[1], c[0]].copy(); s["next"] = t + (2 if s["built"] is None and s["n"] < 4 else 6 if s["built"] is None else 9 if s["n"] < 5 else 40); self.why = f"pressing {key} on a building spot"
             if s["real"] is None and any(abs(m[0] - c[0]) < 5 and abs(m[1] - c[1]) < 4 and m[2] > t - 2.4 for m in self.marks) and t < s.setdefault("since", t) + 3:
                 s["n"] -= 1; s["asked"] = None; s["next"] = 0; self.why = "letting old messages fade"; return self.park(self.prog())      # so that an answer can be told from them
             if s["real"] is None: self.testing = (c, self.above(c), t)
