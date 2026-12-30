@@ -1,0 +1,25 @@
+{
+ "human": 800,
+ "human10": 6000,
+ "repo": "platzhersh/pacman-canvas",
+ "commit": "6c42e3c991830283c8b6022a2d1237f2332c32ab",
+ "entry": "index.htm",
+ "title": "Pacman Canvas",
+ "genre": "Arcade",
+ "link": "https://github.com/platzhersh/pacman-canvas",
+ "description": "Guide the yellow eater through the maze and eat all the pills to finish the level. Ghosts chase him; a power pill turns them round for a while. Three lives. Score is points in the best game.",
+ "controls": "Click the board to play. Arrow keys or WASD steer. Press N for a new game. Space pauses.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "pacman-canvas.js",
+   "this.score += i;",
+   "this.score += i; globalThis.__s = this.score;"
+  ]
+ ],
+ "viewport": [
+  800,
+  760
+ ],
+ "group": "added"
+}

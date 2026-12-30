@@ -1,0 +1,25 @@
+{
+ "human": 100,
+ "human10": 1000,
+ "repo": "lutzroeder/digger",
+ "commit": "1c50d0a5b920cf5110a7e88dd6e7636282325a75",
+ "entry": "index.html",
+ "title": "Digger",
+ "genre": "Puzzle",
+ "link": "https://github.com/lutzroeder/digger",
+ "description": "Dig through the ground and collect the diamonds; when enough are collected, go to the exit. Stones and diamonds fall when nothing holds them up, and being hit by one or caught by a ghost kills the digger. There are twenty lives and a time limit for each room. Score is points: 3 for every diamond and more for finishing a room.",
+ "controls": "Arrow keys move. Escape starts the room again and costs a life. After dying, press any key to go on.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "index.html",
+   "this._score += this._level.score;",
+   "this._score += this._level.score; globalThis.__s = this._score;"
+  ]
+ ],
+ "viewport": [
+  720,
+  560
+ ],
+ "group": "added"
+}

@@ -1,0 +1,19 @@
+{
+ "human": 600,
+ "human10": 4000,
+ "repo": "bxia/Javascript-Pacman",
+ "commit": "e2ea1dfc9716bd2a60cc814981fff8d3d67e4d5f",
+ "entry": "index.html",
+ "title": "Pacman",
+ "genre": "Arcade",
+ "link": "https://github.com/bxia/Javascript-Pacman",
+ "description": "Eat all the dots in the maze and stay away from the ghosts. After a big dot the ghosts turn blue for a while and can be eaten. Score is points.",
+ "controls": "Press S to start. Arrow keys steer. When the game is over or won, press R to go again.",
+ "read": "Number(score)||0",
+ "patch": [],
+ "viewport": [
+  900,
+  700
+ ],
+ "group": "added"
+}

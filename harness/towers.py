@@ -64,7 +64,9 @@ class Towers(Skill):
         poor = 0
         while True:
             if self.started_over():
-                self.towers = []; self.games += 1; self.fast_on = False; self.tested = []; self.best = None; self.top = 0.0; self.dead = {}; self.tries = {}; self.fast_at = min(24, self.fast_at * 2); self.walked = -9.0; return
+                self.towers = []; self.games += 1; self.fast_on = False; self.tested = []; self.best = None; self.top = 0.0; self.dead = {}; self.tries = {}; self.fast_at = min(24, self.fast_at * 2); self.walked = -9.0; self.dear = {}
+                if self.share(self.board, 25) > .04: self.road = None; self.trail = []                        # another board: learn the road again
+                return
             if self.eye.t - self.walked > 5: yield from self.begin()                                   # a quiet road: the next wave may want a press
             if len(self.towers) >= self.fast_at and (yield from self.hurry()): continue
             done = yield from self.spend(poor)
@@ -83,9 +85,9 @@ class Towers(Skill):
         while self.eye.t - t0 < (.6 if self.starter else 1.6):
             self.why = "is anything moving?"; yield self.wait()
             if self.eye.t - self.walked < .5 and not shy: return
-        shy = shy and self.eye.t - self.walked < 1.5; spent = []; calm = self.eye.img; opened = False; pages = 0; keys = self.waves + [k for k in self.b.start if k not in self.waves][:2]
+        shy = shy and self.eye.t - self.walked < 1.5; spent = []; calm = self.eye.img; opened = False; pages = 0; over = [k for g, k in self.b.again if g == "key" and k not in self.b.both]; keys = self.waves + [k for k in self.b.start if k not in self.waves + over][:2]
         for lap in range(3):
-            todo = [self.starter] * bool(self.starter) + [("key", k) for k in keys] + [("click", b) for b in (self.eye.buttons()[:3] if shy else []) + self.bars()[:8] + self.eye.buttons()[:4]]
+            todo = [self.starter] * (2 * bool(self.starter)) + [("key", k) for k in keys + over * (lap > 0)] + [("click", b) for b in (self.eye.buttons()[:3] if shy else []) + self.bars()[:8] + self.eye.buttons()[:4]]
             while todo:
                 how, what = todo.pop(0); again = (how, what) == self.starter
                 if not again and any(h == how and (q == what or how == "click" and abs(q[0] - what[0]) + abs(q[1] - what[1]) < 20) for h, q in spent): continue
@@ -165,7 +167,7 @@ class Towers(Skill):
             usual = np.median(np.array(looks), 0)                                                      # odd-looking squares are signs, trees or panels: later
             for o in out: o[0] -= float(np.abs(o[3] - usual).mean()) / 6
         out.sort(key=lambda o: -o[0]); self.squares = [(x, y) for _, x, y, _ in out]
-        j = far[ok].argmax() if len(F) else 0; self.parking = (float(RX[j] * k), float(RY[j] * k))
+        self.board = self.eye.img; j = far[ok].argmax() if len(F) else 0; self.parking = (float(RX[j] * k), float(RY[j] * k))
 
     def started_over(self):
         """Most of our towers are gone from the picture: a new game."""
