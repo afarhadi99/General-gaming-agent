@@ -274,7 +274,7 @@ class Dogfight(Skill):
         out = []
         for o in self.things:
             still = o.range < .012 * self.W or o.age > 4 and np.ptp([q[1] for q in o.pts]) + np.ptp([q[2] for q in o.pts]) < .004 * self.W
-            if o.id == self.id or o.kind in self.look or o.age < 1 or still and o.kind.hits < 2 and (o.born < getattr(self, 'first', t) + 5 or o.kind.passes >= 1 or o.y < self.box[1]): continue
+            if o.id == self.id or o.kind in self.look or o.age < 1 or still and (not (self.box[0] <= o.x <= self.box[2] and self.box[1] <= o.y <= self.box[3]) or o.kind.hits < 2 and (o.born < getattr(self, 'first', t) + 5 or o.kind.passes >= 1)): continue                 # lives and scores along the rim, and what was there from the start, are not targets
             o.foe = o.kind.foe * (.4 if still and o.kind.hits < 2 else .6 if still else 1)
             if o.kind.passes >= 2 and o.foe < .35: continue
             out.append(o)
