@@ -22,11 +22,14 @@ def pedals(brief):
         ks, low = brief._keys(c), c.lower()
         if not ks:
             m = re.search(r"\b(up|down)\b", low); ks = [d[m[1]]] if m and m[1] in d else []
+        if len(ks) > 2:                                                          # "the arrow keys: up to accelerate" names all four, so go by the word
+            m = re.findall(r"\b(up|down)\b", low); ks = [d[q] for q in m if q in d][:1] if m else []
         if not ks: continue
         if re.search(r"\bbrak|slow|reverse|decelerat", low): brake = brake or ks[-1]
         if re.search(r"(?<!de)(?<!de-)accelerat|throttle|\bgas\b|speed up|go faster|drive forward|full speed", low): gas = ks[0]
+    ks = brief._keys(brief.controls)
+    if {"w", "a", "s", "d"} <= set(ks) and not {"up", "left"} <= set(d): d = dict(up="w", down="s", left="a", right="d", **{k: v for k, v in d.items() if k not in ("up", "down", "left", "right")})
     if not d.get("left"):
-        ks = brief._keys(brief.controls)
         for a, b in (("a", "d"), ("ArrowLeft", "ArrowRight"), ("q", "d"), ("z", "x")):
             if a in ks and b in ks and gas not in (a, b): d["left"], d["right"] = a, b; break
     gas = gas or d.get("up"); brake = brake or d.get("down")
@@ -48,14 +51,14 @@ class Thing:
     def __init__(s, u, hw, z, c, sure, t): s.u, s.hw, s.z, s.c, s.t, s.age, s.du, s.P = u, hw, z, c, t, 0, 0., np.array([[noise(z) ** 2, 0], [0, sure ** 2]])
     def move(s, dt, V): F = np.array([[1, dt], [0, 1]]); s.z += (s.c - V) * dt; s.P = F @ s.P @ F.T + np.diag([.01, .3 * dt])
     def see(s, u, hw, z, t, dt):
-        k = s.P[:, 0] / (s.P[0, 0] + noise(z) ** 2); e = z - s.z; s.z += k[0] * e; s.c += k[1] * e; s.P = s.P - np.outer(k, s.P[0]); s.hw = max(hw, .7 * s.hw); s.du = .7 * s.du + .3 * np.clip((u - s.u) / dt, -1.5, 1.5) if s.age else 0.; s.u = u; s.t = t; s.age += 1
+        k = s.P[:, 0] / (s.P[0, 0] + noise(z) ** 2); e = z - s.z; s.z += k[0] * e; s.c += k[1] * e; s.P = s.P - np.outer(k, s.P[0]); s.hw = max(hw, .9 * s.hw); s.du = .7 * s.du + .3 * np.clip((u - s.u) / dt, -1.5, 1.5) if s.age else 0.; s.u = u; s.t = t; s.age += 1
 def noise(z): return .15 + z * z / 130
 
 class Drive(Skill):
     name = "drive"
     def __init__(self, a):
-        super().__init__(a); self.keys = pedals(self.b); self.heat = None; self.box = None; self.me = None; self.stay = None; self.ref = None
-        self.slope = self.wide = None; self.cams = []; self.row = None; self.things = []; self.V = 5.; self.gassed = True; self.side = 0; self.Vtop = 6.; self.belief = np.exp(-((VS - 2) / 6) ** 2).astype(np.float32); self.th = np.array([.4, .8, .3]); self.P = np.diag([.04, .04, .0002]); self.gain, self.tau = 1., .3
+        super().__init__(a); self.keys = pedals(self.b); self.heat = None; self.box = None; self.me = self.stay = self.patch = None; self.slides = 0; self.ref = None
+        self.slope = self.wide = None; self.cams = []; self.row = None; self.things = []; self.V = 5.; self.gassed = True; self.usual = None; self.side_hist = np.zeros((2, 16384), np.float32); self.side_n = [0, 0]; self.side = 0; self.Vtop = 6.; self.belief = np.exp(-((VS - 2) / 6) ** 2).astype(np.float32); self.th = np.array([.4, .8, .3]); self.P = np.diag([.04, .04, .0002]); self.gain, self.tau = 1., .3
         self.u = 0.; self.was = None; self.did = [0., 0.]; self.kappa = np.zeros(len(KNOTS)); self.seen_t = -9.; self.n = 0; self.flat = False; self.steer = 0; self.dbg = {}
 
     # ---- what part of the picture is the game ----
@@ -70,10 +73,11 @@ class Drive(Skill):
             cut = np.flatnonzero(np.diff(on) > .06 * n); a = np.r_[0, cut + 1]; b = np.r_[cut, len(on) - 1]; i = int(np.argmax(on[b] - on[a])); return int(on[a[i]]), int(on[b[i]]) + 1
         x = span(self.heat[H // 3:].mean(0), W)
         y = span(self.heat[:, x[0]:x[1]].mean(1), H) if x else None
-        if not y or x[1] - x[0] < .3 * W or y[1] - y[0] < .25 * H: return
+        if not y or x[1] - x[0] < (.3 if self.box or self.n > 9 else .6) * W or y[1] - y[0] < (.25 if self.box or self.n > 9 else .5) * H: return
         x0, x1 = (0 if x[0] < .015 * W else x[0]), (W if x[1] > .985 * W else x[1]); y1 = H if y[1] > .985 * H else y[1]; y0 = 0 if y[0] < .3 * H else y[0]
         new = tuple(int(round(v * e.k)) for v in (x0, y0, x1, y1)); old = self.box
-        if old is None or max(abs(a - b) for a, b in zip(new, old)) > .025 * e.W: self.box = new; self.me = self.stay = self.row = None; self.wide = None; self.cams = []; self.ref = None if old is None or abs(new[2] - new[0] - old[2] + old[0]) > .1 * e.W else self.ref
+        if old and (new[2] - new[0]) * (new[3] - new[1]) < .8 * (old[2] - old[0]) * (old[3] - old[1]): return
+        if old is None or max(abs(a - b) for a, b in zip(new, old)) > .025 * e.W: self.box = new; self.me = self.stay = self.row = self.patch = None; self.slides = 0; self.wide = None; self.cams = []; self.ref = None if old is None or abs(new[2] - new[0] - old[2] + old[0]) > .1 * e.W else self.ref
 
     # ---- our own car ----
     def myself(self, I):
@@ -83,15 +87,24 @@ class Drive(Skill):
         L = self.L; lo = H // 2; m = (apart(L[lo:], self.ref) > 26).astype(np.float32)
         if self.stay is None or self.stay.shape != m.shape: self.stay = m * .4; self.mean = L[lo:].copy(); self.wob = np.full(m.shape, 20., np.float32); self.stay_n = 0; return
         self.stay_n += 1; a, b, c = cv2.split(cv2.absdiff(L[lo:], self.mean)); cv2.accumulateWeighted(L[lo:], self.mean, .15); cv2.accumulateWeighted(cv2.max(cv2.max(a, b), c), self.wob, .15); cv2.accumulateWeighted(m, self.stay, .12)
-        if self.stay_n < 10 or self.stay_n % 5 and self.me: return
+        if self.me and self.patch is not None:                                  # some cameras stay put and we slide: look for the same patch near by
+            P = self.patch; h_, w_ = P.shape[:2]; X0, Y0 = int(x - w_ / 2), int(y - h_ / 2); a, b = max(0, X0 - int(.14 * W)), max(0, Y0 - 6); view = I[b:Y0 + h_ + 6, a:X0 + w_ + int(.14 * W)]
+            if view.shape[0] >= h_ and view.shape[1] >= w_:
+                q = cv2.matchTemplate(view, P, cv2.TM_CCOEFF_NORMED); _, best, _, (i, j) = cv2.minMaxLoc(q); here = float(q[min(Y0 - b, q.shape[0] - 1), min(X0 - a, q.shape[1] - 1)])
+                if best > .75 and best > here + .1: self.me = (a + i + w_ / 2, b + j + h_ / 2, w, h); self.slides = self.slides + 1
+                elif best < .6:                                                 # it jumped, for example to a new start
+                    q = cv2.matchTemplate(I[b:Y0 + h_ + 6], P, cv2.TM_CCOEFF_NORMED); _, best, _, (i, j) = cv2.minMaxLoc(q)
+                    if best > .8: self.me = (i + w_ / 2, b + j + h_ / 2, w, h); self.was = None
+        if self.stay_n < 10 or self.stay_n % 5 and self.me or self.slides > 3: return
         s = cv2.morphologyEx(((self.stay > .7) & (self.wob < 30)).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
         n, _, st, ce = cv2.connectedComponentsWithStats(s); best = None
         for i in range(1, n):
             a, b, c, d_, area = st[i]
-            if area < .002 * H * W or c > .6 * W or not .2 * W < a + c / 2 < .8 * W or area < .35 * c * d_: continue
+            if area < .002 * H * W or c > .4 * W or not .2 * W < a + c / 2 < .8 * W or area < .35 * c * d_: continue
             sc = area * (1 - 1.2 * abs((a + c / 2) / W - .5))
             if best is None or sc > best[0]: best = (sc, a + c / 2, lo + b + d_ / 2, c, d_)
         if best:
+            if self.me is None: q = best[1:]; self.patch = I[max(0, int(q[1] - q[3] / 2)):int(q[1] + q[3] / 2), max(0, int(q[0] - q[2] / 2)):int(q[0] + q[2] / 2)].copy()
             new = best[1:]                                                     # once known it keeps its size: a merge with a passing thing is not us
             if self.me is None or all(abs(a - b) < .15 * self.me[2] for a, b in zip(new, self.me)): self.me = new if self.me is None else tuple(.8 * o + .2 * q for o, q in zip(self.me, new)); self.odd = 0
             else:
@@ -118,12 +131,12 @@ class Drive(Skill):
         H, W = L.shape[:2]; ys = np.arange(H - 3, int(.45 * H), -3); w0 = self.wide - self.slope * (H - ys); ys = ys[w0 > .2 * self.wide]; n = len(ys)
         M = (apart(L[ys], self.ref) < 14).astype(np.float32); t0, c0, c1 = self.hide; low = ys > t0; M[low, c0:c1] = .5; cs = np.concatenate([np.zeros((n, 1), np.float32), np.cumsum(M, 1)], 1); X = np.arange(W + 1)[None]; k = np.clip(.07 * w0[w0 > .2 * self.wide], 3, 12).astype(int)[:, None]; r = np.arange(n)[:, None]
         E = (cs[r, np.minimum(X + k, W)] - 2 * cs[r, X] + cs[r, np.maximum(X - k, 0)]) / k; E[:, :4] = 0; E[:, -4:] = 0; E[low, max(0, c0 - 6):c1 + 6] = 0        # +1 where road begins, -1 where it ends
-        us = np.arange(-2.6, 2.61, .04); bs = np.array([-.045, -.03, -.015, 0, .015, .03, .045]); best = None; road = cs / 1.
+        us = np.arange(-2.6, 2.61, .04); bs = np.array([-.045, -.03, -.015, 0, .015, .03, .045]) * (12 if self.flat else 1); best = None; road = cs / 1.
         near = -.8 * np.clip(np.abs(us - self.u) - .15, 0, .8)
-        for hill in (1., .85, 1.15, .7, .55, 1.4, 1.8):
-            w = self.wide - self.slope * hill * (H - ys); w = np.maximum(w, .1 * self.wide); z = self.depth(ys, w, H); off = -us[:, None, None] + bs[None, :, None] * ((z - 1) ** 2 / 2)[None, None]       # us x bends x rows
+        for hill in (1.,) if self.flat else (1., .85, 1.15, .7, .55, 1.4, 1.8):
+            w = self.wide - self.slope * hill * (H - ys); w = np.maximum(w, .1 * self.wide); z = self.depth(ys, w, H); off = -us[:, None, None] + bs[None, :, None] * (z - 1 if self.flat else (z - 1) ** 2 / 2)[None, None]       # us x bends x rows
             c = mx + off * w; l = np.clip(np.rint(c - w), 0, W).astype(int); q = np.clip(np.rint(c + w), 0, W).astype(int); i = np.arange(n)[None, None]; wt = np.sqrt(w) / np.sqrt(w).sum()
-            s = ((np.clip(E[i, l], -.3, 1) + np.clip(-E[i, q], -.3, 1)) * wt).sum(2); inn = cs[i, q] - cs[i, l]; s += 3 * ((2 * (inn + (W - q + l) - (cs[i, -1] - inn)) / W - 1) * wt).sum(2) + near[:, None] - 1.5 * np.abs(bs)[None] - .25 * abs(hill - 1); j = int(s.argmax())
+            s = ((np.clip(E[i, l], -.3, 1) + np.clip(-E[i, q], -.3, 1)) * wt).sum(2); inn = cs[i, q] - cs[i, l]; s += 3 * ((2 * (inn + (W - q + l) - (cs[i, -1] - inn)) / W - 1) * wt).sum(2) + near[:, None] - (.1 if self.flat else 1.5) * np.abs(bs)[None] - .25 * abs(hill - 1); j = int(s.argmax())
             if best is None or s.flat[j] > best[0]: a, b = np.unravel_index(j, s.shape); best = (float(s[a, b]), float(us[a]), float(bs[b]), hill)
         self.fit = best; return best if best[0] > 1.5 else None
 
@@ -151,7 +164,7 @@ class Drive(Skill):
                 cand.append((s, y, float(a), float(b), inside))
         out = {}
         if known:
-            _, u, bend, hill = known; sl = self.slope * hill; f = np.arange(H - 1, 0, -2); w = self.wide - sl * (H - f); keep = (w > .42 * self.wide) if not self.flat else f > .75 * H; f, w = f[keep], w[keep]; c = mx + w * (-u + bend * (self.depth(f, w, H) - 1) ** 2 / 2)
+            _, u, bend, hill = known; sl = self.slope * hill; f = np.arange(H - 1, 0, -2); w = self.wide - sl * (H - f); keep = (w > .42 * self.wide) if not self.flat else f > .75 * H; f, w = f[keep], w[keep]; c = mx + w * (-u + bend * (self.depth(f, w, H) - 1 if self.flat else (self.depth(f, w, H) - 1) ** 2 / 2))
             for y, a, b, w_ in zip(f, c - w, c + w, w):                          # look closely where the model says the edges are
                 k = int(max(2, min(12, .09 * w_))); cs, m = cum(int(y), ref); a_, b_ = (self.edge(cs, q, .14 * w_, k, s, y) if k + 2 < q < W - k - 2 else None for q, s in ((a, 1), (b, -1)))
                 if a_ is not None and b_ is not None and abs(b_ - a_ - 2 * w_) > .12 * w_: a_ = b_ = None
@@ -214,35 +227,49 @@ class Drive(Skill):
         z = self.z; u = (mx - self.cx) / self.w; m = self.ok & (z < 45); 
         if m.sum() < 6: m = z < 1e9
         z, u = z[m], u[m]; Z = np.clip(z, 1, 58); A = np.stack([np.ones_like(z), (z - 1) * .1] + [-np.interp(Z, _Z, p) for p in _PHI], 1); wt = self.w[m] / 1.5
-        n = A.shape[1]; R = np.diag([.01, 30.] + [900.] * (n - 2)); D = np.zeros((n - 3, n)); r = np.ones(len(z))
+        n = A.shape[1]; R = np.diag([.01, .3 if self.flat else 30.] + [90. if self.flat else 900.] * (n - 2)); D = np.zeros((n - 3, n)); r = np.ones(len(z))
         for i in range(n - 3): D[i, i + 2], D[i, i + 3] = -60, 60
         for _ in range(3):                                                      # rows that do not fit the rest (something hid the edge) count for less
             Q = A * (wt * r)[:, None]; x = np.linalg.solve(Q.T @ Q + R + D.T @ D, Q.T @ (u * wt * r)); r = 1 / np.sqrt(1 + (np.abs(A @ x - u) * wt / 1.5) ** 2)
-        return float(x[0]), x[2:]
+        self.line = float(x[0]) + A @ x - x[0] if self.flat else None; self.line_z = z; return float(x[0]), x[2:]
 
     # ---- what stands on it ----
     def obstacles(self, L, mx, my, mw, mh):
         H, W = L.shape[:2]; ys = np.arange(int(self.ys[0]), H); w = self.width_at(ys); lo = self.ys[-1]; n = min(12, len(self.ys) - 1); k = (self.cx[-1] - self.cx[-1 - n]) / max(1, self.ys[-1] - self.ys[-1 - n])
         Z = np.interp(ys, self.ys, self.z); cx = np.where(ys > lo, self.cx[-1] + k * (ys - lo), np.interp(ys, self.ys, self.cx)); X = np.arange(W)[None]; U = (X - cx[:, None]) / w[:, None]
-        R = L[ys[0]:]; ins = np.abs(U) < .95; D = apart(R, self.ref); like = (D < 32) & ins; n_ = like.sum(1); base = np.where((n_ > 8)[:, None], (R * like[..., None]).sum(1) / np.maximum(1, n_)[:, None], self.ref)
-        a, b, c = cv2.split(np.abs(R - base[:, None].astype(np.float32))); N = (cv2.max(cv2.max(a, b), c) > 26) & ins
+        R = L[ys[0]:]; A = np.abs(U); ins = A < .95; D = apart(R, self.ref); like = (D < 32) & ins; n_ = like.sum(1); base = np.where((n_ > 8)[:, None], (R * like[..., None]).sum(1) / np.maximum(1, n_)[:, None], self.ref)
+        a, b, c = cv2.split(np.abs(R - base[:, None].astype(np.float32))); code = self.colours(R); near = Z < 14
+        if self.n % 3 == 0 or self.usual is None: self.learn_side(code, (A > 1.02) & (A < 1.15) & near[:, None], (A > 1.2) & (A < 1.7) & near[:, None])
+        N = (cv2.max(cv2.max(a, b), c) > 26) & (A < 1.35) & ~self.usual[code]
         N[int(max(0, my - mh / 2 - ys[0] - 3)):, int(max(0, mx - mw * .56)):int(mx + mw * .56)] = False
-        # thin things are paint on the road
-        cs = np.concatenate([np.zeros((len(ys), 1)), np.cumsum(N, 1)], 1); half = np.maximum(1, (w * .06)).astype(int)[:, None]; a, b = np.clip(X - half, 0, W), np.clip(X + half + 1, 0, W); rows = np.arange(len(ys))[:, None]
-        N = N & ((cs[rows, b] - cs[rows, a]) > .8 * (2 * half + 1)); self.N = N
+        # thin things are paint on the road: a pixel takes the side of most of its neighbours left and right
+        cs = np.concatenate([np.zeros((len(ys), 1)), np.cumsum(N, 1)], 1); half = np.maximum(1, w * .08).astype(int)[:, None]; a, b = np.clip(X - half, 0, W), np.clip(X + half + 1, 0, W); rows = np.arange(len(ys))[:, None]
+        N = (cs[rows, b] - cs[rows, a]) > .5 * (2 * half + 1); self.N = N
         # a white or black band across the whole road is paint too
         share = N.sum(1) / np.maximum(1, ins.sum(1)); N[share > .72] = False
-        N = cv2.morphologyEx(N.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 1), np.uint8)); bottom = np.where(N.any(0), len(ys) - 1 - N[::-1].argmax(0), -1); out = []; x = 0
-        under = np.minimum(bottom + 3, len(ys) - 1); bottom[(bottom >= 0) & (bottom < len(ys) - 4) & ~ins[under, np.arange(W)]] = -1      # its foot is beyond the edge: it stands beside the road
+        N = cv2.morphologyEx(cv2.morphologyEx(N.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 1), np.uint8)), cv2.MORPH_OPEN, np.ones((3, 1), np.uint8)); bottom = np.where(N.any(0), len(ys) - 1 - N[::-1].argmax(0), -1); out = []; x = 0
+        at = np.abs(U[np.maximum(bottom, 0), np.arange(W)])
         self.votes = self.beside(R, U, Z, lo - ys[0])
         while x < W:
             if bottom[x] < 0: x += 1; continue
-            a = x; lowest = bottom[x]; tol = lambda i: 3 + .22 * w[i]
-            while x + 1 < W and bottom[x + 1] >= 0 and abs(bottom[x + 1] - bottom[x]) < tol(bottom[x]) * .5: x += 1; lowest = max(lowest, bottom[x])
+            a = x; lowest = bottom[x]; tol = lambda i: 1.5 + .05 * w[i]
+            while x + 1 < W and bottom[x + 1] >= 0 and abs(bottom[x + 1] - bottom[x]) < tol(bottom[x]): x += 1; lowest = max(lowest, bottom[x])
             x += 1; i = int(lowest); ww = w[i]; hw = (x - a) / 2 / ww
-            if hw < .05: continue
+            h = max(3, int(.16 * ww)); tall = N[max(0, i - h):i + 1, a:x].mean()
+            if hw < .05 or (at[a:x] < .97).mean() < .3 or tall < .35: continue       # too thin, beside the road, or flat on the ground
             out.append(((a + x) / 2 / ww - cx[i] / ww, hw, float(Z[i])))
         return out
+
+    def colours(self, R): q = R.astype(np.int32) >> np.array([4, 3, 3]); return (q[..., 0] << 10) | (q[..., 1] << 5) | q[..., 2]
+    def learn_side(self, code, *zones):
+        """The usual colours of the kerb and of the ground beyond it. What is neither those nor road stands on the road."""
+        for i, z in enumerate(zones):
+            q = code[z]
+            if len(q) < 60: continue
+            h = np.bincount(q, minlength=16384).astype(np.float32) / len(q); self.side_hist[i] = h if self.side_n[i] == 0 else self.side_hist[i] + max(.05, 1 / (1 + self.side_n[i])) * (h - self.side_hist[i]); self.side_n[i] += 1
+        u = ((self.side_hist[0] > .05) | (self.side_hist[1] > .05)).reshape(16, 32, 32); v = u.copy()
+        for ax in range(3): v = v | np.roll(v, 1, ax) | np.roll(v, -1, ax)
+        self.usual = v.ravel()
 
     def beside(self, R, U, Z, last):
         """Our own speed, from what stands beside the road: every pair of feet, one now and one in the last picture, votes for a speed."""
@@ -258,14 +285,15 @@ class Drive(Skill):
             if len(v): s = .5 + z ** 2 / self.wc * 1.2 / dt; votes = (np.exp(-.5 * ((VS[:, None] - v) / s) ** 2) / (1 + z)).sum(1); votes *= VS > 2.5; votes /= votes.max() + 1e-9
         return votes
 
-    def speed(self, votes, L):
+    def speed(self, votes, L, seen):
         """How fast the ground comes: a belief over speeds, fed by the pattern on and beside the road sliding towards us, by the feet of
-        things beside it, and by the cars we close in on (we are at least that fast). Stripes repeat, so continuity settles which multiple it is."""
-        W = L.shape[1]; ys = np.interp(-_G, -self.z, self.ys); w = np.interp(ys, self.ys, self.w); c = np.interp(ys, self.ys, self.cx); X = c[:, None] + w[:, None] * _U; bad = (X < 1) | (X > W - 2); mx, my, mw, mh = self.spot
+        things beside it, and by the cars ahead, which keep their own speed. Stripes repeat, so continuity settles which multiple it is."""
+        W = L.shape[1]; ys = np.interp(-_G, -self.z, self.ys); w = np.interp(ys, self.ys, self.w); c = np.interp(ys, self.ys, self.cx); X = c[:, None] + w[:, None] * _U; bad = (X < 1) | (X > W - 2) | (_G > self.z.max())[:, None]; mx, my, mw, mh = self.spot
         S = cv2.remap(L, X.astype(np.float32), np.repeat(ys[:, None], len(_U), 1).astype(np.float32), cv2.INTER_LINEAR); bad |= (np.abs(X - mx) < .55 * mw) & (ys[:, None] > my - .55 * mh); S = S.sum(2) * np.where(bad, 0, 1); old, self.strip = getattr(self, "strip", None), (S, bad); dt = self.eye.dt
         soft = cv2.GaussianBlur(self.belief[None], (0, 0), 2.2)[0]; up = np.interp(VS - .2 * self.Vtop * dt, VS, soft)      # with the gas down we gain speed until the top: standing still at half speed is odd
-        soft = np.where(VS > .88 * self.Vtop, np.maximum(soft, up), .5 * soft + .5 * up) if self.gassed else soft
-        B = soft * .99 + (.02 if abs(self.u) > .9 or any(o.z < 3 for o in self.things) else .001) * (np.cumsum(self.belief[::-1])[::-1] / len(VS) + .1 / len(VS)); like = .6 * votes      # speeding up is slow, a crash is sudden
+        soft = np.where(VS > .88 * self.Vtop, np.maximum(soft, up), .4 * soft + .6 * up) if self.gassed else soft
+        soft = soft + .0003
+        B = soft * .99 + (.15 if any(o.z < 3 and abs(o.u - self.u) < .5 for o in self.things) else .03 if abs(self.u) > .9 else .001) * (np.cumsum(self.belief[::-1])[::-1] / len(VS) + .1 / len(VS)); like = .6 * votes      # speeding up is slow, a crash is sudden
         if old is not None and dt < .5:
             cor = np.zeros(len(VS)); n = len(_G)
             for i, v in enumerate(VS):
@@ -278,8 +306,9 @@ class Drive(Skill):
             like = like + 3 * np.minimum(cor, 1.5); self.cor = cor
         if self.eye.change > .02: like = like - 4 * (VS < 1.4)                         # the picture moves, so we do
         elif self.eye.change < .006: like = like - 4 * (VS > 1.4)
-        fast = [self.V - o.c for o in self.things if o.age >= 3 and o.z < 12]
-        if fast: like = like - 1.5 * np.clip(max(fast) - VS, 0, 3)
+        for o in self.things:                                                           # cars we have watched for a while keep their speed, so they show ours
+            near = [z for u, hw, z in seen if abs(u - o.u) < .15 + .3 * o.hw and abs(z - o.z) < 3 + .3 * o.z]
+            if o.age >= 3 and near and o.z < 14: s2 = o.P[0, 0] + dt * dt * o.P[1, 1] + noise(o.z) ** 2; like = like + np.maximum(-7., max((-.5 * (z - o.z - (o.c - VS) * dt) ** 2 / s2 for z in near), key=lambda q: q.max()))
         B = B * np.exp(like - like.max()); self.belief = (B / B.sum()).astype(np.float32); i = int(self.belief.argmax()); q = slice(max(0, i - 3), i + 4); V = max(1., float((VS[q] * self.belief[q]).sum() / self.belief[q].sum()))
         if V > .6 * self.V or getattr(self, "fell", False): self.V = V; self.fell = False
         else: self.fell = True                                                       # believe a sudden stop when it is seen twice
@@ -304,36 +333,53 @@ class Drive(Skill):
     def learn(self, u, dt):
         """du/dt = steer * (th0 + th1 * V / 10) - bend * V^2 * th2, corrected a little after every picture."""
         if self.was is not None and dt < .5:
-            V = getattr(self, "V_was", self.V); y = (u - self.was) / dt; x = np.array([self.did[0], self.did[0] * V / 10, -self.bend(1.5) * V ** 2])
+            V = getattr(self, "V_was", self.V); y = (u - self.was) / dt - (self.drift(1.1, V) if self.flat else 0); x = np.array([self.did[0], self.did[0] * V / 10, 0. if self.flat else -self.bend(1.5) * V ** 2])
             if abs(y) < 4 and abs(u) < 1.2:
                 P = self.P + np.diag([.0004, .0004, .000002]); err = y - x @ self.th; K = P @ x / ((.12 + x @ P @ x) * max(1, abs(err) / .6)); self.th = np.clip(self.th + K * err, [0, 0, .05], [4., 3., .8]); self.P = P - np.outer(K, x @ P)
         self.was = u; self.V_was = self.V; self.gain = float(max(.25, self.th[0] + self.th[1] * self.V / 10)); self.tau = float(self.th[2])
+    def drift(self, z, v):
+        """How fast we move across the road without steering. Behind the car, bends throw us outwards; from above, the road itself goes sideways."""
+        if not self.flat: return -self.tau * self.bend(z) * v ** 2
+        i = np.argsort(self.line_z); f = lambda q: np.interp(q, self.line_z[i], self.line[i]); return float(f(z + .25) - f(z - .25)) / .5 * v
     def bend(self, z): return np.interp(z, KNOTS, self.kappa)
 
     # ---- where to go ----
     def plan(self, u, my_hw, slow):
         """Cheapest way through the next two seconds. slow: 0 gas, 1 roll, 2 brake (for the first half second)."""
-        dt, T = .1, 24; top = max(self.V, self.Vtop); g = np.linspace(-1.6, 1.6, 65); gain, tau = self.gain, self.tau; dec = (0, .2, 1.)[slow]
+        dt, T = .1, 24; top = max(self.V, self.Vtop); g = np.linspace(-1.6, 1.6, 65); gain = self.gain; dec = (0, .2, 1.)[slow]
         rise = .2 * top; s = np.array([max(.05 * self.V, self.V - dec * top * min(i * dt, .5) + rise * (i * dt if slow == 0 else max(0, i * dt - .5))) for i in range(T + 1)]); s = np.minimum(s, top); s /= self.V; dist = np.concatenate([[0], np.cumsum(s[:-1])]) * dt * self.V
-        val = np.zeros((T + 1, len(g))); act = np.zeros((T, len(g)), int); side = np.abs(g); base = 14 * np.clip(side - (1 - .75 * my_hw), 0, 1) + (side > 1.0) * 4 + .15 * side ** 2; moves = (0, -1, 1); d = np.zeros(T)
-        for i in range(T): d[i] = -tau * self.bend(1 + dist[i]) * (self.V * s[i]) ** 2
+        val = np.zeros((T + 1, len(g))); act = np.zeros((T, len(g)), int); side = np.abs(g); base = 30 * np.clip(side - (.95 - .9 * my_hw), 0, 1) + (side > .97) * 6 + .15 * side ** 2; moves = (0, -1, 1); d = np.zeros(T)
+        for i in range(T): d[i] = self.drift(1 + dist[i], self.V * s[i])
         cost = np.repeat(base[None], T + 1, 0)
         for o in self.things:
-            v_o = o.c; ln = .9
+            v_o = o.c
             for i in range(T + 1):
-                z = o.z - (dist[i] - v_o * i * dt); near = np.clip(1.6 - abs(z - .9) / ln, 0, 1) * np.clip((s[i] * self.V - v_o) / (.4 * top), 0, 1) if abs(z - .9) < 1.6 * ln else 0
+                z = o.z - (dist[i] - v_o * i * dt); near = np.clip(1.6 - abs(z - .9) / .9 if not self.flat else 1 - (abs(z - 1) - self.body) / .5, 0, 1) * np.clip((s[i] * self.V - v_o) / (.4 * top), 0, 1)
                 if near > 0:
-                    gap = np.abs(g - o.u - np.clip(o.du, -.4, .4) * min(i * dt, 1.)) - (o.hw + my_hw); cost[i] += near * (34 * (gap < 0) + 10 * np.clip(1 - gap / .14, 0, 1)) * (1 if o.age else .5)
+                    gap = np.abs(g - o.u - np.clip(o.du, -.4, .4) * min(i * dt, 1.)) - (o.hw + my_hw); cost[i] += near * (34 * (gap < 0) + 10 * np.clip(1 - gap / .2, 0, 1)) * (1 if o.age else .5)
         val[T] = cost[T] * 2
         for i in range(T - 1, -1, -1):
-            q = np.stack([np.interp(g + dt * (gain * a * s[i] + d[i]), g, val[i + 1]) + .05 * abs(a) for a in moves]); act[i] = q.argmin(0); val[i] = q.min(0) + cost[i]
+            q = np.stack([np.interp(g + dt * (gain * a * s[i] + d[i]), g, val[i + 1]) + .05 * abs(a) + (.3 * abs(a - self.did[1]) if i == 0 else 0) for a in moves]); act[i] = q.argmin(0); val[i] = q.min(0) + cost[i]
         x, path = u, []
         for i in range(T):
             j = int(np.clip(round((x - g[0]) / (g[1] - g[0])), 0, len(g) - 1)); a = moves[act[i, j]]; path.append(a); x = float(np.clip(x + dt * (gain * a * s[i] + d[i]), -1.6, 1.6))
         end = s[-1] * self.V / top; return float(np.interp(u, g, val[0])) + 40 * ((T * dt * top - dist[-1]) / top + 2.5 * (1 - end) ** 2), path
 
+    def decide(self, u, my_hw, brake=True):
+        """Steering for the next steps, and gas (0), roll (1) or brake (2)."""
+        push = self.did[1]; u1 = u + .2 * (self.gain * push + self.drift(1.5, self.V))      # where we will be when this reply counts
+        for o in self.things: o.z += .2 * (o.c - self.V)
+        plans = [(c + extra, w, i) for i, extra in ((0, 0), (1, .5), (2, 1)) if i == 0 or (brake if i == 2 else True) for c, w in [self.plan(u1, my_hw, i)]]
+        for o in self.things: o.z -= .2 * (o.c - self.V)
+        cost, path, how = min(plans, key=lambda q: q[0])
+        if self.me is None and self.n < 40 and (self.flat or self.wide is None): path = [0] * 24                # hold still until we have seen which car is ours
+        elif abs(u) > .97: path, how = [-1 if u > 0 else 1] * 24, 0                    # off the road nothing matters but getting back
+        self.path = path; self.gassed = how == 0; self.did = [push, (path[0] + path[1]) / 2]
+        return path, how
+
     def step(self):
         e, p = self.eye, self.prog(); gas, brake, left, right = self.keys; self.n += 1; self.panel(); self.why = "looking for the road"
+        if self.box is None and self.n > 12: self.box = (0, 0, int(e.W), int(e.H))      # too little moves to tell: take it all
         if self.box is None: return p.hold(gas, 400)
         x0, y0, x1, y1 = self.box; k = WIDE / (x1 - x0); I = cv2.resize(e.full[y0:y1, x0:x1], (WIDE, max(40, int((y1 - y0) * k))), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR); H, W = I.shape[:2]
         L = self.L = cv2.cvtColor(I, cv2.COLOR_BGR2LAB).astype(np.float32); self.I = I
@@ -347,15 +393,9 @@ class Drive(Skill):
             d = (at - mx) / W if m.mean() > .004 else -self.side * 1.                    # towards what looks like road, or back from the side we left it
             self.did = [self.did[1], np.sign(d) if abs(d) > .08 else 0]; self.was = None; return p.hold([gas, (right if d > 0 else left) if abs(d) > .08 else None], 400)
         self.lost_n = 0; self.lost = False; u, kap = self.shape(mx, foot); self.kappa = .4 * np.interp(KNOTS + self.V * e.dt, KNOTS, self.kappa) + .6 * kap; self.learn(u, e.dt); self.u = u; self.side = np.sign(u) if abs(u) > .5 else self.side; my_hw = .5 * mw / self.wc
-        self.my_hw = my_hw
-        self.spot = (mx, my, mw, mh); self.follow(self.obstacles(L, mx, my, mw, mh), e.t, e.dt); self.speed(self.votes, L)
-        push = self.did[1]; u1 = u + .2 * (self.gain * push - self.tau * self.bend(1.5) * self.V ** 2)      # where we will be when this reply counts
-        for o in self.things: o.z += .2 * (o.c - self.V)
-        plans = [(c + extra, w, i) for i, extra in ((0, 0), (1, .5), (2, 1)) if i == 0 or (brake if i == 2 else True) for c, w in [self.plan(u1, my_hw, i)]]
-        for o in self.things: o.z -= .2 * (o.c - self.V)
-        cost, path, how = min(plans, key=lambda q: q[0])
-        if abs(u) > .97: path, how = [-1 if u > 0 else 1] * 24, 0                    # off the road nothing matters but getting back
-        self.path = path; self.gassed = how == 0; self.did = [push, (path[0] + path[1]) / 2]
+        self.my_hw = my_hw; self.body = mh / self.wc + .1
+        self.spot = (mx, my, mw, mh); seen = self.obstacles(L, mx, my, mw, mh); self.speed(self.votes, L, seen); self.follow(seen, e.t, e.dt)
+        path, how = self.decide(u, my_hw, brake)
         self.why = f"at {u:+.2f}, bend {self.bend(3.) * 100:+.1f}, {len(self.things)} ahead" + ("", ", easing off", ", braking")[how]; pedal = (gas, None, brake)[how]
         for i in range(5): a = path[i]; p.hold([pedal if i < 2 else gas, right if a > 0 else left if a < 0 else None], 100)
         return p
