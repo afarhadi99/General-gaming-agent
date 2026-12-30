@@ -12,7 +12,7 @@ STEP, N = .1, 26                                                               #
 class Lanes(Skill):
     name = "lanes"; own_start = False
     def __init__(self, a):
-        super().__init__(a); b = self.b; self.left, self.right = b.dirs["left"], b.dirs["right"]; self.up = b.jump or b.dirs.get("up"); self.down = b.dirs.get("down") if b.has(r"\bslid|\bduck|\broll|\bcrouch|\bdown\b") else None
+        super().__init__(a); b = self.b; self.left, self.right = b.dirs.get("left", "ArrowLeft"), b.dirs.get("right", "ArrowRight"); self.up = b.jump or b.dirs.get("up"); self.down = b.dirs.get("down") if b.has(r"\bslid|\bduck|\broll|\bcrouch|\bdown\b") else None
         self.n, self.lane = 3, 1; self.old = []; self.med = None; self.k = 0; self.eyeline = None; self.me = None; self.tracks = []; self.rate = None; self.kind = {}; self.todo = None; self.jumps = []; self.met = []; self.calm = []; self.quiet = 0.; self.tap = -9.; self.moves = []; self.before = None; self.gap = None; self.sync = 0; self.air = .7
         self.greedy = b.has(r"\b(?:collect|catch|grab|pick|gather|eat)\w*\b|\b(?:coins?|stars?|gems?) (?:are|give|earn)")
     def marks(self): return [(q["x"] * self.eye.k, q["y"] * self.eye.k, (0, 0, 255)) for q in self.tracks]

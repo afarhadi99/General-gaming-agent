@@ -12,10 +12,16 @@ however often it is found. Rough scale: 3 = hardly any other game says this, 2 =
 NO_SKILL lists kinds of game nobody has written a skill for. They compete like the others, and when one of them wins the brief is "unknown": the
 agent then tries things out, which is better than the wrong skill. To add a skill for one of them, move its entry to KINDS.
 
-A brief is "unknown" too when the best kind has fewer than ENOUGH points. The kinds that came next are in `others`, best first."""
-import re
+A brief is "unknown" too when the best kind has fewer than ENOUGH points. The kinds that came next are in `others`, best first.
 
-ENOUGH, AHEAD = 2.5, .25                                       # points a kind needs, and how far ahead of a kind without a skill it must be
+The signs were written by hand and miss words nobody thought of. So a second opinion comes from words.json: which words went with which kind in the
+labelled briefs (tests/learn_words.py makes it; add a few briefs for a new kind). It orders `others`, and it may fill in a skill where the signs alone
+say "unknown", but it never overrules them."""
+import json, math, re
+from pathlib import Path
+
+ENOUGH, AHEAD = 2.5, .25; WORDY, SURE, UNFIT = .4, 4, 1.5      # the weight of the words, what signs and words together need to fill in, and what a missing control costs in `others`
+#                                       # points a kind needs, and how far ahead of a kind without a skill it must be
 WORDS = {
     "FOE": r"(?:enem(?:y|ies)|foes?|aliens?|monsters?|creatures?|critters?|zombies?|undead|robots?|bots|bandits?|pirates?|guards?|soldiers?|skeletons?|demons?|goblins?|orcs?|slimes?|invaders?|rivals?|opponents?|bugs?|insects?|bats|spiders?|mutants?|villains?|baddies|hostiles?|attackers?|raiders?|fighters?|tanks?|ufos?|saucers?|drones?|wolves|beasts?|dragons?)",
     "SHIP": r"(?:(?:space|star|battle|air|gun|war)?-?ships?|(?:space|air|hover)?-?crafts?|(?:star)?fighter|jets?|(?:war|bi|air)?planes?|choppers?|helicopters?|submarines?|sub|rockets?|spacecraft|aircraft|starfighter|bomber|glider)",
@@ -173,14 +179,27 @@ def terms(needs):
     return [t.replace("_", " ") for t in needs.split()]
 TABLES = compiled(KINDS), compiled(NO_SKILL)
 
+COMMON = set("the a an and of to is in you it your or on for with that are by as at from one each be its out up which when can they them if then there has have not this into every score points point press click key keys space arrow arrows left right start mouse game move while must new".split())
+def words_of(text): return {(w[:-1] if w.endswith("s") and len(w) > 3 else w)[:7] for w in re.findall(r"[a-z]+", text.lower())} - COMMON
+try: LEARNED = json.loads(Path(__file__).with_name("words.json").read_text())
+except OSError: LEARNED = {"briefs": {}, "words": {}}
+def by_words(b):
+    """How much the words of this brief speak for each kind (above 0) or against it, from the labelled briefs."""
+    n, table = LEARNED["briefs"], LEARNED["words"]; N = sum(n.values()); out = dict.fromkeys(n, 0.0)
+    for w in sorted(words_of(b.goal + " " + b.controls) & table.keys()):
+        seen = table[w]; share = sum(seen.values()) / N
+        for k in n: out[k] += math.log((seen.get(k, 0) + .5 * share) / (n[k] + .5) * (N + .5) / (N * share + .5))
+    return out
+
 def weigh(b):
-    """Every kind with its points and the signs that gave them, best first. Kinds whose needs are not met are left out."""
-    have = facts(b); goal, ctl = b.goal.lower(), b.controls.lower(); goal = re.sub(r"\b(?:no|without(?: any| a)?|not|never) (?:weapons?|guns?|shoot\w*|enem\w+|jump\w*)\b", "", goal); goal = re.sub(r"\bthere (?:are|is|'s) no \w+", "", goal); texts = {"text": goal + " " + ctl, "goal": goal, "controls": ctl}; board = None; out = []
+    """Every kind with its points and the signs that gave them, best first. Those whose needs are not met go to b.unfit."""
+    have = facts(b); goal, ctl = b.goal.lower(), b.controls.lower(); goal = re.sub(r"\b(?:no|without(?: any| a)?|not|never) (?:weapons?|guns?|shoot\w*|enem\w+|jump\w*)\b", "", goal); goal = re.sub(r"\bthere (?:are|is|'s) no \w+", "", goal); texts = {"text": goal + " " + ctl, "goal": goal, "controls": ctl}; out = []; b.unfit = []
     if re.search(r"\b(?:fires?|shoots?|firing|shooting)\b(?: \w+){0,2} (?:by (?:it|them)sel|on (?:its|their|her|his) own|automatic|all the time|constantly|without)|\bauto\w*[- ]?(?:fir|shoot)\w*", texts["text"]): have.add("self-firing")
     b.facts = have
     for own, table in zip((True, False), TABLES):
         for k, (needs, rows) in table.items():
-            if not all(any((q in have) != no for no, q in alt) for alt in needs): continue
+            missing = sum(not any((q in have) != no for no, q in alt) for alt in needs)
+            if missing and not own: continue
             why = []
             for w, fact, p, where in rows:
                 if where == "board":
@@ -188,11 +207,16 @@ def weigh(b):
                     hit = rules.family(b)
                 else: hit = fact in have if fact else p.search(texts[where])
                 if hit: why.append((w, fact or (hit if isinstance(hit, str) else hit[0])))
-            out.append((round(sum(w for w, _ in why), 2), own, k, why))
+            (out if not missing else b.unfit).append((round(sum(w for w, _ in why) - UNFIT * missing, 2), own, k, why))
     out.sort(key=lambda q: (-q[0], not q[1])); return out
 
 def choose(b):
     """(the kind, the other kinds worth trying, best first). 'unknown' when nothing fits well, or when a kind of game without a skill fits better."""
     ranked = weigh(b); b.ranked = ranked; ours = [(s, k) for s, own, k, _ in ranked if own]; foreign = max((s for s, own, _, _ in ranked if not own), default=0)
     good = ours and ours[0][0] >= ENOUGH and ours[0][0] >= foreign + AHEAD; kind = ours[0][1] if good else "unknown"
-    return kind, [k for s, k in ours if k != kind and s > 0][:4]
+    said = by_words(b); usual = sum(said.values()) / max(1, len(said)); mixed = lambda rows: sorted(((s + WORDY * said.get(k, usual), k) for s, k in rows), key=lambda q: -q[0])
+    if not good and ours:
+        s, k = mixed(ours)[0]
+        if s >= SURE and s >= foreign + AHEAD + WORDY * max(0, said.get("unknown", 0)): kind = k
+    every = ours + [(s, k) for s, _, k, _ in b.unfit if k != "board"]; signs = {k: s for s, k in every}
+    return kind, [k for s, k in mixed(every) if k != kind and max(s, signs[k]) > 0][:4]
