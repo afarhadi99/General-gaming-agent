@@ -63,7 +63,7 @@
       if (!best) break;
       now = Math.max(now, best.t);
       if (best.every) best.t += best.every; else timers.delete(best.n);
-      run(best.f, best.a);
+      inTimer = true; run(best.f, best.a); inTimer = false;
     }
     now = target; sounds(); const q = rafs; rafs = new Map(); for (const [i, f] of q) run(f, [now]);
     css(dt);
@@ -81,11 +81,13 @@
   // links lead out of the game (stores, share buttons): the runner keeps the player inside
   addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && !/^(#|javascript:)/i.test(a.getAttribute('href'))) e.preventDefault(); }, true);
   window.open = () => null;
-  // For games that repaint the whole screen every tick, painting is skipped except on the tick we photograph.
+  // For games that repaint the whole screen every tick, painting is skipped except on the tick we photograph. That is only safe for what
+  // the game draws once a tick, so drawing from timers and on hidden canvases always happens. If a game still draws less often than every
+  // tick, the photo would show an old picture: the first time that happens, skipping is switched off for good.
   // Only pixels are skipped: every line of game code still runs.
-  let paint = true;
+  let paint = true, inTimer = false, skipped = 0, drew = 0, always = false;
   if (__LAZY__) {
-    const wrap = (P, names) => { for (const m of names) { const f = P[m]; if (f) P[m] = function (...a) { if (paint) return f.apply(this, a); }; } };
+    const wrap = (P, names) => { for (const m of names) { const f = P[m]; if (f) P[m] = function (...a) { if (paint || inTimer || always || !this.canvas.isConnected) { drew++; return f.apply(this, a); } skipped++; }; } };
     wrap(CanvasRenderingContext2D.prototype, ['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'fillText', 'strokeText']);
     for (const G of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) if (G) wrap(G.prototype, ['drawElements', 'drawArrays', 'clear']);
   }
@@ -108,7 +110,7 @@
   }
   const watched = {}; let looks = 0;
   const watch = names => { if (looks++ % 3 === 0) for (const [k, v] of Object.entries(scan(names))) if (Number.isFinite(v)) { const w = watched[k]; if (w) w[1] = Math.max(w[1], v); else if (Object.keys(watched).length < 400) watched[k] = [v, v]; } return 0; };
-  window.__lab = { settled, refresh: heed, look: async () => { await refresh(); css(0); }, text: readText, scan, watch, watched, heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { let left = 0, stir = false; for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; tick(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } if (await shifted()) { left = n - 1 - i; stir = true; break; } } paint = true;
+  window.__lab = { settled, refresh: heed, look: async () => { await refresh(); css(0); }, text: readText, scan, watch, watched, lazy: () => always ? 'off' : 'on', heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { let left = 0, stir = false; for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; if (paint) drew = 0; tick(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } if (await shifted()) { left = n - 1 - i; stir = true; break; } } paint = true; if (last !== false && !left) { if (skipped && !drew) always = true; skipped = 0; }
       if (last !== false && !left) for (let i = 0; i < 2; i++) { await refresh(); css(0); }     // things that moved under a still mouse light up now, before the photo
       let score = null; if (read) try { score = Number((0, eval)(read)); } catch (e) { }
       return { score: Number.isFinite(score) ? score : null, errors: errors.splice(0), left, stir }; } };
