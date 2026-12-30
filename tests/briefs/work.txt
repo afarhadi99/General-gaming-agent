@@ -143,13 +143,13 @@ Two light bikes leave a wall of light behind them. Don't ride into any wall, and
 = start:Space move:arrows
 
 @ slither
-? unknown / snake
+? roam / unknown snake
 You are a worm in a big pond with other players' worms. Eat glowing dots to grow longer, and make others crash into you. The score is your length.
 > The worm follows the mouse. Hold the left mouse button to go faster.
 = move:mouse point:move,hold
 
 @ big fish
-? unknown
+? roam / unknown
 Eat fish smaller than you and stay away from bigger ones. With each meal you grow. The score is your weight.
 > Move the mouse and the fish swims after it. Click to start.
 = start:click move:mouse point:move
@@ -881,7 +881,7 @@ Black stickmen run at you from both sides of the screen, more and more of them. 
 = move:lr fire:z,x jump:Up start:Enter
 
 @ worms multiplayer glow
-? snake / unknown
+? roam / snake unknown
 You are a glowing worm on a huge plain, together with many other worms. Swallow the shining crumbs to grow; if your head runs into someone's body you burst, and the others eat what is left. Your length is your score.
 > The worm follows the cursor. Hold the left mouse button to go faster. Type a nickname and press Enter to join.
 = move:mouse point:move,hold start:Enter
@@ -1031,7 +1031,7 @@ Hens on a perch keep laying, and you hold the basket. Each egg caught is a point
 = move:mouse-lr|lr point:move start:click
 
 @ cell eats cells
-? unknown / dogfight
+? roam / unknown dogfight
 You're a small blob in a dish with many other blobs. Swallow whoever is smaller and stay away from whoever is bigger. Your mass is your score.
 > The blob follows the mouse pointer. Space splits it in two, W throws out some mass. Type a nickname and press Enter to join.
 = move:mouse point:move use:Space,w start:Enter
@@ -1739,7 +1739,7 @@ A ball bounces between the walls and a bat at the bottom of the screen, removing
 = move:mouse-lr point:move,click start:click avoid:f
 
 @ hole swallowing objects
-? unknown
+? roam / unknown
 A hole in the ground moves through a park and swallows whatever fits into it, from bottles to benches. It grows as it takes in more. The score is the total size of the objects swallowed in two minutes.
 > The hole follows the mouse pointer. Click Play to begin.
 = move:mouse point:move start:click

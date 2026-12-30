@@ -10,7 +10,7 @@ import brief as reading, kinds as rules, skills
 from model_player import HELP, compile, key, show, understand
 
 ABOUT = {   # what our skills can do, in words a stranger would use
-    "platform": "side view, run and jump through levels", "runner": "runs by itself, jump or duck in time", "flap": "one button lifts us, fly through gaps", "maze": "walk a maze, eat or collect, avoid hunters", "snake": "a growing line that must not hit itself",
+    "platform": "side view, run and jump through levels", "runner": "runs by itself, jump or duck in time", "flap": "one button lifts us, fly through gaps", "roam": "open field from above, no shooting key: eat, collect, dodge, survive", "maze": "walk a maze, eat or collect, avoid hunters", "snake": "a growing line that must not hit itself",
     "shooter": "ship at one edge shoots at rows or waves", "dogfight": "fly freely with keys, aim and shoot with the mouse", "aim": "walk from above, aim and shoot with the mouse", "dungeon": "rooms from above, walk, shoot or hit monsters", "fight": "hand to hand fighting", "crawl": "turn-based, one square a key press",
     "race": "drive a car on a track or road", "lanes": "change lanes to avoid traffic", "follow": "stay on a line or path that comes toward us", "paddle": "a bat keeps a ball in play", "falling": "falling pieces fill rows", "slide": "equal numbered tiles slide and merge", "match": "boards of coloured pieces to match or clear",
     "mines": "minefield with number clues", "board": "pairs, lights out, box pushing, four in a row, reversi, sliding puzzle", "roll": "roll a ball through a maze", "dig": "dig tunnels, collect, rocks fall", "launch": "aim, set the power, let go: golf, slingshot, cannon", "drop": "press at the right moment: swinging, stacking, claws",

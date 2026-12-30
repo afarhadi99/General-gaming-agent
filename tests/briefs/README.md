@@ -81,4 +81,5 @@ Several values are separated by commas. Keys are written as `Space` `Enter` `Shi
 | `gunner` | A shooter in which we fly or drive freely up, down and sideways, and shoot straight ahead |
 | `dogfight` | Keys move, the mouse aims, and things fight back, in open space |
 | `aim` | Keys move and a second set of keys shoots in four directions |
+| `roam` | An open field seen from above, no shooting key: eat what is smaller, dodge, collect, or survive waves while our weapon works by itself |
 | `unknown` | None of these fits: the agent then tries things out. Better than a wrong skill |
