@@ -13,8 +13,8 @@ for g in names:
         [p.wait() for p in ps]; runs = [[json.loads(l) for l in open(f"{t}/{i}/{g}-s{seed}.jsonl")] for i in range(n)]
         diff = []
         for b in runs[1:]:
-            for key in ("pic", "params", "score"):
-                at = next((x["t"] for x, y in zip(runs[0], b) if x[key] != y[key]), None)
+            for key in ("pic", "peeks", "params", "score"):
+                at = next((x["t"] for x, y in zip(runs[0], b) if x.get(key) != y.get(key)), None)
                 if at is not None: diff.append(f"{key} from {at}s"); break
         bad += bool(diff); print(f"{g:12} {'identical in all ' + str(n) + ' runs' if not diff else 'DIFFERS: ' + ', '.join(diff)}   score {[r[-1]['score'] for r in runs]}", flush=True)
 sys.exit(bool(bad))

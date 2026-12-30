@@ -112,7 +112,7 @@
   const watched = {}; let looks = 0;
   const watch = names => { if (looks++ % 3 === 0) for (const [k, v] of Object.entries(scan(names))) if (Number.isFinite(v)) { const w = watched[k]; if (w) w[1] = Math.max(w[1], v); else if (Object.keys(watched).length < 400) watched[k] = [v, v]; } return 0; };
   window.__lab = { settled, refresh: heed, look: async () => { await refresh(); css(0); }, text: readText, scan, watch, watched, lazy: () => always ? 'off' : 'on', heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { let left = 0, stir = false; for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; if (paint) drew = 0; tick(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } if (await shifted()) { left = n - 1 - i; stir = true; break; } } paint = true; if (last !== false && !left) { if (skipped && !drew) always = true; skipped = 0; }
-      if (last !== false && !left) for (let i = 0; i < 2; i++) { await refresh(); css(0); }     // things that moved under a still mouse light up now, before the photo
+      if (last !== false && !left) for (let i = 0; i < 2; i++) { await refresh(); css(0); }     // things that moved under a still mouse light up now, before the photo. A photo in between (last = 'peek') is taken the same way
       let score = null; if (read) try { score = Number((0, eval)(read)); } catch (e) { }
       return { score: Number.isFinite(score) ? score : null, errors: errors.splice(0), left, stir }; } };
 })();

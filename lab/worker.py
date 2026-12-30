@@ -6,7 +6,7 @@ HERE = Path(__file__).resolve().parent
 ap = argparse.ArgumentParser()
 for a in ("harness", "jobs", "out"): ap.add_argument("--" + a, required=True)
 ap.add_argument("--seconds", type=float, default=60); ap.add_argument("--live"); ap.add_argument("--record", action="store_true")
-ap.add_argument("--real-latency", action="store_true")
+ap.add_argument("--real-latency", action="store_true"); ap.add_argument("--frames", choices=("auto", "on", "off"))
 a = ap.parse_args()
 turn = HERE.parent / "runs/slots.txt"              # optional: "<folder> <number>" makes copies of the lab on one computer take turns to play
 if turn.exists():
@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     b = arena.launch(pw)
     for gid, seed in json.loads(a.jobs):
         t = time.time()
-        try: r = arena.play(b, gid, Agent(), a.seconds, seed, out, a.live, a.record, a.real_latency)
+        try: r = arena.play(b, gid, Agent(), a.seconds, seed, out, a.live, a.record, a.real_latency, frames=a.frames)
         except Exception as e:
             r = {"game": gid, "seed": seed, "raw": 0, "score": 0, "failed": f"{type(e).__name__}: {e}"[:400]}
             b.close(); b = arena.launch(pw)

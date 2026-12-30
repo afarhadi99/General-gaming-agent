@@ -48,7 +48,11 @@ class Replay:
     def close(self):
         if self.p: self.p.stdin.close(); self.p.wait()
 
-def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=False, real_latency=False, inspect=None):
+def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=False, real_latency=False, inspect=None, frames=None):
+    """frames: photograph the three pictures between two decisions as well, as the competition does. "auto" (normal) does so only while the
+    agent says it reads them (agent.peeks), because each photo takes real time; "on" always, "off" never. The game itself is the same."""
+    frames = frames or os.environ.get("LAB_FRAMES") or "auto"
+    if frames not in ("auto", "on", "off"): raise ValueError(f"frames must be auto, on or off, not {frames!r}")
     g = GAMES[gid]; w, h = g["viewport"]
     base = (ROOT / "games/files" / g["repo"].replace("/", "+")).resolve()
     patches = {}
@@ -95,13 +99,13 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         try: page.mouse.move(held[2], held[3]); page.evaluate("__lab.look()")
         except PlaywrightError: pass
     reloads = 0
-    def advance(n, last=True):
-        """Move the game n ticks. A game that reloads itself (some do on "play again") is waited for, not failed."""
+    def advance(n, last=True, read=True):
+        """Move the game n ticks (last: False if no photo follows, "peek" for a photo in between). A game that reloads itself (some do on "play again") is waited for, not failed."""
         nonlocal reloads
         try:
             bad = []
             while True:
-                r = page.evaluate("a => __lab.advance(a[0], a[1], a[2])", [n, g["read"], last]); bad += r["errors"]
+                r = page.evaluate("a => __lab.advance(a[0], a[1], a[2])", [n, g["read"] if read else None, last]); bad += r["errors"]
                 if r["stir"]: nudge()
                 if not r["left"]: return {**r, "errors": bad}
                 n = r["left"]
@@ -127,7 +131,7 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
     if folder and record: (folder / stem).mkdir(exist_ok=True)
     state = (frozenset(), frozenset(), w // 2, h // 2); held = state
     total, f = int(seconds * FPS), 0
-    program, pending, lands, last, history = [], None, 0, {}, []
+    program, pending, lands, last, history, between = [], None, 0, {}, [], []
     best, curve, refused, waits, crashes, tools_used = 0.0, [], [], [], [], {}
 
     def inputs(new):
@@ -157,7 +161,8 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         if pending is None:
             img = shot(); t = f / FPS
             obs = Observation(img, t, {"description": g["description"], "controls": g["controls"], "remaining_s": (total - f) / FPS,
-                                       "width": w, "height": h, "fps": FPS, "grid_frames": GRID}, [], history[-8:], last)
+                                       "width": w, "height": h, "fps": FPS, "grid_frames": GRID}, (between + [(t, img)])[-GRID:] if frames != "off" else [], history[-8:], last)
+            seen = [hashlib.md5(j).hexdigest()[:8] for _, j in between[1 - GRID:]]; between = []
             t0 = time.perf_counter()
             try: pending = agent.step(obs, TOOLS)
             except Exception:
@@ -168,20 +173,21 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
             lands = f + (GRID if not real_latency else GRID * max(1, -(-(int(ms // 50) + 1) // GRID)))
             tools_used[pending.tool] = tools_used.get(pending.tool, 0) + 1
             history = history[-7:] + [(t, img)]; video.add(img); note = getattr(agent, "note", "")
-            if log: log.write(json.dumps({"t": t, "tool": pending.tool, "params": pending.params, "note": note, "score": best, "ms": round(ms, 1), "pic": hashlib.md5(img).hexdigest()[:8]}) + "\n")
+            if log: log.write(json.dumps({"t": t, "tool": pending.tool, "params": pending.params, "note": note, "score": best, "ms": round(ms, 1), "pic": hashlib.md5(img).hexdigest()[:8], **({"peeks": seen} if seen else {})}) + "\n")
             if folder and record: (folder / stem / f"{f:05d}.jpg").write_bytes(img)
             if live and (len(waits) % 5 == 1):
                 Path(live + ".jpg").write_bytes(img)
                 Path(live + ".json").write_text(json.dumps({"game": gid, "title": g["title"], "seed": seed, "t": t, "seconds": seconds, "score": best, "note": note}))
         # play the frames up to the next decision point, joining frames that share the same inputs
-        run = 0
+        run = 0; peek = frames == "on" or frames == "auto" and getattr(agent, "peeks", False)
         for i in range(GRID):
             nxt = program.pop(0) if program else state
             if nxt != state or i == 0:
                 if run: advance(run * TICKS, last=False); run = 0
                 state = nxt; inputs(state)
             run += 1
-        r = advance(run * TICKS); f += GRID
+            if peek and i < GRID - 1: advance(run * TICKS, last="peek", read=False); run = 0; between.append((round((f + i + 1) / FPS, 3), shot()))
+        r = advance(run * TICKS); f += GRID; between += [(f / FPS, shot())] if peek and pending is not None and f < lands else []
         if r["score"] is not None: best = max(best, r["score"])
         for e in r["errors"]:
             if len(errors) < 5: errors.append(e)

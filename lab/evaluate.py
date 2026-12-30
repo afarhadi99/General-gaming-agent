@@ -26,8 +26,8 @@ def target(g, seconds):
     """What counts as 1.0: the 10-minute target for long runs, the one-minute target for quick checks."""
     return g.get("human10") or 10 * (g["human"] or 0) if seconds >= 300 else g["human"]
 
-def evaluate(version, names=None, seeds=(0, 1, 2), seconds=60, jobs=4, record=False, quiet=False):
-    d = harness_dir(version); fp = fingerprint(d); out = ROOT / "runs" / (f"{version}-{fp}" + (f"-{seconds:g}s" if seconds != 60 else ""))      # short runs never replace full ones
+def evaluate(version, names=None, seeds=(0, 1, 2), seconds=60, jobs=4, record=False, quiet=False, frames=None):
+    d = harness_dir(version); fp = fingerprint(d); out = ROOT / "runs" / (f"{version}-{fp}" + (f"-{seconds:g}s" if seconds != 60 else "") + (f"-frames-{frames}" if frames not in (None, "auto") else ""))      # short runs never replace full ones
     out.mkdir(parents=True, exist_ok=True); (ROOT / "runs/live").mkdir(exist_ok=True)
     if version == "work":                       # freeze a copy, so edits made while it plays cannot leak in
         import shutil; shutil.copytree(d, out / "code", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__")); d = out / "code"
@@ -44,7 +44,7 @@ def evaluate(version, names=None, seeds=(0, 1, 2), seconds=60, jobs=4, record=Fa
     def one(job):
         with lock: slot = free.pop()
         cmd = [sys.executable, str(ROOT / "lab/worker.py"), "--harness", str(d), "--jobs", json.dumps([job]), "--out", str(out),
-               "--seconds", str(seconds), "--live", str(ROOT / f"runs/live/slot{slot}")] + (["--record"] if record else [])
+               "--seconds", str(seconds), "--live", str(ROOT / f"runs/live/slot{slot}")] + (["--record"] if record else []) + (["--frames", frames] if frames else [])
         p = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "PYTHONHASHSEED": "0"})
         with lock: free.append(slot); done[0] += 1; status("playing")
         if not quiet: print(p.stdout.strip() or p.stderr[-800:], flush=True)
@@ -62,8 +62,9 @@ def table(res):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("version"); ap.add_argument("--games"); ap.add_argument("--seeds", default="0,1,2")
     ap.add_argument("--seconds", type=float, default=60); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--record", action="store_true")
+    ap.add_argument("--frames", choices=("auto", "on", "off"), help="photograph the pictures between decisions: while the agent reads them (auto), always, or never")
     a = ap.parse_args()
-    res, out = evaluate(a.version, a.games.split(",") if a.games else None, [int(x) for x in a.seeds.split(",")], a.seconds, a.jobs, a.record)
+    res, out = evaluate(a.version, a.games.split(",") if a.games else None, [int(x) for x in a.seeds.split(",")], a.seconds, a.jobs, a.record, frames=a.frames)
     t = table(res)
     for g, r in sorted(t.items(), key=lambda kv: -kv[1]["score"]): print(f"{g:12} {r['score']:.3f}  raw {r['raw']}")
     bad = [r for r in res.values() if r.get("failed") or r.get("crashes") or r.get("refused")]

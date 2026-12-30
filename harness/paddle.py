@@ -9,6 +9,7 @@ Everything is measured along the paddle's line (a) and away from it into the cou
 import math
 import cv2, numpy as np
 from skills import Skill, Me
+from between import chain, spots, straight
 
 LAWS = ("mirror", "place", "angle", "nudge", "spin", "drag")
 def law(name, k, va, vd, off, m):
@@ -26,7 +27,7 @@ def gap(a, b):
     x, y, z = cv2.split(cv2.absdiff(a, b)); return cv2.max(cv2.max(x, y), z)
 
 class Rally(Skill):
-    name = "paddle"
+    name = "paddle"; peeks = True
     LAG = .2                                                       # a reply takes effect one decision later
     def __init__(self, a):
         super().__init__(a); b = self.b; self.mice = not b.dirs and b.mouse; self.me = [Me(), Me()]; self.push = (0, 0); self.probe = 0
@@ -42,9 +43,9 @@ class Rally(Skill):
         _, calm = cv2.threshold(gap(img, self.old), 13, 255, cv2.THRESH_BINARY_INV); self.age = cv2.bitwise_and(cv2.add(self.age, 1), calm)
         cv2.copyTo(img, cv2.compare(self.age, 3, cv2.CMP_GE), self.back); cv2.accumulateWeighted(cv2.bitwise_not(calm), self.heat, .08); self.prev, self.old, self.img = self.old, img, img
 
-    def find(self, bar):
+    def find(self, bar, im=None):
         """Where this paddle is now along its line, or None."""
-        i, z = self.i, 1; t = bar["pic"]; x0 = int(bar["at"]); im = self.img
+        i, z = self.i, 1; t = bar["pic"]; x0 = int(bar["at"]); im = self.img if im is None else im
         strip = im[max(0, x0):x0 + t.shape[0], :] if i == 0 else im[:, max(0, x0):x0 + t.shape[1]]
         if strip.shape[0] < t.shape[0] or strip.shape[1] < t.shape[1]: return None
         r = cv2.matchTemplate(strip, t, cv2.TM_SQDIFF).ravel(); k = int(r.argmin()); err = math.sqrt(max(0, r[k]) / t.size)
@@ -217,6 +218,7 @@ class Rally(Skill):
             b.update(a=s[0], d=s[1], a0=s[0], d0=s[1], miss=0, t=t, n=b["n"] + 1)
             if b["sure"] > 1: b["s"] = max(20.0, math.hypot(b["va"], b["vd"]))
             keep.append(b)
+        for b in keep: self.refine(b, t)
         keep.sort(key=lambda b: -min(b["n"], 20) + 4 * b["miss"]); self.balls = keep; free = [s for j, s in enumerate(seen) if j not in used]
         chains = []
         for s in free:                                              # a new ball: steps of the same length, three of them for the very first
@@ -226,6 +228,8 @@ class Rally(Skill):
                 if not .06 * self.img.shape[self.i] < sp < 2.5 * self.img.shape[self.i] or abs(s[2] - p[2]) > 2 + .3 * s[2]: continue
                 mine.append((v, 1 + max([n for u, n in links if abs(math.hypot(*u) / sp - 1) < .15 and (abs(u[0] - v[0]) + abs(u[1] - v[1]) < .3 * sp or self.look)], default=0)))
             chains.append((s, mine)); good = max(mine, key=lambda q: q[1], default=((0, 0), 0)); v = good[0]; sp = math.hypot(*v)
+            quick = self.glide(s, t) if not self.balls and s[1] > 0 else None      # the pictures in between show it moving steadily: no need to wait
+            if quick: v = quick; sp = math.hypot(*v); good = v, 9
             sole = self.look and not self.balls and good[1] and .55 < sp / self.pace < 1.5
             if good[1] < (2 if self.look else 3) and not sole or len(self.balls) > 3 or s[1] < 0 or abs(v[1]) < .08 * sp or self.balls and not .7 < sp / self.balls[0]["s"] < 1.4: continue
             if not self.look: self.look = (s[2], tuple(int(c) for c in s[3])); self.r = max(1.5, s[2] / 2 - .8); self.walls(s[0], s[1], self.r)
@@ -233,6 +237,52 @@ class Rally(Skill):
         self.keep = chains
         if self.balls: self.saw = t; self.pace = self.balls[0]["s"]
         elif self.look and t - self.saw > 4: self.look = None; self.keep = []; self.saw = t       # perhaps it never was a ball
+
+    def glide(self, s, t):
+        """The speed of a thing that came here in a straight line, a steady step per picture, since the last decision. None if it did not."""
+        size, col = self.look or (s[2], tuple(int(c) for c in s[3])); L = self.img.shape[self.i]; P = [(t, s[0], s[1])]; pics = [q for q in self.eye.between(half=self.z > 1) if q[1].shape == self.img.shape]
+        if len(pics) < 3: return None
+        for n, (u, im) in enumerate(reversed(pics)):
+            h = P[-1][0] - u
+            if n == 0: m, c = 2.5 * L * h, P[0][1:]
+            else: q = P[-2]; k = h / (q[0] - P[-1][0]); c = [P[-1][j] + k * (P[-1][j] - q[j]) for j in (1, 2)]; m = 3 + .12 * math.hypot(c[0] - P[-1][1], c[1] - P[-1][2])
+            e = sorted((self.line + self.side * (c[1] - m - size), self.line + self.side * (c[1] + m + size))); a = c[0] - m - size, c[0] + m + size
+            got = [self.to_ad(x, y) for x, y in spots(im, self.back, (a[0], e[0], a[1], e[1]) if self.i == 0 else (e[0], a[0], e[1], a[1]), size, col)]; got = [g for g in got if math.hypot(g[0] - c[0], g[1] - c[1]) <= m and (n or math.hypot(g[0] - c[0], g[1] - c[1]) > .06 * L * h)]
+            if not got or n == 0 and len(got) > 1: return None      # several alike: we cannot tell which is which
+            P.append((u, *min(got, key=lambda g: math.hypot(g[0] - c[0], g[1] - c[1]))))
+        P = P[::-1]; fit = straight(P, 1.2)
+        if fit is None or fit[0] < len(P): return None
+        v = fit[3], fit[4]; T = self.eye.dt
+        if not self.look and not any(math.hypot(p[0] - s[0] + v[0] * T, p[1] - s[1] + v[1] * T) < 5 for p, _ in self.keep): return None      # the very first one: it was on this line at the last decision too
+        return v
+    def refine(self, b, t):
+        """Find the ball in the pictures since the last decision. Its last straight piece says how it moves now, also just after a bounce."""
+        if b["miss"]: b["P"] = []; return
+        P = b.setdefault("P", []); now = (t, float(b["a0"]), float(b["d0"])); pics = self.eye.between(half=self.z > 1)
+        if P and pics and self.look:
+            q = P[-1]; far = math.hypot(now[1] - q[1], now[2] - q[2]); m = max(0, 1.15 * b["s"] * (t - q[0]) - far) / 2 + self.look[0] + 4; lo, hi = [min(q[k], now[k]) - m for k in (1, 2)], [max(q[k], now[k]) + m for k in (1, 2)]; sets = []
+            e = sorted((self.line + self.side * lo[1], self.line + self.side * hi[1])); box = (lo[0], e[0], hi[0], e[1]) if self.i == 0 else (e[0], lo[0], e[1], hi[0])
+            for u, im in pics:
+                im = im[:self.img.shape[0], :self.img.shape[1]]
+                if u <= q[0] + .01 or im.shape != self.img.shape: continue
+                hide = []
+                for bar in (self.bar, self.opp):
+                    if bar is None or not (e[0] < bar["face"][1] and e[1] > bar["face"][0]): continue
+                    p = self.find(bar, im)
+                    if p is not None: f, g = bar["face"], (p - bar["size"] / 2 - 1, p + bar["size"] / 2 + 2); hide.append((g[0], f[0], g[1], f[1]) if self.i == 0 else (f[0], g[0], f[1], g[1]))
+                sets.append([(u, *self.to_ad(x, y)) for x, y in spots(im, self.back, box, self.look[0], self.look[1], hide)])
+            P += chain(q, sets, now, b["s"])
+        P.append(now); del P[:-12]
+        fit = straight(P, 1.7) if pics else None
+        if fit is None: return
+        n, a, d, va, vd = fit; s = math.hypot(va, vd); h = t - P[-n][0]
+        if h < .09 or s < 20: return                               # one short step says too little
+        old = b.get("sharp"); near = 2.0 / h + .02 * s
+        if old and n < 5:                                           # just after a bounce: most walls only turn one of the two directions
+            f = min(((x * old[0], y * old[1]) for x in (1, -1) for y in (1, -1)), key=lambda f: math.hypot(f[0] - va, f[1] - vd))
+            if math.hypot(f[0] - va, f[1] - vd) < near: va, vd = f
+        if n > 4: b["sharp"] = (va, vd)
+        b.update(a=a, d=d, va=va, vd=vd, s=max(20.0, math.hypot(va, vd)), sure=max(b["sure"], 2 if n > 3 else 1))
 
     def touch(self, b, s, v, dt):
         """A clean bounce off a side wall shows exactly where the wall is."""
@@ -311,7 +361,7 @@ class Rally(Skill):
             for off in offs:
                 c = land - off * half; c = min(hi, max(lo, c)); o = (land - c) / half
                 if abs(o) > .92: continue
-                late = max(0, abs(c - here) - self.speed * max(0, T - .05)); x, y = self.out(va, vd, o, m); r = self.fly(land, 0.01, x, y, 7.0); res.append([self.worth(r, land, T) - 6 * late / half - (.02 if T > .7 else .3) * abs(o) - 1.5 * max(0, abs(o) - .6) - .01 * abs(m), o, m, r, late])
+                late = max(0, abs(c - here) - self.speed * max(0, T - self.LAG)); x, y = self.out(va, vd, o, m); r = self.fly(land, 0.01, x, y, 7.0); res.append([self.worth(r, land, T) - 6 * late / half - (.02 if T > .7 else .3) * abs(o) - 1.5 * max(0, abs(o) - .6) - .01 * abs(m), o, m, r, late])
         if not res: return 0, 0, "no choice"
         if place and len(res) > 2: v = [q[0] for q in res]; [q.__setitem__(0, .5 * v[j] + .25 * v[max(0, j - 1)] + .25 * v[min(len(v) - 1, j + 1)]) for j, q in enumerate(res)]      # we never hit exactly where we meant to
         if len(self.bricks) and place:                               # think one return further for the best few

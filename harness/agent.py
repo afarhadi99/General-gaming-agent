@@ -27,12 +27,14 @@ class Agent:
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
     def choose(self): return skills.route().get(self.brief.kind, skills.Wander)(self)
+    @property
+    def peeks(self): return getattr(getattr(self, "skill", None), "peeks", False)      # tells the lab whether to photograph the pictures between two decisions
     def prog(self): return Program(self.eye.W, self.eye.H, self.cursor)
 
     def step(self, obs, tools):
         t = obs.elapsed_s
         if self.last_t is None or t < self.last_t: self.new_game(obs.info)      # one instance plays every game
-        self.last_t = t; self.eye.see(obs.image, t)
+        self.last_t = t; self.eye.see(obs.image, t, getattr(obs, "frames", None))
         self.still_since = t if self.still_since is None or self.eye.news > .00004 else self.still_since
         if (obs.last_action or {}).get("ok") is False: self.busy = 0
         if t < self.busy - .2001: return Action("skip", {})

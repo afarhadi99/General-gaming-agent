@@ -17,7 +17,7 @@ class Observation:
     image: bytes                 # JPEG of the current frame; its pixels are the action coordinates
     elapsed_s: float
     info: dict                   # description, controls, remaining_s, width, height, fps, grid_frames
-    frames: list = field(default_factory=list)       # (elapsed_s, jpeg) since the previous decision point
+    frames: list = field(default_factory=list)       # (elapsed_s, jpeg), oldest first, 50 ms apart: the last 4 at most, ending with image itself
     history: list = field(default_factory=list)      # up to 8 earlier (elapsed_s, jpeg)
     last_action: dict = field(default_factory=dict)  # tool, ok, error
 

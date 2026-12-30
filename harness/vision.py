@@ -18,21 +18,35 @@ class Blob:
 class Eye:
     """Works on a copy at most 480 px wide. Every position it reports is in real screen pixels."""
     WIDE = 480
-    def __init__(self): self.img = self.gray = self.prev = self.prev2 = self.prev_img = None; self.t = self.dt = 0.0; self.k = 1.0; self.tracks = []; self.anchor = None
+    def __init__(self): self.img = self.gray = self.prev = self.prev2 = self.prev_img = None; self.t = self.dt = 0.0; self.k = 1.0; self.tracks = []; self.anchor = None; self._frames = []; self._between = {}
 
-    def see(self, jpeg, t):
+    def see(self, jpeg, t, frames=()):
         full = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR); h, w = full.shape[:2]
         self.k = max(1.0, w / self.WIDE); self.W, self.H = w, h
         img = cv2.resize(full, (round(w / self.k), round(h / self.k)), interpolation=cv2.INTER_AREA) if self.k > 1 else full
         same = self.gray is not None and self.gray.shape == img.shape[:2]
         self.prev2 = self.prev if same else None; self.prev, self.prev_img = (self.gray, self.img) if same else (None, None); self.img = img; self.gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        self.dt = max(1e-3, t - self.t); self.t = t; self.full = full
+        self.dt = max(1e-3, t - self.t); self.t = t; self.full = full; self._frames = [f for f in frames or () if f[0] < t - .02][-self.MOST:]; self._between = {}
         self.diff = cv2.absdiff(self.gray, self.prev) if same else np.zeros_like(self.gray)
         moved = (self.diff > 18).astype(np.float32); self.change = float(moved.mean()); self._fg = None
         # a frame counter or a blinking light changes all the time and says nothing about the game: ignore pixels that always change
         if not same: self.heat = np.zeros_like(moved)
         self.news = float((moved * (cv2.dilate(self.heat, np.ones((5, 5))) < .13)).mean()); self.heat = .93 * self.heat + .07 * moved
         return self
+
+    MOST = 3                                                        # pictures between two decisions, and so the most we ever decode
+    def between(self, grey=False, half=None):
+        """The pictures drawn since the last decision, without the current one: [(time, picture)], oldest first, 50 ms apart. The list is empty
+        when the runner gives none, so a skill must also work without. A skill that calls this sets peeks = True, or the lab takes no photos.
+        They are full size, or half size on a screen over 1100 pixels wide (half=True asks for half anyway): decoding is the cost, 1 to 5 ms each,
+        and only happens when asked, once."""
+        half = self.W > 1100 if half is None else half; key = grey, half
+        if key not in self._between:
+            how = (cv2.IMREAD_REDUCED_GRAYSCALE_2 if half else cv2.IMREAD_GRAYSCALE) if grey else cv2.IMREAD_REDUCED_COLOR_2 if half else cv2.IMREAD_COLOR
+            new = [f for i, f in enumerate(self._frames) if not i or f[1] != self._frames[i - 1][1]]      # a runner short of time repeats a picture
+            out = [(t, cv2.imdecode(np.frombuffer(j, np.uint8), how)) for t, j in new]; h, w = ((v + 1) // 2 if half else v for v in (self.H, self.W))
+            self._between[key] = [(t, im) for t, im in out if im is not None and im.shape[:2] == (h, w)]
+        return self._between[key]
 
     def background(self):
         """The most common colour, and a mask of everything that differs from it."""
