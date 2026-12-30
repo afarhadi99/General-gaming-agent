@@ -51,7 +51,7 @@ class Wander(Skill):
     def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
     def game_over(self):
         """The agent says the game just ended: what we were doing did not help."""
-        if self.plan and (self.me.pos or not self.b.dirs): self.plans.tell(self.plan, self.gain - 1.5)              # if we never saw ourselves, it was a menu and no fault of the plan
+        if self.plan and (self.me.pos or not self.b.dirs): self.plans.tell(self.plan, self.gain - (.7 if self.a.board.sure else 1.5))              # if we never saw ourselves, it was a menu and no fault of the plan
         self.plan = None
         for k in self.close: self.taste[k] = max(-3, self.taste.get(k, 0) - .6)                                         # what we touched when it ended
         known = max(self.a.luck.values(), default=0) > 2; self.patience = (5.0 if known else 7.0) if self.held > self.a.play_since or known and self.a.hunt < 6 else min(14.0 if self.held > 0 else 120.0, 2 * self.patience); self.obeyed = {}      # if starting again gives us nothing to steer, ask less often
@@ -80,6 +80,7 @@ class Wander(Skill):
     def step(self):
         self.n += 1; self.got = self.counters.look(self.eye); board = self.a.board
         won = board.points - getattr(self, "counted", board.points); self.counted = board.points                    # since we were last asked, which can be a second ago
+        if board.sure: self.plans.curious = .3                                       # real points tell plans apart faster than guesses do
         if won or self.eye.change > .3: self.news = self.eye.t
         if board.sure: self.got = self.worth(won)                              # we can read the score, so points are what counts
         self.gain += self.got

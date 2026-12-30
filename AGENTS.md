@@ -148,6 +148,8 @@ run `python games/fetch.py --only <name>` and `python lab/loop.py rescore <name>
    then die or get stuck. Play two or three other games as well, to be sure nothing else got worse.
 5. Give the student the before and after for every seed, including the ones that got worse.
 
+To see how the agent copes with games nobody tuned it for, play the made-up ones in `tests/made_up`: `python tests/play_made_up.py 75 10,11`.
+
 Things that catch people out:
 
 - An action chosen from one picture shows up two pictures later. Don't judge it by the next one.
@@ -160,6 +162,10 @@ Things that catch people out:
 | `brief.py` | Turns the brief into keys and a kind of game |
 | `vision.py` | Finds things and movement in the picture |
 | `skills.py`, `puzzles.py`, `maze.py`, `dig.py`, `dungeon.py`, `ballmaze.py`, `flap.py`, `platform_plan.py`, `fight.py` | One class for each kind of game. `route()` in `skills.py` matches them up |
+| `reader.py`, `letters.json` | Reads words and numbers on the screen in any ordinary font. `lab/train_reader.py` trains it |
+| `board.py` | Which number is the score, and what a menu or a "game over" page says |
+| `coach.py` | Gives another skill a turn when the one in charge scores nothing, and keeps the best |
+| `whoami.py` | Finds the thing that answers to our keys, for games no skill knows |
 | `params.json` | Numbers worth tuning. `python lab/sweep.py <name> 10-13 "key=value" "key=value"` compares settings |
 
 Only the maintainer runs `loop.py round`, after merging.
