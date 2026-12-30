@@ -188,7 +188,7 @@ class Pieces(Skill):
         if not self.doors:
             self.rounds += 1; x0, y0, px, py, _, R, C = self.b_.at or (e.W / 2, e.H / 2, 1, 1, 0, 1, 1); mid = (x0 + (C - 1) / 2 * px, y0 + (R - 1) / 2 * py)
             spots = [s for s in e.buttons()] + self.bars(); inside = [s for s in spots if abs(s[0] - mid[0]) < C * px / 2 and abs(s[1] - mid[1]) < R * py / 2]
-            out = [s for s in spots if s not in inside]; keys = [("key", k) for k in self.b.start[:1]]; like = {s: max(labels.likeness(e.full, *s, n) for n in self.names) for s in spots} if self.names else {}
+            out = [s for s in spots if s not in inside]; keys = [("key", k) for k in self.b.start[:1]]; like = labels.best(e.full, spots, self.names) if self.names else {}
             sure = []
             for s in sorted((s for s in like if like[s] > .62), key=lambda s: (s not in inside, -like[s])):      # a panel over the board comes first: what lies beside it may be out of reach
                 if all(abs(s[0] - q[0]) + abs(s[1] - q[1]) > 24 for q in sure): sure.append(s)
