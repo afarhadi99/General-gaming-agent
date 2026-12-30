@@ -56,11 +56,11 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
-        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes = None, []; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
+        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes = None, []; self.glass, self.rounds, self.last_hit, self.nudged, self.paused = None, 0, None, -99.0, False; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
         self.keys = dict(WASD) if self.b.has(r"\bwasd\b") and self.b.dirs else self.b.dirs      # arrow keys can scroll the page under the game, letters never do
         self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None
     # ---- a view that moves
-    def new_world(self): self.cam, self.pan, self.glass, self.seen_lo, self.seen_hi, self.ends = np.zeros(2), np.zeros(2), [], np.zeros(2), None, [None] * 4
+    def new_world(self): self.cam, self.pan, self.seen_lo, self.seen_hi, self.ends = np.zeros(2), np.zeros(2), np.zeros(2), None, [None] * 4
     def on_screen(self, x, y, rim=0.0):
         x, y = x - self.cam[0], y - self.cam[1]; return rim * self.W < x < (1 - rim) * self.W and rim * self.W < y < self.H - rim * self.W
     def backdrop(self):
@@ -96,12 +96,7 @@ class Dogfight(Skill):
             elif known and len(self.proof) > 12 and m[1] < .1: self.scrolls, self.proof = 0, []
         self.cam = self.cam + shift; self.pan = shift / self.dt
         if np.hypot(*shift) > .004 * self.W and self.scrolls >= 3:            # what keeps its place on the glass while the view moves is a label or a bar, not a thing
-            fresh = []
-            for b in blobs:
-                was = next((g for g in self.glass if abs(g[0] - b.sx) + abs(g[1] - b.sy) < .006 * self.W or abs(g[2] - b.sx + b.w / 2) + abs(g[3] - b.sy + b.h / 2) < .003 * self.W), None)
-                if was is not None: was[4] += 1; was[5] = t; was[0], was[1] = b.sx, b.sy
-                elif any(abs(x - b.sx) + abs(y - b.sy) < .003 * self.W for x, y in last): fresh.append([b.sx, b.sy, b.sx - b.w / 2, b.sy - b.h / 2, 1, t])
-            self.glass = [g for g in self.glass if t - g[5] < (20 if g[4] > 5 else 1)][-80:] + fresh
+            now = (cv2.resize(self.mask * 255, (100, round(100 * self.H / self.W)), interpolation=cv2.INTER_AREA) > 8).astype(np.float32); self.rounds += 1; self.glass = now if self.glass is None else self.glass + max(.03, 1 / self.rounds) * (now - self.glass)
         self.was_at = [(b.sx, b.sy) for b in blobs]
         lo, hi = self.cam, self.cam + (self.W, self.H); self.seen_lo = np.minimum(self.seen_lo, lo); self.seen_hi = hi.copy() if self.seen_hi is None else np.maximum(self.seen_hi, hi)
         if self.scrolls >= 3 and self.pos is not None and self.seen_me > t - .5:
@@ -112,7 +107,9 @@ class Dogfight(Skill):
                     if r > .7: self.ends[a + 2] = float(hi[a])
             more = .2 * self.W; m = .02 * self.W; e = self.ends
             self.box = np.array([(e[a] + m if e[a] is not None else self.seen_lo[a] - more) for a in (0, 1)] + [(e[a + 2] - m if e[a + 2] is not None else self.seen_hi[a] + more) for a in (0, 1)])
-    def on_glass(self, b): return any(g[4] >= 2 and (abs(g[0] - b.sx) + abs(g[1] - b.sy) < .006 * self.W or abs(g[2] - b.sx + b.w / 2) + abs(g[3] - b.sy + b.h / 2) < .003 * self.W) for g in self.glass)
+    def on_glass(self, b):
+        if self.rounds < 8: return False
+        k = 100 / self.W; x0, x1, y0, y1 = int((b.sx - b.w / 2) * k), int((b.sx + b.w / 2) * k) + 1, int((b.sy - b.h / 2) * k), int((b.sy + b.h / 2) * k) + 1; g = self.glass[max(0, y0):y1, max(0, x0):x1]; return g.size > 0 and (g > .45).mean() > .6
     def labels(self):
         """Lines of large letters that stand in a column: the words on a menu's buttons, however faint the buttons themselves are. Largest letters first, top to bottom."""
         e = self.eye; g = cv2.cvtColor(e.full, cv2.COLOR_BGR2GRAY); k = max(1.0, e.W / 800); g = cv2.resize(g, (round(e.W / k), round(e.H / k)), interpolation=cv2.INTER_AREA) if k > 1 else g; H, W = g.shape
@@ -141,7 +138,7 @@ class Dogfight(Skill):
         m = cv2.bitwise_not(cv2.inRange(img, tuple(np.maximum(bg - 44, 0)), tuple(np.minimum(bg + 44, 255)))) >> 7
         glow = cv2.blur(cv2.max(cv2.max(img[..., 0], img[..., 1]), img[..., 2]) if bg.mean() < 128 else cv2.bitwise_not(cv2.min(cv2.min(img[..., 0], img[..., 1]), img[..., 2])), (1, 2)); faint = (cv2.subtract(glow, cv2.blur(glow, (31, 31))) > 11).astype(np.uint8) & (1 - m)      # thin or dim outlines: only a little brighter than what is around them
         if 0 < cv2.countNonZero(faint) < .04 * m.size: m = m | faint             # more than that is a pattern on the ground
-        n, lab, st, ce = cv2.connectedComponentsWithStats(m, connectivity=8); H, W = m.shape; out, todo = [], []; dull, least = self.dull()
+        self.mask = m; n, lab, st, ce = cv2.connectedComponentsWithStats(m, connectivity=8); H, W = m.shape; out, todo = [], []; dull, least = self.dull()
         for i in np.argsort(-st[1:, 4])[:70] + 1:
             x, y, w, h, area = (int(v) for v in st[i])
             if area < 7: break
@@ -271,7 +268,7 @@ class Dogfight(Skill):
             for o in self.things + self.gone:
                 if o.id == self.id or o.age < 2 or o.edge: continue
                 u = float(np.clip(((o.x, o.y) - a) @ d / L, 0, 1)); r = np.hypot(*(a + u * d - (o.x, o.y))); size = min(o.w, o.h)
-                if s.hit and r < .9 * size and (o.flash or o in self.gone): o.kind.hits += 1; o.struck = t
+                if s.hit and r < .9 * size and (o.flash or o in self.gone): o.kind.hits += 1; o.struck = t; self.last_hit = t
                 elif not s.hit and np.hypot((a[0] + u * d[0] - o.x) / o.w, (a[1] + u * d[1] - o.y) / o.h) < .3 and .1 < u < .9 and not o.flash and o.seen == t and np.hypot(*(b - (o.x, o.y))) > .5 * size: o.kind.passes += 1
     # ---- who are we
     def like_me(self, o):
@@ -301,6 +298,10 @@ class Dogfight(Skill):
             near = [o for o in self.things if o.seen == t and o is not me and self.like_me(o) and np.hypot(o.x - self.guess[0], o.y - self.guess[1]) < .05 * self.W]
             if near: me = min(near, key=lambda o: np.hypot(o.x - self.guess[0], o.y - self.guess[1])); self.trust[me.id] = max(0.0, self.trust.get(me.id, 0), self.trust.get(self.id, 0) - 1); me.obeyed = me.obeyed or [None]
             elif me.now.area > 1.4 * self.shape[0]: blur = True
+        elif self.shape and self.pos is not None and (me is None or me.seen < t) and t - self.seen_me < 1.5 and not any(o.seen == t and self.like_me(o) and np.hypot(o.x - self.guess[0], o.y - self.guess[1]) < .1 * self.W for o in self.things):
+            over = [(max(abs(o.x - self.guess[0]) - o.now.w / 2, abs(o.y - self.guess[1]) - o.now.h / 2), o) for o in self.things if o.seen == t and o.now.area > 1.1 * self.shape[0] and max(o.now.w, o.now.h) > 1.2 * self.size]; gap, o = min(over, key=lambda q: q[0], default=(1e9, None))
+            if gap < .03 * self.W:                                         # something swallowed our outline: we are still in there, most likely on the side we were heading for
+                q = np.maximum(0, .5 * np.array((o.now.w, o.now.h)) - .4 * self.size); self.pos = np.clip(self.guess, np.array((o.x, o.y)) - q, np.array((o.x, o.y)) + q); self.vel = self.fly.fly(self.vel, push, 4)[-1]; self.seen_me = t - .19; self.v0, self.was = self.vel, t; self.guess = np.clip(self.pos + sum(self.fly.fly(self.vel, np.array(self.push, float), 4)) * SUB, self.box[:2], self.box[2:]); return
         self.odd = self.odd + 1 if me is not None and self.look and me.kind not in self.look else 0
         if me is None or me.seen < t or self.odd > 5:                                      # out of sight: the thing that looks like us, or the one that obeys best
             alike = [o for o in self.things if o.kind in self.look and o.seen == t and .7 < max(o.w, o.h) / self.size < 1.4 and (o.range > .02 * self.W or t - o.born < 1) and (t - self.seen_me > .6 or np.hypot(o.x - self.pos[0], o.y - self.pos[1]) < .15 * self.W)] if self.size else []
@@ -331,7 +332,7 @@ class Dogfight(Skill):
     # ---- deciding
     def step(self):
         e, t = self.eye, self.eye.t; self.W, self.H = e.W, e.H; self.dt = min(.6, max(.05, t - getattr(self, "last_t", t - .2))); self.last_t = t; self.was = getattr(self, "was", -9)
-        self.box = np.array((.03 * e.W, .03 * e.W, .97 * e.W, e.H - .03 * e.W)) if self.box is None else self.box; blobs = [b for b in self.blobs() if not self.on_glass(b)] if self.glass else self.blobs(); mean = (self.size or .05 * e.W) ** 2; big, small = [], []
+        self.box = np.array((.03 * e.W, .03 * e.W, .97 * e.W, e.H - .03 * e.W)) if self.box is None else self.box; blobs = [b for b in self.blobs() if not self.on_glass(b)] if self.glass is not None else self.blobs(); mean = (self.size or .05 * e.W) ** 2; big, small = [], []
         for b in blobs: s = b.area < .075 * mean or b.axis is not None and b.area < .35 * mean; b.kind = self.classify(b, s); (small if s else big).append(b)
         big = [b for b in big if not any(o is not b and b.area < .5 * o.area and abs(o.x - b.x) < .4 * o.w and abs(o.y - b.y) < .4 * o.h for o in big)]                       # the core of a ring belongs to the ring
         self.follow_view(big, blobs, t)
@@ -345,10 +346,12 @@ class Dogfight(Skill):
         if self.lost and t - self.last_click > min(3, 1 + .4 * self.clicks): return self.again(p, t)
         if self.pos is None or not self.look: return self.explore(p, t)
         self.first = getattr(self, 'first', t)
-        foes = self.targets(t); way = self.steer(foes, t); at = self.shoot(foes, way, t); self.before, self.push = self.push, tuple(WAYS[way])
+        if self.paused and .5 < t - self.nudged < 4 and self.eye.change < .0005: self.paused = False; s = (self.menu_spots() or [(self.W / 2, self.H / 2)])[0]; p.click(*s).hold((), 200); self.why = "paused: go on"; return p
+        if self.last_hit is not None and t - max(self.last_hit, self.nudged) > 12: self.nudged, self.paused = t, True; self.why = "nothing left to fight: pause and go on"; return p.tap("p").hold((), 250)      # an empty arena may be stuck
+        foes = self.targets(t); way = self.steer(foes, t); aims = self.shoot(foes, way, t); at = aims[1]; self.before, self.push = self.push, tuple(WAYS[way])
         keys = [self.keys.get("right" if self.push[0] > 0 else "left") if self.push[0] else None, self.keys.get("down" if self.push[1] > 0 else "up") if self.push[1] else None]; self.aim = np.array(at)
         self.why = f"{len(foes)} targets, shots {self.shot_v or 0:.0f}, top {self.fly.top:.0f}, risk {self.risk:.2f}, gifts {self.n_gifts}, view {self.pan[0]:.0f} {self.pan[1]:.0f}"
-        for i in range(6): p.hold(keys, 50, self.to_glass(at, STEP + (i + .5) * SUB), "left")
+        for i in range(6): p.hold(keys, 50, self.to_glass(aims[i], STEP + (i + .5) * SUB), "left")
         return p
     def to_glass(self, at, q): return tuple(np.clip(np.array(at) - self.cam - self.pan * q, 1, (self.W - 2, self.H - 2)))      # where a place in the world will be on the screen
     def explore(self, p, t):
@@ -413,7 +416,7 @@ class Dogfight(Skill):
         if real: g = np.min([np.abs(np.hypot(end[:, 0] - o.at(.8)[0], end[:, 1] - o.at(.8)[1]) - .3 * self.W) for o in real], 0) / self.W; cost += 2 * g
         cost += .05 * (A == 0) - .04 * (WAYS[A] == np.array(self.push)).all(1); return int(A[cost.argmin()])
     def shoot(self, foes, way, t):
-        """Where to point: at the thing we are most likely to hit soon, where it will be when the shot gets there."""
+        """Where to point in each of the next six twentieths of a second: at the thing we are most likely to hit soon, where it will be when the shot gets there."""
         v = self.fly.fly(self.vel, np.array(self.push, float), 4); me = self.pos + sum(v) * SUB; w = self.fly.fly(v[-1], WAYS[way], 4); me = me + (w[0] + w[1]) * SUB; wait = STEP + .1; sv = self.shot_v or .5 * self.W; best = None
         for o in foes:
             q = wait
@@ -423,8 +426,13 @@ class Dogfight(Skill):
             f = q - wait; o.sent = [s for s in o.sent if s > t - .1]; err = .008 * self.W + (.12 * self.W if o.age < 3 else .02 * self.W if o.lane is not None else .02 * self.W + .25 * np.hypot(o.ax, o.ay)) * f; p = min(1, .5 * min(o.w, o.h) / err)
             worth = o.foe ** 2 * p / (.35 + f) * (1.25 if o is self.target else 1) * (1.5 if o.age > 4 and o.kind.hits + o.kind.passes < 1 else 1) / (1 + .25 * len(o.sent))
             if best is None or worth > best[0]: best = (worth, o, (x, y), f)
-        if best is None: self.target = None; return tuple(self.aim) if self.aim is not None else tuple(self.cam + (self.W * .75, self.H / 2))
-        _, o, at, f = best; at = (float(at[0]), float(at[1])); self.target = o; o.sent.append(t + wait + f); d = np.array(at) - me; r = np.linalg.norm(d); at = me + d * max(1, .12 * self.W / max(1, r)); return tuple(at)
+        if best is None: self.target = None; return [np.array(self.aim) if self.aim is not None else self.cam + (self.W * .75, self.H / 2)] * 6
+        _, o, _, f = best; self.target = o; o.sent.append(t + wait + f); at = self.pos + sum(v) * SUB; out = []; w = self.fly.fly(v[-1], WAYS[way], 6)
+        for i in range(6):                                                 # we fly on while the button is held, so each twentieth of a second has its own aim
+            gun = at + w[i] * SUB / 2; at = at + w[i] * SUB; now = STEP + (i + .5) * SUB; q = now + f
+            for _ in range(3): x, y = o.at(q); q = now + np.hypot(x - gun[0], y - gun[1]) / sv
+            d = np.array((float(x), float(y))) - gun; out.append(gun + d * max(1, .12 * self.W / max(1, np.linalg.norm(d))))
+        return out
 
 class Blob: pass
 class Shot: pass
