@@ -1,6 +1,6 @@
 # Games tested
 
-32 games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.
+35 games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.
 
 - **Baseline** and **Now** are average points over 3 one-minute runs: the first agent, then the best one.
 - **Score** puts every game on one scale. 1.00 is our rough guess at a good one-minute run, not a measured human score.
@@ -43,7 +43,10 @@ Average score: 0.08 at baseline, 0.65 now, with v08.
 | [Rainbow Dash Runner](https://js13kgames.com/2026/games/rainbow-dash-runner) | Runner | The game starts by itself. Left and right arrows change lanes. Up arrow or Space jumps. Click to play again after a game over. | 42 | 38 | 0.9 times | 0.25 |
 | [Unicorn Flip](https://js13kgames.com/2026/games/unicorn-flip) | Runner | Press Space or click to start, to flip gravity, and to play again after a game over. | 120 | 116 | Same | 0.23 |
 | [Kandi Runner](https://github.com/straker/endless-runner-html5-game/tree/master/part3) | Runner | Click Start Game to begin. Space jumps, and a longer press jumps higher. Click Try again after a game over. | 0 | 53 | From 0 | 0.18 |
+| [Balloon Pop](https://github.com/maaz-star/BallonPop) | Reaction | Click a balloon to pop it. Click Start Game to start, and Play Again after a round. | 3.7 | 6 | 1.6 times | 0.17 |
 | [track 404](https://github.com/js13kGames/games/tree/main/games/track-404) | Racing | Left and right arrow keys steer the car, Space boosts its speed. Click the page to start, and to play again after a game. | 6 | 7 | 1.2 times | 0.04 |
+| [Catch the Falling Object](https://github.com/luma-xdev/catch-the-falling-object) | Reaction | Hold the left mouse button and drag left and right across the game area to move the basket, or press the left and right arrows: each press is one step. Click Start Game to start, and Play Again after a round. | 0 | 2 | From 0 | 0.03 |
+| [Whack-A-Mole](https://github.com/SiliconValley007/Whack-A-Mole) | Reaction | Click a mole to hit it. Click Play to start and Play Again after a round. The first time there is a short lesson: click Next, then Practice, or click Skip. P or Escape pauses. | 0 | 0 | Not scoring yet | 0.00 |
 
 ## The real Kaggle games
 
