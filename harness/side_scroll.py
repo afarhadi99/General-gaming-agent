@@ -176,7 +176,7 @@ class Side(Skill):
     def fresh(self):
         """A new place, or the start of a level."""
         self.store(); self.place = None; self.graves = []; self.recall()
-        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.arm = False; self.guesses = None; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.rising = -9.; self.gone = self.hops = 0; self.blinks = {}; self.drift = (0, 0); self.old = []; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0; self.stood = None; self.steady = None; self.slides = 0
+        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.arm = False; self.guesses = self.maybe = None; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.rising = -9.; self.gone = self.hops = 0; self.blinks = {}; self.drift = (0, 0); self.old = []; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0; self.stood = None; self.steady = None; self.slides = 0
     # ---- what the screen shows ----
     def marks(self):
         if not self.mine: return self.one.marks()
@@ -444,15 +444,18 @@ class Side(Skill):
         x, y, w, h = (int(v) for v in b); H, W = self.moving.shape; x0, y0 = max(0, x), max(0, y); c = self.code[y0:y + h, x0:x + w]; m = (self.moving if held is None else held)[y0:y + h, x0:x + w] > 0; self.body.add(c[m])
         X0, Y0, X1 = max(0, x - w), max(0, y - h // 2), min(W, x + 2 * w); a = self.code[Y0:y + h - 2, X0:X1]; ring = np.ones(a.shape, bool); ring[max(0, y - 2 - Y0):, max(0, x - 2 - X0):x + w + 2 - X0] = False; self.free.add(a[ring])
 
+    seen_map = None
     def spot(self, guess, near=.12, stir=True):
         """Our top left corner: the window with most of our colours and most movement, near where we should be."""
-        w, h = (int(v) for v in self.size); c = self.code; me = self.body.of(c); other = self.solid.of(c) + self.free.of(c); mine = me / (me + .5 * other + 2e-3 * max(1e-3, self.body.total)); q = mine + .35 * (self.moving > 0) if stir else mine
-        s = box(q, w, h); H, W = s.shape; X, Y = np.arange(W) - w / 2, (np.arange(H) - h / 2)[:, None]; low = .3
+        w, h = (int(v) for v in self.size); key = self.eye.t, stir, w, h, self.body.total, self.free.total, self.solid.total
+        if self.seen_map is None or self.seen_map[0] != key:
+            c = self.code; me = self.body.of(c); other = self.solid.of(c) + self.free.of(c); mine = me / (me + .5 * other + 2e-3 * max(1e-3, self.body.total)); q = mine + .35 * (self.moving > 0) if stir else mine; self.seen_map = key, q, box(q, w, h)
+        _, q, s = self.seen_map; s = s.copy(); H, W = s.shape; X, Y = np.arange(W) - w / 2, (np.arange(H) - h / 2)[:, None]; low = .3
         if guess is not None: s = s - near * np.maximum(0, np.abs(X - guess[0]) / w - .15) - near * np.maximum(0, np.abs(Y - guess[1]) / h - .15); low = .16
         else:
             s[:int(.1 * H)] = 0
             if self.other and self.eye.t - self.other[2] < 3: x, y = self.other[0] - self.ox, self.other[1] - self.oy; s[max(0, int(y - h)):max(0, int(y + 2 * h)), max(0, int(x - w)):max(0, int(x + 2 * w))] = 0      # that one did not obey
-        j, i = np.unravel_index(s.argmax(), s.shape); self.got = float(box(q, w, h)[j, i]) if stir else 0.
+        j, i = np.unravel_index(s.argmax(), s.shape); self.got = float(self.seen_map[2][j, i]) if stir else 0.
         if s[j, i] < low: return None
         # settle the edges: rows and columns that really hold us
         x0, y0 = max(0, i - w // 2 - w // 4), max(0, j - h // 2 - h // 4); p = q[y0:y0 + h + h // 2, x0:x0 + w + w // 2] > .5; ys = np.nonzero(p[:, w // 4:w + w // 4].sum(1) >= max(2, .15 * w))[0]; xs = np.nonzero(p.sum(0) >= max(2, .15 * h))[0]
@@ -463,7 +466,11 @@ class Side(Skill):
     def play(self):
         e = self.eye; H, W = e.gray.shape; w, h = self.size
         if self.path:                                                       # where the model expects us
-            x, y, vx, vy, gr = self.expect; self.said = x; w, h = self.size; q = self.spot((x - self.ox, y - self.oy)); good = self.got if q else 0.
+            w, h = self.size; best = None
+            for e_ in self.maybe or [self.expect]:                              # the jump key may work in several ways, and some ledges let us through: which story fits the picture?
+                q = self.spot((e_[0] - self.ox, e_[1] - self.oy)); z = (self.got - .12 * (max(0., abs(q[0] - e_[0] + self.ox) / w - .15) + max(0., abs(q[1] - e_[1] + self.oy) / h - .15)) + .04 * (best is None) if q else -1.)
+                if best is None or z > best[0]: best = z, e_, q, self.got if q else 0.
+            _, self.expect, q, good = best; x, y, vx, vy, gr = self.expect; self.said = x
             if good < .55 * self.usual:                                     # poor: are we somewhere else?
                 far = self.spot(None); far = far if far and (self.lost > 3 or abs(far[0] - x + self.ox) + abs(far[1] - y + self.oy) < 5 * w) else None      # nobody jumps across the screen: that is someone who looks like us
                 q = far if far and self.got > max(.7 * self.usual, 1.4 * good) else q if good > .35 * self.usual else None; good = self.got if far and q is far else good
@@ -720,7 +727,7 @@ class Side(Skill):
     def goes(self, f, x, y):
         """A creature goes on the way it went, step by step. What only blinks, or the edge of a wall, is cleared after two looks."""
         w, h = self.size
-        if f is None: return 0, abs(x - self.me[0]) < 5 * w and not self.blinking(x, y), 0., 0.      # near us we do not wait for a second look
+        if f is None: return 0, abs(x - self.me[0]) < 9 * w and not self.blinking(x, y), 0., 0.      # near us we do not wait for a second look
         dx, dy = x - f[0], y - f[1]; on = lambda d, old, s: .07 * s < abs(d) < 1.1 * s and (d * old > 0 or old == 0); n = min(4, f[7] + 1) if on(dx, f[9], w) or on(dy, f[10], h) else max(0, f[7] - 1); 
         if n == 0 and f[7] == 0 and len(self.blinks) < 400 and f[6] >= 1: self.blinks[self.place_of(x, y)] = 1      # it only blinks: a box, or a corner of the scenery
         return n, n > 0 and (abs(x - f[11][0]) + abs(y - f[11][1]) > .9 * w or not self.blinking(x, y)), dx, dy
@@ -738,7 +745,11 @@ class Side(Skill):
         for i in range(REPLY + slow):
             q = (i - slow) // SLOT; d, j = self.sent[q] if q >= 0 else self.before; edge = j and not last; arm = j and (arm or edge); last = j; on = s[4]; s = G.tick(par, *s, np.array([d] * 3), np.array([edge, arm, j])); arm = arm and not on[1]
             if i == REPLY - 1: there = [v.copy() for v in s]; self.arm = arm
-        way = int(np.argmax(self.hold)); self.guesses = there[1] - iy + self.oy; there = [v[way].item() for v in there]; s = [v[way:way + 1] for v in s]
+        way = int(np.argmax(self.hold)); self.guesses = there[1] - iy + self.oy; stories = [tuple(v[k].item() for v in there) for k in dict.fromkeys((way, 1, 0, 2))] + [self.through(par, X, Y, vx, vy, gr, slow)]
+        self.maybe = []
+        for a, b, *z in stories:
+            if not any(abs(a - pad - ix + self.ox - m[0]) < .3 * w and abs(b - iy + self.oy - m[1]) < .3 * h for m in self.maybe): self.maybe.append((a - pad - ix + self.ox, b - iy + self.oy, *z))
+        there = [v[way].item() for v in there]; s = [v[way:way + 1] for v in s]
         self.before = self.sent[-1]
         self.was = self.sent[-1][1]; S = tuple(v[0].item() for v in s); self.expect = (there[0] - pad - ix + self.ox, there[1] - iy + self.oy, there[2], there[3], there[4]); m = len(foes); T = np.arange(330) * DT + (REPLY + slow) * DT
         g = self.hazards(foes, T); wide = g and pp.Goals(g.X, g.Y, g.w + .45 * w, g.h, g.foe, g.kill); hurt = lambda o: np.where(o["dead"] & (o["y"] < G.H - G.h - 1), .4, o["dead"])      # later on nothing is certain: keep more distance, but a close shave is no sure death. So a jump is not put off until it is too late
@@ -782,7 +793,15 @@ class Side(Skill):
         else: self.plan = np.array([k[0], k[1] - REPLY, k[2], k[3], max(0, k[4] - REPLY), k[5], k[6], k[7]])
         self.sent = slots; c = self.spots(x, y); self.count[c] = self.count.get(c, 0) + 1; self.why = f"{'looking for a way, ' * self.search}at {x / w:.0f},{y / h:.0f} {'on ground' if gr else 'in the air'}, {m} creatures, cost {total[b]:.1f}, speed {P['speed'] / w:.0f} {P['run'] / w:.0f} {P['stop'] / w:.0f} {P['air'] / w:.0f} {P['drift'] / w:.0f} jump {P['jump'] ** 2 / 2 / P['g'] / h:.1f}"
         return self.press(slots)
-    before = (0, False); arm = False; guesses = None
+    before = (0, False); arm = False; guesses = None; maybe = None
+    def through(self, P, x, y, vx, vy, gr, slow):
+        """Where we would be if nothing in our way were solid."""
+        speed, run, stop, air, drift, g, jump = P[:7]; last = self.before[1]
+        for i in range(REPLY):
+            q = (i - slow) // SLOT; d, j = self.sent[q] if q >= 0 else self.before
+            if gr and j and not last: vy = -jump; gr = False
+            last = j; x += vx * DT; y += vy * DT; vx = float(np.clip(vx + d * (run if gr else air) * DT, -speed, speed)); vy = 0. if gr else vy + g * DT
+        return x, y, vx, vy, gr
     HOLD = -.3, 0., -.2                                                     # the key makes us jump: only at the moment we press it; also when we land soon after, once; every time while we hold it
     def deadly(self):
         """Places where we died twice without a creature near."""
