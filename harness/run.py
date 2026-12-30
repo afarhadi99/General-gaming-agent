@@ -24,7 +24,7 @@ class Jump:
     LOW, HIGH = np.array([.4, 1.0, 0., .0, .05, .05, .1, 1., .0]), np.array([4., 14., 1., .3, .6, 4., 5., 8., .05])
     FIRST = np.array([1.7, 5.5, 1., .05, .2, 2., .5, 3., .008]); TRUST = 1e-6
     def __init__(self):
-        self.p = self.FIRST.copy(); self.data = []; self.n = 0; self.err = .1; self.rng = np.random.default_rng(1)
+        self.p = self.FIRST.copy(); self.data = []; self.n = self.odd = 0; self.err = .1; self.rng = np.random.default_rng(1)
         self.pop = self.LOW + self.rng.random((40, 9)) * (np.minimum(self.HIGH, 3 * self.FIRST + .02) - self.LOW); self.pop[0] = self.p
     @staticmethod
     def height(P, t, hold, drop):
@@ -33,7 +33,9 @@ class Jump:
         h = np.clip(hold[None], lo, np.maximum(lo, hi)); a = np.minimum(t, h); y = v * a - g * soft * a * a / 2
         u = np.maximum(np.minimum(t, drop[None]) - h, 0); vh = np.minimum(v - g * soft * h, cut); y = y + vh * u - g * u * u / 2
         w = np.maximum(t - np.maximum(drop[None], h), 0); return y - down * w - g * fall * w * w / 2
-    def add(self, t, hold, drop, y): self.data = self.data[-79:] + [(t, hold, drop, y)]; self.n += 1
+    def add(self, t, hold, drop, y):
+        if len(self.data) > 12 and self.err < .02 and abs(max(0, y) - max(0, self.height(self.p[None], np.array([t]), np.array([hold]), np.array([drop]))[0, 0])) > .1 and self.odd < 4: self.odd += 1; return      # that was no jump of ours
+        self.odd = 0; self.data = self.data[-79:] + [(t, hold, drop, y)]; self.n += 1
     def loss(self, Q):
         m = self.height(Q, self.D[:, 0], self.D[:, 1], self.D[:, 2]); y = self.D[:, 3]; e = np.minimum(np.where(y < 0, np.maximum(m, 0), np.abs(m - y)), .12); return (e ** 2 * self.w).sum(1) + self.TRUST * (np.log((Q + .1) / (self.FIRST + .1)) ** 2).sum(1)
     def fit(self, rounds=24):
@@ -132,16 +134,15 @@ class Run(Skill):
     def blocked(self):
         """Cost of having our feet at each height at each tick, standing up and ducking. Tick 0 is when this reply lands."""
         h, w = self.eye.gray.shape; mx, mw, mh = self.box; pace = self.pace or .35 * w; Y = self.Y = np.arange(0, int(4.5 * mh) + 2, 2.0); C = np.zeros((J, len(Y))); D = np.zeros((J, 1)); T = .2 + (np.arange(J) + 1) * TICK; step = pace * TICK / 2
-        low = self.low or .55 * mh; pad = .12 * mh; ph = self.p["run_side"] * mw; fade = .985 ** np.arange(J)
+        low = self.low or .55 * mh; pad = .12 * mh; ph = self.p["run_side"] * mw + self.p["run_slack"] * pace * TICK; fade = .985 ** np.arange(J)
         for u in self.things:
             v = pace if u.v is None or u.n < 3 else u.v if abs(u.v - pace) < .5 * pace else None
             if v is None: v = u.v
             if v < .45 * pace and u.n >= 3 or u.v is not None and abs(u.v) < .02 * w: continue                                  # scenery far away goes by slowly
             left = u.x - v * T; near = np.flatnonzero((left < mx + mw + ph + step) & (left + u.w > mx - ph - step))
             for j in near:
-                worst = None
                 for a, z, b0, b1 in self.slices:
-                    p, q = mx + a - left[j], mx + z - left[j]; i0, i1 = int(max(0, p)), int(min(u.w, q))
+                    p, q = mx + a - left[j] - step, mx + z - left[j] + step; i0, i1 = int(max(0, p)), int(min(u.w, q))
                     if i1 > i0:
                         top, bot = u.top[i0:i1].max(), u.bot[i0:i1].min()
                         if top > 0 and bot < 1e3: C[j] += 60 * fade[j] * ((Y + b0 < top - .03 * mh) & (Y + b1 > bot + .03 * mh))
@@ -159,11 +160,11 @@ class Run(Skill):
         return c.sum(1) + .01 * land + self.p["run_late"] * np.minimum(start + land, J) + .3, land      # the sooner we are down again, the better we can deal with what we don't see yet
     def plan(self, C, D, air):
         """air: None when we stand, else (slots since the press at the moment this reply lands, slots held so far, still held, dropped at, correction)."""
-        opts = self.options(); H = self.eye.gray.shape[0]; path = self.phys.path([o[0] for o in opts], [o[1] for o in opts]) * H; V = np.zeros(N + 30); act = [None] * (N + 1); ground = C[:, 0]
+        self.safe = SUB + (1 if self.phys.err < .006 else SUB); opts = self.options(); H = self.eye.gray.shape[0]; path = self.phys.path([o[0] for o in opts], [o[1] for o in opts]) * H; V = np.zeros(N + 30); act = [None] * (N + 1); ground = C[:, 0]
         for i in range(N - 1, -1, -1):
             s = i * SUB; run = ground[s:s + SUB].sum() + V[i + 1]; best, what = run, None
             if self.down: duck = D[s:s + SUB].sum() + .12 + V[i + 1]; best, what = (duck, "duck") if duck < best - 1e-9 else (best, what)
-            c, land = self.fly(C, s, 0, path); to = np.minimum(i + (land + SUB) // SUB + 1, N + 29); c = c + V[to]; k = int(c.argmin())
+            c, land = self.fly(C, s, 0, path); to = np.minimum(i + (land + self.safe) // SUB, N + 29); c = c + V[to]; k = int(c.argmin())
             if c[k] < best - 1e-9: best, what = c[k], k
             V[i], act[i] = best, what
         keys = [[] for _ in range(N + 40)]; i = 0; self.landing = None
@@ -175,7 +176,7 @@ class Run(Skill):
             if held is not None and air[0] is not None: p = self.phys.path([r[0] for r in rel], [r[1] for r in rel])[:, since * SUB:] * H + fix; p = np.maximum(p, .0) if p.shape[1] else p
             if p.shape[1]:
                 q = p.copy(); down = q <= .5; land = np.where(down.any(1), down.argmax(1), q.shape[1] - 1); js = np.arange(q.shape[1]); iy = np.clip(np.rint(q / 2), 0, C.shape[1] - 1).astype(int); c = np.where((js < J)[None], C[np.minimum(js, J - 1)[None], iy], 0); c[js[None] > land[:, None]] = 0
-                to = np.minimum((land + SUB) // SUB + 1, N + 29); tot = c.sum(1) + V[to] + .01 * np.array([r[1] != 99 for r in rel]); k = int(tot.argmin()); hh, dd = rel[k]; i = int(to[k]); self.risk = float(tot[k])
+                to = np.minimum((land + self.safe) // SUB, N + 29); tot = c.sum(1) + V[to] + .01 * np.array([r[1] != 99 for r in rel]); k = int(tot.argmin()); hh, dd = rel[k]; i = int(to[k]); self.risk = float(tot[k])
                 for s in range(min(i, 12)):
                     if s < hh - since: keys[s].append(self.jump)
                     elif self.down and dd != 99 and s + since >= dd: keys[s].append(self.down)
@@ -187,7 +188,7 @@ class Run(Skill):
             if a is None: i += 1
             elif a == "duck": keys[i] = [self.down]; i += 1
             else:
-                hh, dd = opts[a]; first = i if first is None else first; _, land = self.fly(C, i * SUB, 0, path[a:a + 1]); L = (int(land[0]) + SUB) // SUB
+                hh, dd = opts[a]; first = i if first is None else first; _, land = self.fly(C, i * SUB, 0, path[a:a + 1]); L = (int(land[0]) + self.safe) // SUB - 1
                 for s in range(L):
                     if s < hh: keys[i + s] = [self.jump]
                     elif dd != 99 and s >= dd: keys[i + s] = [self.down]
@@ -201,21 +202,17 @@ class Run(Skill):
         return ([[self.down]] * 4 if h == 0 else [[self.jump] if s < h else [self.down] if s >= d else [] for s in range(4)])
 
     # ---- what we did and where we are
-    def replay(self, upto):
-        """Follow our own key slots from the last press we know of. Returns (press slot, slots held, still held, drop slot) if we are in the air."""
-        s = self.press
-        return s
     def flight(self, now):
         """The flight we are in at slot now, from our own keys: (press slot, held, holding, dropped after) or None."""
-        i = now - 1; last = None; s = now - 34; land = -99
+        last = None; s = now - 34; land = -99
         while s < now:
-            if self.cmd.get(s, 0) & 1 and not self.cmd.get(s - 1, 0) & 1 and s > land and s not in self.void:
+            if self.cmd.get(s, 0) & 1 and not self.cmd.get(s - 1, 0) & 1 and s >= land and s not in self.void:
                 held = 0
                 while s + held < now and self.cmd.get(s + held, 0) & 1: held += 1
                 drop = next((z - s for z in range(s + held, now) if self.cmd.get(z, 0) & 2), None); H = self.eye.gray.shape[0]
                 p = self.phys.path([held if s + held < now else 12], [99 if drop is None else drop])[0] * H; down = (p <= 0) & (np.cumsum(p > 0) > 0); L = (int(down.argmax()) if down.any() else AIR - 1); last = (s, held, s + held >= now, drop, L); land = s + (L + SUB) // SUB
             s += 1
-        return last if last and land >= now else None
+        return last if last and land > now else None
     void = ()
     def send(self, keys, slot):
         p = self.prog()
