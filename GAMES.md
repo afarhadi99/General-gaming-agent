@@ -1,6 +1,6 @@
 # Games tested
 
-26 games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.
+32 games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.
 
 - **Baseline** and **Now** are average points over 3 one-minute runs: the first agent, then the best one.
 - **Score** puts every game on one scale. 1.00 is our rough guess at a good one-minute run, not a measured human score.
@@ -36,7 +36,14 @@ Average score: 0.08 at baseline, 0.65 now, with v08.
 
 ## Added by students
 
-None yet. [Add the first one](CONTRIBUTING.md#add-a-game).
+| Game | Type | Controls | Baseline | Now | Gain | Score |
+|---|---|---|--:|--:|---|--:|
+| [racer (js13k)](https://github.com/js13kGames/games/tree/main/games/racer) | Racing | Arrow keys drive: up accelerates, down brakes, left and right steer. X is turbo, Z is the handbrake. Press X to start. When the race is over, press Z to restart. | 20 | 364 | 18.2 times | 0.30 |
+| [Your Car Is the Worst](https://github.com/js13kGames/games/tree/main/games/a-driving-game-where-actually-your-car-is-the-worst) | Racing | Press the left or right arrow once to move one lane over. Hold the up arrow to accelerate, press down to brake. Press any key to start, and to play again after a crash. | 22 | 304 | 13.7 times | 0.25 |
+| [Rainbow Dash Runner](https://js13kgames.com/2026/games/rainbow-dash-runner) | Runner | The game starts by itself. Left and right arrows change lanes. Up arrow or Space jumps. Click to play again after a game over. | 42 | 38 | 0.9 times | 0.25 |
+| [Unicorn Flip](https://js13kgames.com/2026/games/unicorn-flip) | Runner | Press Space or click to start, to flip gravity, and to play again after a game over. | 120 | 116 | Same | 0.23 |
+| [Kandi Runner](https://github.com/straker/endless-runner-html5-game/tree/master/part3) | Runner | Click Start Game to begin. Space jumps, and a longer press jumps higher. Click Try again after a game over. | 0 | 53 | From 0 | 0.18 |
+| [track 404](https://github.com/js13kGames/games/tree/main/games/track-404) | Racing | Left and right arrow keys steer the car, Space boosts its speed. Click the page to start, and to play again after a game. | 6 | 7 | 1.2 times | 0.04 |
 
 ## The real Kaggle games
 
@@ -45,9 +52,9 @@ The competition's own files aren't here: download them from its Data tab after j
 
 | Game | Type | Controls | Goal | Score | Our skill | Our score in Kaggle's official runner |
 |---|---|---|---|---|---|---|
-| Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | dogfight | $5,190 of 5,760 (0.90) |
+| Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | dogfight | $8,430 of 5,760 (1.00) |
 | Blarglike | Dungeon | Arrows move one square at a time, R restarts | Collect nutrients and take the stairs before the battery runs out | Floor number times nutrients | crawl | 6,426 of 902 (1.00) |
-| Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | command | 464 s of 600 (0.77) |
+| Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | command | 464 s and 400 s of 600 (0.77 and 0.67) |
 | Off Line | Arcade | Space starts, arrows steer | Stay on the line, collect blue, avoid orange | Time on the line | follow | 3,437 of 781 (1.00) |
 
 ## Held out
