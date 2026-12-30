@@ -310,7 +310,7 @@ class Chase(Maze):
                 o.x, o.y, o.color, o.t, o.at, o.d, o.kind, o.s = x, y, col, t, at, d, kind, s
                 p = self.pace.get(kind, []); o.v = float(np.percentile(p, 60)) if len(p) > 4 else (self.v or 5.0); new.append(o)
             elif o.kind == "scared" and self.pos and abs(o.x - self.pos[0]) + abs(o.y - self.pos[1]) < 2 * P: self.fed = t
-            elif t - o.t < 1.3 and o.kind != "shadow": new.append(o)
+            elif t - o.t < 1.3: new.append(o)
         for i, o in enumerate(old):                                          # gone round the edge of the maze: it comes back where its walk leads
             if i in used or not o.at or o.at[1] is None or not .1 < t - o.t < 1.5: continue
             q = self.walk(o.at, o.at[1], (o.v or 5.0) * (t - o.t)); u = self.spot(q)
