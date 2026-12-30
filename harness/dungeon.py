@@ -16,7 +16,7 @@ class Kind:
     """Everything that looks alike. What one of them does tells us about the others."""
     def __init__(s, look): s.look, s.moved, s.still, s.solid, s.taken, s.lane, s.free = look, 0.0, 0.0, 0, 0, 0, 0
     @property
-    def alive(s): return s.moved > 2 and s.moved > .4 * s.still
+    def alive(s): return s.moved > 2 and s.moved > .3 * s.still
     @property
     def shot(s): return s.lane > 3 and s.lane > 3 * s.free                          # seen only where we have just fired: our own shots and their sparks
     @property
@@ -33,7 +33,7 @@ class Dungeon(Skill):
     def fresh(self):
         """A new place: forget the map, keep what we know about ourselves and about how things look."""
         self.ox = self.oy = 0; self.grid = np.zeros((SIDE, SIDE), np.uint8); self.been = np.zeros((SIDE, SIDE), np.uint8); self.box = None; self.things, self.loot, self.tried, self.fails = [], {}, {}, {}; self.pos = None; self.floor = None; self.walls = np.zeros(512); self.kinds = getattr(self, "kinds", [])
-        self.goal = None; self.lost_for = 0; self.stuck = 0; self.last_touch = None; self.path = []; self.dull = {}; self.jam = -99; self.shut = []; self.since = self.n; self.gates = []; self.volley = {}; self.no_fire = {}; self.away = 0; self.shape = None; self.trail = self.walked = []
+        self.goal = None; self.lost_for = 0; self.stuck = 0; self.last_touch = None; self.path = []; self.dull = {}; self.jam = -99; self.shut = []; self.since = self.n; self.gates = []; self.volley = {}; self.no_fire = {}; self.away = 0; self.shape = None; self.trail = self.walked = []; self.fixed = -9; self.braced = 0
     def marks(self):
         k = self.eye.k; s = self.size or 10; out = [((o.x) * k, (o.y) * k, (255, 0, 255) if o.kind and o.kind.alive else (255, 200, 0)) for o in self.things]
         c = self.cell(); out += [((i * c + self.ox) * k, (j * c + self.oy) * k, (0, 255, 0)) for i, j in self.path[::3]]
@@ -48,12 +48,16 @@ class Dungeon(Skill):
     def scroll(self):
         """How far the picture slid since the last one. Returns None if this is a different place altogether."""
         e = self.eye
-        if e.prev is None or e.change < .04: return 0, 0
+        push, fired = self.sent[-2]; going = any(push) and not fired and self.me_look is not None
+        if e.prev is None or e.change < (.001 if going else .04): return 0, 0      # a floor of equal tiles can slide by one tile and look almost the same
         H, W = e.gray.shape; x0, y0, x1, y1 = self.rect or (0, 0, W, H); m = int(3.2 * self.body())
         if x1 - x0 < 4 * m or y1 - y0 < 4 * m: return 0, 0
         a = np.float32(e.prev[y0 + m:y1 - m, x0 + m:x1 - m]); q = cv2.matchTemplate(np.float32(e.gray[y0:y1, x0:x1]), a, cv2.TM_SQDIFF) / a.size
-        push, _ = self.sent[-2]; v = (self.speed or 6 * self.body()) * e.dt; ys, xs = np.mgrid[-m:q.shape[0] - m, -m:q.shape[1] - m]
-        far = np.minimum(np.abs(xs), np.abs(xs + push[0] * v)) + np.minimum(np.abs(ys), np.abs(ys + push[1] * v))      # we either went where we pushed or stood still
+        v = (self.speed or 6 * self.body()) * e.dt; ys, xs = np.mgrid[-m:q.shape[0] - m, -m:q.shape[1] - m]; still = moved = 0
+        if going and self.pos and self.lost_for == 0 and e.prev_img is not None:   # if we are still in the same spot of the picture although we walked, the picture went with us
+            b = self.body(); x, y = self.pos; here = [i[max(0, int(y - b / 2)):int(y + b / 2) + 1, max(0, int(x - b / 2)):int(x + b / 2) + 1].reshape(-1, 3) >> 5 for i in (e.prev_img, e.img)]
+            if len(here[0]) and len(here[0]) == len(here[1]): same = self.alike(*(np.bincount(h @ np.array([64, 8, 1]), minlength=512) / len(h) for h in here)); still, moved = (.5 * b, 0) if same > .6 else (0, .5 * b)
+        far = np.minimum(np.abs(xs) + still * bool(push[0]), np.abs(xs + push[0] * v) + moved * bool(push[0])) + np.minimum(np.abs(ys) + still * bool(push[1]), np.abs(ys + push[1] * v) + moved * bool(push[1]))      # we either went where we pushed or stood still
         q = q + far * .02 * a.var() / self.body(); j, i = np.unravel_index(q.argmin(), q.shape)
         if q[j, i] > .55 * a.var() and e.change > .15: return None
         return int(i - m), int(j - m)
@@ -164,7 +168,7 @@ class Dungeon(Skill):
             d, i = min(near); p = old.pop(i); o.vx, o.vy = (o.wx - p.wx) / self.eye.dt, (o.wy - p.wy) / self.eye.dt; o.seen = p.seen + 1; o.ours, o.dirs = p.ours, p.dirs; o.trail = (p.trail + ((p.wx, p.wy),))[-8:]; o.rest = p.rest + 1 if d < .2 * s else 0
             sure = .2 if o.part or p.part else 1                                  # pieces of a crowd shift about as it grows and shrinks
             if d > .25 * s and o.seen > 1: best.moved += sure * min(1, d / s)
-            elif d < .15 * s: best.still += .1 if o.seen < 5 else .05
+            elif d < .15 * s: best.still += sure * (.1 if o.seen < 5 else .05)
         self.things = now
 
     # ---- ourselves ----------------------------------------------------------------------------------------------------------
@@ -259,8 +263,22 @@ class Dungeon(Skill):
         """Copy what the window shows into the map: 1 open, 2 closed, 0 never seen."""
         c = self.cell(); x0, y0, x1, y1 = self.rect; i0, j0 = -((self.ox - x0) // c), -((self.oy - y0) // c); X, Y = i0 * c + self.ox, j0 * c + self.oy; nx, ny = (x1 - X) // c, (y1 - Y) // c; h = SIDE // 2
         if nx < 3 or ny < 3 or i0 + h < 1 or j0 + h < 1 or i0 + h + nx >= SIDE or j0 + h + ny >= SIDE: return
-        shut = blocked[Y:Y + ny * c, X:X + nx * c].reshape(ny, c, nx, c).mean((1, 3)) > .5; self.grid[j0 + h:j0 + h + ny, i0 + h:i0 + h + nx] = 1 + shut
+        shut = blocked[Y:Y + ny * c, X:X + nx * c].reshape(ny, c, nx, c).mean((1, 3)) > .5
+        if self.realign(shut, i0 + h, j0 + h): return self.draw(blocked)
+        self.grid[j0 + h:j0 + h + ny, i0 + h:i0 + h + nx] = 1 + shut
         b = self.box; self.box = (i0, j0, i0 + nx, j0 + ny) if b is None else (min(b[0], i0), min(b[1], j0), max(b[2], i0 + nx), max(b[3], j0 + ny))
+    def realign(self, shut, I, J):
+        """If the walls we see do not fit the map, but fit when shifted a little, we have lost count of our steps: correct it."""
+        ny, nx = shut.shape; w = 5; now = 1 + shut.astype(np.uint8)
+        if self.n - self.fixed < 3 or I < w or J < w or I + nx + w >= SIDE or J + ny + w >= SIDE: return False
+        def off(i, j): g = self.grid[J + j:J + j + ny, I + i:I + i + nx]; k = g > 0; n = np.count_nonzero(k); return np.count_nonzero((g != now) & k) / n if n > .4 * nx * ny else 1.0
+        here = off(0, 0)
+        if here < .05 or here == 1.0: return False
+        best, i, j = min((off(i, j) + .001 * (abs(i) + abs(j)), i, j) for i in range(-w, w + 1) for j in range(-w, w + 1))
+        if best > .45 * here: return False
+        self.fixed = self.n; self.ox -= i * self.cell(); self.oy -= j * self.cell()
+        if self.pos: self.wpos = (self.pos[0] - self.ox, self.pos[1] - self.oy)
+        return True
     def at(self, x, y): c = self.cell(); return int((x - self.ox) // c), int((y - self.oy) // c)
     def clear(self, x, y, d, n):
         """Is the straight way open for n bodies?"""
@@ -358,15 +376,7 @@ class Dungeon(Skill):
     # ---- acting -------------------------------------------------------------------------------------------------------------
     def shoot(self):
         """The direction with most in it that moves by itself, lines up with us, and has nothing in the way."""
-        s = self.body(); x, y = self.next_pos(); best = None; reach = self.p["dungeon_reach"]
-        for d in WAYS:
-            n = np.hypot(*d); w = 0; aim = []; at = (round((x - self.ox) / s), round((y - self.oy) / s))
-            if any(self.no_fire.get((at[0] + i, at[1] + j, d), 0) > self.n for i in (-1, 0, 1) for j in (-1, 0, 1)): continue
-            for o in self.things:
-                if not o.kind.alive or o.kind.shot or o.rest > 9 or self.dull.get((round(o.wx / s), round(o.wy / s)), 0) > 8: continue
-                dx, dy = o.x + o.vx * .3 - x, o.y + o.vy * .3 - y; along = (dx * d[0] + dy * d[1]) / n / s; off = abs(dx * d[1] - dy * d[0]) / n / s
-                if .2 < along < reach and off < .55 and self.clear(x, y, d, min(along / n, along / n - .5)): w += (1 - off) / (1 + along); aim.append((round(o.wx / s), round(o.wy / s)))
-            if w and (best is None or w > best[0]): best = (w, d, aim)
+        x, y = self.next_pos(); best = self.lined_up(x, y); s = self.body()
         if best:                                                               # firing on and on from one spot while the crowd does not get smaller: something is in the way
             q = (round((x - self.ox) / s), round((y - self.oy) / s), best[1]); many = sum(o.kind.alive for o in self.things); v = self.volley.get(q)
             if v is None or self.n - v[2] > 25: v = self.volley[q] = [0, many, self.n]
@@ -378,8 +388,35 @@ class Dungeon(Skill):
                         a = ((o.x - x) * d[0] + (o.y - y) * d[1]) / n / s
                         if not o.kind.alive and o.rest > 5 and 0 < a < 4 and abs((o.x - x) * d[1] - (o.y - y) * d[0]) / n / s < .6: o.kind.solid += 1; break
                 del self.volley[q]
-        for q in best[2] if best else (): self.dull[q] = self.dull.get(q, 0) + 1              # shots that change nothing are not worth repeating
+        for q in best[2] if best else ():                                      # shots that change nothing are not worth repeating
+            c, last = self.dull.get(q, (0, self.n)); self.dull[q] = (c + 1 if self.n - last < 40 else 1, self.n)
         return best
+    def lined_up(self, x, y):
+        """Standing here, which way would we fire, and how good is it?"""
+        s = self.body(); best = None; reach = self.p["dungeon_reach"]; at = (round((x - self.ox) / s), round((y - self.oy) / s))
+        for d in WAYS:
+            n = np.hypot(*d); w = 0; aim = []
+            if any(self.no_fire.get((at[0] + i, at[1] + j, d), 0) > self.n for i in (-1, 0, 1) for j in (-1, 0, 1)): continue
+            for o in self.things:
+                if not o.kind.alive or o.kind.shot: continue
+                dx, dy = o.x + o.vx * .3 - x, o.y + o.vy * .3 - y; along = (dx * d[0] + dy * d[1]) / n / s; off = abs(dx * d[1] - dy * d[0]) / n / s
+                if not .2 < along < reach or off > .55: continue
+                q = (round(o.wx / s), round(o.wy / s)); c = self.dull.get(q, (0, -99))
+                if along > 2.5 and (o.rest > 9 and not o.part or c[0] > 8 and self.n - c[1] < 40): continue
+                if self.clear(x, y, d, min(along / n, along / n - .5)): w += (1 - off) / (1 + along); aim.append(q)
+            if w and (best is None or w > best[0]): best = (w, d, aim)
+        return best
+    def brace(self):
+        """Something is close but not in line. Step to where it will be, or away from it, instead of walking into it."""
+        s = self.body(); x, y = self.next_pos(); near = [o for o in self.things if o.kind.alive and not o.kind.shot and np.hypot(o.x - x, o.y - y) < self.p["dungeon_near"] * s and not self.walled((x, y), (o.x, o.y))]
+        if not near or any(v > self.n and abs(q[0] - (x - self.ox) / s) < 2 and abs(q[1] - (y - self.oy) / s) < 2 for q, v in self.no_fire.items()): return None
+        v = (self.speed or 6 * s) * .2; best = None
+        for w in [(0, 0), *WAYS]:
+            X, Y = x + w[0] * v, y + w[1] * v
+            if any(w) and not self.clear(x, y, w, v / s + .4): continue
+            shot = self.lined_up(X, Y); q = (2 * shot[0] if shot else 0) - sum(.6 / max(.3, np.hypot(o.x + o.vx * .4 - X, o.y + o.vy * .4 - Y) / s) ** 2 for o in near)
+            if best is None or q > best[0]: best = (q, w)
+        return best and best[1]
 
     def go(self, ways, fire=False, ms=200):
         p = self.prog(); d = self.b.dirs
@@ -442,6 +479,9 @@ class Dungeon(Skill):
         if e.t - self.moved_at < 10: self.alive = e.t                          # an empty room is not a frozen screen
         shot = self.shoot()
         if shot: self.path = []; self.why = f"firing {'+'.join(WAYS[shot[1]])}"; return self.go([shot[1]], True)
+        step = self.brace() if self.stuck < 3 and self.braced < 8 else None
+        self.braced = self.braced + 1 if step else 0
+        if step: self.path = []; self.why = "making room"; return self.go([step])
         path = self.route()
         if self.stuck >= 4:
             self.stuck = 0; self.why = "stuck: clear the way"; i, j = self.at(self.pos[0] + push[0] * s * .8, self.pos[1] + push[1] * s * .8)

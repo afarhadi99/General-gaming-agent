@@ -24,6 +24,7 @@
  "flap_soft": 0.04,
  "dungeon_reach": 7.0,
  "dungeon_edge": 4.0,
+ "dungeon_near": 3.0,
  "dungeon_far": 60.0,
  "dungeon_pick": 1,
  "roll_push": 15.0,
