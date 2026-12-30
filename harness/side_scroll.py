@@ -571,7 +571,7 @@ class Side(Skill):
         if len(self.sizes) > 8:
             low, high = (float(np.percentile([v[1] for v in self.sizes], q)) for q in (25, 75)); W, H = (float(np.median([v[i] for v in self.sizes])) for i in (0, 1))
             if low > 1.3 * h or high < .72 * h:                             # most looks agree: dust and coins beside us are soon gone
-                self.size = (max(6., W), max(6., H)); self.sizes = []; d = h - H
+                W = float(np.clip(W, .8 * w, 1.25 * w)); self.size = (max(6., W), max(6., H)); self.sizes = []; d = h - H      # taller or smaller, but hardly wider
                 if q: q = q[0], q[1] + d; x, y, *v = self.expect; self.expect = (x, y + d, *v); self.path = [(a, b + d, k) for a, b, k in self.path]
         return q
     idle = 0; paces = []; sizes = []; wrong = idle_push = 0.; other = None; misses = 0
@@ -607,18 +607,20 @@ class Side(Skill):
         for q, z in zip(names, tries[k]): P[q] = float(z)
     def landed(self, ground):
         """The jump is over: what did it look like?"""
-        P, h = self.phys, self.size[1]; t = np.array(self.air).reshape(-1, 2); t = t[:-1] if ground else t; t = t[(t[:, 1] > -h) & (t[:, 0] > .02)]; self.leap = None; self.air = []      # when we stand, the last one is the ground, wherever that was
-        if len(t) >= 2 and t[:, 1].max() > .5 * h: self.jumps = (self.jumps + [t])[-8:]; self.peaks = (self.peaks + [t[:, 1].max()])[-20:]; P["jump"], P["g"] = self.curve(P["jump"], P["g"])
+        P, h = self.phys, self.size[1]; t = np.array(self.air).reshape(-1, 2); t = np.c_[t, np.ones(len(t))]; self.leap = None; self.air = []
+        if ground and len(t): t[-1, 2] = 0                                   # the last one is the ground, wherever that was: we have come down to it by then, perhaps a while ago
+        t = t[((t[:, 1] > -h) | (t[:, 2] == 0)) & (t[:, 0] > .02)]
+        if (t[:, 2] > 0).sum() >= 1 and len(t) >= 2 and t[t[:, 2] > 0, 1].max() > .5 * h: self.jumps = (self.jumps + [t])[-8:]; self.peaks = (self.peaks + [t[t[:, 2] > 0, 1].max()])[-20:]; P["jump"], P["g"] = self.curve(P["jump"], P["g"])
     steps = (); lately_way = 0; peaks = []
     def curve(self, j, g):
         """The one curve that fits the last jumps best, when each may have begun a moment earlier or later than we think."""
-        h = self.size[1]; off = np.arange(-.08, .081, .01); best = None; tops = sorted(t[:, 1].max() for t in self.jumps); tall = tops[-2] if len(tops) > 2 else tops[-1]; reach = min(sorted(self.peaks)[-2] if len(self.peaks) > 1 else 0., 1.2 * tall)      # a ceiling makes some jumps low: we can go as high as we have been seen twice
+        h = self.size[1]; off = np.arange(-.08, .081, .01); best = None; tops = sorted(t[t[:, 2] > 0, 1].max() for t in self.jumps); tall = tops[-2] if len(tops) > 2 else tops[-1]; reach = min(sorted(self.peaks)[-2] if len(self.peaks) > 1 else 0., 1.2 * tall)      # a ceiling makes some jumps low: we can go as high as we have been seen twice
         for a in (.12, .18, .25, .35, .5):                                  # the time to the top, to begin with
-            top = max(t[:, 1].max() for t in self.jumps); g0 = 2 * top / a ** 2; q = np.array([g0 * a, g0])
+            top = tops[-1]; g0 = 2 * top / a ** 2; q = np.array([g0 * a, g0])
             for _ in range(5):
                 X, Y, C, late = [], [], .02 * h * len(self.jumps), []
                 for t in self.jumps:
-                    T = t[:, 0][None] + off[:, None]; r = q[0] * T - .5 * q[1] * T * T - t[:, 1]; c = np.minimum(np.abs(r), h).sum(1) + 1. * h * np.abs(off); i = int(c.argmin()); C += c[i]; late.append(-off[i]); X += list(T[i]); Y += list(t[:, 1])
+                    T = t[:, 0][None] + off[:, None]; r = q[0] * T - .5 * q[1] * T * T - t[:, 1]; r = np.where(t[:, 2] > 0, r, np.maximum(0, r) * (T > q[0] / q[1]) + h * (T < q[0] / q[1])); c = np.minimum(np.abs(r), h).sum(1) + 1. * h * np.abs(off); i = int(c.argmin()); C += c[i]; late.append(-off[i]); f = (t[:, 2] > 0) | (r[i] > 0); X += list(T[i][f]); Y += list(t[f, 1])
                 C += 4 * max(0., q[0] ** 2 / 2 / max(q[1], 1.) - 1.3 * tall - .3 * h) + 10 * max(0., reach - q[0] ** 2 / 2 / max(q[1], 1.)) + 20 * h * max(0., .4 - 2 * q[0] / max(q[1], 1.))      # not much higher than we have ever been seen
                 if best is None or C < best[0]: best = (C, *q, float(np.median(late)))
                 X, Y = np.array(X), np.array(Y); (u, v), *_ = np.linalg.lstsq(np.stack([X, -.5 * X * X], 1), Y, rcond=None)
@@ -700,7 +702,7 @@ class Side(Skill):
             v = float(np.clip((x - f[0]) / T, -15 * w, 15 * w)) if f else self.pace * w * (1 if x < self.me[0] else -1)      # a stranger is coming for us
             if f and f[7] > 1: self.pace = .9 * self.pace + .1 * min(8., abs(v) / w)
             v = .5 * f[4] + .5 * v if f and f[6] > 1 else v; now.append((x, y, bw, bh, v, 0, 0 if f is None else f[6] + 1, *self.goes(f, x, y)))
-        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, *f[6:]) for f in self.foes if f[5] < (5 if f[7] > 0 else 2 if f[6] else 0) and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]; self.foes = sorted(now + kept, key=lambda f: not f[8])[:24]
+        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, *f[6:]) for f in self.foes if f[5] < (5 if f[7] > 0 else 2 if f[6] else 1) and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]; self.foes = sorted(now + kept, key=lambda f: not f[8])[:24]
 
     def goes(self, f, x, y):
         """A creature goes on the way it went, step by step. What only blinks, or the edge of a wall, is cleared after two looks."""
@@ -714,6 +716,7 @@ class Side(Skill):
     def spots(self, x, y): return int(x // (2 * self.size[0])), int(y // (2 * self.size[1]))
     def decide(self):
         P = self.phys; x, y, vx, vy, gr = self.me; G, pad = self.G, self.pad; foes = [f for f in self.foes if f[8]] + self.deadly(); w, h = self.size; ix, iy = .1 * w, .1 * h; par = [P[q] for q in ("speed", "run", "stop", "air", "drift", "g", "jump")] + [0.]
+        if self.eye.t - self.fresh_high > 2.5 and self.k // 8 % 2: par[6] *= 1.18      # we get no further: perhaps we can jump higher than we have seen so far
         X, Y = x - self.ox + pad + ix, y - self.oy + iy; col = int(np.clip(round(X), 0, G.W - 1)); near = [r for r in range(max(0, int(Y - .35 * h)), min(G.H - 1, int(Y + .35 * h))) if G.stand[r, col]]; row = min(near, key=lambda r: abs(r - Y), default=None)
         if row is not None and (self.me_stands or vy >= 0 and self.leap is None and abs(row - Y) < .2 * h): Y, vy, gr = float(row), 0., True
         else: gr = self.me_stands and row is not None
