@@ -129,10 +129,10 @@ class Rally(Skill):
         self.lo = (self.lo if self.lo is not None else 0) + r; self.hi = (self.hi if self.hi is not None else W) - r
         self.far = (self.far if self.far is not None else (H - self.line if self.side > 0 else self.line)) - r
 
-    def sweep(self):
+    def sweep(self, wide=False):
         """Small things that are not part of the still picture: (a, d, size, colour)."""
         b = self.bar; H, W = self.img.shape[:2]; x0, y0, x1, y1 = 0, 0, W, H
-        if self.look:                                               # only the court
+        if self.look and not wide:                                  # only the court
             q = [int(v) for v in (max(0, self.lo - 12), self.hi + 12)]; c = sorted(int(max(0, self.line + self.side * v)) for v in (-1.5 * b["size"], self.far + 12)); x0, x1, y0, y1 = (*q, *c) if self.i == 0 else (*c, *q)
         im = self.img[y0:y1, x0:x1]; D = np.zeros((H, W), np.uint8); D[y0:y1, x0:x1] = m = cv2.compare(gap(im, self.back[y0:y1, x0:x1]), 28, cv2.CMP_GT)
         if self.look: c = self.look[1]; D[y0:y1, x0:x1] = cv2.bitwise_and(m, cv2.inRange(im, tuple(v - 95 for v in c), tuple(v + 95 for v in c)))
@@ -147,7 +147,7 @@ class Rally(Skill):
             if self.look and not .45 * self.look[0] < (w + h) / 2 < 1.7 * self.look[0]: continue
             cx += x0; cy += y0; a, d = self.to_ad(cx + .5, cy + .5)
             if float((gap(self.img[y0 + y:y0 + y + h, x0 + x:x0 + x + w], self.prev[y0 + y:y0 + y + h, x0 + x:x0 + x + w]) > 20).mean()) < .25: continue      # it has not moved
-            if self.look and not (self.lo - 9 < a < self.hi + 9 and d < self.far + 9): continue
+            if self.look and (self.lo - 9 < a < self.hi + 9 and d < self.far + 9) == wide: continue      # wide: only what lies outside
             out.append((a, d, (w + h) / 2, self.img[int(cy), int(cx)]))
         return out[:40]
 
@@ -183,7 +183,9 @@ class Rally(Skill):
 
     def follow(self, t):
         """Match what we see now to the balls we know, and measure their speed between bounces."""
-        dt = self.eye.dt; seen = self.sweep(); used = set(); keep = []
+        dt = self.eye.dt; seen = self.sweep(); near = lambda q: next((b for b in self.balls if math.hypot(q[0] - b["a0"], q[1] - b["d0"]) < 1.2 * b["s"] * dt * (1 + b["miss"]) + 8), None)
+        if self.balls and not any(near(q) for q in seen): seen += [q for q in self.sweep(True) if near(q)]      # gone: perhaps we took something else for the wall
+        used = set(); keep = []
         for b in self.balls:
             r, way = self.ahead(b, dt); g = self.fly(b["a"], b["d"], b["va"], b["vd"], dt, True, home=False) if r[5] else r
             best = None; alone = len(seen) == 1 and len(self.balls) == 1; reach = (1.15 if b["sure"] > 1 else 1.7) * b["s"] * dt * (1 + b["miss"]) + 8
@@ -453,11 +455,11 @@ class Rally(Skill):
         if self.mice:
             if self.mouse is not None and abs(p - getattr(self, "last2", -99)) < 1: self.slip = .5 * self.slip + .5 * (p - self.mouse)
             self.last2 = p; self.mouse, x = self.sent if hasattr(self, "sent") else None, aim - self.slip; self.sent = x; x *= self.z; o = (self.line * self.z); return q.hold((), 200, (x, o) if self.i == 0 else (o, x))
-        run = min(.14, .7 * half / self.speed); step = self.speed * .05; x = here; ds = self.b.dirs; neg, pos = (ds.get("left"), ds.get("right")) if self.i == 0 else (ds.get("up"), ds.get("down")); seq = []
+        run = min(.14, .7 * half / self.speed); before = min(run, max(0, (aim - lo if m > 0 else hi - aim) / self.speed)); step = self.speed * .05; x = here; ds = self.b.dirs; neg, pos = (ds.get("left"), ds.get("right")) if self.i == 0 else (ds.get("up"), ds.get("down")); seq = []
         for j in range(4):
             end = .2 + .05 * (j + 1); s = end - T                    # time after the ball lands
-            goal = aim + m * self.speed * max(-run, min(run, s)) if m else aim
-            if m and -run < s - .05 and s < run + .06: d = m
+            goal = aim + m * self.speed * max(-before, min(run, s)) if m else aim      # at the end of the court there is less room for a run-up
+            if m and -before < s - .05 and s < run + .06: d = m
             else: d = 1 if goal - x > .5 * step else -1 if x - goal > .5 * step else 0
             seq.append(d); x += d * step; self.plan[base + j] = d
         for k in [k for k in self.plan if k < base - 60]: del self.plan[k]

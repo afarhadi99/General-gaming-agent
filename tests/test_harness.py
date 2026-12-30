@@ -88,4 +88,17 @@ class T(unittest.TestCase):
         p = Program(800, 600, (100, 100)); p.drag((400, 300), (200, 300), 200); held = [(s["x"], s["y"]) for s in p.steps if s["buttons"]]; self.assertEqual((held[0], held[-1]), ((400, 300), (200, 300))); self.assertEqual(p.steps[-1]["buttons"], [])
         p = Program(800, 600, (100, 100)); p.hold("@right", 200); self.assertEqual([s["y"] for s in p.steps], [100] * 4); self.assertGreater(p.steps[-1]["x"], 200)
         p = Program(800, 600); p.tap("@swipe-up"); held = [s for s in p.steps if s["buttons"]]; self.assertLess(held[-1]["y"], held[0]["y"] - 80); p = Program(800, 600); p.tap("@click"); self.assertEqual([s["buttons"] for s in p.steps], [["left"], []])
+    def test_pictures_between_decisions(self):
+        """A ball that bounces off the right wall between two decisions: its speed must be known at once. Without the pictures nothing breaks."""
+        from between import chain, spots, straight
+        from vision import Eye
+        still = np.full((400, 600, 3), 30, np.uint8)
+        def at(t): x, y = 520 + 400 * t, 100 + 200 * t; return (x if x < 560 else 1120 - x), y
+        def pic(t): im = still.copy(); x, y = at(t); cv2.circle(im, (round(x * 16), round(y * 16)), 8 * 16, (240, 240, 240), -1, cv2.LINE_AA, 4); return cv2.imencode(".jpg", im)[1].tobytes()
+        e = Eye(); e.see(pic(0), 1.0); self.assertEqual(e.between(), [])
+        frames = [(round(1 + t, 3), pic(t)) for t in (.05, .1, .15, .2)]; e.see(frames[-1][1], 1.2, frames); got = e.between()
+        self.assertEqual([round(t, 2) for t, _ in got], [1.05, 1.1, 1.15]); self.assertIs(e.between(), got); self.assertEqual(e.between(grey=True, half=True)[0][1].shape, (200, 300))
+        sets = [[(t, *p) for p in spots(im, still, (440, 60, 600, 200), 16, (240, 240, 240))] for t, im in got]; a, b = (1.0, *at(0)), (1.2, *at(.2)); P = [a, *chain(a, sets, b, 447), b]
+        self.assertEqual(len(P), 5); n, x, y, vx, vy = straight(P, 1.7); self.assertEqual(n, 3); self.assertLess(abs(vx + 400) + abs(vy - 200), 40)
+        same = frames[0][1]; e.see(frames[-1][1], 1.4, [(1.25, same), (1.3, same), (1.35, same), (1.4, frames[-1][1])]); self.assertEqual(len(e.between()), 1)      # a repeated picture says nothing
 if __name__ == "__main__": unittest.main()

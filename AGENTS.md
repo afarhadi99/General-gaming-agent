@@ -152,13 +152,16 @@ Things that catch people out:
 
 - An action chosen from one picture shows up two pictures later. Don't judge it by the next one.
 - Replies must arrive within 150 ms. Limit thinking by a fixed number of steps, never by a clock, or runs stop being repeatable.
+- The competition also gives the 3 pictures drawn between two decisions. The lab takes them only for a skill that says `peeks = True`, because such
+  a run takes about twice as long. `--frames off` plays without them, `--frames on` takes them for every skill.
 - The agent object is reused for every game. All state must reset in `new_game`.
 
 | File in `harness/` | What it does |
 |---|---|
 | `agent.py` | Menus, restarts, and handing over to a skill |
 | `brief.py` | Turns the brief into keys and a kind of game |
-| `vision.py` | Finds things and movement in the picture |
+| `vision.py` | Finds things and movement in the picture. `Eye.between()` gives the pictures drawn between two decisions |
+| `between.py` | Follows a small fast thing through those pictures |
 | `skills.py`, `puzzles.py`, `maze.py`, `dig.py`, `dungeon.py`, `ballmaze.py`, `flap.py`, `platform_plan.py`, `fight.py` | One class for each kind of game. `route()` in `skills.py` matches them up |
 | `params.json` | Numbers worth tuning. `python lab/sweep.py <name> 10-13 "key=value" "key=value"` compares settings |
 
