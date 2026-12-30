@@ -1,6 +1,7 @@
 """Steer with keys, aim with the mouse, shoot what fights back. Nothing about a game is assumed: which thing is ours, how it flies, how
 fast shots travel, what can be shot down and what is only scenery are all learned from the picture while playing."""
 import cv2, numpy as np
+from brief import WASD
 from skills import Skill
 STEP, SUB = .2, .05                                       # a decision, and the small steps used when looking ahead
 WAYS = np.array([(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)], float)
@@ -17,13 +18,13 @@ class Kind:
 
 class Thing:
     n = 0
-    def __init__(s, b, t): Thing.n += 1; s.id, s.kind, s.pts, s.x, s.y, s.w, s.h, s.area, s.vx, s.vy, s.ax, s.ay, s.born, s.seen, s.age, s.sent = Thing.n, b.kind, [(t, b.x, b.y)], b.x, b.y, b.w, b.h, b.area, 0.0, 0.0, 0.0, 0.0, t, t, 0, []; s.x0, s.y0, s.range, s.edge, s.lane, s.trail, s.obeyed = b.x, b.y, 0.0, b.edge, None, [(t, b.x, b.y)], []
+    def __init__(s, b, t): Thing.n += 1; s.id, s.kind, s.pts, s.x, s.y, s.w, s.h, s.area, s.vx, s.vy, s.ax, s.ay, s.born, s.seen, s.age, s.sent = Thing.n, b.kind, [(t, b.x, b.y)], b.x, b.y, b.w, b.h, b.area, 0.0, 0.0, 0.0, 0.0, t, t, 0, []; s.x0, s.y0, s.range, s.edge, s.lane, s.trail, s.obeyed, s.glass = b.x, b.y, 0.0, b.edge, None, [(t, b.x, b.y)], [], [(t, b.sx, b.sy)]
     def at(s, q):
         if s.lane is not None: w, L = s.lane; q = np.asarray(q, float); m = q <= L[-1, 0]; x, y = s.plain(q); X, Y = np.interp(q, L[:, 0], L[:, 1]), np.interp(q, L[:, 0], L[:, 2]); return np.where(m, w * X + (1 - w) * x, X + s.vx * (q - L[-1, 0])), np.where(m, w * Y + (1 - w) * y, Y + s.vy * (q - L[-1, 0]))
         return s.plain(q)
     def plain(s, q): q = np.minimum(q, 1.2); return s.x + s.vx * q + .5 * s.ax * q * q, s.y + s.vy * q + .5 * s.ay * q * q
     def saw(s, b, t):
-        s.trail = s.trail[-14:] + [(t, b.x, b.y)]; s.pts = [p for p in s.pts if p[0] > t - 1.05][-6:] + [(t, b.x, b.y)]; s.x, s.y, s.edge = b.x, b.y, b.edge; s.seen = t; s.age += 1; s.range = max(s.range, abs(b.x - s.x0) + abs(b.y - s.y0))
+        s.glass = s.glass[-9:] + [(t, b.sx, b.sy)]; s.trail = s.trail[-14:] + [(t, b.x, b.y)]; s.pts = [p for p in s.pts if p[0] > t - 1.05][-6:] + [(t, b.x, b.y)]; s.x, s.y, s.edge = b.x, b.y, b.edge; s.seen = t; s.age += 1; s.range = max(s.range, abs(b.x - s.x0) + abs(b.y - s.y0))
         if not b.edge: s.w, s.h, s.area = b.w, b.h, b.area
         P = np.array(s.pts); q = P[:, 0] - t; n = len(q)                    # a curve through the last second of its path
         if n >= 5: M = np.stack([np.ones(n), q, q * q / 2], 1); w = np.linspace(.6, 1, n)[:, None]; c = np.linalg.lstsq(M * w, P[:, 1:] * w, rcond=None)[0]; (s.vx, s.vy), (s.ax, s.ay) = c[1], c[2]
@@ -55,13 +56,91 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
+        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
+        self.keys = dict(WASD) if self.b.has(r"\bwasd\b") and self.b.dirs else self.b.dirs      # arrow keys can scroll the page under the game, letters never do
         self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None
+    # ---- a view that moves
+    def new_world(self): self.cam, self.pan, self.glass, self.seen_lo, self.seen_hi, self.ends = np.zeros(2), np.zeros(2), [], np.zeros(2), None, [None] * 4
+    def on_screen(self, x, y, rim=0.0):
+        x, y = x - self.cam[0], y - self.cam[1]; return rim * self.W < x < (1 - rim) * self.W and rim * self.W < y < self.H - rim * self.W
+    def backdrop(self):
+        """How far the background moved since the last picture. It may be a starfield far behind the action that moves only a tenth as much as the view."""
+        e = self.eye; k = max(1.0, e.W / 800); g = cv2.cvtColor(e.full, cv2.COLOR_BGR2GRAY); H, W = g.shape; g = g[int(.1 * H):int(.9 * H), int(.18 * W):int(.82 * W)]
+        g = cv2.resize(g, (round(g.shape[1] / k / 16) * 16, round(g.shape[0] / k / 16) * 16), interpolation=cv2.INTER_AREA) if k > 1 else g; g = cv2.blur(g.astype(np.float32), (1, 2)); q = g - cv2.blur(g, (21, 21))
+        loud = cv2.dilate((np.abs(q) > 30).astype(np.uint8), np.ones((9, 9), np.uint8)); q = np.clip(q, -8, 8); q[loud > 0] = 0; last, self.ground = getattr(self, "ground", None), q      # what stands out is not background
+        if last is None or last.shape != q.shape or q.std() < .3 or last.std() < .3: return np.zeros(2)
+        if getattr(self, "window", None) is None or self.window.shape != q.shape: self.window = cv2.createHanningWindow(q.shape[::-1], cv2.CV_32F)
+        return np.array(cv2.phaseCorrelate(last, q, self.window)[0]) * k
+    def follow_view(self, big, blobs, t):
+        """In a world bigger than the screen the view moves. The background shows that, but not by how much, as it can be far away: how many times
+        further the things in front of it move is learned from how they all speed up and slow down together. As long as they do not, the view stands still."""
+        slip = self.slip = self.backdrop(); last = self.was_at; known = self.scrolls >= 3; old = [o for o in self.things if o.age >= 2 and o.seen > t - 1.5 * self.dt and o.id != self.id]; shift = np.zeros(2)
+        if known:
+            shift = self.pan * self.dt; far = -slip / self.depth; turns = []
+            for o in old:                                                  # things fly straight on, so where all of them bend at once it was the view that turned
+                (_, x0, y0), (_, x1, y1) = o.glass[-2:]; near = [b for b in big if b.kind is o.kind and abs(b.sx - 2 * x1 + x0) + abs(b.sy - 2 * y1 + y0) < .05 * self.W and abs(np.log(b.area / o.area)) < .5]
+                if len(near) == 1 and abs(x1 - x0) + abs(y1 - y0) + abs(near[0].sx - x1) + abs(near[0].sy - y1) > .004 * self.W: turns.append((2 * x1 - x0 - near[0].sx, 2 * y1 - y0 - near[0].sy))
+            if len(turns) >= 2: shift = shift + np.median(turns, 0)
+            self.past_far = (self.past_far + [(far, shift)])[-3:]; d = np.mean([f - q for f, q in self.past_far], 0) if len(turns) >= 2 else far - shift; r = np.hypot(*d) / (.04 * self.W)
+            shift = shift + (.5 if len(turns) >= 2 else .7) * d / (1 + r * r); self.past_far[-1] = (far, shift)      # explosions shake the background: large differences count for less
+        self.drift = self.drift + slip; self.drifts = [q for q in self.drifts if q[0] > t - 3] + [(t, *self.drift)]
+        for o in old:                                                      # each thing says: do my swerves on the screen follow the background's?
+            if o.age % 4 or len(o.glass) < 9: continue
+            G = np.array(o.glass[-10:]); D = np.array(self.drifts); D = D[np.searchsorted(D[:, 0], G[:, 0]).clip(0, len(D) - 1)]; line = np.stack([np.ones(len(G)), G[:, 0] - t], 1); still = np.ptp(G[:, 1:], 0).max() < .04 * self.W
+            x, c = (q - line @ np.linalg.lstsq(line, q, rcond=None)[0] for q in (G[:, 1:], D[:, 1:])); cc = float((c * c).sum())
+            if still or cc < len(G) * (.0015 * self.W) ** 2: continue      # labels keep their place on the glass and say nothing
+            xc, xx = float((x * c).sum()), float((x * x).sum()) + 1e-6; self.proof = self.proof[-150:] + [(xc / cc, xc * abs(xc) / (xx * cc))]
+        if len(self.proof) >= 5:
+            m = np.median(np.array(self.proof), 0)
+            if m[1] > .5 and m[0] > .7: self.scrolls = 3; self.depth = float(np.clip(m[1] ** .5 / m[0], .04, 1.2))
+            elif known and len(self.proof) > 12 and m[1] < .1: self.scrolls, self.proof = 0, []
+        self.cam = self.cam + shift; self.pan = shift / self.dt
+        if np.hypot(*shift) > .004 * self.W and self.scrolls >= 3:            # what keeps its place on the glass while the view moves is a label or a bar, not a thing
+            fresh = []
+            for b in blobs:
+                was = next((g for g in self.glass if abs(g[0] - b.sx) + abs(g[1] - b.sy) < .006 * self.W or abs(g[2] - b.sx + b.w / 2) + abs(g[3] - b.sy + b.h / 2) < .003 * self.W), None)
+                if was is not None: was[4] += 1; was[5] = t; was[0], was[1] = b.sx, b.sy
+                elif any(abs(x - b.sx) + abs(y - b.sy) < .003 * self.W for x, y in last): fresh.append([b.sx, b.sy, b.sx - b.w / 2, b.sy - b.h / 2, 1, t])
+            self.glass = [g for g in self.glass if t - g[5] < (20 if g[4] > 5 else 1)][-80:] + fresh
+        self.was_at = [(b.sx, b.sy) for b in blobs]
+        lo, hi = self.cam, self.cam + (self.W, self.H); self.seen_lo = np.minimum(self.seen_lo, lo); self.seen_hi = hi.copy() if self.seen_hi is None else np.maximum(self.seen_hi, hi)
+        if self.scrolls >= 3 and self.pos is not None and self.seen_me > t - .5:
+            for a in (0, 1):                                              # we are near the rim and the view has stopped following: the world ends there
+                lim = (self.W, self.H)[a]; r = (self.pos[a] - self.cam[a]) / lim
+                if abs(self.pan[a]) < .012 * self.W:
+                    if r < .3: self.ends[a] = float(lo[a])
+                    if r > .7: self.ends[a + 2] = float(hi[a])
+            more = .2 * self.W; m = .02 * self.W; e = self.ends
+            self.box = np.array([(e[a] + m if e[a] is not None else self.seen_lo[a] - more) for a in (0, 1)] + [(e[a + 2] - m if e[a + 2] is not None else self.seen_hi[a] + more) for a in (0, 1)])
+    def on_glass(self, b): return any(g[4] >= 2 and (abs(g[0] - b.sx) + abs(g[1] - b.sy) < .006 * self.W or abs(g[2] - b.sx + b.w / 2) + abs(g[3] - b.sy + b.h / 2) < .003 * self.W) for g in self.glass)
+    def labels(self):
+        """Lines of large letters that stand in a column: the words on a menu's buttons, however faint the buttons themselves are. Largest letters first, top to bottom."""
+        e = self.eye; g = cv2.cvtColor(e.full, cv2.COLOR_BGR2GRAY); k = max(1.0, e.W / 800); g = cv2.resize(g, (round(e.W / k), round(e.H / k)), interpolation=cv2.INTER_AREA) if k > 1 else g; H, W = g.shape
+        m = (cv2.absdiff(g, cv2.blur(g, (61, 61))) > 45).astype(np.uint8); n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); ok = (st[:, 4] >= 12) & (st[:, 3] > .012 * H) & (st[:, 3] < .1 * H) & (st[:, 2] < .12 * W); ok[0] = False
+        rows = []
+        for x, y, w, h, _ in sorted(map(tuple, st[ok].tolist()), key=lambda q: q[0])[:400]:
+            r = next((r for r in rows if abs(r[1] - y) < .3 * h and abs(r[3] - y - h) < .3 * h and x - r[2] < 1.6 * h), None)
+            if r: r[2] = max(r[2], x + w); r[4] += 1
+            else: rows.append([x, y, x + w, y + h, 1])
+        rows = [((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, r[3] - r[1]) for r in rows if (r[4] >= 3 or r[2] - r[0] > 2.2 * (r[3] - r[1])) and r[2] - r[0] < .6 * W]; out = []
+        for x, y, h in rows:
+            col = [r for r in rows if abs(r[0] - x) < .015 * W and abs(r[2] - h) <= max(1.5, .15 * h)]
+            if len(col) >= 2: out.append((-round(h / 4), y, x))
+        return [(x * k, y * k) for _, y, x in sorted(out)]
+    def menu_spots(self):
+        """Places worth clicking in a menu, likeliest first."""
+        out = []
+        for q in self.labels()[:4] + self.eye.buttons():
+            if all(abs(q[0] - o[0]) > .1 * self.eye.W or abs(q[1] - o[1]) > .035 * self.eye.H for o in out): out.append(q)
+        return out
     # ---- seeing
     def blobs(self):
         """Everything that stands out from the background, with what it looks like."""
         e = self.eye; full = e.full; k = self.k = max(1.0, e.W / 800); img = cv2.resize(full, (round(e.W / k), round(e.H / k)), interpolation=cv2.INTER_AREA) if k > 1 else full
         few = img[::5, ::5].reshape(-1, 3).astype(int); q = (few >> 4) @ np.array([256, 16, 1]); few = few[q == np.bincount(q).argmax()]; bg = np.median(few, 0)      # the background: the commonest colour
         m = cv2.bitwise_not(cv2.inRange(img, tuple(np.maximum(bg - 44, 0)), tuple(np.minimum(bg + 44, 255)))) >> 7
+        glow = cv2.blur(cv2.max(cv2.max(img[..., 0], img[..., 1]), img[..., 2]) if bg.mean() < 128 else cv2.bitwise_not(cv2.min(cv2.min(img[..., 0], img[..., 1]), img[..., 2])), (1, 2)); faint = (cv2.subtract(glow, cv2.blur(glow, (31, 31))) > 11).astype(np.uint8) & (1 - m)      # thin or dim outlines: only a little brighter than what is around them
+        if 0 < cv2.countNonZero(faint) < .04 * m.size: m = m | faint             # more than that is a pattern on the ground
         n, lab, st, ce = cv2.connectedComponentsWithStats(m, connectivity=8); H, W = m.shape; out, todo = [], []; dull, least = self.dull()
         for i in np.argsort(-st[1:, 4])[:70] + 1:
             x, y, w, h, area = (int(v) for v in st[i])
@@ -76,7 +155,7 @@ class Dogfight(Skill):
                     if got: todo.pop(); todo += got
         for x, y, w, h, area, part, cs, mid in todo:
             hist = np.bincount(cs[part], minlength=64) / area
-            b = Blob(); b.x, b.y, b.w, b.h, b.area, b.hist = mid[0] * k, mid[1] * k, w * k, h * k, area * k * k, hist; b.edge = x <= 1 or y <= 1 or x + w >= W - 1 or y + h >= H - 1
+            b = Blob(); b.x, b.y, b.w, b.h, b.area, b.hist = mid[0] * k, mid[1] * k, w * k, h * k, area * k * k, hist; b.sx, b.sy = b.x, b.y; b.edge = x <= 1 or y <= 1 or x + w >= W - 1 or y + h >= H - 1
             b.axis = None
             if area < 400:
                 yy, xx = np.nonzero(part); c = np.cov(np.stack([xx, yy]).astype(float)) + np.eye(2) * .08; l, vec = np.linalg.eigh(c)
@@ -128,7 +207,7 @@ class Dogfight(Skill):
             if j not in uj: new.append(Thing(b, t))
         for o in self.gone:                                                # hidden behind something, or blinking: keep it for a moment
             o.flash = False
-            if t - o.seen < .5 and o.age > 2 and .02 * self.W < o.at(t - o.seen)[0] < .98 * self.W: new.append(o)
+            if t - o.seen < .5 and o.age > 2 and .02 * self.W < o.at(t - o.seen)[0] - self.cam[0] < .98 * self.W: new.append(o)
         self.things = new[:80]
         for o in new:
             if o.age > 2: o.kind.moved += .1 * ((np.hypot(o.vx, o.vy) > .02 * self.W) - o.kind.moved)
@@ -159,7 +238,7 @@ class Dogfight(Skill):
             if near: b = min(near, key=lambda b: np.hypot(*(p - (b.x, b.y)))); free.remove(b); q = np.array((b.x, b.y)); s.last, s.p = (s.p if not s.miss else s.solid), q; s.solid = q; s.v = .5 * s.v + .5 * (q - s.last) / self.dt if s.age < 3 else s.v; s.age += 1; new.append(s); s.hit = False; s.was_hidden, s.miss = s.miss, 0
             else:
                 s.miss += 1; s.end = p; s.hit = True
-                if s.miss < 4 and 0 < p[0] < self.W and 0 < p[1] < self.H: s.p = p; new.append(s)      # perhaps it is only flying over something
+                if s.miss < 4 and self.on_screen(*p): s.p = p; new.append(s)      # perhaps it is only flying over something
         self.ended = [s for s in self.shots if s.hit and s.miss == 1]; old = [s for s in self.shots if s.v is None]
         for b in free:
             q = np.array((b.x, b.y)); s = Shot(); s.kind, s.p, s.last, s.v, s.age, s.b, s.hit, s.miss, s.was_hidden, s.solid = b.kind, q, q, None, 0, b, False, 0, 0, q; way = b.axis
@@ -187,21 +266,22 @@ class Dogfight(Skill):
         """Shots that end at a thing say it can be hit; shots that fly on through it say it is scenery."""
         for s in [s for s in self.shots if not s.miss] + self.ended:
             if s.kind.mine < .5 or s.v is None or s.age < 1: continue
-            if s.hit and not (.04 * self.W < s.end[0] < .96 * self.W and .04 * self.W < s.end[1] < self.H - .04 * self.W): continue                       # it left the picture
+            if s.hit and not self.on_screen(*s.end, .04): continue                       # it left the picture
             a, b = (s.solid, s.end) if s.hit else (s.last, s.p); d = b - a; L = max(1e-6, d @ d)
             for o in self.things + self.gone:
                 if o.id == self.id or o.age < 2 or o.edge: continue
                 u = float(np.clip(((o.x, o.y) - a) @ d / L, 0, 1)); r = np.hypot(*(a + u * d - (o.x, o.y))); size = min(o.w, o.h)
                 if s.hit and r < .9 * size and (o.flash or o in self.gone): o.kind.hits += 1; o.struck = t
-                elif not s.hit and r < .3 * size and .1 < u < .9 and not o.flash and o.seen == t and np.hypot(*(b - (o.x, o.y))) > .5 * size: o.kind.passes += 1
+                elif not s.hit and np.hypot((a[0] + u * d[0] - o.x) / o.w, (a[1] + u * d[1] - o.y) / o.h) < .3 and .1 < u < .9 and not o.flash and o.seen == t and np.hypot(*(b - (o.x, o.y))) > .5 * size: o.kind.passes += 1
     # ---- who are we
     def find_me(self, t):
         push = np.array(self.before, float); n = np.linalg.norm(push); stuck = False
         if self.pos is not None and self.id in {o.id for o in self.things if o.seen == t}:                                       # pushing without moving, near the rim of the picture: that is as far as it goes
             o = next(o for o in self.things if o.id == self.id)
             for i, (p, lim) in enumerate(((o.x, self.W), (o.y, self.H))):
-                if push[i] < 0 and p < .18 * lim and self.pos[i] - p < .003 * self.W: self.box[i] = p; stuck = True
-                if push[i] > 0 and p > .82 * lim and p - self.pos[i] < .003 * self.W: self.box[i + 2] = p; stuck = True
+                r = p - self.cam[i]
+                if push[i] < 0 and r < .18 * lim and self.pos[i] - p < .003 * self.W: self.box[i] = p; stuck = True
+                if push[i] > 0 and r > .82 * lim and p - self.pos[i] < .003 * self.W: self.box[i + 2] = p; stuck = True
                 self.box[i] = min(self.box[i], p); self.box[i + 2] = max(self.box[i + 2], p)
         for o in self.things:
             if o.seen < t or o.age < 1 or stuck and o.id == self.id: continue
@@ -218,7 +298,7 @@ class Dogfight(Skill):
             alike = [o for o in self.things if o.kind in self.look and o.seen == t and .7 < max(o.w, o.h) / self.size < 1.4 and (o.range > .02 * self.W or t - o.born < 1) and (t - self.seen_me > .6 or np.hypot(o.x - self.pos[0], o.y - self.pos[1]) < .15 * self.W)] if self.size else []
             if self.pos is not None and self.size and t - self.seen_me < 1 and (near := [o for o in self.things if o.seen == t and o.id != self.id and .75 < max(o.w, o.h) / self.size < 1.33 and np.hypot(o.x - self.guess[0], o.y - self.guess[1]) < (.08 if t - o.born < .5 else .04) * self.W]):
                 me = min(near, key=lambda o: np.hypot(o.x - self.guess[0], o.y - self.guess[1])); self.trust[me.id] = max(-2.0, self.trust.get(me.id, 0))      # it changed its looks but it is where we should be
-            elif alike: me = min(alike, key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]) - 100 * self.trust.get(o.id, 0))
+            elif alike and self.pos is not None: me = min(alike, key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]) - 100 * self.trust.get(o.id, 0))
             else:
                 if t - self.seen_me > 6: self.look = []
                 best = max((q for q in self.trust if len(live[q].obeyed) > 1), key=self.trust.get, default=None)
@@ -241,30 +321,35 @@ class Dogfight(Skill):
     # ---- deciding
     def step(self):
         e, t = self.eye, self.eye.t; self.W, self.H = e.W, e.H; self.dt = min(.6, max(.05, t - getattr(self, "last_t", t - .2))); self.last_t = t; self.was = getattr(self, "was", -9)
-        self.box = np.array((.03 * e.W, .03 * e.W, .97 * e.W, e.H - .03 * e.W)) if self.box is None else self.box; blobs = self.blobs(); mean = (self.size or .05 * e.W) ** 2; big, small = [], []
+        self.box = np.array((.03 * e.W, .03 * e.W, .97 * e.W, e.H - .03 * e.W)) if self.box is None else self.box; blobs = [b for b in self.blobs() if not self.on_glass(b)] if self.glass else self.blobs(); mean = (self.size or .05 * e.W) ** 2; big, small = [], []
         for b in blobs: s = b.area < .075 * mean or b.axis is not None and b.area < .35 * mean; b.kind = self.classify(b, s); (small if s else big).append(b)
         big = [b for b in big if not any(o is not b and b.area < .5 * o.area and abs(o.x - b.x) < .4 * o.w and abs(o.y - b.y) < .4 * o.h for o in big)]                       # the core of a ring belongs to the ring
-        spots, self.spots = getattr(self, "spots", None), np.array([(b.x, b.y) for b in small] or [(-99.0, -99.0)])                     # small things that stand still are lamps and letters, not shots
-        if spots is not None: small = [b for b in small if np.abs(spots - (b.x, b.y)).sum(1).min() > .003 * self.W]
+        self.follow_view(big, blobs, t)
+        for b in blobs: b.x, b.y = b.sx + self.cam[0], b.sy + self.cam[1]
+        spots, self.dots = getattr(self, "dots", None), np.array([(b.sx, b.sy) for b in small] or [(-99.0, -99.0)])                     # small things that stand still are lamps and letters, not shots
+        if spots is not None: small = [b for b in small if np.abs(spots - (b.sx, b.sy)).sum(1).min() > .003 * self.W]
         self.aims = [self.aims[1], self.aim]; self.fired = self.aims[0] is not None; self.aimed = self.aims[0]
         was = self.pos; self.track(big, t); self.find_me(t); self.follow_shots(small, t, was); self.judge(t); self.lanes(t)
-        p = self.prog(); self.begin = getattr(self, 'begin', t); self.lost = t - self.seen_me > (2.6 if self.look else 1.6) and t > self.begin + 4
+        p = self.prog(); self.begin = getattr(self, 'begin', t); was = self.lost; self.lost = t - self.seen_me > (2.6 if self.look else 1.6) and t > self.begin + 4
+        if self.lost and not was and self.scrolls >= 3: self.new_world(); self.things, self.shots, self.past, self.box, self.pos = [], [], [], None, None      # the next game starts somewhere else
         if self.lost and t - self.last_click > min(3, 1 + .4 * self.clicks): return self.again(p, t)
         if self.pos is None or not self.look: return self.explore(p, t)
         self.first = getattr(self, 'first', t)
         foes = self.targets(t); way = self.steer(foes, t); at = self.shoot(foes, way, t); self.before, self.push = self.push, tuple(WAYS[way])
-        keys = [self.b.dirs.get("right" if self.push[0] > 0 else "left") if self.push[0] else None, self.b.dirs.get("down" if self.push[1] > 0 else "up") if self.push[1] else None]; self.aim = np.array(at)
-        self.why = f"{len(foes)} targets, shots {self.shot_v or 0:.0f}, top {self.fly.top:.0f}, risk {self.risk:.2f}"
-        return p.hold(keys, 300, at, "left")
+        keys = [self.keys.get("right" if self.push[0] > 0 else "left") if self.push[0] else None, self.keys.get("down" if self.push[1] > 0 else "up") if self.push[1] else None]; self.aim = np.array(at)
+        self.why = f"{len(foes)} targets, shots {self.shot_v or 0:.0f}, top {self.fly.top:.0f}, risk {self.risk:.2f}, gifts {self.n_gifts}, view {self.pan[0]:.0f} {self.pan[1]:.0f}"
+        for i in range(6): p.hold(keys, 50, self.to_glass(at, STEP + (i + .5) * SUB), "left")
+        return p
+    def to_glass(self, at, q): return tuple(np.clip(np.array(at) - self.cam - self.pan * q, 1, (self.W - 2, self.H - 2)))      # where a place in the world will be on the screen
     def explore(self, p, t):
         """Not sure which thing is ours: fly a little pattern, long enough each way to see what follows."""
         i = [1, 3, 2, 4, 5, 8, 6, 7][int(t / .6) % 8]; self.before, self.push = self.push, tuple(WAYS[i]); c = self.pos if self.pos is not None else np.array((.5 * self.W, .55 * self.H)); foes = [o for o in self.things if o.range > .02 * self.W and o.id != self.id]
         foes = [o for o in foes if o.kind.foe > .35 and .08 * self.H < o.y] or foes; at = min(foes, key=lambda o: np.hypot(o.x - c[0], o.y - c[1])).at(.45) if foes else (.8 * self.W, .5 * self.H); self.aim = np.array(at); self.why = "finding my ship"
-        keys = [self.b.dirs.get("right" if self.push[0] > 0 else "left") if self.push[0] else None, self.b.dirs.get("down" if self.push[1] > 0 else "up") if self.push[1] else None]
-        return p.hold(keys, 300, at, None if self.lost else "left")      # in a menu a stray shot is a click
+        keys = [self.keys.get("right" if self.push[0] > 0 else "left") if self.push[0] else None, self.keys.get("down" if self.push[1] > 0 else "up") if self.push[1] else None]
+        return p.hold(keys, 300, self.to_glass(at, .3), None if self.lost else "left")      # in a menu a stray shot is a click
     def again(self, p, t):
         """Our ship has been gone too long: probably a menu. Press what started the game last time, then anything like a button."""
-        near = lambda a, b: abs(a[0] - b[0]) + abs(a[1] - b[1]) < 20; first = self.good or (self.a.spot if getattr(self.a, "how", "") == "click" else None); found = self.eye.buttons()[:4]
+        near = lambda a, b: abs(a[0] - b[0]) + abs(a[1] - b[1]) < 20; first = self.good or (self.a.spot if getattr(self.a, "how", "") == "click" else None); found = self.menu_spots()[:5]
         col = sorted((b for b in found if found and abs(b[0] - found[0][0]) < .02 * self.W), key=lambda b: b[1])      # buttons in a column are evenly spaced, and the faintest is easily missed: try one place above the first
         if len(col) > 1 and .03 * self.H < col[1][1] - col[0][1] < .2 * self.H: found = [(col[0][0], 2 * col[0][1] - col[1][1])] + found
         spots = ([first] if first else []) + [b for b in found if not first or not near(b, first)] or [(self.W / 2, self.H / 2)]
@@ -280,21 +365,26 @@ class Dogfight(Skill):
             out.append(o)
         return out
     def gifts(self, t):
-        """Small things that turned up during play and keep still are often there to be taken. Touch one; if that costs us our ship, never again."""
-        out = []; m = self.size or .04 * self.W; when, kind = getattr(self, 'touched', (-9, None))
+        """Things there to be taken: they turned up during play and keep still, or were left behind by something we shot and let our shots fly through.
+        Touch one. If it is gone and we are not, that kind is good to have; if it costs us our ship, never again."""
+        out = []; m = self.size or .04 * self.W; when, kind, one = getattr(self, 'touched', (-9, None, 0))
         if kind and .3 < t - when < 1.2 and t - self.seen_me > .3: kind.bad = True
+        elif kind and .5 < t - when < 1.2 and not any(o.id == one for o in self.things) and not getattr(kind, 'bad', False): kind.good = True
         for o in self.things:
-            if o.id == self.id or o.range > .012 * self.W or o.age < 3 or o.born < self.first + 5 or getattr(o, "dud", 0) > 2 or getattr(o.kind, 'bad', False) or not .05 * m * m < o.area < 1.5 * m * m or o.kind.small: continue
-            if not (self.box[0] < o.x < self.box[2] and self.box[1] < o.y < self.box[3]): continue
-            if np.hypot(o.x - self.pos[0], o.y - self.pos[1]) < .5 * m: o.dud = getattr(o, "dud", 0) + 1; self.touched = (t, o.kind)
-            if o.age >= 8 and o.kind.hits < 2: out.append(o)
-        return out
+            if o.id == self.id or o.kind.small or o.kind.hits >= 2 or getattr(o.kind, 'bad', False): continue
+            if not hasattr(o, 'left'): o.left = o.born > self.first + 2 and self.on_screen(o.x, o.y, .08)      # it did not come in from outside
+            left = getattr(o, 'left', False) and (getattr(o.kind, 'good', False) or o.kind.passes >= 1) and o.age >= 4 and o.kind.hits < 1 and np.hypot(o.vx, o.vy) < .2 * self.W and .2 * m * m < o.w * o.h < 6 * m * m
+            still = o.range < .012 * self.W and o.age >= 3 and o.born > self.first + 5 and .05 * m * m < o.area < 1.5 * m * m
+            if not (left or still) or getattr(o, 'dud', 0) > 2 or not (self.box[0] < o.x < self.box[2] and self.box[1] < o.y < self.box[3]): continue
+            if abs(o.x - self.pos[0]) < .5 * m + .5 * o.w * left and abs(o.y - self.pos[1]) < .5 * m + .5 * o.h * left: o.dud = getattr(o, 'dud', 0) + 1; self.touched = (t, o.kind, o.id)
+            if left or o.age >= 8: out.append(o)
+        return sorted(out, key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]))
     def steer(self, foes, t):
         """Try every way to go now and a little later, and take the one that stays clear of trouble and in a good place to shoot from."""
         n = 24; v = self.fly.fly(self.vel, np.array(self.push, float), 4); start = self.pos + sum(v) * SUB; A, B = np.repeat(np.arange(9), 9), np.tile(np.arange(9), 9)
         vs = self.fly.fly(np.repeat(v[-1][None], 81, 0), [WAYS[A] if i < 8 else WAYS[B] for i in range(n)], n); m = .5 * (self.size or .04 * self.W); P = start + np.cumsum(np.stack(vs), 0) * SUB; P = np.clip(P, self.box[:2], self.box[2:]); q = STEP + SUB * (1 + np.arange(n))
         X, Y, R, G = [], [], [], []
-        gifts = self.gifts(t)
+        gifts = self.gifts(t); self.n_gifts = len(gifts)
         for o in foes:
             if o in gifts: continue
             x, y = o.at(q); X.append(x); Y.append(y); R.append(np.full(n, .42 * m * 2 + .42 * min(o.w, o.h)) + .02 * self.W * q); G.append(min(1, o.foe * 2))
@@ -309,7 +399,7 @@ class Dogfight(Skill):
         self.risk = float(cost.min()); end = P[[7, 15, 23]].mean(0); lo, hi = self.box[:2], self.box[2:]; u = (end - lo) / (hi - lo); cost += 6 * np.clip(.1 - np.minimum(u, 1 - u).min(1), 0, 1)
         cost += .6 * np.hypot(*(u - .5).T)
         real = [o for o in foes if o.foe > .3]
-        for o in gifts[:3]: cost += 4 * np.minimum(.4, np.hypot(P[..., 0] - o.x, P[..., 1] - o.y) / self.W).mean(0)
+        for o in gifts[:3]: x, y = o.at(q); cost += (8 if getattr(o.kind, 'good', False) else 4) * np.minimum(.4, np.hypot(P[..., 0] - x[:, None], P[..., 1] - y[:, None]) / self.W).mean(0)
         if real: g = np.min([np.abs(np.hypot(end[:, 0] - o.at(.8)[0], end[:, 1] - o.at(.8)[1]) - .3 * self.W) for o in real], 0) / self.W; cost += 2 * g
         cost += .05 * (A == 0) - .04 * (WAYS[A] == np.array(self.push)).all(1); return int(A[cost.argmin()])
     def shoot(self, foes, way, t):
@@ -319,12 +409,12 @@ class Dogfight(Skill):
             q = wait
             for _ in range(4): x, y = o.at(q); q = wait + np.hypot(x - me[0], y - me[1]) / sv
             x, y = o.at(q)
-            if not (0 < x < self.W and 0 < y < self.H): continue
+            if not self.on_screen(x - self.pan[0] * STEP, y - self.pan[1] * STEP): continue
             f = q - wait; o.sent = [s for s in o.sent if s > t - .1]; err = .008 * self.W + (.12 * self.W if o.age < 3 else .02 * self.W if o.lane is not None else .02 * self.W + .25 * np.hypot(o.ax, o.ay)) * f; p = min(1, .5 * min(o.w, o.h) / err)
-            worth = o.foe ** 2 * p / (.35 + f) * (1.25 if o is self.target else 1) / (1 + .25 * len(o.sent))
+            worth = o.foe ** 2 * p / (.35 + f) * (1.25 if o is self.target else 1) * (1.5 if o.age > 4 and o.kind.hits + o.kind.passes < 1 else 1) / (1 + .25 * len(o.sent))
             if best is None or worth > best[0]: best = (worth, o, (x, y), f)
-        if best is None: self.target = None; return tuple(self.aim) if self.aim is not None else (self.W * .75, self.H / 2)
-        _, o, at, f = best; self.target = o; o.sent.append(t + wait + f); d = np.array(at) - me; r = np.linalg.norm(d); at = me + d * max(1, .12 * self.W / max(1, r)); return tuple(np.clip(at, 1, (self.W - 2, self.H - 2)))
+        if best is None: self.target = None; return tuple(self.aim) if self.aim is not None else tuple(self.cam + (self.W * .75, self.H / 2))
+        _, o, at, f = best; at = (float(at[0]), float(at[1])); self.target = o; o.sent.append(t + wait + f); d = np.array(at) - me; r = np.linalg.norm(d); at = me + d * max(1, .12 * self.W / max(1, r)); return tuple(at)
 
 class Blob: pass
 class Shot: pass
