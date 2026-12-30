@@ -173,4 +173,12 @@ class T(unittest.TestCase):
             c.a = N(eye=N(t=100.0), pilot=N(link=None), watcher=N(mine=m, timed=timed, sure=ups > 0, doubtful=False)); return c.known()
         self.assertTrue(knows(99)); self.assertFalse(knows(60)); self.assertFalse(knows(99, timed=True)); self.assertTrue(knows(99, timed=True, ups=2))
 
+    def test_the_marble_map_has_an_edge(self):
+        """The way out was looked for beyond the end of the map."""
+        import ballmaze
+        r = np.random.default_rng(1)
+        for i in range(400):
+            K = r.choice([0, 1, 2], (128, 128), p=[.5, .35, .15]).astype(int); me = tuple(int(v) for v in r.integers(1, 127, 2)); K[me[1], me[0]] = 1
+            ballmaze.plan(K, me, ((1, 1), (-1, 1), (1, -1), (-1, -1))[i % 4], int(r.integers(8, 60)))
+
 if __name__ == "__main__": unittest.main()
