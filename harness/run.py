@@ -81,7 +81,8 @@ class Run(Skill):
         odd = cv2.absdiff(e.gray, e.prev); most = int(max(.012 * w, min(.06 * w, .5 * (self.pace or .15 * w) * e.dt)))
         for s in range(1, most + 1): odd[:, :-s] = np.minimum(odd[:, :-s], cv2.absdiff(e.gray[:, :-s], e.prev[:, s:]))
         odd = (odd > 22).astype(np.uint8); far = (cv2.absdiff(e.gray, self.med) > 20).astype(np.uint8); n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(far, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)), connectivity=4)
-        some = np.bincount(lab.ravel(), odd.ravel(), n); keep = some > np.maximum(6, .12 * st[:, 4]); keep[0] = False; return keep[lab].astype(np.uint8)
+        some = np.bincount(lab.ravel(), odd.ravel(), n); keep = some > np.maximum(6, .12 * st[:, 4]);
+        keep[0] = False; return keep[lab].astype(np.uint8)
     def pieces(self, fg):
         n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((3, 5), np.uint8)), connectivity=8); return lab, [(i, *map(int, st[i])) for i in range(1, n) if st[i][4] > 12]
     def find_me(self, fg, ps):
@@ -375,7 +376,7 @@ class Run(Skill):
             self.why = "where is the ground?"; r = self.rest
             if len(r) > 2 and max(r[-3:]) - min(r[-3:]) < 1.5 and foot is not None: self.floor = foot; self.y = 0.; air = None
             else: return self.hops(slot) if len(r) > 5 and foot is None else self.send([[]] * 4, slot)
-        F = self.floor; y = None if foot is None else F - foot; S = self.surface(foot if air is None else None); guess = self.y if self.y is not None else 0.; g0 = float(self.under(S, 1)[0]); g0 = g0 if g0 > -999 else (guess if air is None else -1e4)
+        F = self.floor; y = None if foot is None else F - foot; still = foot is not None and len(self.rest) > 2 and max(self.rest[-3:]) - min(self.rest[-3:]) < 1.5; S = self.surface(foot if air is None or still else None); guess = self.y if self.y is not None else 0.; g0 = float(self.under(S, 1)[0]); g0 = g0 if g0 > -999 else (guess if air is None else -1e4)
         if self.gaps and self.soil and y is not None and len(self.rest) > 2 and max(self.rest[-3:]) - min(self.rest[-3:]) < 1.5:      # we stand: does the ground we see agree?
             self.trust += 1 if abs(float(np.median(S[x + w // 4:x + w - w // 4])) - y) < 4 else -1; self.trust = min(self.trust, 12)
             if self.trust < -6: self.gaps = False; S = np.zeros(W); g0 = 0.
@@ -385,7 +386,7 @@ class Run(Skill):
             if len(r) and self.plain and not any(u.x < x + 1.6 * w for u in self.things): self.ducks = self.ducks[-8:] + [len(col) - int(r[0])]; self.low = float(np.median(self.ducks))
             y = guess
         self.blind = self.blind + 1 if y is None else 0
-        if air and y is not None and len(self.rest) > 2 and max(self.rest[-3:]) - min(self.rest[-3:]) < 1.5 and now - air[1] > 5: air = None; guess = y      # nobody hangs in the air: we stand on something
+        if air and still and (air[0] == "fall" or now - air[1] > 5): air = None; guess = y      # nobody hangs in the air: we stand on something
         if air and y is None and guess < min(0., S[S > -999].min(initial=0.)) - .15 * H: air = None; guess = 0.      # we lost sight of ourselves
         if y is not None and not ducking:
             if air:
