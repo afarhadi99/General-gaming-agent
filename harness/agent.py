@@ -131,7 +131,11 @@ class Agent:
         elif self.hunting: self.hunting = self.frozen = False; return None
         elif self.tries >= 1:
             if self.told:
-                if self.watcher.gone(): self.watcher.helped(); return self.through(True)
+                if self.watcher.gone():
+                    more = [q for q in self.watcher.ways(("STARTGAME", "START", "PLAY", "BEGIN", "CONTINUE")) if q[0] == "click"]      # "try again" often leads to the first page, not to the game
+                    self.watcher.helped(); r = self.through(True)
+                    if not more: return r
+                    self.queue, self.told = more[:1], True; self.watcher.said = frozenset()
             if self.menu.shape != e.gray.shape: return self.through(True)
             if self.told: pass
             elif self.frozen and e.news > .0002: self.frozen = False; return self.through(True)              # it was frozen and now it moves

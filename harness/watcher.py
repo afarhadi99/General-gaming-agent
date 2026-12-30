@@ -150,16 +150,16 @@ class Watcher:
         for a, b in zip(line, line[1:]):
             if any(a.like(q) > .6 for q in ("PRESS", "HIT", "KEY")) and len(b.p) == 1: c = b.text.lower(); out += [c] if c.isalpha() else ["o"] if c == "0" else ["1"] if c == "1" else [c] if c.isdigit() else []
         return list(dict.fromkeys(out))
-    def ways(s):
+    def ways(s, words=GO):
         """What the page itself says we should do now, best first: ("key", name) or ("click", place)."""
         p = s.page; out = []
         if p is None: return out
-        for i, w in enumerate(GO):
+        for i, w in enumerate(words):
             for hit, sure in p.find(w):
                 line = p.line(hit[0]); ks = s.keys(line); x = (hit[0].x - hit[0].w / 2 + hit[-1].x + hit[-1].w / 2) / 2
                 if ks: out += [(-2 + i * .01, ("key", k)) for k in ks]
                 elif len(line) <= len(hit) + 2: out.append((i * .1 - (hit[0].h / s.e.H) * 5, ("click", (x, hit[0].y))))
-        for w in (*ASK, *KEYS):
+        for w in (*ASK, *KEYS) if words is GO else ():
             for hit, _ in p.find(w):
                 line = p.line(hit[0]); ks = s.keys(line)
                 if ks and len(line) < 12: out += [(-1, ("key", k)) for k in ks]

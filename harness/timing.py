@@ -169,6 +169,7 @@ class Swing(Skill):
         f, mid, amp, err = fit; self.bad = err > max(4., .12 * w, .06 * amp); self.wrong = self.wrong + 1 if self.bad else 0
         if self.wrong > 9: self.wrong = 0; self.path = Path(); self.low = None; self.forget(); self.old = None; return None      # it learned the look of something else
         X = [q[1] for q in self.S]; ends = (X[0], X[-1])
+        if not self.good and self.S[-1][0] - self.S[0][0] > 1.5 and .1 * w < abs(X[-1] - X[0]) < .06 * self.eye.W * (self.S[-1][0] - self.S[0][0]) and (all(b > a - .5 for a, b in zip(X, X[1:])) or all(b < a + .5 for a, b in zip(X, X[1:]))): self.why = "only a cloud drifting by"; self.low = None; self.forget(); self.old = None; return None
         if not self.bad and err < .1 * w and self.idle < 2 and (min(X) < min(ends) - 2 or max(X) > max(ends) + 2): self.good = t      # it came back: a swing, not something drifting by
         self.off = off = 99 if not self.guess else abs(self.guess(t) - self.S[-1][1]) if self.S[-1][0] == t else self.off
         if self.S[-1][0] == t: self.right = self.right + 1 if self.guess and off < .08 * w + 3 else 0      # how often in a row we foresaw where it would be
@@ -196,7 +197,7 @@ class Swing(Skill):
             f, t0, n = self.after
             if t > t0 + 1: self.idle = self.idle + 1 if n > 1 else 0; self.after = None
             elif t > t0 + .3 and self.S and self.S[-1][0] > t - 1.5 * self.eye.dt: self.after = (f, t0, n + (abs(f(self.S[-1][0]) - self.S[-1][1]) < .1 * self.look.w))
-        if self.idle < 2 and t - max(self.good, self.a.play_since, self.fresh) < (8 if self.good > self.fresh else 14) or t - self.tried < 2.4: return None
+        if self.idle < 2 and t - max(self.good, self.a.play_since, self.fresh) < (8 if self.good > self.fresh else 14 if self.a.watcher.mine is None or t - self.a.watcher.mine.seen > 2 else 30) or t - self.tried < 2.4: return None
         spots = self.eye.buttons()[:4] or [(self.eye.W / 2, self.eye.H / 2)]; x, y = spots[self.turn % len(spots)]; self.turn += 1; self.tried = t; self.why = "nothing to play with: trying a button"
         if self.turn % 4 == 0: self.good = t; self.idle = 0; self.forget(); self.old = None                      # and look afresh now and then
         p = self.prog().click(x, y); p.commit = True; return p
@@ -257,7 +258,7 @@ class Swing(Skill):
         t = self.eye.t; self.why = "learning what moves"
         if self.old and t - self.moving < 1: self.pressed = max(self.pressed, t - 1)                      # we have played before: do not press blindly
         if self.old and self.old.t is not None and t - self.born > 5: self.look, self.old, self.born = self.old, None, t      # nothing better found
-        if t - max(self.pressed, self.a.play_since) > (3 if t - self.moving > 1.5 else 6 if t - self.busy > 1.5 else 11): return self.press(0)
+        if t - max(self.pressed, self.a.play_since) > (3 if t - self.moving > 1.5 else 6 if t - self.busy > 1.5 else 11): self.look = Look(); self.fresh, self.poked = self.fresh if getattr(self, "poked", False) else t, True; return self.press(0)                       # what moved before the press may be a hint, not the thing itself
         return None
 
 class Grab(Skill):
