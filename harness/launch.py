@@ -59,7 +59,7 @@ class Launch(Skill):
         self.tap = bool(re.search(r"(?:click|tap) (?:\w+ )?to (?:try again|continue|go on)|after a (?:launch|shot|throw), click", low)); self.taps = [0, 0]
         self.speeds = []; self.turn = []; self.acc = []; self.drags = []; self.good, self.bad, self.ball_like = [], [], []          # what the flights taught us
         self.phase, self.ball, self.fails, self.duds, self.blocked, self.nudge = "look", None, 0, {}, [], (0.0, 0.0)
-        self.turns, self.anywhere, self.shots, self.quiet, self.since, self.tried, self.phi, self.rate = False, None, 0, 0, 0.0, [], None, None; self.pressed = {}; self.targets = []; self.path = []; self.wall, self.done, self.soft, self.seen_long, self.floors, self.wall_cols, self.path_new = None, [], 0.0, 0, [], [], False; self.often = None; self.need_tap, self.story, self.film = True, "", []; self.intro = 5 if not self.tap and any(re.search(r"\b(?:click|press|tap|hit)\b.*\b(?:ok|start|play|begin)\b", c) and not re.search(r"\b(?:again|after)\b", c) for c in re.split(r"[.;]", low)) else 0; self.intro_img = None; self.scene = 0; self.grip, self.flown, self.raw = (0.0, 0.0), [], (0, 0); self.lag, self.lags, self.lag_cost = 0.0, (0.0, .02, .04, .06, .08, .1), np.array([0, 4, 6, 8, 12, 16.0]); self.home, self.absent, self.good_button, self.last_button = None, 0, None, None; self.last_parts, self.hops, self.found, self.claim, self.sure = [], [], False, None, []; self.hover, self.menus, self.menu_helps, self.result0 = None, 0, False, ""; self.boxes, self.result = 0, ""; self.told = self.golf or bool(re.search(r"\bhills?\b|\bgravity|\bfl(?:y|ies|ight)\b|\bjump|\bwind\b|\bthrow|\bcannon|slingshot|catapult|\bhoop|basket", low)); self.portrait, self.fr = None, None; self.fresh, self.tone, self.fading = [], 0.0, 0; self.windy = bool(re.search(r'\bwind', low)); self.carry, self.org = [], (0.0, 0.0)      # does the ball come along with the mouse and start from where we let go?
+        self.turns, self.anywhere, self.shots, self.quiet, self.since, self.tried, self.phi, self.rate = False, None, 0, 0, 0.0, [], None, None; self.pressed = {}; self.targets = []; self.path = []; self.wall, self.done, self.soft, self.seen_long, self.floors, self.wall_cols, self.path_new = None, [], 0.0, 0, [], [], False; self.often = None; self.need_tap, self.story, self.film = True, "", []; self.intro = 5 if not self.tap and any(re.search(r"\b(?:click|press|tap|hit)\b.*\b(?:ok|start|play|begin)\b", c) and not re.search(r"\b(?:again|after)\b", c) for c in re.split(r"[.;]", low)) else 0; self.intro_img = None; self.scene = 0; self.grip, self.flown, self.raw = (0.0, 0.0), [], (0, 0); self.lag, self.lags, self.lag_cost = 0.0, (0.0, .02, .04, .06, .08, .1), np.array([0, 4, 6, 8, 12, 16.0]); self.home, self.absent, self.good_button, self.last_button = None, 0, None, None; self.last_parts, self.hops, self.found, self.claim, self.sure = [], [], False, None, []; self.hover, self.menus, self.menu_helps, self.result0 = None, 0, False, ""; self.boxes, self.result = 0, ""; self.told = self.golf or bool(re.search(r"\bhills?\b|\bgravity|\bfl(?:y|ies|ight)\b|\bjump|\bwind\b|\bthrow|\bcannon|slingshot|catapult|\bhoop|basket", low)); self.portrait, self.fr, self.goal = None, None, None; self.fresh, self.tone, self.fading = [], 0.0, 0; self.windy = bool(re.search(r'\bwind', low)); self.carry, self.org = [], (0.0, 0.0)      # does the ball come along with the mouse and start from where we let go?
 
     # ---- the loop: look, shoot, watch, learn
     def step(self):
@@ -149,13 +149,13 @@ class Launch(Skill):
         for top in np.unique(y.round(-1)):
             use = y < top * .97
             if use.any() and len(y) - use.sum() > 1 and np.ptp(x[~use]) > .1 * x.max(): b = slope(x[use], y[use], w[use]); found.append((err(0, b, top) + .03, (0.0, b, float(top))))
-        if len(x) > 3 and np.ptp(x) > .25 * x.max():
-            for _ in range(3):                                                                       # straight line, each time without the worst ones
-                v = w * (np.abs(np.polyval(line, x) - y) < .15 * y) if _ else w
+        if len(x) > 1 and np.ptp(x) > .25 * x.max():
+            v = w
+            for _ in range(3 if len(x) > 3 else 1):                                                  # straight line, each time without the worst ones
+                line = np.polyfit(x, y, 1, w=np.sqrt(v)); v = w * (np.abs(np.polyval(line, x) - y) < .15 * y)
                 if (v > 0).sum() < 4: break
-                line = np.polyfit(x, y, 1, w=np.sqrt(v))
             b, a = (float(q) for q in line)
-            if b > 0: found.append((err(a, b, 1e9) + .03, (a, b, 1e9)))
+            if b > 0 and a > 0: found.append((err(a, b, 1e9) + (.02 if len(x) > 3 else .05), (a, b, 1e9)))
         self.curve = min(found)[1]
     def fit_pull(self):
         """Where is the pull measured from? Usually from where we press, sometimes from a fixed point of the figure: the one that makes all flights follow the line of the pull."""
@@ -305,11 +305,12 @@ class Launch(Skill):
         if self.gone and self.absent < 3:
             if t - self.since < (2 if self.result == "hit" or self.golf else 7): self.why = "the ball is not back yet"; return None
             self.absent += 1; return self.menu() if not self.golf else None
+        if self.golf and self.goal and t - self.since < 3 and math.hypot(self.at[0] - self.goal[0], self.at[1] - self.goal[1]) < self.goal[2] + self.r: self.why = "it is in"; return None
         if self.golf and not self.targets and t - self.since < 5: self.why = "no hole yet"; return None      # the next one is still appearing
         self.absent = 0
         if not self.golf: self.known_walls()
         a, m = self.plan_roll() if self.golf else self.plan_flight(); p = self.prog(); m = m if self.speeds or not self.shots else max(float(self.pulls()[0]), m * max(.3, .75 ** self.shots)); far = lambda x, y: (max(2, min(e.W - 3, x)), max(2, min(e.H - 3, y)))
-        self.anchors = self.landmarks(); self.turned, self.big = None, False; self.org = self.at; self.picture = self.cut_out(*self.at, max(self.r, 4 * e.k)); self.picture = self.picture if self.picture and self.r > 5 * e.k and self.alone(self.picture, e.gray) else None; self.shift, self.lost_camera, self.pan = (0.0, 0.0), False, (0.0, 0.0)
+        self.goal = (self.targets[0][1].x, self.targets[0][1].y, self.targets[0][1].r) if self.targets else None; self.anchors = self.landmarks(); self.turned, self.big = None, False; self.org = self.at; self.picture = self.cut_out(*self.at, max(self.r, 4 * e.k)); self.picture = self.picture if self.picture and self.r > 5 * e.k and self.alone(self.picture, e.gray) else None; self.shift, self.lost_camera, self.pan = (0.0, 0.0), False, (0.0, 0.0)
         self.film, self.first, self.t_big = [], None, None; self.before_gray = e.gray.copy(); self.before = self.behind = e.img.copy(); self.want, self.m, self.obs, self.still = a, m, [], 0; u = a - self.off(); self.test = False
         if self.how == "drag":
             s = (round(self.at[0]), round(self.at[1])); end = (s[0] + self.grip[0] + m * math.cos(u), s[1] + self.grip[1] + m * math.sin(u)); inside = far(*end)
@@ -520,19 +521,18 @@ class Launch(Skill):
         stopped = lambda p, more: float(np.hypot(*(np.atleast_2d(last) - (p.x, p.y)).T).min()) < p.r + 2 * self.r + more * W; message = .1 < cut <= .5 and not self.golf; shot = (self.want, self.m); hits = []
         changed = lambda img, box: float((top(cv2.absdiff(img[box], self.before[box])) > 30).mean()) > .3
         if message and self.t_big: last = np.array([at(np.array(par), q) for q in np.arange(max(0, self.t_big - self.lag - .3), self.t_big - self.lag + .01, .05)]) + np.array(self.org); near = [(stopped(p, 0) * -1.0, w, p, None) for _, w, p, _ in near]      # where it was when the message came up
+        stay = [o[1] for o in self.obs[-3:]]                                                         # it stopped in mid-air and stays there: on something
+        rest = not self.golf and len(stay) == 3 and all(len(q) for q in stay) and math.hypot(*(np.array(path[-1]) - self.at)) > 3 * self.r * (.6 if self.r > .03 * W else 1) and max(min(float(math.hypot(*(x - path[-1]))) for x in q) for q in stay) < .5 * self.r + 4
         for d, w, p, _ in near:
             if d >= p.r + 2 * self.r + .02 * W: continue
             x, y, r = int(p.x / k), int(p.y / k), int(p.r / k) + 2; box = np.s_[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1]
             if message: gone = stopped(p, .02)                                                         # it flew into the target and a message came up
-            elif self.shift != (0.0, 0.0) or self.lost_camera: gone = T[-1] > .3 and float(np.hypot(*(np.array(path[-1]) - (p.x, p.y)))) < p.r + 2 * self.r + .03 * W      # the camera moved, so look at where the flight stopped
+            elif self.shift != (0.0, 0.0) or self.lost_camera: gone = (T[-1] > .3 or rest) and float(np.hypot(*(np.array(path[-1]) - (p.x, p.y)))) < p.r + 2 * self.r + .03 * W      # the camera moved, so look at where the flight stopped
             else: gone = cut > .5 or changed(e.img, box) and not (self.first is not None and changed(self.first, box))      # and it was still there just after we let go
             if gone: hits.append((w, p))
             elif min(math.hypot(x - p.x, y - p.y) for x, y in path) < .8 * p.r and all(p.like(q) < .4 for q in self.sure): self.bad = (self.bad + [p])[-12:]
         if not near or not hits and not self.good and not self.golf:
-            stay = [o[1] for o in self.obs[-3:]]
-            if len(stay) == 3 and all(len(q) for q in stay) and math.hypot(*(np.array(path[-1]) - self.at)) > 3 * self.r:
-                z = [min((float(math.hypot(*(x - path[-1]))) for x in q)) for q in stay]
-                if max(z) < .5 * self.r + 4: hits = sorted(((1.0, p) for p in self.parts if not p.edge and not p.text and p.r > .3 * self.r and p.r > .01 * W and math.hypot(p.x - self.at[0], p.y - self.at[1]) > 2 * self.r and math.hypot(p.x - path[-1][0], p.y - path[-1][1]) < p.r + self.r), key=lambda q: math.hypot(q[1].x - path[-1][0], q[1].y - path[-1][1]))[:1]
+            if rest: hits = sorted(((1.0, p) for p in self.parts if not p.edge and not p.text and p.r > .3 * self.r and p.r > .01 * W and math.hypot(p.x - self.at[0], p.y - self.at[1]) > 2 * self.r and math.hypot(p.x - path[-1][0], p.y - path[-1][1]) < p.r + self.r), key=lambda q: math.hypot(q[1].x - path[-1][0], q[1].y - path[-1][1]))[:1]
         if message and hits: hits = [max(hits, key=lambda q: q[0])]
         for w, p in hits:
             hit = True; self.good = [q for q in self.good if q.like(p) < .5][-5:] + [p]; self.bad = [q for q in self.bad if q.like(p) < .3]
