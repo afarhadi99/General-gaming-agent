@@ -35,12 +35,12 @@ class Top:
 if __name__ == "__main__":
     sd, secs, bend, end = int(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4]); tiles = []; n = [0]
     def hook(g, a, t, j):
-        s = a.skill; n[0] += 1
+        s = a.skill.drive if a.skill.now is a.skill.drive else a.skill; n[0] += 1
         if n[0] % max(1, int(secs * 5 / 16)) == 0:
             im = cv2.imdecode(np.frombuffer(j, np.uint8), 1)
             for x, y, c in s.marks(): cv2.circle(im, (int(x), int(y)), 4, c, -1)
-            if s.me and s.box: k = (s.box[2] - s.box[0]) / 400; x, y, w, h = [v * k for v in s.me]; cv2.rectangle(im, (int(x - w / 2), int(y - h / 2)), (int(x + w / 2), int(y + h / 2)), (255, 255, 0), 2)
-            for i, q in enumerate((f"{t:.1f} true u{(g.x-g.c(g.dist))/140:+.2f} est{s.u:+.2f} V{g.v_/140:.1f}/{s.V:.1f}", s.why, f"box{s.box} flat{s.flat} gain{s.gain:.2f} me{s.me and [int(v) for v in s.me]}")): cv2.putText(im, q, (3, 50 + 18 * i), 0, .42, (0, 0, 255), 1)
+            if getattr(s, 'box', None) and s.me: k = (s.box[2] - s.box[0]) / 400; x, y, w, h = [v * k for v in s.me]; cv2.rectangle(im, (int(x - w / 2), int(y - h / 2)), (int(x + w / 2), int(y + h / 2)), (255, 255, 0), 2)
+            for i, q in enumerate((f"{t:.1f} true u{(g.x-g.c(g.dist))/140:+.2f} est{getattr(s, 'u', 0):+.2f} V{g.v_/140:.1f}/{getattr(s, 'V', 0):.1f}", s.why, 'circuit' if hasattr(s, 'top') else f'flat{s.flat}')): cv2.putText(im, q, (3, 50 + 18 * i), 0, .42, (0, 0, 255), 1)
             tiles.append(cv2.resize(im, (300, 400)))
     g = Top(sd, bend, end); g, a, ms = play(sd, secs, hook=hook, game=g, desc="Drive along the road and overtake the other cars. Hitting one slows you down. Score is distance.", ctl="Arrow keys: up to accelerate, down to brake, left and right to steer." + (" Press Enter to restart after a crash." if end else ""))
     print(sd, bend, "speed share", round(g.total / secs / 420, 2), "off", round(g.off, 1), len(g.log), g.log[:9], "ms", round(sorted(ms)[len(ms) // 2])); cv2.imwrite("top.jpg", np.vstack([np.hstack(tiles[:8]), np.hstack(tiles[8:16])]))

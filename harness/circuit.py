@@ -32,7 +32,7 @@ class Circuit(Skill):
     # ---- the map ----
     def start_map(self, I):
         H, W = I.shape[:2]; self.pad = P = int(1.5 * max(H, W)); self.M = np.zeros((H + 2 * P, W + 2 * P, 3), np.uint8); self.N = np.zeros(self.M.shape[:2], np.uint8); self.at = [P, P]; self.hud = np.zeros((H, W), np.float32); self.han = cv2.createHanningWindow((W // 2, H // 2), cv2.CV_32F)
-        self.M[P:P + H, P:P + W] = I; self.N[P:P + H, P:P + W] = 6; self.miss = 0.; self.shift = (0, 0); self.fresh = 0
+        self.M[P:P + H, P:P + W] = I; self.N[P:P + H, P:P + W] = 6; self.miss = 0.; self.shift = (0, 0); self.fresh = 0; self.poor = 0
 
     def recentre(self, H, W):
         x, y = self.at; dx, dy = self.pad - x, self.pad - y; M, N = np.zeros_like(self.M), np.zeros_like(self.N); h, w = N.shape
@@ -44,20 +44,29 @@ class Circuit(Skill):
         """Where the window is now, and what moves in it. Returns False after a cut to another picture."""
         e = self.eye; I = e.img; H, W = I.shape[:2]
         if self.M is None or self.hud.shape != (H, W): self.start_map(I); return False
-        x, y = self.at; self.fresh += 1; g = e.gray; ok = self.hud < .5
+        x, y = self.at; self.fresh += 1; g = e.gray; ok = self.hud < .5; still = e.diff < 8 if e.prev is not None else np.zeros((H, W), bool)
         def off(dx, dy, s=3):
+            if min(x + dx, y + dy) < 0 or y + dy + H > self.M.shape[0] or x + dx + W > self.M.shape[1]: return 1.
             m = cv2.cvtColor(self.M[y + dy:y + dy + H, x + dx:x + dx + W][::s, ::s].copy(), cv2.COLOR_BGR2GRAY); k = (self.N[y + dy:y + dy + H, x + dx:x + dx + W][::s, ::s] > 0) & ok[::s, ::s]
-            return float(((cv2.absdiff(m, g[::s, ::s].copy()) > 20) & k).sum() / max(1, k.sum())) + .3 * (k.mean() < .3)
+            bad = (cv2.absdiff(m, g[::s, ::s].copy()) > 20) & k; n = max(1, k.sum())
+            return float((bad & ~still[::s, ::s]).sum() + (.15 if dx or dy else 1) * (bad & still[::s, ::s]).sum()) / n + .3 * (k.mean() < .3)      # what stays put while all else slides belongs to the screen
         best = (off(0, 0), 0, 0)
-        if best[0] > .012:
-            m = cv2.cvtColor(self.M[y:y + H, x:x + W], cv2.COLOR_BGR2GRAY); half = lambda q: cv2.resize(q, (W // 2, H // 2), interpolation=cv2.INTER_AREA).astype(np.float32); (px, py), _ = cv2.phaseCorrelate(half(m), half(g), self.han); lim = self.pad // 2
-            tries = [(int(round(-2 * px)), int(round(-2 * py))), self.shift]
-            for dx, dy in tries:
-                if (dx or dy) and abs(dx) < lim and abs(dy) < lim: q = off(dx, dy); best = min(best, (q + .004, dx, dy))
+        if best[0] > .012 and e.change > .003:
+            lim = self.pad // 2
+            for go in (0, 1):                                                        # as a moment ago, or else look everywhere
+                for dx, dy in self.peaks(cv2.cvtColor(self.M[y:y + H, x:x + W], cv2.COLOR_BGR2GRAY), g, ok) if go else [self.shift]:
+                    if (dx or dy) and abs(dx) < lim and abs(dy) < lim: q = min((off(dx + i, dy + j), dx + i, dy + j) for i, j in ((0, 0), (2, 0), (-2, 0), (0, 2), (0, -2))); best = min(best, (q[0] + .004, *q[1:]))
+                if best[0] < .025: break
             if best[1] or best[2]:
                 _, dx, dy = best; best = min((off(dx + i, dy + j) + .001 * (abs(i) + abs(j)), dx + i, dy + j) for i in (-1, 0, 1) for j in (-1, 0, 1))
         self.miss, dx, dy = best; self.shift = (dx, dy)
         if self.miss > .4: self.start_map(I); self.movers = []; self.me = None; self.trail = []; return False
+        self.poor = self.poor + 1 if self.miss > .06 else 0
+        if self.poor > 2:                                                            # the map does not fit any more: begin a new one round our car
+            ox, oy = self.pad - x - dx, self.pad - y - dy; self.start_map(I); self.trail = [(*self.trail[-1][:2], self.trail[-1][2])] if self.trail else []; self.movers = [self.me] if self.me else []
+            self.trail = [(q[0] + ox, q[1] + oy, q[2]) for q in self.trail]
+            for o in self.movers: o.x += ox; o.y += oy; o.at = (o.at[0] + ox, o.at[1] + oy)
+            self.miss = .1; return True
         if dx or dy: self.slides = True
         self.at = [x + dx, y + dy]; x, y = self.at
         if not (H // 4 < y < self.M.shape[0] - H * 5 // 4 and W // 4 < x < self.M.shape[1] - W * 5 // 4): self.recentre(H, W); x, y = self.at
@@ -65,11 +74,21 @@ class Circuit(Skill):
         if abs(dx) + abs(dy) > 5 and e.prev is not None: self.hud += .12 * ((diff & known & (e.diff < 8)).astype(np.float32) * 1.6 - self.hud)      # it does not slide along: it belongs to the screen
         self.hud[int(.28 * H):int(.72 * H), int(.28 * W):int(.72 * W)] = 0                # but in the middle that is our car
         if self.me is not None: q, i, j = int(self.me.L) + 2, int(self.me.y) - y, int(self.me.x) - x; self.hud[max(0, i - q):max(0, i + q), max(0, j - q):max(0, j + q)] = 0
-        ok = self.hud < .5; F = diff & known & ok; same = ~diff | ~known
+        ok = self.hud < .5
+        if abs(dx) + abs(dy) > 5: fixed = still & diff & known; fixed[int(.28 * H):int(.72 * H), int(.28 * W):int(.72 * W)] = False; ok &= ~fixed
+        F = diff & known & ok; same = ~diff | ~known
         N[same & ok] = np.minimum(N[same & ok] + 1, 12); keep = F.copy()
         if self.me is not None: q, i, j = int(.8 * self.me.L) + 2, int(self.me.y) - y, int(self.me.x) - x; keep[max(0, i - q):max(0, i + q), max(0, j - q):max(0, j + q)] = False      # our car may stand still: it is not part of the map
         N[keep] -= 1; put = (~known | (N == 0)) & ok; M[put] = I[put]; N[put] = 6; self.F = F; self.find(cv2.morphologyEx(F.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)), x, y)
         return True
+
+    def peaks(self, m, g, ok, n=5):
+        """The likeliest slides between two pictures. Fences and dashes repeat, and bars on the screen stay put, so there are several."""
+        h, w = self.han.shape; keep = cv2.resize(ok.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST); A, B = (np.fft.rfft2((lambda q: (q - q.mean()) * self.han * keep)(cv2.resize(q, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32))) for q in (g, m)); R = B * np.conj(A)
+        r = cv2.GaussianBlur(np.fft.irfft2(R / (np.abs(R) + 1e-3 * np.abs(R).max() + 1e-6), (h, w)).astype(np.float32), (3, 3), 0); r[0, 0] = r[:2, :2].min(); out = []
+        for _ in range(n):
+            i, j = np.unravel_index(int(r.argmax()), r.shape); out.append((2 * int(j - w if j > w // 2 else j), 2 * int(i - h if i > h // 2 else i))); r[np.ix_(np.arange(i - 2, i + 3) % h, np.arange(j - 2, j + 3) % w)] = -1
+        return out
 
     # ---- what moves ----
     def find(self, F, ox, oy):
@@ -86,6 +105,7 @@ class Circuit(Skill):
         pairs = sorted((np.hypot(o.x + o.vx * dt - s[0], o.y + o.vy * dt - s[1]) + .5 * abs(o.L - s[2]) + 3 * (o is not self.me), j, k) for j, o in enumerate(self.movers) for k, s in enumerate(seen)); used, got = set(), set(); steer = self.cmd[0][0]
         for d, j, k in pairs:
             o = self.movers[j]
+            if o is self.me and self.size and not .5 < seen[k][2] / self.size[0] < 1.8: continue
             if j in got or k in used or d > .7 * o.L + 14 + .6 * o.v * dt + (30 if o.age < 2 else 0) + 1.2 * max(0, t - o.t - dt) * max(self.top or 0, o.v, 100): continue
             got.add(j); used.add(k); x, y, L, B, ax = seen[k]; dd = max(dt, t - o.t); vx, vy = (x - o.x) / dd, (y - o.y) / dd; v = float(np.hypot(vx, vy)); go = np.arctan2(vy, vx); moved = v * dd; near = o.h
             if o is self.me: near = o.h + self.w * steer * dt * min(1, o.v / (.25 * (self.top or 1) + 1))
@@ -107,7 +127,7 @@ class Circuit(Skill):
         if self.me is not None and self.me not in self.movers: self.me = None
         far = lambda o: np.hypot(o.x - o.at[0], o.y - o.at[1]); good = [o for o in self.movers if o.age >= 3 and o.h is not None and far(o) > .8 * o.L and o.L > 5]; quick = max((o.v for o in good), default=0); good = [o for o in good if o.v > .25 * quick or o is self.me]
         if good:
-            cx, cy = ox + W / 2, oy + H / 2; val = lambda o: o.vote + .8 * (o is self.me) - .6 * np.hypot(o.x - cx, o.y - cy) / W + .4 * min(3, far(o) / o.L) - (1 if self.size and not .5 < o.L / self.size[0] < 2 else 0); o = max(good, key=val)
+            cx, cy = ox + W / 2, oy + H / 2; val = lambda o: o.vote + .8 * (o is self.me) - .6 * np.hypot(o.x - cx, o.y - cy) / W + .4 * min(3, far(o) / o.L) - (1 if self.size and not .6 < o.L / self.size[0] < 1.6 else 0) - 8 * max(0, t - o.t - .1); o = max(good, key=val)
             if o is not self.me and (self.me is None or val(o) > val(self.me) + 1): self.me = o; self.fresh_me = True
 
     # ---- how it drives ----
@@ -115,12 +135,12 @@ class Circuit(Skill):
         o, (steer, how) = self.me, self.cmd[0]; e = self.eye
         if o.t < e.t or o.age < 3: return
         self.size = (o.L, o.B) if self.size is None else (self.size[0] + .1 * (o.L - self.size[0]), self.size[1] + .1 * (o.B - self.size[1])); lim = 4 * self.eye.img.shape[1]
-        if o.v < lim:
-            if how == 3: self.fast = o.v if self.fast is None else self.fast + .3 * (o.v - self.fast)
-            elif self.cmd[1][1] != 3: self.top = o.v if self.top is None else max(o.v * .3 + self.top * .7, o.v, self.top * .9995) if o.v < 1.5 * self.top else self.top * 1.3
+        v = float(np.hypot(o.vx, o.vy)); hows, self.hows = self.hows, (self.hows + [how])[-3:]
+        if v < lim and 3 in hows + [how]: self.fast = self.fast if hows[-2:] + [how] != [3, 3, 3] else v if self.fast is None else self.fast + .3 * (v - self.fast)
+        elif v < lim: self.top = v if self.top is None else max(v * .3 + self.top * .7, self.top * .9995) if v < 1.5 * self.top else self.top * 1.3
         if abs(steer) == 1 and self.was == steer and o.v > .3 * (self.top or 1e9) and not self.back: q = o.turn * steer; self.w += .08 * (np.clip(q, .3, 9) - self.w) if q > 0 else 0
         self.was = steer
-    was = 0
+    was = 0; hows = [0, 0, 0]
 
     def road(self):
         """The part of the map around us as a grid: road, how far from its edge, and how far along it from the car."""
@@ -140,6 +160,8 @@ class Circuit(Skill):
         blank = N == 0; road = (self.lut[Q] & ~blank).astype(np.uint8); body = r < .75 * L; n = int(round(.9 * B / c)) | 1; K = np.ones((max(3, n), max(3, n)), np.uint8); self.share = float(road[ring].mean()) if ring.any() else 1.
         road = cv2.morphologyEx(cv2.copyMakeBorder(road, 9, 9, 9, 9, cv2.BORDER_REPLICATE), cv2.MORPH_CLOSE, K)[9:-9, 9:-9]; road = cv2.morphologyEx(road, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         if self.share > .4: road[body] = 1
+        if self.wild:                                                                # the brief tells us to pick things up: what lies on the road is no hole in it
+            n, lb, st, _ = cv2.connectedComponentsWithStats(1 - road, connectivity=4); road[(st[:, 4] < (1.3 * L / c) ** 2)[lb]] = 1
         q = Q[(road == 0) & ~blank]; side = np.bincount(q, minlength=16384) > .1 * len(q); wide = self.fat(side)[Q] | blank      # the usual ground beside the road; other things right across it are paint: a finishing line
         n = int(round(1.7 * L / c)) | 1; more = cv2.morphologyEx(cv2.copyMakeBorder(road, n, n, n, n, cv2.BORDER_REPLICATE), cv2.MORPH_CLOSE, np.ones((n, n), np.uint8))[n:-n, n:-n]; road = road | (more & ~wide)
         clear = np.minimum(cv2.distanceTransform(road | (blank & self.slides).astype(np.uint8), cv2.DIST_L2, 3), 999) * c; out, lab = cv2.distanceTransformWithLabels(1 - road, cv2.DIST_L2, 3, labelType=cv2.DIST_LABEL_PIXEL)
@@ -158,7 +180,7 @@ class Circuit(Skill):
         self.fwd = float(np.arctan2(fy, fx)); free = road.copy(); bx, by = sx - fx * .8 * L / c, sy - fy * .8 * L / c; q = 1.5 * L / c      # a wall behind that place, right across the road
         for s, n in ((1, arm[0][j] + q), (-1, arm[1][j] + q)): cv2.line(free, (int(bx), int(by)), (int(bx + s * ax[j] * n), int(by + s * ay[j] * n)), 0, 3)
         free[sy, sx] = 1; sx, sy = (ex, ey) if free[ey, ex] and (ex - bx) * fx + (ey - by) * fy > 2 else (sx, sy)
-        front[sy, sx] = 1; seen = front.copy(); far = np.zeros((G, G), np.float32); S, X = np.ones((3, 3), np.uint8), cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3)); reach = int(2.6 * R / c)
+        front[sy, sx] = 1; seen = front.copy(); far = np.zeros((G, G), np.float32); S, X = np.ones((3, 3), np.uint8), cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3)); reach = int(min(2.6 * R, 2.7 * max(top, (self.fast or 2.2 * top) if self.boost else 0) + 4 * L) / c)      # no further than we can get: on a closed course the place behind us is the furthest of all
         for i in range(1, reach):
             front = cv2.dilate(front, S if i % 5 in (1, 3) else X) & free & (1 - seen)
             if i % 8 == 0 and not front.any(): break
@@ -207,7 +229,7 @@ class Circuit(Skill):
         for m in self.movers:
             if m is o or m.age < 4 or m.h is None or not .4 * L < m.L < 3 * L or m.v > 3 * top or np.hypot(m.x - m.at[0], m.y - m.at[1]) < m.L or np.hypot(m.x - o.x, m.y - o.y) < .6 * L: continue
             tt = .2 + np.arange(1, T + 1) * DT; dist = np.hypot(X - m.x - m.vx * tt, Y - m.y - m.vy * tt); ded = ded + 3 * np.clip(1.5 - dist / (.47 * (L + m.L)), 0, 1) * (tt < 1.4)
-        J = far[i[:, -1], j[:, -1]] + .5 * far[i[:, 14], j[:, 14]] - 1.5 * top * DT * ded.sum(1) - .03 * top * (np.abs(A[:, 0]) + .5 * np.abs(A[:, 0] - s0)) - .02 * top * (hows > 0) + (1.5 * top * np.cos(h - self.fwd) if lost else 0); b = int(J.argmax())
+        J = far[i[:, -1], j[:, -1]] + .5 * far[i[:, 14], j[:, 14]] - 1.5 * DT * (ded * np.maximum(top, V)).sum(1) + .3 * np.minimum(clear[i[:, 9], j[:, 9]], 1.2 * L) - .03 * top * (np.abs(A[:, 0]) + .5 * np.abs(A[:, 0] - s0)) - .02 * top * (hows > 0) + (1.5 * top * np.cos(h - self.fwd) if lost else 0); b = int(J.argmax())
         return float(J[b]), A[b], int(hows[b]), np.stack([X[b], Y[b]], 1), float(ded[b].sum())
 
     def step(self):
@@ -218,7 +240,7 @@ class Circuit(Skill):
         def do(s, how, q): self.cmd = [self.cmd[1], (s, how)]; return q
         if o is None or o.h is None:
             self.why = "looking for our car"; self.stall += 1; self.path = []
-            if self.stall > 25 and self.stall % 20 < 6: return do(0., 2, p.hold(brake or side(1), 400))
+            if gas and self.stall > 25 and self.stall % 20 < 6: return do(0., 2, p.hold(brake, 400))
             return do(0., 0, p.hold(gas, 400))
         self.learn(); maps = self.road()
         if maps is None or self.size is None: self.why = "looking for the road"; return do(0., 0, p.hold(gas, 400))
@@ -243,22 +265,26 @@ class Circuit(Skill):
 
 class Car(Skill):
     """Which view is it? From behind (or a road that only scrolls down) is Drive's; a flat world our car turns in is Circuit's."""
-    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = self.drive; self.yes = self.no = 0; self.sure = False; self.went = (0, 0)
+    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = self.drive; self.yes = self.no = 0; self.sure = False; self.went = (0, 0); self.good = 0; self.tried = 0
     def __getattr__(self, k): return getattr(self.__dict__["now"], k) if "now" in self.__dict__ else (_ for _ in ()).throw(AttributeError(k))
     def step(self):
         c, e = self.top, self.eye
         if self.now is c:
             c.see(); self.no = self.no + 1 if c.miss > .12 else max(0, self.no - .3)
-            if self.no < 12: return c.drive()
-            self.now = self.drive; self.sure = True; self.drive.__init__(self.a)
+            self.good = self.good + (c.miss < .04 and c.me is not None)
+            if c.me is not None: self.a.next_look = e.t + 3                            # we are driving: there is no menu to click away
+            if self.no < 12 + min(self.good, 200) / 5: return c.drive()
+            self.now = self.drive; self.yes, self.no, self.went, self.good = -5, 0, (0, 0), 0; self.drive.__init__(self.a)
         elif not self.sure:
             ok = c.see(); dx, dy = c.shift
             if ok and c.miss < .04:
-                far = [o for o in c.movers if o.age >= 3 and o.h is not None and np.hypot(o.x - o.at[0], o.y - o.at[1]) > 1.3 * o.L and .012 * e.gray.shape[1] < o.L < .2 * e.gray.shape[1] and o.v < 3 * e.gray.shape[1]]
+                far = [o for o in c.movers if o.age >= 3 and o.h is not None and np.hypot(o.x - o.at[0], o.y - o.at[1]) > 1.3 * o.L and .012 * e.gray.shape[1] < o.L < .2 * e.gray.shape[1] and o.v < 3 * e.gray.shape[1] and abs(o.x - o.at[0]) > .25 * abs(o.y - o.at[1])]      # straight up or down could be traffic on a road that scrolls
                 self.went = self.went[0] + dx, self.went[1] + dy; side = (dx or dy) and (abs(self.went[0]) > max(.03 * e.gray.shape[1], .12 * abs(self.went[1])) or self.went[1] > .05 * e.gray.shape[0])      # a road that scrolls by only ever comes straight down
-                self.yes += 1 if side or far and not (dx or dy) else -.2 if e.change > .05 else 0
+                self.yes += 1 if side else 1 + any(np.hypot(o.x - o.at[0], o.y - o.at[1]) > 4 * o.L for o in far) if far and not (dx or dy) else 0
             elif e.change > .03: self.no += 1; self.yes = max(0, self.yes - 2)
             if self.yes >= 3: self.now = c; self.no = 0; return c.drive()
+            if ok and c.miss < .03 and dy < -2 and self.no < 3 and c.me is not None and self.tried < 7:             # straight up so far: steer along the road and see whether the view turns with us
+                q = c.drive(); self.tried += abs(c.cmd[1][0]); return q
             if self.no > 25: self.sure = True; c.new_world()                                     # nothing like a flat world: stop looking
             elif self.yes > 0: self.drive.why = "which view is this?"; return self.prog().hold(self.drive.keys[0], 400)
         return self.drive.step()
