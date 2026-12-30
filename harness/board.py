@@ -32,7 +32,7 @@ class Page:
 
 class Slot:
     """A place where a number stands."""
-    def __init__(s, w, t): s.move(w, t); s.v = s.new = None; s.since = t; s.label = 0.0; s.names = {}; s.ups, s.downs, s.low, s.wrote, s.steps = 0, 0, 0, -9.0, []
+    def __init__(s, w, t): s.move(w, t); s.v = s.new = None; s.since = t; s.label = 0.0; s.names = {}; s.ups, s.downs, s.low, s.wrote, s.steps, s.starts = 0, 0, 0, -9.0, [], 0
     def move(s, w, t): s.x, s.y, s.w, s.h, s.light, s.seen = w.x, w.y, w.w, w.h, w.light, t
     def near(s, w): return abs(s.y - w.y) < .35 * max(s.h, w.h) and .6 < s.h / w.h < 1.6 and abs(s.x - w.x) < .5 * (s.w + w.w) + .5 * s.h
     def tell(s, v, t, calm):
@@ -40,10 +40,11 @@ class Slot:
         rising = s.new is not None and s.new < v <= s.new + max(20, .1 * s.new); sure = v if v == s.new else s.new if rising else None; s.new = v; got = 0
         if sure is None: return 0
         if s.v is None: s.low = sure
+        elif sure <= s.low < s.v: s.starts += 1                                         # back at the beginning: a new game
         elif sure != s.v and calm:
             if sure > s.v:
                 got = sure - s.v; s.ups += 1; s.steps = s.steps[-11:] + [(t - s.wrote, got)]; s.wrote = t
-            elif sure > s.low: s.downs += 1; s.wrote = t                              # back to where it began is a new game, not a loss
+            else: s.downs += 1; s.wrote = t
         s.v = sure; return got
 
 class Board:
