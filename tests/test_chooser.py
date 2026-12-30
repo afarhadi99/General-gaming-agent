@@ -1,0 +1,76 @@
+"""Checks of the player that lets the decision model choose (chooser.py), and of its judge of pages (page_judge.py): python tests/test_chooser.py (about 40 seconds)"""
+import json, sys, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(ROOT / "harness"), str(ROOT / "lab")]
+import cv2, numpy as np
+import skills
+from agent import Agent
+from chooser import MOST, OLD, Chooser, small
+from protocol import Observation
+GAMES = json.loads((ROOT / "tests/made_up/games.json").read_text()); W, H = 800, 600
+
+def picture(i, still=False):
+    """A blue block that is ours, falling red discs, yellow ones that stay."""
+    img = np.full((H, W, 3), 30, np.uint8); i = 0 if still else i
+    for k in range(3): cv2.circle(img, (150 + 230 * k, (60 + 130 * k + 9 * i) % H), 16, (40, 40, 230), -1); cv2.circle(img, (90 + 300 * k, 330), 12, (0, 220, 255), -1)
+    cv2.rectangle(img, (380, 520), (430, 550), (230, 120, 30), -1); return cv2.imencode(".jpg", img)[1].tobytes()
+
+class Fake:
+    """In the place of Deciders. pick(options) -> (name, probability) answers what to do, page what kind of page it is."""
+    url = "somewhere"
+    def __init__(s, pick=None, page="", age=.2): s.pick, s.page, s.age, s.open, s.asked = pick, page, age, None, []
+    def new_game(s): s.open = None
+    def ask(s, name, state, instructions, options, jpeg=None):
+        assert len(jpeg()) > 500 and 2 <= len(options) <= MOST
+        if name == "act": s.open = options; s.asked.append((state, options))
+        return True
+    def answer(s, name):
+        if name != "act" or not s.pick or not s.open: return None
+        got = s.pick(s.open); s.open = None; return got and (*got, s.age)
+    def better(s, name, ours): return s.page or ours
+
+def play(game, general, fake=None, n=60, still=False):
+    a = Agent(); a.params["general"] = general; d, c = GAMES[game] if isinstance(game, str) else game; out = []
+    if fake: a.deciders = fake
+    for i in range(n):
+        r = a.step(Observation(picture(i, still), .2 * i, {"description": d, "controls": c, "remaining_s": 600, "width": W, "height": H}, [], [], {}), []); out.append((r.tool, json.dumps(r.params, sort_keys=True), a.note, a.mode))
+    return a, out
+def played(out, want):
+    """The keys of the replies that carry this choice out."""
+    return {tuple(sorted(json.loads(q[1])["steps"][0]["keys"])) for q in out if f"direct: {want} (" in q[2]}
+
+class T(unittest.TestCase):
+    def test_without_the_model_it_is_our_own_player(self):
+        for g in ("coins", "moles", "notes"):
+            for how in ("direct", "guided"): self.assertEqual([q[:2] for q in play(g, how)[1]], [q[:2] for q in play(g, "wander")[1]], (g, how))
+    def test_silent_or_late_answers_change_nothing(self):
+        """The pictures are looked at once more by the asking, but never twice by the tracking: things keep their speed."""
+        a, _ = play("coins", "direct", Fake(lambda o: ("go left", 1.0), age=OLD + .1)); self.assertEqual(a.skill.count["chosen"], 0); self.assertTrue(any(abs(o.vy) > 20 for o in a.eye.tracks))
+        a, _ = play("moles", "direct", Fake()); self.assertEqual(a.skill.count["chosen"], 0)
+    def test_the_choice_is_played(self):
+        for want, keys in (("go left", ["a"]), ("go up", ["w"]), ("wait", [])):
+            _, out = play("coins", "direct", Fake(lambda o: (want, .9)), 40); self.assertEqual(played(out, want), {tuple(keys)}, want)
+        _, out = play("wings", "direct", Fake(lambda o: ("go right and press Space", .9)), 40); self.assertEqual(played(out, "go right and press Space"), {("ArrowRight", "Space")})
+        _, out = play("moles", "direct", Fake(lambda o: (next((k for k in o if "yellow" in k and "column 1" in k), "wait"), .9)), 50); hit = [s for q in out for s in json.loads(q[1]).get("steps", []) if s["buttons"] and "direct: click" in q[2]]
+        self.assertTrue(hit and all(abs(s["x"] - 90) < 12 and abs(s["y"] - 330) < 12 for s in hit), hit[:2])
+    def test_every_game_gives_a_good_list(self):
+        for g, q in GAMES.items():
+            for how in ("direct", "guided"):
+                f = Fake(lambda o: (list(o)[len(f.asked) % len(o)], .5)); a, _ = play(g, how, f, 40)
+                if a.skill.can: self.assertTrue(f.asked, g); self.assertTrue(all("wait" in o for _, o in f.asked)); self.assertLess(max(len(s) for s, _ in f.asked), 1500)
+                else: self.assertIn(g, ("putt",))
+    def test_guided_goes_and_avoids(self):
+        """The mover walks towards what was chosen, once it knows which one we are."""
+        def side(want):
+            f = Fake(lambda o: (want, .9) if want in o else None); a, _ = play("coins", "guided", f, 30); s = a.skill; s.me.pos = (400.0, 330.0); s.avatar.update = lambda push: None; s.avatar.ever = False; s.me.update = lambda push: None; a.play_since = a.last_t; s.now = (want, ("to", want.split()[3]) if want.startswith("go") else ("from", want.split()[4]), .9); s.since = s.eye.t; s.play(s.now[1]); return s
+        s = side("go to the yellow things"); self.assertEqual((s.plan, s.liked), ("fetch", "yellow")); s = side("stay away from the red things"); self.assertEqual(s.plan, "flee"); self.assertGreater(s.shy["red"], s.eye.t)
+    def test_what_does_not_help_gets_a_rest(self):
+        f = Fake(lambda o: ("go left", .9) if "go left" in o else ("wait", .9)); play("coins", "direct", f, 120); self.assertTrue(any("go left" not in o for _, o in f.asked))
+    def test_pages(self):
+        """'over' twice starts again, 'playing' keeps us from starting again although nothing moves, and no answer is as before."""
+        game = ("Fly on and on. Score is metres.", "Press Enter to start. Left and right arrows move. Press R after a crash.")
+        tries = lambda page, still: sum("start: try" in q[2] or "restart" in q[2] or "sees a page" in q[2] for q in play(game, "wander", Fake(page=page), 60, still)[1][12:])
+        self.assertGreater(tries("over", False), tries("", False)); self.assertGreater(tries("", True), tries("playing", True))
+    def test_the_picture_is_small(self): self.assertEqual(cv2.imdecode(np.frombuffer(small(picture(0)), np.uint8), 1).shape, (336, 448, 3))
+
+if __name__ == "__main__": unittest.main()

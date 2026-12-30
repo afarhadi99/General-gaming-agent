@@ -21,12 +21,19 @@ def small(jpeg, side=SIDE):
 
 class Chooser(skills.Wander):
     def __init__(s, a, deciders, way="direct"):
-        super().__init__(a); s.d, s.how = deciders, way; s.b = copy.copy(a.brief); s.asked, s.now, s.since, s.past, s.tired = {}, None, -9.0, [], {}; s.fresh = False; s.shy = {}; s.liked = None; s.calm, s.run, s.rose = 0.0, 0.0, -99.0; s.count = dict(replies=0, chosen=0)
+        super().__init__(a); s.d, s.how = deciders, way; s.b = copy.copy(a.brief); s.asked, s.now, s.since, s.past, s.tired = {}, None, -9.0, [], {}; s.fresh = False; s.shy = {}; s.sizes = {}; s.liked = None; s.calm, s.run, s.rose = 0.0, 0.0, -99.0; s.count = dict(replies=0, chosen=0)
         s.can = not s.b.types and not (s.pointing and s.b.point & {"drag", "draw", "swipe"}); s.guided = way == "guided" and bool(s.b.dirs)
         s.acts = [k for k in dict.fromkeys([s.b.fire, s.b.jump, s.b.act, *s.keys]) if k and k != "@click" and k not in s.b.avoid][:4]
 
     # -- what is there to choose from
-    def called(s, o): m = max(o.w, o.h) / s.eye.W; return ("small " if m < .035 else "big " if m > .12 else "") + s.shade(o)
+    def called(s, o):
+        """Its colour, and its size only where things of that colour come in two clearly different sizes."""
+        c = s.shade(o); m = s.sizes.get(c); return c if m is None else ("small " if max(o.w, o.h) < m else "big ") + c
+    def measure(s, things):
+        by = {}
+        for o in things: by.setdefault(s.shade(o), []).append(max(o.w, o.h))
+        for c, v in by.items():
+            if c not in s.sizes and max(v) > 2.5 * min(v): s.sizes[c] = (max(v) * min(v)) ** .5      # stays for the rest of the game, so that names do not change under way
     def place(s, x, y): return f"row {min(4, int(4 * y / s.eye.H) + 1)}, column {min(4, int(4 * x / s.eye.W) + 1)}"
     def found(s):
         """The separate things on the screen, without us, writing and scenery."""
@@ -34,7 +41,7 @@ class Chooser(skills.Wander):
         return [o for o in e.tracks if o.area > .00015 * e.W * e.H and o.w < .4 * e.W and o.h < .4 * e.H and o.id != s.avatar.id and not (me and abs(o.x - me[0]) + abs(o.y - me[1]) < 6) and not any(abs(o.x - x) < w and abs(o.y - y) < h for x, y, w, h in text)]
     def options(s):
         """{name: (description, what it means)}"""
-        b, out = s.b, {}; things = sorted(s.found(), key=lambda o: -o.area); me = s.me.pos; ways = [w for w in VEC if b.dirs.get(w)]; led = any(str(b.dirs[w]).startswith("@") for w in ways)
+        b, out = s.b, {}; things = sorted(s.found(), key=lambda o: -o.area); s.measure(things); ways = [w for w in VEC if b.dirs.get(w)]; led = any(str(b.dirs[w]).startswith("@") for w in ways)
         if s.guided:
             n = {}
             for o in things: n.setdefault(s.called(o), []).append(o)

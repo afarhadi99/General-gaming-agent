@@ -13,6 +13,8 @@ os.environ.setdefault("LONGEST", "60")
 import gpu_test as g, gpu_choice_test as two
 from gpu_test import HERE, OUT, RESULTS, keep, left, say, table
 MADE = HERE / "tests/made_up"; NAMES = [n for n in os.environ.get("GAMES", ",".join(json.loads((MADE / "games.json").read_text()))).split(",") if n]; SECONDS = int(os.environ.get("SECONDS", 60)); SAMPLES = os.environ.get("SAMPLES", "cavebots,off_line"); MINUTES = float(os.environ.get("GAME_MINUTES", 3)); URL = "http://127.0.0.1:8101"
+link = HERE / "games/files/made+up"
+if not link.exists(): link.parent.mkdir(parents=True, exist_ok=True); link.symlink_to(MADE)
 BASE = json.loads((HERE / "play_baseline.json").read_text()); done = {}
 
 def arms(name):
