@@ -8,6 +8,10 @@ class Coach:
     def __init__(s, a):
         s.a = a; s.kind = s.now = a.brief.kind if a.brief.kind in skills.route() else "wander"; s.time, s.games = {}, {}; s.last, s.dry, s.seen, s.stale, s.top, s.peak, s.long, s.starts, s.turn = None, 0.0, 0, 0.0, 0, 0, 0.0, 0, 0.0
         b = a.brief; fits = lambda k: brief.FITS.get(k, lambda b: True)(b); s.others = [k for k in ["wander", "platform" if b.jump else None, "shooter" if b.fire else None, "aim" if b.mouse and b.dirs else None] if k and k != s.kind and (k == "wander" or fits(k))]
+        s.makers = {}
+    def add(s, name, make):
+        """Let another player take turns as well. make(agent) returns something with step(), which may return None when it has no answer yet."""
+        s.makers[name] = make; s.others.append(name)
     def result(s, k): g = sorted(s.games.get(k, [0]))[-6:]; return sum(g) / len(g)
     def ended(s):
         """A game is over: note what it brought, and see whether somebody else should play the next one."""
@@ -22,7 +26,7 @@ class Coach:
         had = {k: v for k, v in s.time.items() if not silent or k != s.now} or s.time; new = [k for k in s.others if k not in s.time]; best = max(had, key=s.result); k = new[0] if new else best if s.result(best) > 0 else min(had, key=had.get); s.dry = s.stale = 0.0
         if not new: s.stale = -1e9 if s.result(best) > 0 else 0.0                                              # everyone has had a turn: the best one stays, unless it earns nothing any more
         s.turn = 0.0
-        if k != s.now: s.now = k; s.a.skill = skills.route().get(k, skills.Wander)(s.a)
+        if k != s.now: s.now = k; s.a.skill = (s.makers.get(k) or skills.route().get(k, skills.Wander))(s.a)
     def watch(s, t):
         """Once for every reply given while a game is on."""
         board = s.a.watcher; dt = 0 if s.last is None else min(.6, t - s.last); s.last = t; got = board.points - s.seen; s.seen = board.points
