@@ -10,6 +10,7 @@ import re
 import cv2, numpy as np
 from skills import Skill
 from drive import Drive, pedals
+import lanes
 DT = .1; T = 24; K3 = np.ones((3, 3), np.uint8)
 wrap = lambda a: (a + np.pi) % (2 * np.pi) - np.pi
 
@@ -287,10 +288,13 @@ class Circuit(Skill):
 
 class Car(Skill):
     """Which view is it? From behind (or a road that only scrolls down) is Drive's; a flat world our car turns in is Circuit's."""
-    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = self.drive; self.yes = self.no = 0; self.sure = False; self.went = (0, 0); self.good = 0; self.tried = 0; self.wait = 0; self.down = 0; self.at_home = 0
+    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = lanes.Lanes(a) if lanes.wanted(a.brief) else self.drive; self.hop = self.now if self.now is not self.drive else None; self.yes = self.no = 0; self.sure = False; self.went = (0, 0); self.good = 0; self.tried = 0; self.wait = 0; self.down = 0; self.at_home = 0
     def __getattr__(self, k): return getattr(self.__dict__["now"], k) if "now" in self.__dict__ else (_ for _ in ()).throw(AttributeError(k))
     def step(self):
         c, e = self.top, self.eye
+        if self.now is self.hop:                                                       # the brief speaks of changing lanes: right if the road goes straight up the screen
+            if self.hop.road is not None or self.hop.n < 25: return self.hop.step()
+            self.now = self.drive; self.hop = None
         if self.now is c:
             c.see(); self.no = self.no + 1 if c.miss > .12 else max(0, self.no - .3)
             self.good = self.good + (c.miss < .04 and c.me is not None)

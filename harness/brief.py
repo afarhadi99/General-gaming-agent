@@ -23,6 +23,7 @@ class Brief:
         self.mouse = bool(re.search(r"\bclicks?\b|\bmouse\b|\bdrag\b|\btap\b", low))
         self.click_start = bool(re.search(r"click (?:play|start|new|the|a )", low)); self.clicks_act = bool(re.search(r"(?:left[- ])?click(?:s|ing)? (?!play|start|replay|try|new)|\bto drop\b|button to fire|hold (?:the )?left", low))
         self.kind = next((k for k, p in KINDS.items() if re.search(p, low)), "unknown")
+        if not self.start and re.search(r"\bany key\b", low): self.start = ["Space"]
         self.start = list(dict.fromkeys(self.start)); keys = [k for k in self.other if k not in self.start + ["Escape", "Tab", "p", "m"]]
         self.act = self.fire or self.jump or ("Space" if "Space" in self.other + self.start else keys[0] if keys else None)      # the key to use when nobody says what it does
 
