@@ -14,8 +14,10 @@ from pathlib import Path
 import cv2, numpy as np
 import skills
 
-# Who plays is decided in coach.py. In these kinds of game our own skill starts, and the model is one of the guests. In all others the model starts.
-SURE = {"board", "command", "crawl", "dig", "dogfight", "drop", "falling", "flap", "follow", "maze", "match", "mines", "paddle", "roll", "runner", "slide", "snake", "towers"}
+# Who plays is decided in coach.py. LEAD: kinds of game where the model starts. TRIAL: our own skill starts, and if we can read the score the
+# model gets an equal turn, after which points decide. In every other kind the model is a guest, asked in only when our skill earns nothing.
+LEAD = {"unknown", "wander", "aim", "defense"}
+TRIAL = {"race", "platform", "launch", "lanes", "dungeon", "fight", "shooter"}
 ACT_OLD, TURN_OLD = 1.6, 40.0                      # an answer about a picture older than this many game seconds is thrown away
 COACH_EVERY, COACH_GAP, SETTLE = 15.0, 6.0, .8     # seconds between two visits of the coach, at least, and how long to let a move play out
 LONGEST, TAIL = 1500, 1600                         # ms: the longest program that is played to its end, and how long an open hold lasts

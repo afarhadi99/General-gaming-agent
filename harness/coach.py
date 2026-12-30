@@ -10,9 +10,11 @@ class Coach:
         b = a.brief; fits = lambda k: brief.FITS.get(k, lambda b: True)(b); s.others = [k for k in ["wander", "platform" if b.jump else None, "shooter" if b.fire else None, "aim" if b.mouse and b.dirs else None] if k and k != s.kind and (k == "wander" or fits(k))]
         if a.pilot.link: s.invite()
     def invite(s):
-        """There is a model. Where our own skill is known to be good, the model is the first guest. Elsewhere it starts, and our skill is its first guest."""
-        if s.kind in model_player.SURE: s.others.insert(0, "model")
-        else: s.others.insert(0, s.kind); s.kind = s.now = "model"; s.a.skill = model_player.Model(s.a)
+        """There is a model. In some kinds of game it starts and our skill is its first guest, in the others it is the other way round."""
+        s.TURN = 65.0; s.trial = s.kind in model_player.LEAD | model_player.TRIAL                               # its answers take seconds and its notes come every quarter of a minute, so everybody's turns are longer
+        if s.kind in model_player.LEAD: s.others.insert(0, s.kind); s.kind = s.now = "model"; s.a.skill = model_player.Model(s.a)
+        else: s.others.insert(0, "model")
+    trial = False
     def result(s, k): g = sorted(s.games.get(k, [0]))[-6:]; return sum(g) / len(g)
     def ended(s):
         """A game is over: note what it brought, and see whether somebody else should play the next one."""
@@ -37,5 +39,5 @@ class Coach:
         s.turn += dt; s.time[s.now] = s.time.get(s.now, 0) + dt; s.long += dt; s.dry = 0.0 if got else s.dry + dt; s.peak += got; s.stale = 0.0 if s.peak > s.top else s.stale + dt
         if not s.known(): s.dry = min(s.dry, s.FIRST - 10); return                                                     # we cannot see a score, so silence means nothing
         late = s.now != s.kind and s.stale > -1 and s.turn > 1.4 * s.TURN and s.stale > 10                              # a guest has had its turn, and the game does not end by itself
-        if s.kind == s.now == "model" and s.others[0] not in s.time and s.turn > 1.4 * s.TURN: s.games.setdefault(s.now, []).append(s.peak); s.top = max(s.top, s.peak); s.peak = 0; s.change(); return      # both get an equal first turn, also when the first one earns
+        if s.trial and s.kind == s.now and s.others[0] not in s.time and s.a.pilot.link.up and s.turn > 1.4 * s.TURN: s.games.setdefault(s.now, []).append(s.peak); s.top = max(s.top, s.peak); s.peak = 0; s.change(); return      # both get an equal first turn, also when the first one earns
         if s.dry > (s.FIRST if s.now == s.kind else s.TURN) or late: s.games.setdefault(s.now, []).append(s.peak); s.peak = 0; s.change(not late)
