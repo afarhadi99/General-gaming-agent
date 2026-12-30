@@ -183,6 +183,7 @@ class Run(Skill):
                 if u.x <= 1 and bd >= 0 or close: v = best.v or pace or 0; u.n, u.x0, u.t0, u.v, u.top, u.bot, u.w, u.x = best.n + 1, best.x0, best.t0, best.v, best.top, best.bot, best.w, best.x - v * dt; u.high, u.vy, u.up = best.high, best.vy, best.up; continue      # half off the screen, or partly hidden by ourselves: it is as it was
                 u.n, u.x0, u.t0 = best.n + 1, best.x0, best.t0; v = (best.x - u.x) / dt; u.v = v if best.v is None else .4 * best.v + .6 * v; steps.append((v, u)); vy = (u.y - best.y) / dt; u.vy, u.up = (.4 * best.vy + .6 * vy, best.up + 1) if vy * best.vy > 0 else (vy, 0)      # beating wings are no climb: that keeps its direction
                 if u.w == best.w and abs(u.vy) < .05 * h: u.top, u.bot = np.maximum(u.top, best.top), np.minimum(u.bot, best.bot)      # wings flap: keep the largest outline
+        if any(s > .05 * w for s, _ in steps): self.proof = t
         good = [s for s, u in steps if s > .08 * w and not u.high] or [s for s, u in steps if s > .15 * w]
         if good: m = float(np.median(good)); self.pace = m if pace is None else pace + max(-.1 * pace, min(.1 * pace, (.45 if len(good) > 1 else .3) * (m - pace)))
         for o in old:                                                          # unseen for a moment: it is still there
@@ -208,6 +209,7 @@ class Run(Skill):
         if self.pace: near = [q for q in v if abs(q - self.pace) < .25 * self.pace]; crowd = [[z for z in near if abs(z - q) < .035 * q + 3] for q in near]; near = max(crowd, key=lambda c: (len(c), -abs(c[0] - self.pace)), default=[]); near = near if len(near) > 1 or near and abs(near[0] - self.pace) < .07 * self.pace else []
         else: near = [q for q in v if any(abs(q - z) < .06 * q for z in self.paired)]
         self.paired = v                                                        # any two ends could be a pair: believe a speed that several agree on, and at first one that comes up twice
+        self.proof = self.eye.t if near else self.proof
         self.off = 0 if near or len(v) < 2 else self.off + 1
         if near: m = float(np.median(near)); self.pace = m if self.pace is None else .7 * self.pace + .3 * m
         elif self.off > 6: self.pace = None; self.off = 0; self.paces = {}
@@ -363,7 +365,7 @@ class Run(Skill):
         m = m + [[]] * (16 - len(m)); return self.send(m[4 * k:4 * k + 4], slot)
     def touches(self, u, more=0.):
         x, w, h = self.box; y = self.y or 0; return u.x < x + w * (1 + more) and u.x + u.w > x - w * more and u.bot.min() < y + h * (1 + more) and u.top.max() > y - h * more
-    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = idle = 0; seen = None; right = 0; down_at = -99; gone = 0.; strata = (); last = None
+    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = idle = 0; proof = -9.; seen = None; right = 0; down_at = -99; gone = 0.; strata = (); last = None
     def hops(self, slot): beat = round(self.eye.t / .2) % 7 == 3; self.still = self.eye.img.copy() if beat else self.still; return self.send([[self.jump] if beat and i < 2 else [] for i in range(4)], slot)
     def step(self):
         e, t = self.eye, self.eye.t; slot = round((t + .2) / SLOT); now = slot - 4; self.alive = t if self.dead < 12 else -9
@@ -374,6 +376,9 @@ class Run(Skill):
         if self.began is None:
             if self.tried: self.works = self.tried
             self.began = t; self.rest = []; self.strata = []; self.cmd = {}; self.air = None; self.pace = self.paces.get(0, None); self.things = []; self.y = None
+        if t - max(self.proof, self.began) > 6:                                # nothing has come toward us for a long time: the run is over, though something still glitters
+            self.why = "nothing comes any more: start again"
+            if t - self.tap > 1.2: self.tried = None; self.dead = 3; p = self.crashed(slot); self.dead = 0; self.why = "nothing comes any more: start again"; self.air = None; self.y = 0.; return p
         fg = self.mask(); lab, ps = self.pieces(fg); H, W = fg.shape
         if self.seen is None or len(self.seen) != W: self.seen = np.zeros(W, int)
         self.seen += (e.diff > 18).sum(0) > 2; c = np.flatnonzero(self.seen > 4); self.right = int(c[-1]) + 1 if len(c) and self.n > 30 else W      # the game may not fill the picture
