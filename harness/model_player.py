@@ -30,9 +30,9 @@ def address():
     except (OSError, ValueError, KeyError, AttributeError, TypeError): return None
 
 class Link:
-    """Asks the model in the background: one question at a time for the actor and one for the coach. Never raises and never waits."""
+    """Asks the model in the background: one question at a time for each of actor, coach and adviser (adviser.py). Never raises and never waits."""
     def __init__(self, where):
-        self.where, self.up, self.fails, self.stats = where, False, 0, dict(asked=0, answered=0, failed=0, seconds=0.0); self.jobs = {k: queue.Queue(1) for k in ("act", "coach")}; self.busy = {k: None for k in self.jobs}; self.done = {k: None for k in self.jobs}
+        self.where, self.up, self.fails, self.stats = where, False, 0, dict(asked=0, answered=0, failed=0, seconds=0.0); self.jobs = {k: queue.Queue(1) for k in ("act", "coach", "read")}; self.busy = {k: None for k in self.jobs}; self.done = {k: None for k in self.jobs}
         threading.Thread(target=self.knock, daemon=True).start()
         for k in self.jobs: threading.Thread(target=self.work, args=(k,), daemon=True).start()
     def knock(self):
@@ -61,7 +61,7 @@ class Link:
             tag, make = self.jobs[kind].get(); t = time.time(); text = ""; self.stats["asked"] += 1
             try:
                 body = {"model": self.where["name"], **make()}; q = urllib.request.Request(self.where["url"] + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
-                with urllib.request.urlopen(q, timeout=6 if kind == "act" else 60) as r: text = json.loads(r.read())["choices"][0]["message"].get("content") or ""
+                with urllib.request.urlopen(q, timeout=60 if kind == "coach" else 8) as r: text = json.loads(r.read())["choices"][0]["message"].get("content") or ""
                 text = re.sub(r"(?s)<think>.*?(</think>|$)", "", str(text)).strip(); self.fails = 0; self.stats["answered"] += 1; self.stats["seconds"] += time.time() - t
             except Exception as e:
                 self.fails += 1; self.stats["failed"] += 1; self.stats["error"] = f"{type(e).__name__}: {e}"[:120]

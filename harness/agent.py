@@ -11,6 +11,7 @@ from brief import Brief
 from program import Program
 from vision import Eye
 from model_player import Pilot
+from adviser import Adviser
 from watcher import Watcher
 from coach import Coach
 import skills
@@ -26,9 +27,17 @@ class Agent:
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
-        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self)
+        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self); self.adviser = Adviser(self)
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
+    def adopt(self, b):
+        """A better reading of the brief has come: start afresh with it, except that menus we got past stay behind us."""
+        self.brief = self.watcher.b = b; self.hands_off = set(b.avoid) | {k for g, k in b.again if g == "key" and k not in b.both}; self.vague = False; self.skill = self.choose(); self.coach = Coach(self)
+        self.second_choice(b.second)
+        if self.mode == "start": self.tries = 0
+        if getattr(self.skill, "own_start", False): self.mode = "play"
+    def second_choice(self, k):
+        if k and k not in (self.coach.kind, self.coach.now): self.coach.others = [k] + [q for q in self.coach.others if q != k] if self.coach.kind != "model" else self.coach.others[:1] + [k] + [q for q in self.coach.others[1:] if q != k]
     def choose(self): return skills.route().get(self.brief.kind, skills.Wander)(self)
     def prog(self): return Program(self.eye.W, self.eye.H, self.cursor)
 
@@ -60,11 +69,15 @@ class Agent:
             left -= s["duration_ms"]
 
     def act(self, t):
+        p = self.adviser.step(t)
+        if p:
+            if p.page == "end": self.game_over()
+            self.mode, self.note = "play", p.why; self.still_since = self.play_since = t; return p
         if self.mode == "start":
             p = self.start_try()
             if p: self.note = f"start: try {self.tries}"; return p
             self.mode = "play"; self.still_since = self.play_since = t
-        self.still_since = max(self.still_since, getattr(self.skill, "alive", -9)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
+        self.still_since = max(self.still_since, getattr(self.skill, "alive", -9), min(t, self.adviser.alive)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
         lost = getattr(self.skill, "lost_long", False) and (self.brief.start or self.brief.first)                    # the skill cannot find what it plays with: probably a menu
         if (t - self.still_since > wait or lost) and t - self.last_restart > wait:
             if self.fails >= 2 and not isinstance(self.skill, skills.Wander) and not getattr(self.skill, "stays", False): self.skill = skills.Wander(self)      # neither this skill nor any restart does anything: explore instead

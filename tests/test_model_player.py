@@ -48,7 +48,7 @@ class T(unittest.TestCase):
         self.start(PORT + 1, bad=0, ready=2.0, coach=1, actor=(.05, .1), turns=0); a = Agent(); out, _ = play(a, 12); self.assertFalse(any(led(n) for _, _, n in out[:20])); out, _ = play(a, 60); self.assertTrue(any(led(n) for _, _, n in out))
         self.server.shutdown(); self.server.server_close(); self.server = None; out, ms = play(a, 40); self.assertFalse(any(led(n) for _, _, n in out[-40:])); self.assertLess(sorted(ms)[int(len(ms) * .98)], 110)
     def test_sure_skills_keep_their_game(self):
-        self.start(PORT + 2, bad=0, coach=1, actor=(.05, .1)); out, _ = play(Agent(), 25, dict(VAGUE, description="Eat the dots in the maze and avoid the ghosts.", controls="Arrow keys steer.")); self.assertFalse(any(n.startswith("model") for _, _, n in out)); self.assertEqual(self.pretend.seen["act"], 0)
+        self.start(PORT + 2, bad=0, coach=1, actor=(.05, .1), form="SKILL: maze", page="PAGE: game"); out, _ = play(Agent(), 25, dict(VAGUE, description="Eat the dots in the maze and avoid the ghosts.", controls="Arrow keys steer.")); self.assertFalse(any(n.startswith("model") for _, _, n in out)); self.assertEqual(self.pretend.seen["act"], 0)
     def test_who_plays(self):
         """coach.py decides. Where our skill is weak the model starts, both get a turn, and the one who earns more ends up with most of the time."""
         self.start(PORT + 4, bad=0, coach=1, actor=(.05, .1)); play(Agent(), 8); link = next(iter(mp.Pilot.LINKS.values())); self.assertTrue(link.up)

@@ -10,21 +10,23 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PROGRAMS = ["```python\nn = 1 if first else n + 1\nif n % 10 < 5: return 'hold ArrowLeft'\nreturn 'hold ArrowRight+Space'\n```", "```\na = moving()\nif not a: return ''\nreturn f'click {a[0].x} {a[0].y}'\n```", "```\nimport os\nreturn 'tap Space'\n```", "```\nif t > 2: return find('red')[50].x\nreturn 'tap Space'\n```", "none", "keep"]
 
 class Pretend:
-    def __init__(self, bad=.1, ready=0.0, coach=10.0, actor=(.25, .5), turns=.3, seed=0): self.bad, self.ready, self.coach, self.actor, self.turns = bad, time.time() + ready, coach, actor, turns; self.rng = random.Random(seed); self.seen, self.faults, self.errors, self.lock = {"act": 0, "coach": 0}, {}, [], threading.Lock()
+    def __init__(self, bad=.1, ready=0.0, coach=10.0, actor=(.25, .5), turns=.3, seed=0, form="", page=""): self.form, self.page = form, page; self.bad, self.ready, self.coach, self.actor, self.turns = bad, time.time() + ready, coach, actor, turns; self.rng = random.Random(seed); self.last = {}; self.seen, self.faults, self.errors, self.lock = {"act": 0, "coach": 0, "brief": 0, "page": 0}, {}, [], threading.Lock()
     def line(self):
         r = self.rng; x, y = r.randint(50, 950), r.randint(50, 950); arrow = r.choice(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"])
         return r.choice([f"click {x} {y}", f"hold {arrow} 400; hold {arrow}+Space 200; hold {arrow}", f"tap {arrow} 2", f"hold {arrow}+mouse {x} {y}", f"drag {x} {y} {y} {x}", f"move {x} {y}; wait 300", "tap Space; tap Enter"])
     def answer(self, body):
         """(status, text) for one question, after a delay. Also checks that the question is one the real server would accept."""
         with self.lock:
-            text = json.dumps(body["messages"][0]); kind = "coach" if "You coach" in text else "act"; self.seen[kind] += 1; pics = [p for p in body["messages"][1]["content"] if p["type"] == "image_url"]
-            if not pics or any(not base64.b64decode(p["image_url"]["url"].split(",", 1)[1]).startswith(b"\xff\xd8") for p in pics) or not body.get("max_tokens") or not body.get("model"): self.errors.append(f"bad {kind} question")
-            wait = self.rng.uniform(*self.actor) if kind == "act" else self.coach * self.rng.uniform(.7, 1.3); fault = self.rng.choice(["error", "junk", "empty", "slow", "cut"]) if self.rng.random() < self.bad else None; line = self.line(); code = self.rng.choice(PROGRAMS); turns = self.rng.random() < self.turns
+            text = json.dumps(body["messages"][0]); kind = next((k for k, w in {"coach": "You coach", "brief": "You prepare a program", "page": "You see one picture"}.items() if w in text), "act"); self.seen[kind] += 1; self.last[kind] = body; pics = [p for p in body["messages"][1]["content"] if p["type"] == "image_url"]
+            if (not pics) != (kind == "brief") or any(not base64.b64decode(p["image_url"]["url"].split(",", 1)[1]).startswith(b"\xff\xd8") for p in pics) or not body.get("max_tokens") or not body.get("model"): self.errors.append(f"bad {kind} question")
+            wait = self.rng.uniform(*self.actor) if kind != "coach" else self.coach * self.rng.uniform(.7, 1.3); fault = self.rng.choice(["error", "junk", "empty", "slow", "cut"]) if self.rng.random() < self.bad else None; line = self.line(); code = self.rng.choice(PROGRAMS); turns = self.rng.random() < self.turns
             if fault: self.faults[fault] = self.faults.get(fault, 0) + 1
         time.sleep(wait * (6 if fault == "slow" else 1))
         if fault == "error": return 500, ""
         if fault in ("junk", "empty"): return 200, "I am sorry, I cannot see a game here." if fault == "junk" else ""
         if kind == "act": return 200, line
+        if kind == "brief": return 200, self.form or f"SKILL: {self.rng.choice(['maze', 'platform', 'none', 'nonsense'])}\nSECOND: shooter\nMOVE: left=ArrowLeft right=ArrowRight\nJUMP: Space\nFIRE: none\nSTART: Enter\nAGAIN: none\nLEAVE: p\nGOOD: none\nBAD: none"
+        if kind == "page": return 200, self.page or self.rng.choice(["PAGE: game\nPRESS: none", "PAGE: menu\nPRESS: tap Enter", "PAGE: end\nPRESS: click 500 600"])
         notes = f"SCREEN: a pretend screen\nSCORE: {self.seen['act']}\nLEARNED: nothing real\nPLAN: keep trying\nMODE: {'turns' if turns else 'live'}\nACT: {line}\nCODE: {code}"; return 200, "<think>let me see" if fault == "cut" else "<think>hm</think>" + notes
 
 def serve(port, pretend):
