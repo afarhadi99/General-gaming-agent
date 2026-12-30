@@ -168,7 +168,7 @@ class Side(Skill):
         self.run = key_of(text, "[Rr]un(?!s? and)|[Ff]aster|[Dd]ash|[Ss]print|[Ss]peed")
         if self.run in (self.jump, self.L, self.R, self.U, self.D): self.run = None
         self.kill = self.one.kill; self.shift = Shift(); self.size = None; self.body = Colours(); self.solid = Colours(); self.free = Colours(); self.phys = None; self.jumps = []
-        self.skin, self.deep, self.thru = Colours(), Colours(), Colours(); self.harm, self.safe = Colours(), Colours(); self.near = []; self.view = None; self.stirred = None; self.thin = False; self.inside = 0; self.proved = False; self.empty = 0; self.deaths = []; self.level = 0; self.best = 0.; self.tried = {}; self.roams = 0; self.first = None; self.fresh()
+        self.skin, self.deep, self.thru = Colours(), Colours(), Colours(); self.harm, self.safe, self.view_colours = Colours(), Colours(), Colours(); self.near = []; self.view = None; self.stirred = None; self.thin = False; self.inside = 0; self.proved = False; self.empty = 0; self.deaths = []; self.level = 0; self.best = 0.; self.tried = {}; self.roams = 0; self.first = None; self.fresh()
     def fresh(self):
         """A new place, or the start of a level."""
         self.recall()
@@ -262,14 +262,16 @@ class Side(Skill):
             return d
         self.moving = np.zeros_like(g); self.lively = self.scene = self.moving
         if cut or prev is None: self.pics = []; return
-        self.pics = [(p, x + dx, y + dy) for p, x, y in self.pics[-5:]] + [(prev, dx, dy)]; m = np.full(g.shape, 255, np.uint8); n = len(self.pics)
+        self.pics = [(p, x + dx, y + dy) for p, x, y in self.pics[-5:]] + [(prev, dx, dy)]; m = np.full(g.shape, 255, np.uint8); glass = m; n = len(self.pics)
         for i in sorted({0, max(0, n - 3), n - 1}):                          # also one from a second ago: the place that a slow walker has just left is no creature
             p, x, y = self.pics[i]
             if abs(x) >= W or abs(y) >= H: continue
             new = 0 if i == n - 1 else 255; d = off(p, x, y, new); fx, fy = (round(x / R), round(y / R)) if R else (0, 0)
             if (fx, fy) != (x, y): d = np.minimum(d, off(p, fx, fy, new))
             m = np.minimum(m, d)
-        self.moving = self.lively = (m > 12).astype(np.uint8) * 255
+            if x or y: glass = np.minimum(glass, off(p, 0, 0, new))          # what stays where it is on the screen, like the score. Or like us
+        self.moving = (m > 12).astype(np.uint8) * 255; self.lively = self.moving & ((glass > 12).astype(np.uint8) * 255)
+        if self.k % 2 == 0: c = self.code[1::3, 1::3]; self.view_colours.add(c[self.moving[1::3, 1::3] == 0])
     def things(self, lo, hi, m=None):
         n, _, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(self.moving if m is None else m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), connectivity=8); st = st[1:]; st = st[(np.maximum(st[:, 2], st[:, 3]) >= lo) & (st[:, 2] <= hi) & (st[:, 3] <= hi) & (st[:, 4] > 6)]
         return [tuple(float(v) for v in s[:4]) for s in st[np.argsort(-st[:, 4])][:40]]
@@ -301,7 +303,7 @@ class Side(Skill):
         """Remember the colours of strange things beside us. If we die, they are dangerous; if we are well for a while, they are not."""
         w, h = self.size; F, S, B = self.share(self.free), self.share(self.solid), self.share(self.body); odd = (F < .004) & (S < .004) & (B < .008); D, A = self.share(self.harm), self.share(self.safe)
         self.danger = (D > .012) & (D > 3 * F) & (D > 3 * S) & (D > 1.5 * B) & (D * self.harm.total > 1.5 * A * self.safe.total)
-        self.known_colour = (F > .01) | (S > .01) | (A > .02) & ~self.danger if self.free.total > 4 and self.solid.total > 3 else None
+        self.known_colour = (self.share(self.view_colours) > .002) | (A > .02) & ~self.danger if self.view_colours.total > 3 else None
         if self.lost: return
         if any(f[8] and abs(f[0] + f[2] / 2 - self.ox - sx - w / 2) < 1.6 * w and abs(f[1] - self.oy - sy) < 1.6 * h for f in self.foes): self.touch = self.eye.t
         self.close = self.eye.t - self.touch < 2
@@ -598,15 +600,15 @@ class Side(Skill):
             if abs(cx - sx - w / 2) < .6 * w and abs(b[1] + b[3] / 2 - sy - h / 2) < .7 * h or min(b[2], b[3]) < .25 * min(w, h): continue
             if self.known_colour is not None:                               # an edge of the ground in front of far hills changes too, but it has the colours of ground and hills
                 cut = slice(int(b[1]), int(by)), slice(int(b[0]), int(b[0] + b[2])); on = self.lively[cut] > 0
-                if float(self.known_colour[self.code[cut][on]].mean()) > .7: continue
+                if float(self.known_colour[self.code[cut][on]].mean()) > .55: continue
             x, y = cx - bw / 2 + self.ox, by - bh + self.oy; near = [f for f in self.foes if abs(f[0] + f[4] * T - x) < 1.2 * w and abs(f[1] - y) < 1.2 * h]; f = min(near, key=lambda f: abs(f[0] + f[4] * T - x) + abs(f[1] - y), default=None)
             v = float(np.clip((x - f[0]) / T, -15 * w, 15 * w)) if f else 0.; v = .5 * f[4] + .5 * v if f and f[6] else v; now.append((x, y, bw, bh, v, 0, 0 if f is None else f[6] + 1, *self.goes(f, x, y)))
-        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, *f[6:]) for f in self.foes if f[5] < 5 and (f[6] > 0 or f[8]) and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]; self.foes = sorted(now + kept, key=lambda f: not f[8])[:24]
+        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, *f[6:]) for f in self.foes if f[5] < 5 and f[7] > 0 and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]; self.foes = sorted(now + kept, key=lambda f: not f[8])[:24]
 
     def goes(self, f, x, y):
-        """A creature goes on the way it went, step by step. The edge of a wall seems to move, but here and there."""
-        if f is None: return 0, False, 0., 0.
-        w, h = self.size; dx, dy = x - f[0], y - f[1]; on = lambda d, old, s: .07 * s < abs(d) < 1.1 * s and (d * old > 0 or old == 0); n = f[7] + 1 if on(dx, f[9], w) or on(dy, f[10], h) else max(0, f[7] - 1); return n, f[8] or n > 0, dx, dy
+        """A creature goes on the way it went, step by step. What only blinks, or the edge of a wall, is cleared after two looks."""
+        if f is None: return 0, True, 0., 0.
+        w, h = self.size; dx, dy = x - f[0], y - f[1]; on = lambda d, old, s: .07 * s < abs(d) < 1.1 * s and (d * old > 0 or old == 0); n = min(4, f[7] + 1) if on(dx, f[9], w) or on(dy, f[10], h) else max(0, f[7] - 1); return n, n > 0 or f[6] < 1, dx, dy
 
     # ---- the next move ----
     def spots(self, x, y): return int(x // (2 * self.size[0])), int(y // (2 * self.size[1]))
