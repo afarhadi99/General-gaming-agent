@@ -17,11 +17,11 @@ def picture(i, still=False):
 
 class Fake:
     """In the place of Deciders. pick(options) -> (name, probability) answers what to do, page what kind of page it is."""
-    url = "somewhere"
+    url, up = "somewhere", True
     def __init__(s, pick=None, page="", age=.2): s.pick, s.page, s.age, s.open, s.asked = pick, page, age, None, []
     def new_game(s): s.open = None
     def ask(s, name, state, instructions, options, jpeg=None):
-        assert len(jpeg()) > 500 and 2 <= len(options) <= MOST
+        assert (name == "skill" or len(jpeg()) > 500) and 2 <= len(options) <= MOST
         if name == "act": s.open = options; s.asked.append((state, options))
         return True
     def answer(s, name):
@@ -89,14 +89,39 @@ class T(unittest.TestCase):
         return who, d.put, a
     def test_the_model_says_who_comes_next(self):
         """Never who starts, only among those not tried yet, and without advice the order is ours."""
-        ours, asked, a = self.next_one(lambda o: None); self.assertTrue(asked); alone, none, _ = self.next_one(lambda o: None, model=False); self.assertEqual(ours, alone); self.assertFalse(none)
+        ours, asked, a = self.next_one(lambda o: None); self.assertTrue(asked); alone, none, _ = self.next_one(lambda o: None, model=False); n = ours.index("plain") if "plain" in ours else len(ours); self.assertGreater(n, 2); self.assertEqual(ours[:n], alone[:n]); self.assertNotIn("plain", alone); self.assertFalse(none)
         want = next(k for k in asked[0][1] if k != ours[1]); who, asked, a = self.next_one(lambda o: want if want in o else None)
         self.assertEqual(who[:2], [ours[0], want]); self.assertNotIn(ours[0], asked[0][1]); self.assertTrue(all(want not in o for _, o in asked[1:] if a.coach.time.get(want))); self.assertIn("did not work: " + ours[0], asked[0][0])
         self.assertEqual(self.next_one(lambda o: "nonsense")[0], ours)
         self.assertEqual(self.next_one(lambda o: want, lambda t: 10 * (int(t * 5) % 100 == 0))[:2], ([ours[0]], []))              # it scores: nobody is asked, nobody is replaced
     def test_the_general_player_can_be_the_choosing_one(self):
-        a = Agent(); a.deciders = Fake(); info = {"description": "Help the gardener finish the day.", "controls": "Arrow keys walk, Space waters."}; a.new_game(info); self.assertIs(type(a.skill), skills.Wander)
+        a = Agent(); a.deciders = Fake(); a.params["chooser"] = ""; info = {"description": "Help the gardener finish the day.", "controls": "Arrow keys walk, Space waters."}; a.new_game(info); self.assertIs(type(a.skill), skills.Wander)
         a.params["chooser"] = "guided"; a.new_game(info); self.assertIs(type(a.skill), Chooser); a.new_game({"description": GAMES["wings"][0], "controls": GAMES["wings"][1]}); self.assertIsNot(type(a.skill), Chooser)
+    def duel(self, rate, up=True, seconds=160, over=None, brief=None):
+        """A game no skill knows. rate(who) points a second. Returns who played, with the times."""
+        a = Agent(); d = a.deciders = Fake(); d.up = up; a.new_game(brief or {"description": "Help the gardener finish the day. Score is flowers.", "controls": "Arrow keys walk, Space waters."}); w = a.watcher
+        w.mine = type("Mine", (), dict(label=3, starts=0, v=1, ups=5, downs=0))(); old, type(w).doubtful = type(w).doubtful, False; who = []; have = 0.0
+        try:
+            for i in range(seconds * 5):
+                have += rate(a.coach.now) / 5; w.points = int(have); a.coach.watch(i * .2)
+                if over and i % (5 * over) == 0: a.coach.ended()
+                if not who or who[-1][0] != a.coach.now: who.append((a.coach.now, round(i * .2), type(a.skill)))
+        finally: type(w).doubtful = old
+        return [q[0] for q in who], who
+    def test_both_general_players_get_a_turn(self):
+        for over in (None, 9):
+            order, who = self.duel(lambda k: 2 if k == "plain" else 1, over=over); self.assertEqual(order, ["wander", "plain"], over); self.assertEqual([q[2] for q in who], [Chooser, skills.Wander]); self.assertTrue(45 < who[1][1] < 60)
+            order, who = self.duel(lambda k: 1 if k == "plain" else 2, over=over); self.assertEqual(order, ["wander", "plain", "wander"], over); self.assertTrue(95 < who[2][1] < 110)
+        self.assertEqual(self.duel(lambda k: 0)[0][:3], ["wander", "plain", "wander"])                                   # nobody earns anything: the model's player stays
+        self.assertNotIn("plain", self.duel(lambda k: 1, up=False)[0])                                                    # no model, no second player
+        self.assertEqual(self.duel(lambda k: 1, brief={"description": GAMES["wings"][0], "controls": GAMES["wings"][1]})[0], ["gunner"])      # a skill that fits stays in charge
+    def test_a_game_without_points_gets_more_to_choose_from(self):
+        f = Fake(lambda o: ("wait", .9)); play("road", "guided", f, 150); self.assertNotIn("go up", f.asked[3][1]); self.assertIn("go up", f.asked[-1][1]); self.assertLessEqual(max(len(o) for _, o in f.asked), MOST)
+    def test_flat_patches(self):
+        """A door on the floor and a faint plot: no separate things, but places to go."""
+        from chooser import patches
+        img = np.full((600, 800, 3), (42, 74, 90), np.uint8); cv2.rectangle(img, (0, 560), (800, 600), (100, 160, 170), -1); cv2.rectangle(img, (700, 500), (740, 559), (68, 68, 119), -1); cv2.rectangle(img, (200, 200), (330, 330), (20, 42, 58), -1)
+        got = [(round(x), round(y)) for x, y, *_ in patches(img, 1)]; self.assertTrue(all(any(abs(x - a) < 6 and abs(y - b) < 6 for a, b in got) for x, y in ((720, 530), (265, 265))), got)
     def test_the_picture_is_small(self): self.assertEqual(cv2.imdecode(np.frombuffer(small(picture(0)), np.uint8), 1).shape, (336, 448, 3))
 
 if __name__ == "__main__": unittest.main()

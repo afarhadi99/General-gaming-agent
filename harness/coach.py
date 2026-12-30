@@ -13,7 +13,9 @@ class Coach:
         s.a = a; s.kind = s.now = a.brief.kind if a.brief.kind in skills.route() else "wander"; s.time, s.games = {}, {}; s.last, s.dry, s.seen, s.stale, s.top, s.peak, s.long, s.starts, s.turn = None, 0.0, 0, 0.0, 0, 0, 0.0, 0, 0.0
         # what else the brief may mean, best first; the fallback last
         s.others = [k for k in a.brief.others if k in skills.route() and k != s.kind][:2] + ["wander"] * (s.kind != "wander")
-        s.makers = {}; s.able, s.tip, s.asked = kinds.able(a.brief), None, None
+        s.makers = {}; s.duel = False
+        if a.params.get("chooser") and a.deciders.url and not a.params.get("general"): s.makers["plain"] = skills.Wander; s.others.append("plain"); s.duel = s.kind == "wander"      # the general player with and without the decision model
+        s.able, s.tip, s.asked = kinds.able(a.brief), None, None
         if a.pilot.link: s.invite()
     def add(s, name, make):
         """Let another player take turns as well. make(agent) returns something with step(), which may return None when it has no answer yet."""
@@ -23,6 +25,7 @@ class Coach:
         s.TURN = 65.0; s.trial = s.kind in model_player.LEAD | model_player.TRIAL                               # its answers take seconds and its notes come every quarter of a minute, so everybody's turns are longer
         if s.kind in model_player.LEAD: s.others.insert(0, s.kind); s.kind = s.now = "model"; s.a.skill = model_player.Model(s.a)
         else: s.others.insert(0, "model")
+    DUEL = 50.0                                        # seconds each of the two general players gets at first, where a score can be read
     def make(s, k): return s.makers[k](s.a) if k in s.makers else s.a.make(k)
     trial = False
     def untried(s):
@@ -40,7 +43,7 @@ class Coach:
         if d.ask("skill", f"{b.text}" + (f"\nThese were tried and did not work: {tried}." if tried else ""), "Several programs can each play one kind of browser game. Which one fits the game described here?", {k: ABOUT[k] for k in new[:15]}): s.asked, s.tip = (s.now, *new), None
     def newcomers(s):
         """Those who have not had a turn, the next one first."""
-        new = [k for k in s.others if k not in s.time]
+        new = [k for k in s.others if k not in s.time and (k != "plain" or s.a.deciders.up)]
         if s.tip and s.tip in s.untried(): new = [s.tip] + [k for k in new if k != s.tip]; s.others = [k for k in s.others if k in s.time] + new
         s.tip = None; return new
     def result(s, k): g = sorted(s.games.get(k, [0]))[-6:]; return sum(g) / len(g)
@@ -48,7 +51,7 @@ class Coach:
         """A game is over: note what it brought, and see whether somebody else should play the next one."""
         if s.long < 2: return
         s.games.setdefault(s.now, []).append(s.peak); s.games[s.now] = s.games[s.now][-12:]; s.top = max(s.top, s.peak); s.peak = 0; s.long = 0.0
-        if not s.known(): return
+        if not s.known() or s.duel and s.kind == "wander" and s.now in ("wander", "plain"): return
         if s.now != s.kind and s.result(s.now) < .5 * s.result(s.kind) and s.time[s.now] > 10: s.home(); return
         if s.last is not None and s.last > s.until and s.stale > s.patience(s.STALE): s.change()
     def known(s):
@@ -68,6 +71,20 @@ class Coach:
         s.turn = 0.0
         if not new and s.result(best) > 0 and k == best != s.kind: s.others = [q for q in s.others if q != k] + [s.kind]; s.kind = k; s.watched = 0      # the winner is now the one at home
         if k != s.now: s.now = k; s.a.skill = s.make(k)
+    def duelling(s):
+        """Our general player lets the decision model choose, or decides by itself: which is better depends on the game. Both get an equal turn, and the
+        better one stays. The one with the model starts, and stays if neither earns anything."""
+        if not s.duel or s.kind != "wander" or s.now not in ("wander", "plain"): return False
+        if s.now == "wander" and not s.a.deciders.up: s.turn = 0.0; return False            # the model is not there: both would be the same player
+        if s.turn < s.DUEL: return True                                                     # nobody is doubted before the turn is over
+        g = s.games.setdefault(s.now, [])
+        if not g or s.peak > s.result(s.now): g.append(s.peak)                              # a game cut short counts only if it helps
+        s.top = max(s.top, s.peak); s.peak = 0; s.turn = s.dry = s.stale = s.long = 0.0
+        if s.now == "wander" and "plain" not in s.time: s.now = "plain"; s.a.skill = s.make("plain"); return True
+        s.duel = False
+        if s.result("plain") > s.result("wander"): s.kind = s.now = "plain"; s.others = [k for k in s.others if k != "plain"] + ["wander"]; s.until = s.last + s.REST
+        else: s.home()
+        return True
     adrift, gone, quits = 0.0, 0.0, 0
     def resigned(s, dt):
         """A skill that cannot find what it plays with says so: resign, or lost_long, is True. After half a minute somebody else takes over."""
@@ -76,13 +93,14 @@ class Coach:
         if s.gone > 5: s.adrift = 0.0                                                          # it has been fine for a while
         if s.adrift < 30 or s.a.watcher.doubtful is False and s.dry < 15: return False            # points come in all the same
         s.adrift = 0.0; s.quits += 1; s.games.setdefault(s.now, []).append(s.peak); s.peak = 0; new = s.newcomers(); k = new[0] if new else "wander"
+        s.duel = k == "wander" and "plain" in s.makers and "plain" not in s.time
         if s.now == s.kind: s.kind = k; s.others = [q for q in s.others if q != k] + [s.now] * (s.quits < 2)
         s.now = k; s.turn = s.dry = s.stale = 0.0; s.until = (s.last or 0) + 60; s.a.skill = s.make(k); return True
     def watch(s, t):
         """Once for every reply given while a game is on."""
         board = s.a.watcher; dt = 0 if s.last is None else min(.6, t - s.last); s.last = t; got = board.points - s.seen; s.seen = board.points
         if s.now == "model" and not s.a.pilot.link.up: return                                                          # the model is not there yet: what its filler earns says nothing about it
-        if type(s.a.skill) in (skills.Wander, Chooser) and s.now != "wander": s.now = "wander"; s.dry = 0.0                       # the agent gave up on the skill by itself
+        if type(s.a.skill) in (skills.Wander, Chooser) and s.now not in ("wander", "plain"): s.now = "wander"; s.dry = 0.0                       # the agent gave up on the skill by itself
         if board.mine and board.mine.starts != s.starts: s.starts = board.mine.starts; s.ended()
         s.turn += dt; s.time[s.now] = s.time.get(s.now, 0) + dt; s.long += dt; s.dry = 0.0 if got else s.dry + dt; s.peak += got; s.watched += got * (s.now == s.kind); s.stale = 0.0 if s.peak > s.top else s.stale + dt
         if s.a.deciders.url and (s.adrift > 5 or s.dry > .5 * s.patience(s.FIRST) or s.stale > .5 * s.patience(s.STALE) or s.now != s.kind): s.consult()
@@ -90,6 +108,7 @@ class Coach:
         if not s.known():
             if s.now != s.kind and s.turn > 1.4 * s.TURN: s.home()                                                      # a guest nobody can judge does not stay
             s.dry = min(s.dry, s.FIRST - 10); return                                                     # we cannot see a score, so silence means nothing
+        if s.duelling(): return
         late = s.now != s.kind and s.stale > -1 and s.turn > 1.4 * s.TURN and s.stale > 10                              # a guest has had its turn, and the game does not end by itself
         if s.trial and s.kind == s.now and s.others[0] not in s.time and s.a.pilot.link.up and s.turn > 1.4 * s.TURN: s.games.setdefault(s.now, []).append(s.peak); s.top = max(s.top, s.peak); s.peak = 0; s.change(); return      # both get an equal first turn, also when the first one earns
         if t < s.until and s.now == s.kind: return

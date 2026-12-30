@@ -40,6 +40,7 @@ class Counters:
 class Wander(Skill):
     """Nobody wrote a skill for this kind of game. Try everything the brief mentions, notice what changes the picture or a counter
     on it, do more of that, and do less of whatever came just before the game ended."""
+    liked = None                                    # a kind of thing that somebody else wants us to go to (chooser.py)
     name = "wander"; WORDS = "arise count moldy pound crane light bumpy fresh tower blink ghost shape".split()
     def __init__(self, a):
         super().__init__(a); b = self.b; self.me, self.counters = Self(a.eye), Counters(); self.avatar = whoami.Avatar(a.eye); self.plans, self.deeds, self.spots = Luck(self.rng), Luck(self.rng, .8), Luck(self.rng, .35)
@@ -174,6 +175,7 @@ class Wander(Skill):
                 x, y = o.x + .4 * o.vx, o.y + .4 * o.vy
                 if axes == [0]:                                                       # we only go sideways: meet it where it comes down to us
                     if o.vy > 10 and o.y < me[1]: T = (me[1] - o.y) / o.vy; x = o.x + o.vx * T; far = abs(x - X) / self.pace; late = far > T; c = T + 5 * late
+                    elif self.liked: c = abs(x - X) / self.pace                              # we were told to go there: at least stand below or above it
                     else: continue
                 else: c = math.hypot(x - X, y - Y) / self.pace
                 c -= .5 * value[id(o)]
