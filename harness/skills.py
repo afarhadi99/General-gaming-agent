@@ -179,38 +179,6 @@ class Aim(Skill):
         if self.push[1]: keys.append(d.get("down" if self.push[1] > 0 else "up"))
         return p.hold(keys, 300, at, "left")
 
-class Drop(Skill):
-    """Something swings or slides and we choose the moment: press when it will be over the middle. If we can steer it, steer, press, wait."""
-    name = "drop"
-    def __init__(self, a): super().__init__(a); self.last = -9; self.xs = []; self.n = 0
-    def press(self, p): return p.tap(self.a.brief.start[0] if self.a.brief.start else "Space", 100, 50) if not self.b.click_start and self.b.dirs else p.click(self.eye.W / 2, self.eye.H * .55)
-    def step(self):
-        e, t = self.eye, self.eye.t; p = self.prog()
-        if self.b.dirs:                                                        # steerable: try different places, then let it finish
-            if t < self.last + .4: return p.hold((), 200)
-            if e.change > .004 and t - self.last < 4: self.why = "waiting for it to finish"; return p.hold((), 200)
-            self.n += 1; self.last = t; way = self.b.dirs.get("right" if self.n % 3 else "left"); self.why = f"attempt {self.n}"
-            p.hold(way, self.rng.choice([150, 300, 450, 700, 1000])); self.press(p); p.commit = True; return p
-        up = [b for b in e.movers(20) if b.y < .6 * e.H and .06 * e.W < b.w < .5 * e.W]
-        if up and e.change < .5: o = max(up, key=lambda b: b.area); self.xs = [q for q in self.xs if q[0] > t - 3] + [(t, o.x)]
-        fit = self.swing(t); self.why = "watching the swing"; self.seen_swing = t if fit else getattr(self, "seen_swing", t); self.lost = t - self.seen_swing > 5
-        if fit and t - self.last > .8:
-            c, x_at, amp = fit; best = min(range(4), key=lambda i: abs(x_at(t + .25 + .05 * i) - c)); miss = abs(x_at(t + .25 + .05 * best) - c); self.why = f"swing of {amp:.0f}px, off by {miss:.0f}"
-            if miss < max(4, .12 * amp): self.last = t; self.xs = []; p.hold((), 50 * best); self.press(p); p.commit = True; return p
-        elif t - self.last > 7: self.last = t; self.xs = []; return self.press(p)
-        return p.hold((), 200)
-    def swing(self, t):
-        """Fit x = c + a sin(wt) + b cos(wt) to the last few seconds. Nothing to go on yet, or a bad fit, gives None."""
-        import numpy as np
-        if len(self.xs) < 7: return None
-        T = np.array([q[0] - t for q in self.xs]); X = np.array([q[1] for q in self.xs]); best = None
-        for w in np.arange(1.2, 13, .2):
-            M = np.stack([np.ones_like(T), np.sin(w * T), np.cos(w * T)], 1); s, *_ = np.linalg.lstsq(M, X, rcond=None); r = float(np.abs(M @ s - X).mean())
-            if best is None or r < best[0] - 1e-6: best = (r, w, s)
-        r, w, s = best; amp = float(np.hypot(s[1], s[2]))
-        if amp < .02 * self.eye.W or amp > .6 * self.eye.W or r > .25 * amp: return None
-        return float(s[0]), (lambda q: float(s[0] + s[1] * np.sin(w * (q - t)) + s[2] * np.cos(w * (q - t)))), amp
-
 class Self:
     """Keeps hold of our own character: the moving thing whose moves match our keys. It stays where it was while it stands still."""
     def __init__(self, eye): self.e, self.pos, self.size, self.votes, self.old, self.color, self.sure, self.moved, self.move = eye, None, None, {}, [], None, 0, -9.0, {}
@@ -308,12 +276,12 @@ class Platform(Skill):
 
 def route():
     """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
-    import ballmaze, dig, dungeon, fight, flap, follow, maze, platform_plan, puzzles
+    import ballmaze, dig, dungeon, fight, flap, follow, maze, platform_plan, puzzles, timing
     return {
         "aim": Aim,
         "defense": puzzles.Poke,
         "dig": dig.Dig,
-        "drop": Drop,
+        "drop": timing.pick,
         "dungeon": dungeon.Dungeon,
         "falling": puzzles.Falling,
         "fight": fight.Arena,
