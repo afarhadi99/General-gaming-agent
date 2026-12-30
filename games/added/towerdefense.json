@@ -1,0 +1,35 @@
+{
+ "human": 30,
+ "human10": 400,
+ "repo": "rsaihe/towerdefense",
+ "commit": "78075b15324c774094868efcb40447b072be999f",
+ "entry": "index.html",
+ "title": "Tower Defense",
+ "genre": "Strategy",
+ "link": "https://github.com/rsaihe/towerdefense",
+ "description": "Waves of enemies walk from the green squares to the red square across an open grid with walls. Build towers on the grid to destroy them before they get there; towers also stand in their way. Every kill pays cash, every enemy that gets through costs health, and at zero health the game starts over. Score is the number of enemies destroyed in the best game.",
+ "controls": "Click a tower in the store on the left, or press 1 to 7, then click free squares of the grid to build it. Click Start, or press Space, to begin and to pause. Click a tower that stands to select it, then click Upgrade (U) or Sell (S). Click Restart or press R to start over.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "scripts/enemy.js",
+   "cash += this.cash;",
+   "cash += this.cash; globalThis.__s = (globalThis.__s||0) + 1;"
+  ],
+  [
+   "scripts/enemies.js",
+   "cash += this.cash;",
+   "cash += this.cash; globalThis.__s = (globalThis.__s||0) + 1;"
+  ],
+  [
+   "scripts/sketch.js",
+   "function resetGame() {",
+   "function resetGame() { globalThis.__s = 0;"
+  ]
+ ],
+ "viewport": [
+  1280,
+  720
+ ],
+ "group": "added"
+}

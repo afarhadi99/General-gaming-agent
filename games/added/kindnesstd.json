@@ -1,0 +1,30 @@
+{
+ "human": 20,
+ "human10": 400,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/kindness-td/index.html",
+ "title": "Kindness TD",
+ "genre": "Strategy",
+ "link": "https://github.com/js13kGames/games/tree/main/games/kindness-td",
+ "description": "Tower defence. Grumpy hearts walk across the field to the exit. Place helpers beside their way to cheer them up before they leave. Every heart that is cheered up pays care credits; too many missed hearts end the game. There are ten rounds. Score is the number of hearts cheered up in the best game.",
+ "controls": "Click Start Game, then click Next and Start Round to read on and begin each round. Click a helper in the bar at the bottom, or press 1 to 5, then click a free square to place it. Click a helper on the field to select it and upgrade it. After a game, click to go back to the menu.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "games/kindness-td/index.html",
+   "z.careCredits+=5,",
+   "z.careCredits+=5,globalThis.__s=(globalThis.__s||0)+1,"
+  ],
+  [
+   "games/kindness-td/index.html",
+   "z.gameOver=!1,z.win=!1,z.careCredits=100,",
+   "globalThis.__s=0,z.gameOver=!1,z.win=!1,z.careCredits=100,"
+  ]
+ ],
+ "viewport": [
+  800,
+  480
+ ],
+ "group": "added"
+}

@@ -1,8 +1,10 @@
 """Tower defence: things walk along a road, and we buy towers beside it.
 
 Nothing about a game is known in advance. The skill presses buttons until something walks, reads the road from where it walks,
-clicks the square that sees the most road, learns from the picture which of the things that pop up builds, and goes on from there."""
+clicks the square that sees the most road, learns from the picture which of the things that pop up builds, and goes on from there.
+Where towers are chosen first and placed afterwards, it finds out which key or which box of a panel chooses one."""
 from collections import deque
+import re
 import cv2, numpy as np
 from puzzles import Poke, rects
 from skills import Skill
@@ -19,6 +21,9 @@ class Towers(Skill):
         self.starter = None; self.road = None; self.w = None; self.entry = None                     # kept when the game starts over: the road stays the same
         self.build_c = None; self.sell_c = []; self.up_c = None; self.palette = None; self.bad_c = []; self.dead = {}; self.tries = {}; self.opened = 0
         self.tested = []; self.best = None; self.top = 0.0; self.fast_on = False; self.fast_at = self.FIRST; self.towers = []; self.games = 1; self.why = "looking for the start button"
+        b = self.b; low = b.controls.lower(); taps = [(k, c, roles) for how, k, roles, c in b.uses if how == "tap" and k]; up = re.search(r"upgrad\w*\s*\(\W?(\w)\W?\)|\b(\w)\b[^\w.;]*(?:key )?(?:to |= ?|: ?|- ?)?upgrad", low); up = up and (up[1] or up[2])
+        self.picks = [("key", k) for k in sorted({k for k, c, _ in taps if k.isdigit() and not re.search(r"speed|fast", c)})]; self.up_key = up if up in b.other else None      # what the brief says about choosing and upgrading
+        self.waves = [k for k, c, roles in taps if not k.isdigit() and "avoid" not in roles and re.search(r"\bwaves?\b|\brounds?\b", c)]; self.begun = False; self.dear = {}; self.up_miss = 0; self.keyed = 0
     def marks(self): return [(t.x, t.y, (0, 200, 0)) for t in self.towers] + [(x, y, (0, 0, 255)) for x, y, _ in self.trail[::6]]
 
     # ---- one reply after another: the plan is a generator that hands out one input program at a time ----
@@ -70,26 +75,33 @@ class Towers(Skill):
             else: yield self.wait()
 
     # ---- getting started ----
+    def share(self, img, lim=7): return float((np.abs(self.eye.img.astype(np.int16) - img).max(2) > lim).mean()) if img.shape == self.eye.img.shape else 1.0
     def begin(self):
-        """Press things until something walks. What worked is pressed first next time."""
-        t0 = self.eye.t
+        """Press things until something walks. What worked is pressed first next time. A menu can be alive too: when the brief says that a
+        click starts the game, what walked before the first press that brought up another screen does not count."""
+        t0 = self.eye.t; shy = self.b.click_start and not self.begun
         while self.eye.t - t0 < (.6 if self.starter else 1.6):
             self.why = "is anything moving?"; yield self.wait()
-            if self.eye.t - self.walked < .5: return
-        spent = []; calm = self.eye.img; opened = False
+            if self.eye.t - self.walked < .5 and not shy: return
+        shy = shy and self.eye.t - self.walked < 1.5; spent = []; calm = self.eye.img; opened = False; pages = 0; keys = self.waves + [k for k in self.b.start if k not in self.waves][:2]
         for lap in range(3):
-            todo = [self.starter] * bool(self.starter) + [("key", k) for k in self.b.start[:2]] + [("click", b) for b in self.bars()[:8] + self.eye.buttons()[:4]]
+            todo = [self.starter] * bool(self.starter) + [("key", k) for k in keys] + [("click", b) for b in (self.eye.buttons()[:3] if shy else []) + self.bars()[:8] + self.eye.buttons()[:4]]
             while todo:
                 how, what = todo.pop(0); again = (how, what) == self.starter
                 if not again and any(h == how and (q == what or how == "click" and abs(q[0] - what[0]) + abs(q[1] - what[1]) < 20) for h, q in spent): continue
                 spent.append((how, what)); was = self.eye.img; self.why = "pressing the start button again" if again else "trying a button"; self.busy = self.eye.t
                 yield self.click(*what) if how == "click" else self.prog().tap(what, 100, 100)
-                t1 = self.eye.t; stay = 3
+                t1 = self.eye.t; stay = 3; looked = False
                 while self.eye.t - t1 < stay:
                     yield self.prog().hold((), 200, (self.eye.W / 2, self.eye.H / 2))
-                    if self.eye.t - self.walked < .5: self.starter = (how, what); return
+                    if not looked and self.eye.t - t1 > .5:
+                        looked = True
+                        if how == "click" and self.share(was, 20) > .2 and pages < 12:                         # another screen: what is on it?
+                            pages += 1; self.begun = True; shy = False; self.trail = []; self.walked = -9.0; spent = []; calm = self.eye.img; opened = False
+                            todo = [("click", b) for b in self.eye.buttons()[:3]] + [("key", k) for k in self.waves] + [q for q in todo if q[0] == "key"]; stay = 1.6; continue
+                    if self.eye.t - self.walked < .5 and not shy: self.starter = (how, what); self.begun = True; return
                     if stay == 3 and self.eye.t - t1 > 1:
-                        off = float((np.abs(self.eye.img.astype(np.int16) - calm).max(2) > 7).mean()) > .05
+                        off = self.share(calm) > .05
                         if opened and not off: opened = False; spent.pop(); todo.insert(0, (how, what)); break      # this click only closed what the last one had opened: once more
                         opened = off
                         if how == "click" and self.differs(was, *what, r=8) > 8: stay = 6                           # it looks pressed: give it time
@@ -197,9 +209,10 @@ class Towers(Skill):
     # ---- spending ----
     def spend(self, poor):
         """Buy a tower or an upgrade. True: something was bought. "poor": not enough money yet. False: that did not work."""
+        if not self.palette and self.picks and self.keyed < 3 and self.squares: return (yield from self.try_keys())
         n = len(self.towers); ups = sum(t.lvl for t in self.towers); can = [t for t in self.towers if t.fails < 3]; free = [q for q in self.squares if self.dead.get(q, 0) < (1 if self.opened else 2) and all(abs(q[0] - t.x) + abs(q[1] - t.y) > .5 * self.w * self.eye.k for t in self.towers)]
         spot = min(free, key=lambda q: self.tries.get(q, 0) // 5, default=None)                       # a square that keeps refusing steps back in the queue
-        if can and (spot is None or not self.palette and n >= self.FIRST and ups < n - self.FIRST and poor < 4): return (yield from self.upgrade(min(can, key=lambda t: (t.fails, t.lvl))))
+        if can and (spot is None or (not self.palette or self.up_key or self.up_miss < 3) and n >= self.FIRST and ups < n - self.FIRST and poor < 4): return (yield from self.upgrade(min(can, key=lambda t: (t.fails, t.lvl))))
         if spot is None: self.dead = {}; return "poor"
         return (yield from self.build(spot))
     def vivid(self, c): return float(max(c) - min(c))
@@ -215,12 +228,13 @@ class Towers(Skill):
 
     def build(self, spot):
         x, y = spot; yield self.wait(); before, bare = self.eye.img.astype(np.int16), self.cut(x, y); self.busy = self.eye.t; self.why = f"building number {len(self.towers) + 1}"
-        if self.palette: yield self.click(*self.palette)
+        if self.palette: one = self.choice(); yield self.choose(one)
         yield self.click(x, y, 200)
         opts, changed = self.popped(before, x, y)
         if self.palette or len(opts) < 2 and changed < .04:                                                # no menu: either a tower stands there now, or nothing happened
             yield self.wait(600)
             if self.differs(before, x, y) > 6: self.towers.append(Tower(x, y, bare)); return True
+            if self.palette and one != self.palette[0]: self.dear[one] = self.dear.get(one, 0) + 1; return "poor" if self.dear[one] % 3 else False      # wait for the better one a little, then go on with the cheapest
             if self.palette: self.tries[spot] = self.tries.get(spot, 0) + 2; return "poor"
             self.dead[spot] = self.dead.get(spot, 0) + 1
             if not self.opened and len(self.dead) >= 3 and (yield from self.try_palette(spot)): return True
@@ -234,6 +248,23 @@ class Towers(Skill):
         if self.differs(before, x, y) > 6: self.build_c, self.build_s = o[3], o[2]; self.towers.append(Tower(x, y, bare)); return True
         if self.build_c is None: self.bad_c.append(o[3])
         return "poor"
+    def choose(self, one): return self.click(*one[1]) if one[0] == "click" else self.prog().tap(one[1], 100, 100)
+    def choice(self):
+        """Mostly the first kind of tower, which tends to be the cheapest, and more and more of the others: they are good at different things."""
+        n = len(self.towers); c = self.palette; i = n % min(len(c), 1 + n // 3); return c[i] if self.dear.get(c[i], 0) % 3 != 0 or self.dear.get(c[i], 0) <= 3 * (n // 6) else c[0]
+    def try_keys(self):
+        """The brief names keys that choose a tower: press one, click a square, see whether something stands there."""
+        self.keyed += 1
+        for one in self.picks[:3]:
+            for spot in [q for q in self.squares if not self.dead.get(q)][:3]:
+                yield self.wait(); before, bare = self.eye.img.astype(np.int16), self.cut(*spot); self.busy = self.eye.t; self.why = f"choosing a tower with {one[1]}"
+                yield self.choose(one); yield self.click(*spot, 200); yield self.wait(600)
+                if self.differs(before, *spot) > 6:
+                    yield self.wait(600)
+                    if self.differs(before, *spot) > 6: self.palette = self.picks; self.dead = {}; self.towers.append(Tower(*spot, bare)); return True
+                self.dead[spot] = 1
+            self.dead = {}
+        return False
     def try_palette(self, spot):
         """Some games want a tower chosen from a panel first. Try the boxes that are not on the board, one by one."""
         e = self.eye; k = e.k; boxes = [((x + w / 2) * k, (y + h / 2) * k) for x, y, w, h in rects(e.gray, .02, .2) if .4 < w / h < 3]
@@ -242,13 +273,14 @@ class Towers(Skill):
             if self.starter and self.starter[0] == "click" and abs(b[0] - self.starter[1][0]) + abs(b[1] - self.starter[1][1]) < 30: continue
             yield self.wait(); before, bare = e.img.astype(np.int16), self.cut(*spot); self.busy = e.t; self.why = "choosing a tower from the panel"
             yield self.click(*b); yield self.click(*spot, 200); yield self.wait(600)
-            if self.differs(before, *spot) > 6: self.palette = b; self.dead = {}; self.towers.append(Tower(*spot, bare)); return True
+            if self.differs(before, *spot) > 6: self.palette = [("click", b)] + [("click", q) for q in boxes if q != b and (abs(q[0] - b[0]) < 8 or abs(q[1] - b[1]) < 8)][:6]; self.dead = {}; self.towers.append(Tower(*spot, bare)); return True
         return False
 
     def upgrade(self, t):
         yield self.wait(); before = self.eye.img.astype(np.int16); self.busy = self.eye.t; self.why = f"upgrading a tower, {len(self.towers)} stand"
+        if self.up_key: yield self.click(t.x, t.y, 200); yield self.prog().tap(self.up_key, 100, 100); yield self.wait(400); t.lvl += 1; return True
         yield self.click(t.x, t.y, 200); opts, changed = self.popped(before, t.x, t.y); lit = [o for o in opts if not self.like(o[3], self.sell_c, 25)]; pick = [o for o in lit if self.vivid(o[3]) > 60] or (lit if len(lit) > 1 and self.up_c is None else []) or (self.find(before, t.x, t.y, self.up_c, self.up_s) if self.up_c is not None else [])
-        if not pick: t.fails += 1; yield from self.shut(before, t.x, t.y); return "poor"
+        if not pick: t.fails += 1; self.up_miss += self.up_c is None; yield from self.shut(before, t.x, t.y); return "poor"
         o = pick[0]; yield self.click(o[0], o[1], 200); yield from self.shut(before, t.x, t.y); yield self.wait(500)
         if self.same_as_bare(t): self.sell_c.append(o[3]); self.towers.remove(t); return False          # that sold it: never again
         t.lvl += 1; t.fails = 0; self.up_c, self.up_s = o[3], o[2]; return True
@@ -259,7 +291,7 @@ class Towers(Skill):
         if not self.starter or self.starter[0] != "click": return []
         k = self.eye.k; g = cv2.createCLAHE(4.0, (6, 6)).apply(self.eye.gray); return [((x + w / 2) * k, (y + h / 2) * k) for x, y, w, h in rects(g, .02, .3) if abs((y + h / 2) * k - self.starter[1][1]) < .02 * self.eye.H and h < .12 * self.eye.H][:10]
     def hurry(self):
-        if self.fast_on: return False
+        if self.fast_on or any(how == "click" and "again" in roles for how, _, roles, _ in self.b.uses): return False      # one of the buttons starts the game over: better not try them
         todo = [b for b in self.bars() + self.beside() if all(abs(b[0] - q[0]) + abs(b[1] - q[1]) > 20 for q in self.tested + ([self.starter[1]] if self.starter and self.starter[0] == "click" else []))]
         if not todo or len(self.tested) > 14: self.fast_on = True; return False
         b = min(todo, key=lambda b: (b[1] > .5 * self.eye.H, b[0])); pace = lambda t0: (lambda v: float(np.percentile(v, 25)) if len(v) >= 6 else None)([v for t, v in self.speeds if t >= t0])

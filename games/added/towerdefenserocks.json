@@ -1,0 +1,25 @@
+{
+ "human": 16,
+ "human10": 250,
+ "repo": "victorqribeiro/towerdefense",
+ "commit": "32267a82d2777b566338304ddf6d997c07b0ed31",
+ "entry": "index.html",
+ "title": "Tower Defense",
+ "genre": "Strategy",
+ "link": "https://github.com/victorqribeiro/towerdefense",
+ "description": "Enemies walk along the brown road across a green field. Build turrets on the grass to destroy them before they reach the other end; rocks and bushes are in the way. Every enemy destroyed pays money. Score is the number of enemies destroyed.",
+ "controls": "Click Play to begin. Press 1, 2, 3 or 4 to choose a turret, then click a free square of grass to build it; choose again for the next one. Press Enter to send the next wave. Click a turret or rock to select it, then press U to upgrade it or D to remove it. Space pauses.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "js/main.js",
+   "money += enemies[i].value",
+   "money += enemies[i].value; globalThis.__s = (globalThis.__s||0) + 1"
+  ]
+ ],
+ "viewport": [
+  1360,
+  656
+ ],
+ "group": "added"
+}
