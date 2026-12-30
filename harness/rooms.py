@@ -51,9 +51,9 @@ class Rooms(Skill):
     def __init__(self, a):
         super().__init__(a); self.n = 0; self.sent = [(0, 0)] * 4; self.shots = [None] * 4; self.faces, self.size, self.speed, self.pace = [], None, None, []
         self.mouse = not self.b.fire_dirs and bool(self.b.point & {"click", "hold", "move"}); self.one = not self.b.fire_dirs and not self.mouse      # one set of keys: we shoot the way we face
-        self.taps = not any(how == "hold" and k == self.b.fire and "fire" in roles for how, k, roles, _ in self.b.uses); self.reload, self.use = named(self.b, "reload"), named(self.b, "pick|grab|collect|take|open|interact|enter|use"); self.rounds = self.idle = 0; self.c = 0
+        self.taps = not any(how == "hold" and k == self.b.fire and "fire" in roles for how, k, roles, _ in self.b.uses); self.reload, self.use = named(self.b, "reload") or ("@right-click" if self.b.has(r"\bright[- ]?(?:mouse )?(?:click\w*|button)\b[^.;,]*\breload") else None), named(self.b, "pick|grab|collect|take|open|interact|enter|use"); self.rounds = self.idle = 0; self.c = 0
         self.pos = None; self.trust = 0; self.lost_for = 0; self.t0 = None; self.found_at = -99.0; self.floor = []; self.at = (0, 0); self.map = {}; self.trying = None; self.last_t = None
-        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.moved_at = self.asked = -99.0; self.alien = 0; self.strange = []; self.flew = 0; self.heading = None; self.rolled = -99; self.gaze = self.was = None; self.slid = (0, 0); self.part = self.next_part = 1.0; self.stay = 0; self.batter = None; self.proving = 0; self.hud = None;  self.hint = None; self.centred = 0; self.finder = Finder(); self.new_room()
+        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.moved_at = self.asked = -99.0; self.calm = 0; self.alien = 0; self.strange = []; self.flew = 0; self.heading = None; self.rolled = -99; self.gaze = self.was = None; self.slid = (0, 0); self.part = self.next_part = 1.0; self.stay = 0; self.batter = None; self.proving = 0; self.hud = None;  self.hint = None; self.centred = 0; self.finder = Finder(); self.new_room()
     def new_room(self):
         self.bg = None; self.things = []; self.drops = []; self.solid = {}; self.since = self.n; self.quiet = 0; self.goal = None; self.goal_n = self.pushing = 0; self.bumps = 0; self.cells = None; self.trail = []; self.nests = []; self.done = []; self.spots = []; self.kick = (0, (0, 0)); self.shot_at = []; self.fetches = 0; self.fetching = -9; self.battle = 0; self.hush = -9; self.learned = False; self.ox = self.oy = 0; self.land = np.zeros((SIDE, SIDE), np.float32); self.tint = np.zeros((SIDE, SIDE), np.int16); self.went = np.zeros((SIDE, SIDE), np.uint8); self.fresh = False; self.tried = []; self.target = None; self.dim = 0.0; self.most = 0
     def marks(self):
@@ -275,7 +275,7 @@ class Rooms(Skill):
         part[tell] = now[tell]
         q = (small[..., 0] // 24).astype(np.int16) * 121 + (small[..., 1] // 24).astype(np.int16) * 11 + (small[..., 2] // 24).astype(np.int16); self.tint[J:J + ny, I:I + nx][tell] = q[tell]
         self.solid = {q: n for q, n in self.solid.items() if n > self.n - 150}; self.ways = None; self.box = (I, J, nx, ny)
-        view = np.where(part > 0, part, 6.0)
+        view = np.where(part > 0, part, 4.9)
         for (i, j) in self.solid:
             if 0 <= j - J < ny and 0 <= i - I < nx: view[j - J, i - I] = 60
         self.cost = view.astype(np.float32); self.cost_at = (X, Y); return self.cost
@@ -456,9 +456,10 @@ class Rooms(Skill):
         if self.bg is None and e.change > .1 and self.n - self.since < 8: self.why = "waiting for the picture to settle"; return self.go((0, 0))
         if self.in_game and self.lost_for == 0 and t - self.moved_at < 12: self.alive = t      # pushing at a door is not a frozen screen
         mask = self.learn_room(); self.find_me(); self.centre(mask); self.follow(mask); self.double() if self.pos else None; self.ground()
-        if self.pos is None and self.n % 10 == 9 and t - self.found_at > 1.5:       # perhaps a message is waiting to be read
+        self.calm = self.calm + 1 if e.change < .0005 else 0
+        if self.pos is None and self.n % 10 == 9 and t - self.found_at > 1.5 or self.calm > 3:       # perhaps a message is waiting to be read
             self.why = "maybe a message to dismiss"; self.sent = self.sent[-5:] + [(0, 0)]; self.shots = self.shots[-5:] + [None]
-            return self.prog().click(e.W * .5, e.H * .4) if self.mouse else self.prog().tap(self.b.fire or self.b.act or "Space", 100, 100)
+            self.calm = 0; return self.prog().click(e.W * .5, e.H * .4) if self.mouse else self.prog().tap(self.b.fire or self.b.act or "Space", 100, 100)
         if self.pos is None:
             self.why = "who am I?"; probe = ((1, 0), (0, 1), (-1, 0), (0, -1)); return self.go(probe[self.n // 3 % 4])
         if t - max(self.moved_at, self.asked) > 4 and self.lost_for == 0: self.asked = t; self.trust = min(self.trust, 1); self.proving = 0      # nothing has obeyed us for a while: perhaps we follow the wrong one
