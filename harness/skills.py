@@ -135,7 +135,7 @@ class Wander(Skill):
         size = self.me.size or .05 * W; others = [o for o in things if o.id != self.avatar.id and (not me or self.known or near(o) > .8 * size)]; foes = [o for o in others if (abs(o.vx) + abs(o.vy) > .03 * W or e.lively(o)) and .3 * size < max(o.w, o.h) < 5 * size and not (me and max(o.w, o.h) < .6 * size and o.vx * (o.x - me[0]) + o.vy * (o.y - me[1]) > 0)]      # small and flying away: our own shot
         value = {id(o): self.likes(o) for o in others} if me else {}
         if me:
-            if self.got > 0 and self.a.board.sure:
+            if self.got > 0 and self.a.board.sure and (self.hungry or b.likes or not shoots):             # where we shoot, points come from shots, not from touching
                 for k in {k for _, k, i in self.near if all(o.id != i for o in others)}: self.taste[k] = min(3, self.taste.get(k, 0) + .5)      # it was within reach, and now it is gone
             by = [o for o in others if near(o) < .8 * size + .6 * max(o.w, o.h)][:3]; self.close = [self.kind_of(o) for o in by]
             self.near = [q for q in self.near if q[0] > t - .7] + [(t, self.kind_of(o), o.id) for o in others if near(o) < 1.2 * size + .6 * max(o.w, o.h) + .2 * self.pace][:20]
