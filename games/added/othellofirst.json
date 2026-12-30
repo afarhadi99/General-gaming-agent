@@ -1,0 +1,25 @@
+{
+ "human": 40,
+ "human10": 200,
+ "repo": "potofo/othello-first",
+ "commit": "0328a68f2ef15d6a4b53c0f7c8812cbe39ad7f4a",
+ "entry": "othello.html",
+ "title": "Reversi",
+ "genre": "Puzzle",
+ "link": "https://github.com/potofo/othello-first",
+ "description": "Play Reversi against the computer on 8 by 8 squares. You are Black and move first. A disc must trap a line of the computer's discs, which then flip to your colour. Whoever has more discs when nobody can move wins. Score is the sum of your discs in all games you won.",
+ "controls": "Click a square marked with a dot to place a disc. Click New game to play again.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "othello.html",
+   "S.msg = { k: h > cpu ? \"win\"",
+   "if (h > cpu) globalThis.__s = (globalThis.__s||0) + h; S.msg = { k: h > cpu ? \"win\""
+  ]
+ ],
+ "viewport": [
+  960,
+  760
+ ],
+ "group": "added"
+}

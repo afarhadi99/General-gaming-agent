@@ -15,7 +15,7 @@ import skills
 PARAMS = json.loads(Path(__file__).with_name("params.json").read_text())
 
 class Agent:
-    def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""
+    def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""; skills.route()      # loads every skill now, not during the first reply
 
     def new_game(self, info):
         self.rng = random.Random(0); self.eye = Eye(); self.brief = b = Brief(info.get("description", ""), info.get("controls", "")); self.length = float(info.get("remaining_s") or 600)
