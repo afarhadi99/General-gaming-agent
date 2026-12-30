@@ -1,0 +1,25 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/the-lost-panda-miner/index.html",
+ "title": "The Lost Panda Miner",
+ "genre": "Maze",
+ "link": "https://play.js13kgames.com/the-lost-panda-miner/",
+ "description": "Find the way out of a mine. Break the ores: behind one of them is the exit to the next level, and behind some there is a hole that drops you back a level. Every level is a new map. Score is the highest number of levels climbed.",
+ "controls": "Press Enter to start, to go on to the next level and to get a new map. Arrow keys or WASD move. E breaks the ore you are facing.",
+ "read": "(globalThis.player&&Number(player.progress))||0",
+ "human": 2,
+ "human10": 10,
+ "patch": [
+  [
+   "games/the-lost-panda-miner/index.html",
+   "<!DOCTYPE html> <html> <head>",
+   "<!DOCTYPE html> <html> <head><meta charset=utf-8>"
+  ]
+ ],
+ "viewport": [
+  960,
+  700
+ ],
+ "group": "held_out"
+}

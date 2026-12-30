@@ -1,0 +1,30 @@
+{
+ "repo": "rembound/Bubble-Shooter-HTML5",
+ "commit": "2e62806ef5d7471f77566bc1cf6f2ac17a584c4d",
+ "entry": "bubble-shooter.html",
+ "title": "Bubble Shooter",
+ "genre": "Puzzle",
+ "link": "https://github.com/rembound/Bubble-Shooter-HTML5",
+ "description": "Shoot coloured bubbles at the ones above. Three or more touching bubbles of one colour disappear, and so do those left hanging from nothing. More rows come down over time, and the game ends when the bubbles reach the bottom. Score is points for removed bubbles in the best game.",
+ "controls": "Move the mouse to aim and click to shoot. Click after the game is over to start again.",
+ "read": "globalThis.__s||0",
+ "human": 4000,
+ "human10": 15000,
+ "patch": [
+  [
+   "bubble-shooter-example.js",
+   "score += cluster.length * 100;",
+   "score += cluster.length * 100; globalThis.__s=Math.max(globalThis.__s||0,Number(score)||0);"
+  ],
+  [
+   "bubble-shooter-example.js",
+   "score += 100;",
+   "score += 100; globalThis.__s=Math.max(globalThis.__s||0,Number(score)||0);"
+  ]
+ ],
+ "viewport": [
+  660,
+  660
+ ],
+ "group": "held_out"
+}

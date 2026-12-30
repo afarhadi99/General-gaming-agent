@@ -1,0 +1,19 @@
+{
+ "repo": "cykod/AlienInvasion",
+ "commit": "d208e3c803c826999aa0592993c3c934dfcc5613",
+ "entry": "index.html",
+ "title": "Alien Invasion",
+ "genre": "Shooter",
+ "link": "https://github.com/cykod/AlienInvasion",
+ "description": "Shoot down the alien ships that fly in from the top, and keep away from them and their shots. One hit ends the game. Score is points, 100 for each ship, in the best game.",
+ "controls": "Press Space to start, and again after a game ends. Left and right arrow keys move your ship. Space fires once for each press.",
+ "read": "(typeof Game!=='undefined'&&Number(Game.points))||0",
+ "human": 2500,
+ "human10": 5000,
+ "patch": [],
+ "viewport": [
+  700,
+  600
+ ],
+ "group": "held_out"
+}

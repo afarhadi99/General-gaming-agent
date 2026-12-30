@@ -1,0 +1,25 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/forest-racer/index.html",
+ "title": "Forest Racer",
+ "genre": "Racing",
+ "link": "https://play.js13kgames.com/forest-racer/",
+ "description": "Drive through a forest that gets denser with every level. Hitting a tree ends the drive. Score is points for the distance driven in one drive, and driving faster earns them faster.",
+ "controls": "Press S to start, and again after a crash. A speeds up and Z slows down. N steers left and M steers right.",
+ "read": "globalThis.__s||0",
+ "human": 15000,
+ "human10": 60000,
+ "patch": [
+  [
+   "games/forest-racer/index.html",
+   "this.score+=100*this.speed,this.moveTrees()",
+   "this.score+=100*this.speed,globalThis.__s=Math.max(globalThis.__s||0,Math.round(this.score)),this.moveTrees()"
+  ]
+ ],
+ "viewport": [
+  940,
+  700
+ ],
+ "group": "held_out"
+}

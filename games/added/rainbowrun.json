@@ -1,0 +1,30 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/rainbow-run/index.html",
+ "title": "Rainbow Run",
+ "genre": "Runner",
+ "link": "https://play.js13kgames.com/rainbow-run/",
+ "description": "Run along a road of three lanes that never ends. Go round, jump over or slide under what stands in the way; running into something costs a heart, and a run ends when none are left. Score is the longest distance in metres.",
+ "controls": "Press Enter or Space, or click Start, to begin. Left and right arrows or A and D change lane, up arrow, W or Space jumps, down arrow or S slides. P or Escape pauses. After a run, press Enter to continue and to start again.",
+ "read": "Math.max(Number(Ln)||0,se===1?0|lo:0)",
+ "human": 500,
+ "human10": 3000,
+ "patch": [
+  [
+   "games/rainbow-run/index.html",
+   "<!doctype html><html lang=\"en\">",
+   "<!doctype html><html lang=\"en\"><meta charset=utf-8>"
+  ],
+  [
+   "games/rainbow-run/index.html",
+   "crypto.getRandomValues(e)",
+   "e.forEach((t,n)=>e[n]=17*n+1)"
+  ]
+ ],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "held_out"
+}

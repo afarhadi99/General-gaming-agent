@@ -1,0 +1,30 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/13k-solitaire/index.html",
+ "title": "13k Solitaire",
+ "genre": "Cards",
+ "link": "https://play.js13kgames.com/13k-solitaire/",
+ "description": "A card game for one. Remove the cards of the layout by playing them on the open card at the bottom left. A card fits when it is one rank higher or lower; king and ace also fit each other, and suits do not matter. Only cards that no other card covers can be played. Score is the most layout cards removed in one deal.",
+ "controls": "Click a layout name to start. Click an uncovered card to play it. Click the face-down pile at the bottom to turn over a new card. Click reset to deal again and menu to choose another layout.",
+ "read": "globalThis.__s||0",
+ "human": 14,
+ "human10": 21,
+ "patch": [
+  [
+   "games/13k-solitaire/index.html",
+   "q.R.push(e.N),e.N=null",
+   "q.R.push(e.N),e.N=null,globalThis.__n=(globalThis.__n||0)+1,globalThis.__s=Math.max(globalThis.__s||0,globalThis.__n)"
+  ],
+  [
+   "games/13k-solitaire/index.html",
+   "function Wa(){q.U=!1",
+   "function Wa(){globalThis.__n=0,q.U=!1"
+  ]
+ ],
+ "viewport": [
+  800,
+  640
+ ],
+ "group": "held_out"
+}

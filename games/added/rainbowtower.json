@@ -1,0 +1,25 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/rainbow-tower/index.html",
+ "title": "Rainbow Tower",
+ "genre": "Platformer",
+ "link": "https://play.js13kgames.com/rainbow-tower/",
+ "description": "Climb a round tower by jumping from ledge to ledge while the water below rises. The water ends the climb, and so do creatures that drain your health. Score is the best height reached in metres, plus the bonus for caught creatures.",
+ "controls": "Press Space to start, and again after a fall. Left and right arrows or A and D move round the tower. Up arrow or W jumps, a second press in the air jumps again, and holding it glides. Space throws a rainbow that can be walked on and that catches creatures. Escape pauses.",
+ "read": "Number(kt)||0",
+ "human": 800,
+ "human10": 4000,
+ "patch": [
+  [
+   "games/rainbow-tower/index.html",
+   "<!doctype html>",
+   "<!doctype html><meta charset=utf-8>"
+  ]
+ ],
+ "viewport": [
+  600,
+  800
+ ],
+ "group": "held_out"
+}

@@ -1,0 +1,19 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/crazy-cat-crossing/index.html",
+ "title": "Crazy Cat Crossing",
+ "genre": "Crossing",
+ "link": "https://play.js13kgames.com/crazy-cat-crossing/",
+ "description": "Get across a busy road and back again without being hit. Being hit by a vehicle or leaving the top or bottom of the screen ends the run. Score is the most crossings in one run.",
+ "controls": "Press any key to start, and again after a crash. Your truck always drives forward: left and right arrow keys, or A and D, turn it.",
+ "read": "Number(r)||0",
+ "human": 3,
+ "human10": 10,
+ "patch": [],
+ "viewport": [
+  700,
+  700
+ ],
+ "group": "held_out"
+}

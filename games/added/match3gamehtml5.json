@@ -1,0 +1,30 @@
+{
+ "repo": "rembound/Match-3-Game-HTML5",
+ "commit": "be7df47403668623ed40073fa87d39d9b4c7da2d",
+ "entry": "match3.html",
+ "title": "Match Three",
+ "genre": "Puzzle",
+ "link": "https://github.com/rembound/Match-3-Game-HTML5",
+ "description": "Swap two neighbouring tiles so that three or more of the same colour stand in a row or a column. They disappear and new tiles fall in. A swap that makes no match is undone. Score is points for the matches you make yourself in the best game; longer rows earn more, and nothing counts while the bot plays.",
+ "controls": "Click a tile and then a neighbour to swap them, or drag from one to the other. Click New Game to start again. Show Moves marks the possible swaps. Enable AI Bot lets the computer play.",
+ "read": "globalThis.__s||0",
+ "human": 3000,
+ "human10": 25000,
+ "patch": [
+  [
+   "match3-example.js",
+   "score += 100 * (clusters[i].length - 2);;",
+   "score += 100 * (clusters[i].length - 2);; if (!aibot) globalThis.__n=(globalThis.__n||0)+100 * (clusters[i].length - 2); globalThis.__s=Math.max(globalThis.__s||0,globalThis.__n||0);"
+  ],
+  [
+   "match3-example.js",
+   "// Reset score\n        score = 0;",
+   "// Reset score\n        score = 0; globalThis.__n = 0;"
+  ]
+ ],
+ "viewport": [
+  680,
+  520
+ ],
+ "group": "held_out"
+}

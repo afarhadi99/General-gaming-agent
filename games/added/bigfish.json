@@ -1,0 +1,19 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/big-fish/index.html",
+ "title": "Big Fish",
+ "genre": "Arcade",
+ "link": "https://play.js13kgames.com/big-fish/",
+ "description": "Swim round a pond, eat fish that are smaller than you and keep away from larger ones. Every fish you eat makes you a little bigger. Touching a larger fish ends the game, and tails do not count. Score is points for fish eaten, more for bigger ones, plus 500 for each bonus item, in the best game.",
+ "controls": "Click Play! to start and Restart after a game ends. Hold an arrow key to push your fish that way; it keeps drifting when you let go.",
+ "read": "Number(document.getElementById('score').textContent.replace(/,/g,''))||0",
+ "human": 300,
+ "human10": 3000,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "held_out"
+}

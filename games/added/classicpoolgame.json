@@ -1,0 +1,25 @@
+{
+ "repo": "henshmi/Classic-Pool-Game",
+ "commit": "f60e9b824648faabe1d931e9116b20333559da2a",
+ "entry": "index.html",
+ "title": "Classic 8-Ball",
+ "genre": "Sports",
+ "link": "https://github.com/henshmi/Classic-Pool-Game",
+ "description": "Play eight-ball pool against the computer. The first ball pocketed decides who plays red and who plays yellow. Pocket all seven of your colour and then the black ball. Score is the number of balls of your own colour that you pocket on your own turns, over all games.",
+ "controls": "Click the one-player button, then a difficulty, and wait for the game to begin. The mouse aims the cue. Hold W to build up power and S to lower it, then click to shoot. After a foul, click on the table to place the white ball. Escape opens the menu.",
+ "read": "globalThis.__s||0",
+ "human": 1,
+ "human10": 10,
+ "patch": [
+  [
+   "script/GamePolicy.js",
+   "currentPlayer.matchScore.increment();",
+   "currentPlayer.matchScore.increment(); if (this.turn === 0 && AI.finishedSession) globalThis.__s = (globalThis.__s || 0) + 1;"
+  ]
+ ],
+ "viewport": [
+  1000,
+  560
+ ],
+ "group": "held_out"
+}

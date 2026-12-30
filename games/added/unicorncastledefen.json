@@ -1,0 +1,35 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/unicorn-castle-defense/index.html",
+ "title": "Unicorn Castle Defense",
+ "genre": "Strategy",
+ "link": "https://play.js13kgames.com/unicorn-castle-defense/",
+ "description": "Build defenders beside the blue path to stop the invaders before they reach the castle. Each one that gets through costs a heart, and five lost hearts end the game. Defeated invaders give magic, which pays for more defenders. Score is the most invaders defeated in one game.",
+ "controls": "Click a defender below the field, or press 1 to 4, to choose it, then click an empty square beside the path to build it. Click Boost or press 5, then click a defender to make it stronger. Click Start Wave to begin each wave. Click Try Again after a loss.",
+ "read": "globalThis.__s||0",
+ "human": 50,
+ "human10": 500,
+ "patch": [
+  [
+   "games/unicorn-castle-defense/index.html",
+   "<!doctype html><html lang=ja><head>",
+   "<!doctype html><html lang=ja><head><meta charset=utf-8>"
+  ],
+  [
+   "games/unicorn-castle-defense/index.html",
+   "p.enemies.splice(e,1),Z(),Q(t.x,t.y,\"#68d391\",10)",
+   "p.enemies.splice(e,1),globalThis.__n=(globalThis.__n||0)+1,globalThis.__s=Math.max(globalThis.__s||0,globalThis.__n),Z(),Q(t.x,t.y,\"#68d391\",10)"
+  ],
+  [
+   "games/unicorn-castle-defense/index.html",
+   "function N(){F()",
+   "function N(){globalThis.__n=0;F()"
+  ]
+ ],
+ "viewport": [
+  960,
+  700
+ ],
+ "group": "held_out"
+}
