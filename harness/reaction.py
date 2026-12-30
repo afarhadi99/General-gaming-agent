@@ -34,9 +34,9 @@ def top(a): b, g, r = cv2.split(a); return cv2.max(cv2.max(b, g), r)            
 
 class Kind:
     """Things that look alike, and what came of hitting them."""
-    def __init__(s, look, shade, size): s.size = size; s.look, s.shade, s.seen, s.n, s.good, s.loss, s.over, s.tough, s.mine, s.scrap = look, shade, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, .5
+    def __init__(s, look, shade, size): s.size = size; s.look, s.shade, s.seen, s.n, s.good, s.loss, s.over, s.tough, s.mine, s.scrap, s.move = look, shade, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, .5, None
 class Thing:
-    def __init__(s, x, y, w, h, area, kind, t): s.x, s.y, s.w, s.h, s.area, s.kind, s.path, s.born, s.hit, s.lost, s.debris, s.fit, s.ink, s.dire, s.keep = x, y, w, h, area, kind, [(t, x, y, area)], t, -9.0, 0, 0.0, None, None, -9.0, 1; s.rose = False; s.first = y
+    def __init__(s, x, y, w, h, area, kind, t): s.x, s.y, s.w, s.h, s.area, s.kind, s.path, s.born, s.hit, s.lost, s.debris, s.fit, s.ink, s.dire, s.keep = x, y, w, h, area, kind, [(t, x, y, area)], t, -9.0, 0, 0.0, None, None, -9.0, 1; s.rose = False; s.first = y; s.tried = 0
     def motion(s, fall):
         """Place, speed and pull (only up and down) from its last places. Leaves out places where it was still half hidden. With few places the pull
         is the one usual here."""
@@ -55,14 +55,28 @@ class Thing:
 
 class Scene:
     """The empty scene, learned pixel by pixel as the colour seen most of the time, and the things in front of it, followed from picture to picture."""
-    def __init__(s, eye): s.e = eye; s.bg = None; s.things = []; s.kinds = []; s.fall = 0.0; s.falls = []; s.since = 0.0; s.new = False; s.lively = .5
+    def __init__(s, eye): s.e = eye; s.bg = None; s.things = []; s.kinds = []; s.fall = 0.0; s.falls = []; s.since = 0.0; s.new = False; s.lively = .5; s.guard = None; s.album = []; s.saved = 0.0; s.i = 0
     def reset(s): s.bg = s.e.img.copy(); s.cand = s.bg.copy(); s.n = np.ones(s.bg.shape[:2], np.int16); s.m = np.zeros(s.bg.shape[:2], np.int16); s.things = []; s.since = s.e.t
+    def save(s):
+        """Keep the empty scene of a game in full swing, to have it back at once after a menu or a dimmed screen."""
+        if s.e.t - s.since < 4 or s.e.t - s.saved < 4 or s.bg is None: return
+        s.saved = s.e.t; s.album = [a for a in s.album if a.shape == s.bg.shape and s.off(a, s.bg) > .1][-2:] + [s.bg.copy()]
+    @staticmethod
+    def off(a, b): return float((top(cv2.absdiff(a[::2, ::2], b[::2, ::2])) > 16).mean())
+    def recall(s):
+        """Is this a scene we know? Then things are what differs from that, not from the last screen."""
+        img = s.e.img; known = [(s.off(a, img), i) for i, a in enumerate(s.album) if a.shape == img.shape]
+        if known and min(known)[0] < min(.12, .5 * s.off(s.bg, img)): a = s.album[min(known)[1]]; s.reset(); s.bg = a.copy(); s.n[:] = 20; return True
+        return False
     def see(s, hide=None):
         e = s.e; img = e.img; s.new = False
         if s.bg is None or s.bg.shape != img.shape: s.reset(); s.new = True; return s.things
-        if e.prev_img is not None and float((top(cv2.absdiff(img, e.prev_img)) > 26).mean()) > .3: s.reset(); s.new = True; return s.things
+        if e.prev_img is not None and float((top(cv2.absdiff(img, e.prev_img)) > 26).mean()) > .3: s.reset(); s.recall(); s.new = True; return s.things
+        s.i += 1
+        if s.i % 3 == 0: s.recall()
         same = top(cv2.absdiff(img, s.bg)) < 18; as_c = top(cv2.absdiff(img, s.cand)) < 18; s.n = np.where(same, np.minimum(s.n + 1, 40), np.maximum(s.n - 1, 0)).astype(np.int16)
         s.m = np.where(as_c, s.m + 1, 1).astype(np.int16); s.cand[~as_c] = img[~as_c]; swap = (s.m > s.n) & ~same
+        if s.guard: x0, y0, x1, y1 = (max(0, int(v / e.k)) for v in s.guard); swap[y0:y1, x0:x1] = False                       # we stand here: not part of the scene, however long we stay
         if swap.any(): s.bg[swap] = s.cand[swap]; s.n[swap] = np.minimum(s.m[swap], 40)
         k3 = np.ones((3, 3), np.uint8); d = top(cv2.max(cv2.subtract(cv2.erode(s.bg, k3), img), cv2.subtract(img, cv2.dilate(s.bg, k3)))); m = (d > 24).astype(np.uint8)
         if hide is not None: m[hide] = 0
@@ -95,7 +109,7 @@ class Scene:
             a.add(i); b.add(j); o, q = s.things[i], now[j]; o.x, o.y, o.w, o.h, o.area, o.lost = q.x, q.y, q.w, q.h, q.area, 0; o.path = o.path[-5:] + [(t, q.x, q.y, q.area)]
             o.kind, o.ink = q.kind, q.ink
             keep.append(o)
-            if len(o.path) == 2: s.lively = .93 * s.lively + .07 * (abs(q.x - o.path[0][1]) + abs(q.y - o.path[0][2]) > .03 * W)
+            if len(o.path) == 2: went = abs(q.x - o.path[0][1]) + abs(q.y - o.path[0][2]) > .025 * W; s.lively = .93 * s.lively + .07 * went; o.kind.move = float(went) if o.kind.move is None else .7 * o.kind.move + .3 * went
             if len(o.path) >= 3:
                 (t0, _, y0, _), (t1, _, y1, _), (t2, _, y2, _) = o.path[-3:]
                 if abs(y2 - y0) > .03 * s.e.H: s.falls = s.falls[-60:] + [((y2 - y1) / (t2 - t1) - (y1 - y0) / (t1 - t0)) / (.5 * (t2 - t0))]
@@ -142,11 +156,13 @@ class Round(Skill):
         t = s.eye.t; s.live = t if on else s.live; s.in_game = t - s.live < 2; W = s.eye.W
         if s.live < 0: return None
         if on:
-            s.pressed = []
+            s.pressed = []; s.scene.save()
             if t - s.peeked > 4: s.peeked = t; s.usual = [b for b in s.usual[-20:] if b not in s.usual[-20:][:6]] + s.eye.buttons()
             return None
         if t - s.live < 1.3 or t - s.asked < 1.1: return None
-        new = [b for b in s.eye.buttons() if all(abs(b[0] - u[0]) + abs(b[1] - u[1]) > .04 * W for u in s.usual)]; new = [b for b in new if s.pressed.count((round(b[0] / 20), round(b[1] / 20))) < 2]
+        keys = [k for g, k in s.b.again + s.b.first if g == "key"]
+        if keys and s.pressed.count("key") <= s.pressed.count("other"): s.pressed.append("key"); s.asked = t; s.a.still_since = t; s.why = "the round is over: press " + keys[0]; p = s.prog().tap(keys[0], 100, 200); p.commit = True; return p
+        s.pressed.append("other"); new = [b for b in s.eye.buttons() if all(abs(b[0] - u[0]) + abs(b[1] - u[1]) > .04 * W for u in s.usual)]; new = [b for b in new if s.pressed.count((round(b[0] / 20), round(b[1] / 20))) < 2]
         if not new and t - s.live > 2 and any(m[0] == "click" for m in s.b.again): new = [(s.eye.W / 2, s.eye.H / 2)] * (s.pressed.count("middle") < 3); s.pressed.append("middle")      # "click to play again", and nothing looks like a button
         if not new: return None
         b = new[0]; s.pressed.append((round(b[0] / 20), round(b[1] / 20))); s.asked = t; s.a.still_since = t; s.why = "the round is over: click the new button"; p = s.prog().click(*b).hold((), 200); p.commit = True; return p
@@ -160,7 +176,8 @@ class Reactor(Round):
         if not s.bad: return 0.0
         f = lambda names: sum(k.shade[COLOURS.index(c)] for c in names); return float(np.clip(2 * f(s.bad) - f(s.good), -1, 1))
     def worth(s, k):
-        f = s.fear(k); n = k.n + 1.5; return (k.good + 1.5 * (.7 - 2.2 * max(0, f - .3) + .2 * max(0, -f))) / n - 1.5 * k.loss / n - 4 * k.over / n
+        f = s.fear(k); n = k.n + 1.5; blame = .15 if s.bad and f < .2 else 1                        # the brief says what is bad, and this is not it: chance, probably
+        return (k.good + 1.5 * (.7 - 2.2 * max(0, f - .3) + .2 * max(0, -f))) / n - blame * (1.5 * k.loss + 4 * k.over) / n
     def grim(s, o):
         """Is something bad in this thing, perhaps hidden behind something good? Counts its bad-coloured spots against those of the bad things seen whole."""
         ink = sum(o.ink[COLOURS.index(c)] for c in s.bad); proven = o.kind.n > 1.5 and o.kind.good > .5 * o.kind.n; bad = s.worth(o.kind) < .12 and s.fear(o.kind) + o.kind.over + o.kind.loss > .2 or not proven and (s.fear(o.kind) > .4 or s.dark > 0 and ink > max(.6 * s.dark, .13 * o.ink.sum()))
@@ -198,7 +215,7 @@ class Reactor(Round):
             if k.n > 12: f = 12 / k.n; k.n, k.good, k.loss, k.over, k.tough = (v * f for v in (k.n, k.good, k.loss, k.over, k.tough))
         return things
     def struck(s, o, t):
-        x, y = o.at(t, s.scene.fall); s.blows.append((t, x, y, max(o.w, o.h))); again = t - o.hit < .5; o.hit = t
+        x, y = o.at(t, s.scene.fall); s.blows.append((t, x, y, max(o.w, o.h))); again = t - o.hit < .5; o.hit = t; o.tried += 1
         if not again: s.open.append([t, o.kind, set(), o])
     def game_over(s):
         for h in s.open: h[1].over += .5 / len(s.open); h[1].n += 1
@@ -215,7 +232,7 @@ class Targets(Reactor):
         W, H = s.eye.W, s.eye.H; t = s.eye.t; out = []
         for o in s.things:
             v = s.worth(o.kind)
-            if o.lost or t < o.debris and o.kind.scrap > .5 or s.trail and np.hypot(o.x - s.trail[-2 if len(s.trail) > 1 else -1][0], o.y - s.trail[-2 if len(s.trail) > 1 else -1][1]) < .02 * W and not s.cut and t - o.born < .3 and o.kind.mine > .2 or o.kind.mine > .5 or (s.cut or s.scene.lively > .6) and o.firm() < 2 or t - o.hit < (.08 if s.cut else .38) or max(o.w, o.h) < .02 * W or v < .12 or s.grim(o): continue
+            if o.lost or t < o.debris and o.kind.scrap > .5 or s.trail and np.hypot(o.x - s.trail[-2 if len(s.trail) > 1 else -1][0], o.y - s.trail[-2 if len(s.trail) > 1 else -1][1]) < .02 * W and not s.cut and t - o.born < .3 and o.kind.mine > .2 or o.kind.mine > .5 or o.firm() < 2 and (s.cut or (s.scene.lively if o.kind.move is None else o.kind.move) > .6) or t - o.hit < (.08 if s.cut else .38) or max(o.w, o.h) < .02 * W or v < .12 or s.grim(o): continue
             if s.cut and o.kind.scrap > .55 and not o.rose: v *= .3                             # a piece, probably: only when there is nothing better
             if s.cut and max(map(abs, o.speed(s.scene.fall))) < 15:                       # it hangs still: a mark, or a choice in a menu. Take what the brief says starts the game, and not the same thing over and over
                 if s.scene.lively > .6 and o.firm() > 2 and not s.scene.new and t - s.moved < 2.5: continue
@@ -230,7 +247,7 @@ class Targets(Reactor):
                     q = o.at(t + d, s.scene.fall)
                     if not (0 < q[0] < W and 0 < q[1] < H): left = d; break
             else: left = max(.5, 3 - (t - o.born))
-            out.append((-(v * (1 + 1 / (left + .3))), o.born, o))
+            out.append((-(v * (1 + 1 / (left + .3))) * (1 if s.cut else .6 ** o.tried), o.born, o))                       # hit before and still here: scenery, or something tough. It can wait
         out.sort(key=lambda q: q[:2]); return [q[2] for q in out]
     def step(s):
         s.things = s.sense(); p = s.prog(); t = s.eye.t; todo = s.ready(); go = s.awake(any(o.born == t and s.worth(o.kind) > .12 for o in s.things) and not s.scene.new and t - s.scene.since > .5)
@@ -275,8 +292,8 @@ class Catch(Reactor):
     def __init__(s, a):
         super().__init__(a); b = s.b; s.hold = bool(b.point & {"drag", "hold", "swipe"}); s.mice = s.hold or "move" in b.point or str(b.dirs.get("left", "")).startswith("@"); s.keys = [b.dirs.get("left"), b.dirs.get("right")]
         if not s.mice and not s.keys[0]: s.mice = True
-        s.N, s.DT, s.T = (48, .05, 40) if s.mice else (240, .1, 20)
-        s.me = None; s.size = None; s.votes = {}; s.sent = []; s.rows = []; s.pace = [.5 * a.eye.W if hasattr(a.eye, "W") else 400.0, 0.0]; s.x = None; s.flip = 1; s.stay = 0
+        s.N, s.DT, s.T = (48, .05, 40) if s.mice else (240, .1, 36)
+        s.me = None; s.size = None; s.votes = {}; s.sent = []; s.rows = []; s.pace = [.5 * a.eye.W if hasattr(a.eye, "W") else 400.0, 0.0]; s.x = None; s.xs = []; s.flip = 1; s.stay = 0
     def game_over(s): super().game_over(); s.sent = []
     def moved(s, t0, t1):
         """What we asked for between two moments: with keys (time held, times pressed), signed; with the mouse the last place."""
@@ -296,33 +313,35 @@ class Catch(Reactor):
             if s.mice: want = next((x for tt, x in reversed(s.sent) if tt <= t1 - .05), None); ok = want is not None and abs(x1 - want) < .06 * W; go = abs(x1 - x0) > .01 * W
             else: a, b = s.moved(t0 - .02, t1 - .02); ok = (a + .05 * b) * (x1 - x0) > 0; go = abs(x1 - x0) > .004 * W
             if go or ok and s.mice: s.votes[id(o.kind)] = min(8, .95 * s.votes.get(id(o.kind), 0) + ((1 if go else .15) if ok else -.7))
+            elif not s.mice and s.xs and abs(a) > .15 and min(s.xs) + .06 * W < x1 < max(s.xs) - .06 * W: s.votes[id(o.kind)] = s.votes.get(id(o.kind), 0) - .5                  # pushed, not at a wall, and it stands still
             v = s.votes.get(id(o.kind), 0) + (1.0 if s.me is o else 0)
             if v > .9 and (best is None or v > best[0]): best = (v, o)
         o = best[1] if best else s.me if s.me in s.scene.things else None
         if o is not None:
             if not s.mice and len(o.path) > 1 and o.lost == 0:
                 (t0, x0, _, _), (t1, x1, _, _) = o.path[-2:]; a, b = s.moved(t0 - .02, t1 - .02)
-                if abs(a) > .04 and .04 * W < x1 < .96 * W and (x1 - x0) * a >= 0: s.rows = s.rows[-40:] + [(abs(a), abs(b), abs(x1 - x0))]
+                if abs(a) > .04 and .04 * W < x1 < .96 * W and (x1 - x0) * a >= 0: s.rows.append((abs(a), abs(b), abs(x1 - x0))); one, two = ([r for r in s.rows if (r[1] > 1) == q][-15:] for q in (False, True)); s.rows = one + two       # some of each kind, or steps and gliding cannot be told apart
                 if len(s.rows) > 3:                                                      # does it glide while a key is held, or make a step for every press?
                     M = np.array(s.rows); on = M[:, 0] > .04; fits = [(float(np.median(np.abs(M[:, 2] - v * M[:, c]))), c, v) for c in (0, 1) for q in [M[on & (M[:, c] > 0)]] if len(q) for v in [float(np.median(q[:, 2] / q[:, c]))]]; _, c, v = min(fits, default=(0, 0, s.pace[0])); s.pace = [v, 0.0] if c == 0 else [0.0, v]
-            s.me = o; now = (o.w, o.h, o.y); s.size = now if s.size is None else tuple(.9 * p + .1 * q for p, q in zip(s.size, now))
+            s.xs = s.xs[-200:] + [o.x]; s.me = o; now = (o.w, o.h, o.y); s.size = now if s.size is None else tuple(.9 * p + .1 * q for p, q in zip(s.size, now))
         return o
     def step(s):
+        m = s.me; s.scene.guard = (m.x - .6 * m.w, m.y - .6 * m.h, m.x + .6 * m.w, m.y + .6 * m.h) if m is not None and m.lost == 0 and m in s.scene.things and m.w < .3 * s.eye.W else None
         things = s.sense(); e = s.eye; t = e.t; W, H = e.W, e.H; me = s.find(); w, h, y = s.size or (.1 * W, .08 * H, .85 * H); p = s.prog(); s.sent = [q for q in s.sent if q[0] > t - 1.5]
         x = me.x if me is not None else s.x if s.x is not None else W / 2; pace = max(s.pace[0], s.pace[1] / .1, .1 * W); tapping = s.pace[1] > 0
         if s.mice: x = s.sent[-1][1] if s.sent else x
         else: a, b = s.moved((me.path[-1][0] if me is not None and not me.lost else t) - .02, t + .2); x += a * s.pace[0] + b * s.pace[1]
-        x = min(W, max(0, x)); N, DT, T = s.N, s.DT, s.T; X = (np.arange(N) + .5) * W / N; R = np.zeros((T, N)); drops = []; top, low = y - h / 2, y + h / 2
+        x = min(W, max(0, x)); N, DT, T = s.N, s.DT, s.T; X = (np.arange(N) + .5) * W / N; R = np.zeros((T, N)); drops = []; rain = False; top, low = y - h / 2, y + h / 2
         for o in things:
             vx, vy = o.speed()
             if o is me or o.lost or vy < .04 * H and s.scene.fall == 0 or o.y > low or o.w > .3 * W: continue
-            v = s.worth(o.kind); f = s.scene.fall; t0 = None
+            v = s.worth(o.kind); f = s.scene.fall; t0 = None; rain = True; k = o.kind; v = v if s.fear(k) > .3 or not s.bad and k.loss + 2 * k.over > .4 * k.n + .5 else max(.4, v)      # good until it has done harm
             for i in range(T):
                 q = o.at(t + .2 + i * DT, f)
-                if q[1] + o.h / 2 >= top and q[1] - o.h / 2 <= low:
+                if q[1] + o.h * (.1 if v > .1 else .5) >= top and q[1] - o.h / 2 <= low:       # some baskets catch at the rim, some only what is well inside: be there till then
                     near = np.abs(X - q[0]); reach = .5 * w + .3 * o.w
                     if v > .1:
-                        if t0 is None: t0 = i; drops.append((o, t + .2 + i * DT, q[0])); R[:i] -= .02 * v * near / W * 20 / T; R[i] += v * 2 * np.clip(1.25 - near / reach, 0, 1)
+                        if t0 is None: t0 = i; drops.append((o, t + .2 + i * DT, q[0])); R[:i] -= .02 * v * near / W * 1 / (T * DT); at0 = (i - t0) * DT; R[i] += v * 2 * DT / .3 * np.clip(1.25 - near / reach, 0, 1) if at0 < .29 else 0           # stay a moment: we may be wrong about when
                     else: R[i] -= (1.5 + 2 * abs(v)) * np.clip(1.35 - near / (reach + .25 * o.w), 0, 1)
                 elif t0 is not None: break
         reach = N if s.mice else int(np.clip(.93 * pace * DT / (W / N), 1, 40)); V = R[-1].copy(); ways = []; cost = .004 if s.mice else .002; Z = np.abs(np.arange(-reach, reach + 1)) * cost if not s.mice else None
@@ -334,7 +353,7 @@ class Catch(Reactor):
         ways.reverse(); i = int(min(N - 1, x / W * N)); path = []
         if s.mice: i = int((V - np.abs(np.arange(N) - i) * cost).argmax())
         for k in range(min(T - 1, 8)): path.append(i if s.mice else ways[k][i]); i = ways[k][i]
-        go = s.awake(bool(drops) and me is not None); s.settle(drops, x, w)
+        go = s.awake(rain); s.settle(drops, x, w)
         if go: return go
         s.why = f"{len(drops)} coming, {'basket' if me is not None else 'no basket yet'} {w:.0f} wide, pace {s.pace[0]:.0f}+{s.pace[1]:.0f}"
         if s.mice:
