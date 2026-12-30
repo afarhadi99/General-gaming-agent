@@ -1,0 +1,25 @@
+{
+ "human": 3000,
+ "human10": 25000,
+ "repo": "rembound/Match-3-Game-HTML5",
+ "commit": "be7df47403668623ed40073fa87d39d9b4c7da2d",
+ "entry": "match3.html",
+ "title": "Match 3",
+ "genre": "Puzzle",
+ "link": "https://github.com/rembound/Match-3-Game-HTML5",
+ "description": "Swap two neighbouring tiles to line up three or more of the same colour. Lines disappear, tiles fall down and new ones drop in from the top. Longer lines and chain reactions score more. The game is over when no swap makes a line. Score is points in the best game.",
+ "controls": "Click a tile and then a neighbour, or drag a tile onto its neighbour, to swap them. A swap that makes no line is undone. Click New Game to start again.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "match3-example.js",
+   "drawCenterText(score, 30, level.y+70, 150);",
+   "drawCenterText(score, 30, level.y+70, 150); globalThis.__s=Math.max(globalThis.__s||0,score);"
+  ]
+ ],
+ "viewport": [
+  660,
+  500
+ ],
+ "group": "added"
+}

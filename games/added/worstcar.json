@@ -1,0 +1,31 @@
+{
+ "human": 1200,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/a-driving-game-where-actually-your-car-is-the-worst/index.html",
+ "title": "Your Car Is the Worst",
+ "genre": "Racing",
+ "link": "https://github.com/js13kGames/games/tree/main/games/a-driving-game-where-actually-your-car-is-the-worst",
+ "description": "Drive as far as you can along a straight road seen from above. The other cars are faster and come from behind; hitting one ends the game. Driving on the grass beside the road slows you down and wears out your car. Score is the distance driven in one go.",
+ "controls": "Press the left or right arrow once to move one lane over. Hold the up arrow to accelerate, press down to brake. Press any key to start, and to play again after a crash.",
+ "read": "Number(distance)||0",
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "human10": 3500,
+ "first": {
+  "v00": [
+   19.671494895529165,
+   22.336321353470563,
+   24.74825126063772
+  ],
+  "v08": [
+   268.3818518478441,
+   315.8619337974489,
+   329.1764455300747
+  ]
+ }
+}
