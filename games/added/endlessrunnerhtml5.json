@@ -1,0 +1,31 @@
+{
+ "human": 300,
+ "repo": "straker/endless-runner-html5-game",
+ "commit": "43d079f43a4d012170e03773a60a3ad132f94f82",
+ "entry": "part3/index.html",
+ "title": "Kandi Runner",
+ "genre": "Runner",
+ "link": "https://github.com/straker/endless-runner-html5-game/tree/master/part3",
+ "description": "A girl runs through a candy world by herself. Jump over the gaps between the platforms and over spikes and slimes. Falling into the water or touching an enemy ends the run. The platforms change height and the run gets faster. Score is the distance in metres in the best run.",
+ "controls": "Click Start Game to begin. Space jumps, and a longer press jumps higher. Click Try again after a game over.",
+ "read": "Number(__lab.text('score'))||0",
+ "patch": [],
+ "viewport": [
+  800,
+  480
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v08": [
+   60,
+   57,
+   43
+  ]
+ },
+ "human10": 800
+}
