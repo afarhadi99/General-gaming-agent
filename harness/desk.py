@@ -41,9 +41,10 @@ class Desk(Skill):
         """Every word on the page, read by the small network of reader.py."""
         if self.words_ is None: e = self.eye; k = max(1.0, e.W / 960); g = cv2.cvtColor(e.full if k == 1 else cv2.resize(e.full, (round(e.W / k), round(e.H / k)), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY); self.words_ = reader.read(g, k)
         return self.words_
-    def find(self, name):
-        """Where a name of one or more words is written: (likeness, x, y) or None. Words that stand alone, as on a button, are preferred."""
-        parts = [re.sub(r"[^A-Z0-9]", "", q) for q in name.upper().split()]; rows = {}; best = None
+    def find(self, name): return max(self.finds(name), default=None)
+    def finds(self, name):
+        """Everywhere a name of one or more words is written: (likeness, x, y). Words that stand alone, as on a button, are preferred."""
+        parts = [re.sub(r"[^A-Z0-9]", "", q) for q in name.upper().split()]; rows = {}; out = {}
         for w in self.words(): rows.setdefault((w.row, w.light), []).append(w)
         for r in rows.values():
             for i in range(len(r)):
@@ -51,8 +52,8 @@ class Desk(Skill):
                     q = r[i:i + len(some)]
                     if len(q) < len(some) or any(b.x - a.x - (a.w + b.w) / 2 > 1.5 * a.h for a, b in zip(q, q[1:])): continue
                     s = [w.like(c) for w, c in zip(q, some)]; x0, x1 = q[0].x - q[0].w / 2, q[-1].x + q[-1].w / 2; near = sum(o not in q and (abs(o.x - o.w / 2 - x1) < o.h or abs(o.x + o.w / 2 - x0) < o.h) for o in r); v = min(s) - .1 * near
-                    if min(s) > .6 and (best is None or v > best[0]): best = (v, (x0 + x1) / 2, q[0].y)
-        return best
+                    if min(s) > .6: k = round((x0 + x1) / 40), round(q[0].y / 20); out[k] = max(out.get(k, (0,)), (v, (x0 + x1) / 2, q[0].y))
+        return list(out.values())
 
     # -- typing
     def type(self, p, text):
@@ -83,12 +84,14 @@ class Desk(Skill):
         if t < self.asked + .9: return None
         self.asked = t; todo = []; p = self.prog()
         for n in self.names:
-            s = self.find(n)
-            if s: todo.append(("name", n, s[1:]))
+            for s in sorted(self.finds(n), reverse=True): todo.append(("name", n, s[1:]))
+        self.miss = 0 if todo else getattr(self, "miss", 0) + 1
+        if self.names and not todo and not self.rounds and self.miss < (6 if self.good and self.good[0] == "name" else 3) and not self.keys: self.why = f"{why}: waiting for the button"; return None      # the button may come after some fireworks
         todo.sort(key=lambda q: -len(q[1])); todo += [("key", k, None) for k in self.keys]
         if self.rounds or not todo: todo += [("spot", (round(x / 20), round(y / 20)), (x, y)) for x, y in self.eye.buttons()] + [("key", "Enter", None), ("key", "Space", None)]
         if self.good: todo.sort(key=lambda q: q[:2] != self.good)
-        q = next((q for q in todo if q[:2] not in self.tried), None)
+        mark = lambda q: q[:2] + ((round(q[2][0] / 20), round(q[2][1] / 20)) if q[2] else (),)      # the same words may be on a second button, in a question that opened
+        q = next((q for q in todo if mark(q) not in self.tried), None)
         if q is None: self.tried = []; self.rounds += 1; return None
-        self.tried.append(q[:2]); self.trying = q[:2]; self.why = f"{why}: {q[0]} {q[1]}"
+        self.tried.append(mark(q)); self.trying = q[:2]; self.why = f"{why}: {q[0]} {q[1]}"
         return self.go(p.tap(q[1]) if q[0] == "key" else p.click(*q[2]).hold((), 50, (3, 3)), .3)

@@ -49,7 +49,7 @@ class Pours:
 
 class Tubes(Desk):
     name = "tubes"
-    def __init__(self, a): super().__init__(a); self.unit = None; self.cap = None; self.single = False; self.fresh(); self.none = 0; self.colours = []
+    def __init__(self, a): super().__init__(a); self.unit = None; self.cap = None; self.single = False; self.many = 3; self.fresh(); self.none = 0; self.colours = []
     def fresh(self): self.spots = None; self.plan = None; self.path = []; self.sent = None; self.shut = {}; self.bad = 0; self.clean = 0; self.odd = 0
     def marks(self): return [(x, y1, (0, 0, 255)) for x, y0, y1 in self.spots or ()]
 
@@ -66,15 +66,15 @@ class Tubes(Desk):
         """All tubes as (x, inner top, inner bottom), and the height of one piece."""
         vivid = [b for b in self.blocks() if b[4].max() - b[4].min() > 45]; best = None
         for b in vivid:                                                         # the width that most of the coloured blocks share
-            like = [q for q in vivid if abs(q[2] / b[2] - 1) < .16]; v = sum(q[3] for q in like) * b[2] ** .5
+            like = [q for q in vivid if .7 < q[2] / b[2] < 1.12]; v = sum(q[3] for q in like) * b[2] ** .5
             if len(like) >= 2 and (best is None or v > best[0]): best = (v, like)
         if not best: return None
-        stacks = []; wide = float(np.median([q[2] for q in best[1]]))
-        for q in sorted(best[1], key=lambda q: (round(q[0] / wide * 2), q[1])):
-            s = next((s for s in stacks if abs(s[-1][0] - q[0]) < .2 * wide and -4 < q[1] - s[-1][1] - s[-1][3] < .35 * wide), None)
+        stacks = []; wide = float(max(q[2] for q in best[1]))      # a line of light may cut a piece off
+        for q in sorted(best[1], key=lambda q: q[1]):
+            s = next((s for s in stacks if abs(s[-1][0] - q[0]) < .3 * wide and -4 < q[1] - s[-1][1] - s[-1][3] < .35 * wide), None)
             if s: s.append(q)
             else: stacks.append([q])
-        tall = [(float(np.median([q[0] for q in s])), s[0][1], s[-1][1] + s[-1][3], s) for s in stacks]; full = max(t[2] - t[1] for t in tall)
+        tall = [((min(q[0] - q[2] / 2 for q in s) + max(q[0] + q[2] / 2 for q in s)) / 2, s[0][1], s[-1][1] + s[-1][3], s) for s in stacks]; full = max(t[2] - t[1] for t in tall)
         tall = [t for t in tall if t[2] - t[1] > .15 * full]
         rows = []
         for t in sorted(tall, key=lambda t: t[2]):
@@ -135,13 +135,14 @@ class Tubes(Desk):
     # -- the hand
     def play(self):
         t = self.eye.t
-        if not self.calm: return None
+        if not self.calm and not (self.sent and self.spots and self.read() == self.sent[2]): return None      # done as planned: no need to wait for sparkles
         if self.spots is None:
             self.spots = self.tubes(); self.air = None
             if not self.spots or len(self.spots) < 3: self.spots = None; self.none += 1; self.why = "looking for the tubes"; return self.onward("no tubes in sight") if self.none > 2 else None
         s = self.read()
         if s is None or not self.fair(s):
             self.odd += 1; self.why = "the tubes are not clear"
+            if self.sent and self.odd > 1 and solved(self.sent[2], self.cap): self.fresh(); self.colours = []; return self.onward("all sorted")
             if self.odd > 3: self.fresh(); self.none += 1; return self.onward("the tubes are not clear") if self.none > 1 else None
             return None
         self.odd = self.none = 0
@@ -151,8 +152,9 @@ class Tubes(Desk):
             return None
         self.clean = 0
         if self.sent:
-            was, move, hope = self.sent; self.sent = None
-            if s == was:
+            was, moves, hope, ways = self.sent; self.sent = None; move = moves[0]
+            if s in ways: self.many = 1; self.path = []; self.plan = None; self.led()      # it does one pour at a time
+            elif s == was:
                 self.bad += 1; self.path = []; self.plan = None
                 if self.bad > 1: [self.shut.__setitem__(k, sum(len(set(q)) == 1 for q in s)) for k in (move if self.bad > 2 else move[:1])]      # it will not pour: locked, perhaps
                 if self.bad > 6: self.fresh(); return self.onward("nothing pours")
@@ -171,12 +173,17 @@ class Tubes(Desk):
             elif self.plan.best: self.path = Pours.walk(self.plan.best[1])
             self.plan = None
             if not self.path: self.fresh(); return self.restart()
-        a, b = self.path.pop(0); hope = pour(s, a, b, self.cap, self.single)
-        if hope is None: self.path = []; return None
-        p = self.prog(); at = lambda k: (self.spots[k][0], (self.spots[k][1] + 2 * self.spots[k][2]) / 3)
-        if "drag" in self.b.point and "click" not in self.b.point: p.drag(at(a), at(b), 300)
-        else: p.click(*at(a)).hold((), 100).click(*at(b))
-        p.hold((), 50, (3, 3)); self.sent = (s, (a, b), hope); self.why = f"{a + 1} into {b + 1}, {len(self.path)} more"; return self.go(p)
+        moves, ways, hope, p = [], [], s, self.prog(); at = lambda k: (self.spots[k][0], (self.spots[k][1] + 2 * self.spots[k][2]) / 3)
+        while self.path and len(moves) < self.many and not {*self.path[0]} & {k for m in moves for k in m}:      # pours that do not touch each other can run at the same time
+            a, b = self.path[0]; q = pour(hope, a, b, self.cap, self.single)
+            if q is None: break
+            self.path.pop(0)
+            if moves: ways.append(hope)
+            hope = q; moves.append((a, b))
+            if "drag" in self.b.point and "click" not in self.b.point: p.drag(at(a), at(b), 300)
+            else: p.click(*at(a)).click(*at(b))
+        if not moves: self.path = []; return None
+        p.hold((), 50, (3, 3)); self.sent = (s, moves, hope, ways); self.why = f"{', '.join(f'{a + 1} into {b + 1}' for a, b in moves)}, {len(self.path)} more"; return self.go(p)
     def fair(self, s):
         """Every colour fills a whole number of tubes, or we have misread something."""
         n = {}
