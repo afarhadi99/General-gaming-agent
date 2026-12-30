@@ -17,7 +17,7 @@ def peak(r):
 
 class Look:
     """What the moving thing looks like, learned from a few sightings, so that it and its copies can be found anywhere."""
-    def __init__(self): self.t = self.first = None; self.seen = []; self.past = []; self.f1 = None
+    def __init__(self): self.t = self.first = None; self.seen = []; self.past = []; self.f1 = None; self.olds = []
     def small(self, eye): return max(1, round(eye.img.shape[1] / 240))
     def learn(self, eye, f, s):
         g = cv2.resize(eye.gray, (f.shape[1], f.shape[0]), interpolation=cv2.INTER_AREA)
@@ -25,11 +25,12 @@ class Look:
             self.past = [q for q in self.past if q.shape == g.shape and eye.change < .15][-8:] + [g]      # start again when the whole picture moves
             if len(self.past) < 3: self.box = None
             elif self.wide(f): self.f1 = f; return
-            if len(self.past) < 6: self.old = []; self.f1 = f; return
+            if len(self.past) < 6: self.olds = []; self.f1 = f; return
             m = (np.abs(g.astype(np.int16) - np.median(np.stack(self.past), 0)) > 18).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-            H, W = g.shape; n, _, st, _ = cv2.connectedComponentsWithStats(m); now = [tuple(int(v) for v in q[:4]) for q in st[1:] if .008 * W < q[2] < .5 * W and .01 * H < q[3] < .45 * H and max(q[2], q[3]) > .04 * W and q[4] > .0004 * W * H]
-            near = [(b[2] * b[3] * (abs(b[0] - o[0]) + abs(b[1] - o[1])), b) for b in now for o in getattr(self, "old", []) if abs(b[2] - o[2]) < 4 + .3 * o[2] and abs(b[3] - o[3]) < 4 + .5 * o[3] and b[2] * b[3] < 1.2 * o[2] * o[3] and abs(b[0] - o[0]) + abs(b[1] - o[1]) > .05 * W]
-            self.old = (now + self.old)[:24]
+            H, W = g.shape; n, _, st, _ = cv2.connectedComponentsWithStats(m); now = [tuple(int(v) for v in q[:4]) for q in st[1:] if .008 * W < q[2] < .5 * W and .01 * H < q[3] < .45 * H and max(q[2], q[3]) > .08 * W and q[4] > .0004 * W * H]
+            self.old = [o for q in self.olds for o in q]      # the last three pictures: a cloud drifts too slowly to count
+            near = [(b[2] * b[3] * (abs(b[0] - o[0]) + abs(b[1] - o[1])), b) for b in now for o in self.old if abs(b[2] - o[2]) < 4 + .3 * o[2] and abs(b[3] - o[3]) < 4 + .5 * o[3] and b[2] * b[3] < 1.2 * o[2] * o[3] and abs(b[0] - o[0]) + abs(b[1] - o[1]) > .05 * W]
+            self.olds = ([now] + self.olds)[:3]
             if near: _, (x, y, w, h) = max(near); self.first = f[y:y + h, x:x + w].copy(); self.seen = []
             self.f1 = f; return
         h, w = self.first.shape; r = cv2.matchTemplate(f, self.first, cv2.TM_CCOEFF_NORMED); v, j, i, _, _ = peak(r)
@@ -37,11 +38,13 @@ class Look:
         a, b = 2 + h // 4, 2 + w // 4; self.seen.append((v, j, i, cv2.copyMakeBorder(f, a, a, b, b, cv2.BORDER_CONSTANT, value=0)[i:i + h + 2 * a, j:j + w + 2 * b].copy()))      # with a margin, in case the first guess was too small
         good = [q for q in self.seen if q[0] > .5]
         if len(self.seen) >= 14 or len(self.seen) == 4 and len(good) < 2: self.first = None; self.past = []; return
-        if len(good) < 5 or max(q[1] for q in good) - min(q[1] for q in good) + max(q[2] for q in good) - min(q[2] for q in good) < .3 * w: return
+        if len(good) < 5 or max(q[1] for q in good) - min(q[1] for q in good) + max(q[2] for q in good) - min(q[2] for q in good) < max(.3 * w, .1 * min(f.shape)): return
         P = np.stack([q[3] for q in good]); m = P.mean(0); keep = (m > 35) & (P.std(0) < .5 * m)                # only what looks the same every time belongs to it
         cols, rows = np.flatnonzero(keep.sum(0) > .12 * h), np.flatnonzero(keep.sum(1) > .12 * w)
         if len(cols) < 4 or len(rows) < 3: self.first = None; self.past = []; return
-        self.t = (m * keep)[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1].astype(np.float32); self.first = None; self.past = []; self.seen = []
+        look = (m * keep)[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1].astype(np.float32)
+        fits = sorted(float(cv2.matchTemplate(q, look, cv2.TM_CCOEFF_NORMED).max()) for q in P); self.t = look if fits[len(fits) // 4] > .72 else None      # it has to look like that nearly every time
+        self.first = None; self.past = []; self.seen = []
     def wide(self, f):
         """A long or slow thing hides the background behind it for too long. It lights up at both ends when two pictures are compared:
         where two such stretches in a row overlap is where it was in between."""
@@ -136,7 +139,7 @@ class Swing(Skill):
     name = "timing"
     def __init__(self, a):
         super().__init__(a); self.look, self.path, self.sway = Look(), Path(), Path(); self.S, self.G = [], []      # where it has been; where the target has been
-        self.pressed = -9.; self.fly = None; self.fall = 1.0; self.falls = []; self.late = []; self.delay = 0.; self.low = None; self.why = ""; self.lost = False; self.moving = 0.; self.guess = None; self.bad = False; self.born = self.like = 0.; self.looks = 0; self.old = None; self.off = 99; self.wrong = 0; self.strip = []; self.since = None
+        self.pressed = -9.; self.fly = None; self.fall = 1.0; self.falls = []; self.late = []; self.delay = 0.; self.low = None; self.why = ""; self.lost = False; self.moving = 0.; self.guess = None; self.bad = False; self.born = self.like = 0.; self.looks = 0; self.old = None; self.off = 99; self.wrong = 0; self.strip = []; self.since = None; self.after = None; self.idle = 0; self.good = 0.; self.tried = -9.; self.turn = 0; self.poor = 0; self.busy = self.fresh = 0.; self.right = 0
     def marks(self): return ([(self.S[-1][1], self.S[-1][2], (0, 0, 255))] if self.S else []) + ([(self.G[-1][1], self.G[-1][2], (0, 160, 0))] if self.G else [])
     def press(self, wait):
         p = self.prog(); b = self.b; at = (self.eye.W / 2, self.eye.H * .55); self.pressed = self.eye.t + .2 + wait; self.since = None; key = None if b.clicks_act or b.click_start else b.act or (b.start or ["Space"])[0]
@@ -144,10 +147,13 @@ class Swing(Skill):
     def step(self):
         e, t = self.eye, self.eye.t; found = self.look.find(e) if e.change < .6 else []
         if e.change > .002: self.moving = t
+        if e.change > .004: self.busy = t                                       # something big moves
+        if (p := self.rescue(t)): return p
         if self.look.t is None: return self.blind()
         if t - max(self.S[-1][0] if self.S else 0, self.pressed, self.born) > 6 and t - self.moving < .5: self.low = None; self.forget(); return self.blind()      # it looks different now
+        self.poor = 0 if found and found[0][0] > .7 else self.poor + 1
+        if self.poor > 4 and not self.path.arc: self.poor = 0; self.low = None; self.forget(); self.old = None; return self.blind()      # a vague look fits everything
         w, h = self.look.w, self.look.h; self.watch(found, t, w, h); idle = t - max(self.pressed, self.S[-1][0] if self.S else -9)
-        self.lost = idle > 6
         if t < self.pressed + .2: return None
         if len(self.S) < (4 if self.path.arc else 6):
             self.why = "waiting for the next one"
@@ -156,24 +162,41 @@ class Swing(Skill):
         fit = self.path.fit([(q[0], q[1]) for q in self.S])
         if fit is None: return None
         like = sorted(q[3] for q in self.S)[len(self.S) // 2]; self.like = max(like, self.like)
-        if like < .9 * self.like and fit[3] > 2 + .03 * w and len(self.S) > 6 and self.looks < 60: self.looks += 1; self.why = "it changed shape"; self.forget(); return None      # trimmed or grown
-        f, mid, amp, err = fit; self.bad = err > .3 * w; self.wrong = self.wrong + 1 if self.bad and len(self.S) > 6 else 0
+        if like < .9 * self.like and fit[3] > 2 + .03 * w and len(self.S) > 6 and self.looks < 60 and self.low is not None: self.looks += 1; self.why = "it changed shape"; self.forget(); return None      # trimmed or grown
+        f, mid, amp, err = fit; self.bad = err > max(4., .12 * w); self.wrong = self.wrong + 1 if self.bad else 0
         if self.wrong > 9: self.wrong = 0; self.path = Path(); self.low = None; self.forget(); self.old = None; return None      # it learned the look of something else
-        self.off = off = 99 if not self.guess else abs(self.guess(t) - self.S[-1][1]) if self.S[-1][0] == t else self.off; self.guess = f
+        X = [q[1] for q in self.S]; ends = (X[0], X[-1])
+        if not self.bad and err < .1 * w and self.idle < 2 and (min(X) < min(ends) - 2 or max(X) > max(ends) + 2): self.good = t      # it came back: a swing, not something drifting by
+        self.off = off = 99 if not self.guess else abs(self.guess(t) - self.S[-1][1]) if self.S[-1][0] == t else self.off
+        if self.S[-1][0] == t: self.right = self.right + 1 if self.guess and off < .08 * w + 3 else 0      # how often in a row we foresaw where it would be
+        self.guess = f
         if err < .1 * w and amp > .2 * w: self.low = max(q[2] for q in self.S)                   # now we know where it swings
         self.wide = None; goal = self.goal(mid); self.since = self.S[0][0] if self.since is None else self.since; waited = t - self.since; tol = .05 * w + 2 if not self.looks else .015 * w + 1 + .4 * waited      # what overhangs is cut off: be exact
         if self.wide: tol = max(tol, .25 * self.wide[0])
-        if amp < .05 * w: self.why = "it hangs still"; self.S = []; return self.press(0)
+        if amp < .2 * w:
+            if waited < 2.5: return None
+            self.why = "it hangs still"; self.forget(); self.old = None; return self.press(0)
         if self.falls and len(self.G) < 2 and waited < 9: self.why = "looking for the target"; return None
         lean = 0 if self.looks or self.wide or len(self.G) < 2 else max(-.025 * w, min(.025 * w, .03 * (mid - self.G[-1][1])))      # build back toward the middle, or the pile wanders off
         n = int(20 * min(3.5, 6.3 / self.path.w * 2)); cost = []
         for i in range(max(4, n)):
             q = t + .2 + .05 * i + self.delay; cost.append(abs(f(q) - goal(q + self.fall) - lean) + .002 * abs(f(q + .02) - f(q - .02)) / .04)
         i = int(np.argmin(cost[:4])); best = min(cost); slack = min(2.5, max(0, waited - 3) * .25); self.why = f"swing of {amp:.0f}px, off by {cost[i]:.0f}, fit {err:.1f}/{off:.0f}"
-        sure = err < tol * (.5 + slack) and off < tol * (1.5 + slack) or waited > 14
+        sure = err < tol * (.5 + slack) and off < tol * (1.5 + slack) and self.right > 1 or waited > 14
         if sure and (cost[i] <= tol or waited > 6 and cost[i] <= best * 1.15 + 1 or waited > 12 and cost[i] < .3 * w):
-            self.path.learn(self.S); q = t + .2 + .05 * i; self.fly = dict(x=f(q), v=(f(q + .02) - f(q - .02)) / .04, seen=[], goal=goal(q + self.fall), y=self.S[-1][2], rest=self.G[-1][1:] if self.G else None); self.S = []; self.guess = None; self.off = 99; return self.press(.05 * i)
+            self.path.learn(self.S); q = t + .2 + .05 * i; self.fly = dict(x=f(q), v=(f(q + .02) - f(q - .02)) / .04, seen=[], goal=goal(q + self.fall), y=self.S[-1][2], rest=self.G[-1][1:] if self.G else None); self.S = []; self.guess = None; self.off = 99; self.right = 0; self.after = (f, q, 0); return self.press(.05 * i)
         return self.prog().hold((), 200, (e.W / 2, e.H * .55)) if self.b.mouse else None
+    def rescue(self, t):
+        """Nothing swings any more, or our presses change nothing: a menu or a game over. Try what looks like a button, one after the other."""
+        if self.eye.change > .25 and t - max(self.tried, self.a.busy) < 2.5: turn, tried = self.turn, self.tried; self.__init__(self.a); self.turn, self.tried, self.fresh = turn, tried, t; return None      # another screen: start afresh
+        if self.after:                                                         # did the last press do anything? If not, it swings on as before
+            f, t0, n = self.after
+            if t > t0 + 1: self.idle = self.idle + 1 if n > 1 else 0; self.after = None
+            elif t > t0 + .3 and self.S and self.S[-1][0] > t - 1.5 * self.eye.dt: self.after = (f, t0, n + (abs(f(self.S[-1][0]) - self.S[-1][1]) < .1 * self.look.w))
+        if self.idle < 2 and t - max(self.good, self.a.play_since, self.fresh) < (8 if self.good > self.fresh else 14) or t - self.tried < 2.4: return None
+        spots = self.eye.buttons()[:4] or [(self.eye.W / 2, self.eye.H / 2)]; x, y = spots[self.turn % len(spots)]; self.turn += 1; self.tried = t; self.why = "nothing to play with: trying a button"
+        if self.turn % 4 == 0: self.good = t; self.idle = 0; self.forget(); self.old = None                      # and look afresh now and then
+        p = self.prog().click(x, y); p.commit = True; return p
     def forget(self): self.old, self.look = self.look, Look(); self.S = []; self.like = 0.; self.born = self.eye.t
     def watch(self, found, t, w, h):
         """Which copy is the swinging one, which is falling, and which one is the target."""
@@ -228,10 +251,10 @@ class Swing(Skill):
         return min(runs) if runs else None
     def blind(self):
         """It has not shown itself yet. The first one often hangs still, so press if nothing moves."""
-        t = self.eye.t; self.why = "learning what moves"; self.lost = t - self.moving > 1.5
+        t = self.eye.t; self.why = "learning what moves"
         if self.old and t - self.moving < 1: self.pressed = max(self.pressed, t - 1)                      # we have played before: do not press blindly
         if self.old and self.old.t is not None and t - self.born > 5: self.look, self.old, self.born = self.old, None, t      # nothing better found
-        if t - max(self.pressed, self.a.play_since) > (3 if t - self.moving > 1.5 else 11): return self.press(0)
+        if t - max(self.pressed, self.a.play_since) > (3 if t - self.moving > 1.5 else 6 if t - self.busy > 1.5 else 11): return self.press(0)
         return None
 
 class Grab(Skill):
