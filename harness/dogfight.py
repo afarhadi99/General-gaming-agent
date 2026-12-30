@@ -8,7 +8,7 @@ WAYS = np.array([(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1,
 
 class Kind:
     """Things that look alike. Remembers what happened when they were shot, and how fast they go."""
-    def __init__(s, hist, size, small): s.hist, s.size, s.small, s.n, s.hits, s.passes, s.speeds, s.mine, s.moved, s.hunts = hist, size, small, 1, 0.0, 0.0, {}, 0.0, 0.0, 0.0
+    def __init__(s, hist, size, small): s.hist, s.size, s.small, s.n, s.hits, s.passes, s.speeds, s.mine, s.moved, s.hunts, s.fires = hist, size, small, 1, 0.0, 0.0, {}, 0.0, 0.0, 0.0, 0.0
     @property
     def foe(s): return (s.hits + 1.2) / (s.hits + s.passes + 2)            # how sure we are that shooting it does something
     def saw_speed(s, v):                                                   # a slowly fading tally of speeds: true matches agree, false ones do not
@@ -20,7 +20,7 @@ class Thing:
     n = 0
     def __init__(s, b, t): Thing.n += 1; s.id, s.kind, s.pts, s.x, s.y, s.w, s.h, s.area, s.vx, s.vy, s.ax, s.ay, s.born, s.seen, s.age, s.sent = Thing.n, b.kind, [(t, b.x, b.y)], b.x, b.y, b.w, b.h, b.area, 0.0, 0.0, 0.0, 0.0, t, t, 0, []; s.x0, s.y0, s.range, s.edge, s.lane, s.trail, s.obeyed, s.glass, s.now = b.x, b.y, 0.0, b.edge, None, [(t, b.x, b.y)], [], [(t, b.sx, b.sy)], b
     def at(s, q):
-        if s.lane is not None: w, L = s.lane; q = np.asarray(q, float); m = q <= L[-1, 0]; x, y = s.plain(q); X, Y = np.interp(q, L[:, 0], L[:, 1]), np.interp(q, L[:, 0], L[:, 2]); return np.where(m, w * X + (1 - w) * x, X + s.vx * (q - L[-1, 0])), np.where(m, w * Y + (1 - w) * y, Y + s.vy * (q - L[-1, 0]))
+        if s.lane is not None: w, L = s.lane; q = np.asarray(q, float); m = q <= L[-1, 0]; x, y = s.plain(q); X, Y = np.interp(q, L[:, 0], L[:, 1]), np.interp(q, L[:, 0], L[:, 2]); return np.where(m, w * X + (1 - w) * x, X + s.vx * (q - L[-1, 0]))[()], np.where(m, w * Y + (1 - w) * y, Y + s.vy * (q - L[-1, 0]))[()]      # [()]: one moment gives plain numbers
         return s.plain(q)
     def plain(s, q): q = np.minimum(q, 1.2); return s.x + s.vx * q + .5 * s.ax * q * q, s.y + s.vy * q + .5 * s.ay * q * q
     def saw(s, b, t):
@@ -56,9 +56,9 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
-        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes, self.births = None, [], []; self.let_go, self.touching = -9.0, []; self.ghost, self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
+        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes, self.births, self.in_game = None, [], [], False; self.let_go, self.shot_at, self.back_at, self.obeyed_at, self.page_at, self.touching = -9.0, -9.0, -9.0, 0.0, 0.0, []; self.ghost, self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
         self.keys = dict(WASD) if self.b.has(r"\bwasd\b") and self.b.dirs else self.b.dirs      # arrow keys can scroll the page under the game, letters never do
-        self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None
+        self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box, self.foe_v = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None, None
     # ---- a view that moves
     def new_world(self): self.ghost = None; self.cam, self.pan, self.seen_lo, self.seen_hi, self.ends = np.zeros(2), np.zeros(2), np.zeros(2), None, [None] * 4
     def on_screen(self, x, y, rim=0.0):
@@ -237,13 +237,13 @@ class Dogfight(Skill):
             s.hit = None
             if s.v is None: continue
             p = s.p + s.v * self.dt; near = [b for b in free if b.kind is s.kind and np.hypot(*(p - (b.x, b.y))) < .012 * self.W + .12 * np.linalg.norm(s.v) * self.dt]
-            if near: b = min(near, key=lambda b: np.hypot(*(p - (b.x, b.y)))); free.remove(b); q = np.array((b.x, b.y)); s.last, s.p = (s.p if not s.miss else s.solid), q; s.solid = q; s.v = .5 * s.v + .5 * (q - s.last) / self.dt if s.age < 3 else s.v; s.age += 1; new.append(s); s.hit = False; s.was_hidden, s.miss = s.miss, 0
+            if near: b = min(near, key=lambda b: np.hypot(*(p - (b.x, b.y)))); free.remove(b); q = np.array((b.x, b.y)); s.last, s.p = (s.p if not s.miss else s.solid), q; s.solid = q; s.v = .5 * s.v + .5 * (q - s.last) / (self.dt * (1 + s.miss)) if s.age < 3 else s.v; s.age += 1; new.append(s); s.hit = False; s.was_hidden, s.miss = s.miss, 0
             else:
                 s.miss += 1; s.end = p; s.hit = True
                 if s.miss < 4 and self.on_screen(*p): s.p = p; new.append(s)      # perhaps it is only flying over something
         self.ended = [s for s in self.shots if s.hit and s.miss == 1]; old = [s for s in self.shots if s.v is None]
         for b in free:
-            q = np.array((b.x, b.y)); s = Shot(); s.kind, s.p, s.last, s.v, s.age, s.b, s.hit, s.miss, s.was_hidden, s.solid = b.kind, q, q, None, 0, b, False, 0, 0, q; way = b.axis
+            q = np.array((b.x, b.y)); s = Shot(); s.kind, s.p, s.last, s.v, s.age, s.b, s.hit, s.miss, s.was_hidden, s.solid = b.kind, q, q, None, 0, b, False, 0, 0, q; s.src = None; way = b.axis
             for o in old + new:                                            # vote on how far this kind flies between two pictures
                 if o.kind is not b.kind or o.age > 1 or o.p is s.p: continue
                 d = q - (o.p if o.v is None else o.last); r = np.linalg.norm(d)
@@ -253,7 +253,7 @@ class Dogfight(Skill):
             v = b.kind.speed(unit); src = me if b.kind.mine > .5 else None
             if src is None:                                                # not ours: it came from the nearest big thing, or it is coming for us
                 far = [o for o in self.things if o.id != self.id and np.hypot(o.x - b.x, o.y - b.y) < .14 * self.W]
-                if far: o = min(far, key=lambda o: np.hypot(o.x - b.x, o.y - b.y)); src = np.array((o.x, o.y))
+                if far: o = min(far, key=lambda o: np.hypot(o.x - b.x, o.y - b.y)); src = np.array((o.x, o.y)); s.src = o.kind
                 elif me is not None: src = 2 * q - me
             if v and src is not None:
                 way = (q - src) / max(1, np.linalg.norm(q - src)) if way is None else way * (1 if way @ (q - src) > 0 else -1); s.v = way * v
@@ -263,6 +263,10 @@ class Dogfight(Skill):
                 for m in (me, was, (me + was) / 2) if was is not None else (me,): a = self.aimed - m; d = q - m; fits = max(fits, a @ d / max(1, np.linalg.norm(a) * np.linalg.norm(d)))
                 b.kind.mine += .12 * ((fits > .96) - b.kind.mine)
         self.shots = new[:90]; ours = max((q for q in self.kinds if q.small and q.mine > .5 and (q.speed(unit) or 0) > .15 * self.W), key=lambda q: q.n, default=None); sp = [np.linalg.norm(s.v) for s in self.shots if s.kind is ours and s.v is not None and s.age > 1 and not s.miss]
+        for s in self.shots:
+            if s.kind.mine < .3 and s.v is not None and s.age == 2 and not s.miss and s.hit is False:
+                v = float(np.linalg.norm(s.v)); self.foe_v = v if self.foe_v is None else .9 * self.foe_v + .1 * v
+                if s.src is not None: s.src.fires = min(6.0, s.src.fires + 1)
         if sp: v = float(np.median(sp)); self.shot_v = v if self.shot_v is None else .9 * self.shot_v + .1 * v
     def judge(self, t):
         """Shots that end at a thing say it can be hit; shots that fly on through it say it is scenery."""
@@ -303,6 +307,7 @@ class Dogfight(Skill):
             if o.seen < t or o.age < 1 or stuck and o.id == self.id: continue
             d = np.array((o.x - o.pts[-2][1], o.y - o.pts[-2][2])) if len(o.pts) > 1 else np.zeros(2); r = np.linalg.norm(d); k = o.id
             steps = np.diff(np.array(o.pts)[:, 1:], axis=0); steady = len(steps) >= 2 and r > 0 and np.hypot(*(steps - steps.mean(0)).T).max() < .15 * r      # drifting along evenly is no sign of obeying
+            if o.id == self.id and (not n or r > .004 * self.W and d @ push > .6 * n * r): self.obeyed_at = t
             if n and not steady and r > .004 * self.W and d @ push > .8 * n * r and all(u is None or d @ u < .6 * r for u in o.obeyed): o.obeyed.append(d / r)               # going our way once proves nothing: it has to follow us round a corner
             if n and not (steady and d @ push > .8 * n * r): self.trust[k] = .93 * self.trust.get(k, 0) + ((1 if d @ push > .8 * n * r else -.7) if r > .004 * self.W else -.12)
         live = {o.id: o for o in self.things}; self.trust = {k: v for k, v in self.trust.items() if k in live}; me = live.get(self.id)
@@ -326,15 +331,17 @@ class Dogfight(Skill):
             elif self.shape and self.pos is not None and (same := [o for o in self.things if o.seen == t and self.like_me(o) and np.hypot(o.x - self.guess[0], o.y - self.guess[1]) < .06 * self.W + .8 * self.fly.top * (t - self.seen_me)]): me = min(same, key=lambda o: np.hypot(o.x - self.guess[0], o.y - self.guess[1])); self.trust[me.id] = max(0.0, self.trust.get(me.id, 0))
             elif alike and self.pos is not None: me = min(alike, key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]) - 100 * self.trust.get(o.id, 0))
             else:
+                same = [o for o in self.things if o.seen == t and o.age >= 1 and not o.edge and self.like_me(o)] if self.shape and self.pos is None and t - self.last_click > .3 else []
                 if t - self.seen_me > 6: self.look = []
                 best = max((q for q in self.trust if len(live[q].obeyed) > 1), key=self.trust.get, default=None)
                 if best is not None and self.trust[best] > (5 if self.look else 2) and live[best].seen == t: me = live[best]
+                elif len(same) == 1: me = same[0]; self.trust[me.id] = 0.0      # a new round, and just one thing there looks like us
         if me is not None and me.seen == t:
             p = np.array((me.x, me.y))
             if blur: self.touch(None, t); p = self.inside(me)
             if self.fly is None: self.fly = Flight(.25 * self.W)
             if self.pos is not None and me.id == self.id and self.seen_me == self.was and not stuck and not blur: self.fly.learn(self.v0, self.before, p - self.pos, self.dt)
-            jump = self.pos is None or me.id != self.id; self.id = me.id
+            jump = self.pos is None or me.id != self.id; self.obeyed_at = t if self.pos is None else self.obeyed_at; self.id = me.id
             if jump: v = np.array((me.vx, me.vy))
             elif stuck: v = (p - self.pos) / self.dt
             else: v = self.fly.fly(self.v0, push, 4)[-1]; v = v + .5 * ((p - self.pos) / self.dt - sum(self.fly.fly(self.v0, push, 4)) / 4)
@@ -358,7 +365,11 @@ class Dogfight(Skill):
         self.aims = [self.aims[1], self.aim]; self.fired = self.aims[0] is not None; self.aimed = self.aims[0]
         was = self.pos; self.track(big, t); self.find_me(t); self.follow_shots(small, t, was); self.judge(t); self.lanes(t)
         p = self.prog(); self.begin = getattr(self, 'begin', t); was = self.lost; self.lost = t - self.seen_me > (2.6 if self.look else 1.6) and t > self.begin + 4
+        if self.in_game and not self.lost and t - self.obeyed_at > 1.6 and t - self.page_at > .5:      # it no longer does as it is told, and there are buttons: this is a page, and what we follow only drifts about behind it
+            self.page_at = t
+            if len(self.labels()) >= 2: self.lost = True; self.seen_me = -9.0; self.id, self.pos, self.trust, self.clicks, self.last_click = None, None, {}, 0, -9.0
         if self.lost and not was: self.last_hit = None
+        if was and not self.lost: self.back_at = t
         if self.lost and not was and self.scrolls >= 3: self.new_world(); self.things, self.shots, self.past, self.box, self.pos = [], [], [], None, None      # the next game starts somewhere else
         if self.lost and t - self.last_click > min(3, 1 + .4 * self.clicks): return self.again(p, t)
         if self.pos is None or not self.look: return self.explore(p, t)
@@ -369,7 +380,9 @@ class Dogfight(Skill):
         foes = self.targets(t); way = self.steer(foes, t); aims = self.shoot(foes, way, t); at = aims[1]; self.before, self.push = self.push, tuple(WAYS[way])
         keys = [self.keys.get("right" if self.push[0] > 0 else "left") if self.push[0] else None, self.keys.get("down" if self.push[1] > 0 else "up") if self.push[1] else None]; self.aim = np.array(at)
         self.why = f"{len(foes)} targets, shots {self.shot_v or 0:.0f}, top {self.fly.top:.0f}, risk {self.risk:.2f}, gifts {self.n_gifts}, view {self.pan[0]:.0f} {self.pan[1]:.0f}"
-        fresh = t - self.let_go > 3; self.let_go = t if fresh else self.let_go      # a new game may have missed that the button is down: press it anew now and then
+        if any(s.kind.mine > .5 and s.v is not None and not s.miss for s in self.shots): self.shot_at = t
+        quiet = self.shot_v is not None and t - self.shot_at > 1                # we know our shots, and none are flying
+        fresh = t - self.let_go > (.5 if quiet or t - self.back_at < 2 else .9); self.let_go = t if fresh else self.let_go      # a new round may have missed that the button is down: let go for a moment and press it anew
         for i in range(6): p.hold(keys, 50, self.to_glass(aims[i], STEP + (i + .5) * SUB), None if fresh and i == 0 else "left")
         return p
     def to_glass(self, at, q): return tuple(np.clip(np.array(at) - self.cam - self.pan * q, 1, (self.W - 2, self.H - 2)))      # where a place in the world will be on the screen
@@ -445,6 +458,10 @@ class Dogfight(Skill):
             if s.kind.mine > .5 or s.miss > 1: continue
             if s.v is None or np.linalg.norm(s.v) < .12 * self.W: continue
             u = s.v; X.append(s.p[0] + u[0] * q); Y.append(s.p[1] + u[1] * q); R.append(np.full(n, .5 * m * 2 + .006 * self.W)); G.append(1.0)
+        shy = [o for o in foes if o.kind.fires >= 2 and o.seen > t - .3] if self.foe_v else []
+        for o in sorted(shy, key=lambda o: np.hypot(o.x - start[0], o.y - start[1]))[:6]:         # it may fire at where we are at any moment: do not be there when that arrives
+            u = start - (o.x, o.y); r = np.linalg.norm(u); u = u / max(1, r) * self.foe_v
+            X.append(o.x + u[0] * (q - STEP)); Y.append(o.y + u[1] * (q - STEP)); R.append(np.full(n, .5 * m * 2 + .006 * self.W)); G.append(self.p["dog_guess"])
         cost = np.zeros(81)
         if X:
             X, Y, R, G = np.stack(X), np.stack(Y), np.stack(R), np.array(G); d = np.hypot(P[None, ..., 0] - X[..., None], P[None, ..., 1] - Y[..., None]) / R[..., None]
@@ -467,6 +484,8 @@ class Dogfight(Skill):
         real = [o for o in foes if o.foe > .3]
         for o in gifts[:3]: x, y = o.at(q); cost += (8 if self.prized(o) else 4) * np.minimum(.4, np.hypot(P[..., 0] - x[:, None], P[..., 1] - y[:, None]) / self.W).mean(0)
         if real: g = np.min([np.abs(np.hypot(end[:, 0] - o.at(.8)[0], end[:, 1] - o.at(.8)[1]) - .3 * self.W) for o in real], 0) / self.W; cost += 2 * g
+        if shy:                                                             # stay so far from what shoots that a shot can be seen and dodged
+            near = np.min([np.hypot(end[:, 0] - o.at(.8)[0], end[:, 1] - o.at(.8)[1]) for o in shy], 0); cost += self.p["dog_shy"] * np.clip(1 - near / (self.p["dog_room"] * self.foe_v), 0, 1)
         cost += .05 * (A == 0) - .04 * (WAYS[A] == np.array(self.push)).all(1); return int(A[cost.argmin()])
     def shoot(self, foes, way, t):
         """Where to point in each of the next six twentieths of a second: at the thing we are most likely to hit soon, where it will be when the shot gets there."""

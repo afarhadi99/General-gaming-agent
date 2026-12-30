@@ -159,7 +159,7 @@ Things that catch people out:
 | `agent.py` | Menus, restarts, and handing over to a skill |
 | `brief.py` | Turns the brief into keys and a kind of game |
 | `vision.py` | Finds things and movement in the picture |
-| `skills.py`, `puzzles.py`, `maze.py`, `dig.py`, `dungeon.py`, `ballmaze.py`, `flap.py`, `platform_plan.py`, `fight.py` | One class for each kind of game. `route()` in `skills.py` matches them up |
+| `skills.py`, `puzzles.py`, `maze.py`, `dig.py`, `dungeon.py`, `ballmaze.py`, `flap.py`, `platform_plan.py`, `side_scroll.py`, `fight.py` | One class for each kind of game. `route()` in `skills.py` matches them up |
 | `params.json` | Numbers worth tuning. `python lab/sweep.py <name> 10-13 "key=value" "key=value"` compares settings |
 
 Only the maintainer runs `loop.py round`, after merging.

@@ -10,66 +10,6 @@ def rects(gray, lo=.02, hi=.98):
         if w > lo * W and h > lo * H and w < hi * W and cv2.contourArea(c) > .8 * w * h: out.append((x, y, w, h))
     return out
 
-class Falling(Skill):
-    """Falling pieces: find the well (twice as tall as wide), read it as 10 columns, and drop each piece where it leaves the flattest, least holed stack."""
-    name = "falling"
-    def marks(self):
-        if self.well is None or getattr(self, "last_B", None) is None: return []
-        x, y, w, h = self.well; k = self.eye.k; return [((x + (c + .5) * w / 10) * k, (y + (r + .5) * h / 20) * k, (0, 0, 255) if (r, c) not in self.last_piece else (0, 200, 0)) for r in range(20) for c in range(10) if self.last_B[r, c]]
-    def __init__(self, a): super().__init__(a); self.well = None; self.empty = None; self.turned = False; self.shape = None
-    def find_well(self):
-        best = [r for r in rects(self.eye.gray, .1, .8) if 1.75 < r[3] / r[2] < 2.25 and r[3] > .45 * self.eye.gray.shape[0]]
-        if not best: return
-        x, y, w, h = max(best, key=lambda r: r[2] * r[3]); g = self.eye.img[y:y + h, x:x + w].astype(int); mid = np.median(g.reshape(-1, 3), 0)      # trim borders and shadows off the edges
-        cols, rows = np.abs(np.median(g, 0) - mid).max(1) > 28, np.abs(np.median(g, 1) - mid).max(1) > 28; a = b = c = d = 0
-        while a < .06 * w and cols[a]: a += 1
-        while b < .06 * w and cols[-1 - b]: b += 1
-        while c < .06 * h and rows[c]: c += 1
-        while d < .06 * h and rows[-1 - d]: d += 1
-        self.well = (x + a, y + c, w - a - b, h - c - d)
-    def board(self):
-        x, y, w, h = self.well; img = cv2.cvtColor(self.eye.img, cv2.COLOR_BGR2HSV).astype(np.int16); s = np.zeros((20, 10), bool); C = np.zeros((20, 10, 3))
-        for r in range(20):
-            for c in range(10):
-                x0, x1 = int(x + (c + .3) * w / 10), int(x + (c + .7) * w / 10) + 1; y0, y1 = int(y + (r + .3) * h / 20), int(y + (r + .7) * h / 20) + 1; C[r, c] = np.median(self.eye.img[y0:y1, x0:x1].reshape(-1, 3), 0)
-        if self.empty is None or self.fresh: self.empty = np.median(C[2:18].reshape(-1, 3), 0); self.fresh = False
-        return np.abs(C - self.empty).max(2) > self.p["cell_contrast"]
-    fresh = True
-    def step(self):
-        d = self.b.dirs; p = self.prog()
-        if self.well is None: self.find_well()
-        if self.well is None: self.why = "looking for the well"; return p.tap(d.get("down"), 50, 50)
-        B = self.board(); n, lab = cv2.connectedComponents(B.astype(np.uint8), connectivity=4); piece = None
-        for i in range(1, n):
-            cells = np.argwhere(lab == i); r1 = cells[:, 0].max()
-            if len(cells) <= 4 and r1 < 19 and (piece is None or cells[:, 0].min() < piece[:, 0].min()): piece = cells
-        self.last_B, self.last_piece = B, set() if piece is None else {tuple(q) for q in piece}
-        if piece is None or len(piece) < 4: self.why = f"waiting for a whole piece, {int(B.sum())} cells filled"; return p.tap(d.get("down"), 50, 50)
-        S = B.copy(); S[tuple(piece.T)] = False; r0, c0 = piece.min(0); shape = np.zeros(piece.max(0) - (r0, c0) + 1, bool); shape[tuple((piece - (r0, c0)).T)] = True; best = None
-        for rot in range(1 if self.turned else 4):                              # turned already: only choose where to put it
-            q = np.rot90(shape, -rot)
-            if rot and any(q.shape == np.rot90(shape, -k).shape and (q == np.rot90(shape, -k)).all() for k in range(rot)): continue
-            for c in range(11 - q.shape[1]):
-                r = 0
-                while r + q.shape[0] < 20 and not (S[r + 1:r + 1 + q.shape[0], c:c + q.shape[1]] & q).any(): r += 1
-                T = S.copy(); T[r:r + q.shape[0], c:c + q.shape[1]] |= q; full = T.all(1); lines = int(full.sum()); T = np.vstack([np.zeros((lines, 10), bool), T[~full]])
-                top = np.where(T.any(0), T.argmax(0), 20); hgt = 20 - top; holes = int(sum((~T[top[k]:, k]).sum() for k in range(10) if top[k] < 20))
-                cost = .51 * hgt.sum() - .76 * lines * 1.6 + .55 * holes * 1.6 + .18 * np.abs(np.diff(hgt)).sum() + (50 if hgt.max() > 18 else 0) + .05 * rot
-                if best is None or cost < best[0] - 1e-9: best = (cost, rot, c)
-        _, rot, c = best; p.commit = True; down = d.get("down")
-        if rot:                                                                # turn first, then wait until the turn can be seen: it may also shift the piece
-            self.turned = True; self.why = "turning the piece"
-            for _ in range(rot): p.tap(d.get("up"), 50, 50)
-            return p.hold((), 200)
-        self.turned = False; gap = c - c0; self.why = f"to column {c}"; tops = np.where(S.any(0), S.argmax(0), 20); r = r0
-        while r + shape.shape[0] < 20 and not (S[r + 1:r + 1 + shape.shape[0], c:c + shape.shape[1]] & shape).any(): r += 1
-        fall = r - r0; lo, hi = min(c, c0), max(c, c0) + shape.shape[1]; clear = max(0, int(tops[lo:hi].min()) - int(piece[:, 0].max()) - 2); side = d.get("right" if gap > 0 else "left")
-        for n in range(abs(gap)):                                              # slide and fall together while nothing is in the way
-            if clear > 0: p.hold((side, down), 50).hold((), 50); clear -= 1; fall -= 1
-            else: p.tap(side, 50, 50)
-        for _ in range(max(0, fall) + 1): p.tap(down, 50, 50)
-        return p.hold((), 150)
-
 class Digits:
     """Reads single digits by shape. Templates come from OpenCV's built-in fonts, so no game's font is stored here."""
     def __init__(self):

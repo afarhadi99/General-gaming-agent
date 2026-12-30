@@ -99,7 +99,7 @@ class Mines(Skill):
     and rather where it may open a whole area. After a loss, look for a way to start again."""
     name = "mines"; PX = 16
     def __init__(self, a): super().__init__(a); self.grid = None; self.dig = Digits(); self.n = 0; self.total = None; self.looks = []; self.fresh(); self.tried = []; self.lost = False; self.lives = 0
-    def fresh(self): self.clicked = {}; self.since = {}; self.over = 0
+    def fresh(self): self.doubted = False; self.clicked = {}; self.since = {}; self.over = 0
     def marks(self): return [(self.X[c[0]], self.Y[c[1]], (0, 0, 255)) for c, p in getattr(self, "P", {}).items() if p > .999] + [(self.X[c[0]], self.Y[c[1]], (0, 200, 0)) for c, p in getattr(self, "P", {}).items() if p < 1e-9]
 
     def find(self, gray, k):
@@ -197,9 +197,17 @@ class Mines(Skill):
             if np.abs(look - small).mean() < 5: return d
         x, y, a = self.X[c[0]], self.Y[c[1]], int(self.s * .36); f = cv2.cvtColor(self.eye.full[max(0, int(y) - a):int(y) + a + 1, max(0, int(x) - a):int(x) + a + 1], cv2.COLOR_BGR2LAB).astype(np.int16); bg = np.median(f.reshape(-1, 3), 0); far = np.abs(f - bg).max(2); m = far > max(28, .5 * np.percentile(far, 99))
         if far.max() < 28 or m.mean() < .015: d = 0
-        else:
-            ink = f[m]; mixed = float(np.median(np.abs(ink - np.median(ink, 0)).max(1))); d, q = self.dig.read(m, range(1, 9)); holes = cv2.connectedComponents((~np.pad(m, 1)).astype(np.uint8), connectivity=4)[0] - 2; ys, xs = np.where(m); solid = len(ys) / ((np.ptp(ys) + 1) * (np.ptp(xs) + 1)); d = d if d is not None and q > .72 and solid < .72 and mixed < 26 and (d != 8 or holes > 0) else -1
+        else: d = max((self.digit(f, far > max(20, t * np.percentile(far, 99))) for t in (.5, .35, .65)), key=lambda z: z[1])[0]      # a pale digit is only whole at the right contrast
         self.looks = (self.looks + [(small, d)])[-60:]; return d
+
+    def digit(self, f, m):
+        """(1 to 8, how sure), or (-1, 0) if it is no digit: too solid, of many colours, or like two digits at once."""
+        ys, xs = np.where(m)
+        if len(ys) < 6: return -1, 0
+        ink = f[m]; mixed = float(np.median(np.abs(ink - np.median(ink, 0)).max(1))); solid = len(ys) / ((np.ptp(ys) + 1) * (np.ptp(xs) + 1)); holes = cv2.connectedComponents((~np.pad(m, 1)).astype(np.uint8), connectivity=4)[0] - 2
+        if solid >= .72 or mixed >= 26: return -1, 0
+        d, q = self.dig.read(m, range(1, 9)); rival = self.dig.read(m, [k for k in range(1, 9) if k != d])[1]
+        return (d, q) if (q > .72 or q > .6 and q - rival > .08) and (d != 8 or holes > 0) else (-1, 0)
 
     def near(self, c): n, m = self.grid; return [(c[0] + a, c[1] + b) for a in (-1, 0, 1) for b in (-1, 0, 1) if (a or b) and 0 <= c[0] + a < n and 0 <= c[1] + b < m]
     def press(self, p, c): self.clicked[c] = self.clicked.get(c, 0) + 1; return p.click(self.X[c[0]], self.Y[c[1]])
@@ -214,7 +222,7 @@ class Mines(Skill):
             if self.grid is None: self.why = "looking for the grid"; self.lost_long = self.n > 25; return p.hold((), 200)
             self.lost_long = False
         state = self.read(); odd = [c for c, v in state.items() if v == -1]; opened = [c for c, v in state.items() if v is not None]
-        if self.lost or len(odd) >= 3 or any(c in self.clicked for c in odd): return self.again(p, state)
+        if self.lost or not self.doubted and (len(odd) >= 3 or any(c in self.clicked for c in odd)): return self.again(p, state)
         self.alive = e.t                                                                                      # a board that waits for our click is not a frozen screen
         cover = [c for c, v in state.items() if v is None]; rules = []; doubt = set()
         for c in opened:
@@ -249,5 +257,6 @@ class Mines(Skill):
             if q in self.tried: continue
             self.tried.append(q); self.why = f"lost: trying {w[0]} {q[1]} for a new game"; p.tap(w[1], 100, 50) if w[0] == "key" else self.aside(p.click(*w[1])); return p.hold((), 800)
         self.alive = e.t; self.why = "lost, and nothing starts a new game"
+        if not self.doubted and any(v is None for v in state.values()): self.lost = False; self.doubted = True; self.why = "perhaps it was not lost: playing on"; return p.hold((), 200)
         if self.over % 60 == 0: self.tried = []                                                                # once in a while try everything again
         p.commit = False; return p.hold((), 200)

@@ -307,29 +307,6 @@ class Runner(Skill):
                 p.hold((), wait).hold(self.b.jump or self.b.fire or "Space", 200); p.commit = True; return p
         return p.hold((), 200)
 
-class Shooter(Skill):
-    """Ship on a line, targets above: line up with the lowest target, keep firing, step out from under anything falling."""
-    name = "shooter"
-    def __init__(self, a): super().__init__(a); self.me, self.push = Me(), 0
-    def step(self):
-        e, b = self.eye, self.b; e.track(); me = self.me.update(e, (self.push, 0), "x"); self.speed = getattr(self, "speed", .3 * e.W); fire = b.fire or "Space"; L, R = b.dirs.get("left"), b.dirs.get("right")
-        low = [o for o in e.tracks if o.y > .6 * e.H and o.w < .2 * e.W]
-        if me is None and low and not self.me.score: me = max(low, key=lambda o: o.y)
-        d = 0
-        if me is None: self.why = "finding my ship"; d = 1 if int(self.eye.t / .4) % 2 else -1
-        else:
-            if self.push and me.age: self.speed = .7 * self.speed + .3 * max(30, abs(me.vx))
-            x = me.x + self.push * self.speed * .2; danger = [o for o in e.tracks if o is not me and o.vy > .05 * e.H and o.y < me.y and o.area < me.area * 1.5 and abs(o.x + o.vx * .3 - x) < me.w * .8 + o.w and (me.y - o.y) / max(1, o.vy) < 1.1]
-            if danger: o = min(danger, key=lambda o: me.y - o.y); d = 1 if o.x <= x else -1; d = -d if not .08 * e.W < x + d * me.w < .92 * e.W else d; self.why = "dodging"
-            else:
-                foes = [o for o in e.tracks if o is not me and o.bottom < me.top - .05 * e.H and .3 * me.w < o.w < 4 * me.w and o.h > .3 * me.h]
-                if foes:
-                    o = min(foes, key=lambda o: abs(o.x + o.vx * .6 - x) - .3 * o.y); tx = o.x + o.vx * (.2 + (me.y - o.y) / (1.0 * e.H)); self.why = f"aiming at {len(foes)} targets"
-                    d = 0 if abs(tx - x) < .35 * me.w else (1 if tx > x else -1)
-                else: self.why = "no targets"; d = 1 if int(e.t) % 4 < 2 else -1
-        self.push = d; k = R if d > 0 else L if d < 0 else None
-        return self.prog().hold([k, fire], 100).hold(k, 50).hold([k, fire], 50)
-
 class Aim(Skill):
     """Mouse shooter: point at the nearest threat, lead it, hold fire, and back away from the crowd."""
     name = "aim"
@@ -448,9 +425,10 @@ class Platform(Skill):
 
 def route():
     """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
-    import ballmaze, commander, crawl, dig, dogfight, dungeon, fight, flap, follow, maze, mines, paddle, platform_plan, puzzles, tiles, timing, towers
+    import ballmaze, board, chase, circuit, commander, crawl, dig, dogfight, drive, dungeon, fight, flap, follow, launch, match, maze, mines, paddle, platform_plan, puzzles, shooter, side_scroll, snake, stack, tiles, timing, towers
     return {
         "aim": Aim,
+        "board": board.pick,
         "command": commander.Commander,
         "crawl": crawl.Crawl,
         "defense": puzzles.Poke,
@@ -458,19 +436,21 @@ def route():
         "dogfight": dogfight.Dogfight,
         "drop": timing.pick,
         "dungeon": dungeon.Dungeon,
-        "falling": puzzles.Falling,
+        "falling": stack.Falling,
         "fight": fight.Arena,
         "flap": flap.Flap,
         "follow": follow.Follow,
-        "maze": maze.Maze,
+        "maze": chase.Chase,
+        "match": match.pieces,
         "mines": mines.Mines,
         "paddle": paddle.Rally,
-        "platform": platform_plan.Planner,
-        "race": Race,
+        "platform": side_scroll.Side,
+        "race": circuit.Car,
+        "launch": launch.Launch,
         "roll": ballmaze.Roll,
         "runner": Runner,
-        "shooter": Shooter,
+        "shooter": shooter.Gunship,
         "slide": tiles.Tiles,
-        "snake": puzzles.Snake,
+        "snake": snake.Snake,
         "towers": towers.Towers,
     }
