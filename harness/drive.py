@@ -60,7 +60,7 @@ class Drive(Skill):
         super().__init__(a); self.keys = pedals(self.b); self.heat = None; self.box = None; self.me = self.stay = self.patch = None; self.slides = 0; self.ref = None
         self.slope = self.wide = None; self.cams = []; self.row = None; self.things = []; self.V = 5.; self.gassed = True; self.usual = None; self.side_hist = np.zeros((2, 16384), np.float32); self.side_n = [0, 0]; self.side = 0; self.Vtop = 6.; self.belief = np.exp(-((VS - 2) / 6) ** 2).astype(np.float32); self.th = np.array([.4, .8, .3]); self.P = np.diag([.04, .04, .0002]); self.gain, self.tau = 1., .3
         self.u = 0.; self.was = None; self.did = [0., 0.]; self.kappa = np.zeros(len(KNOTS)); self.seen_t = -9.; self.n = 0; self.flat = False; self.steer = 0; self.dbg = {}
-        self.sure, self.fine, self.off = None, 0, 0; self.dull, self.out, self.outs, self.way = 0, 0, 0, 0; self.fit = (0., 0., 0., 1.)
+        self.sure, self.fine, self.off = None, 0, 0; self.dull, self.out, self.outs, self.way = 0, 0, 0, 0; self.fit = (0., 0., 0., 1.); self.ear, self.ear_best, self.mute = np.zeros(2), 0., 0
 
     # ---- what part of the picture is the game ----
     def panel(self):
@@ -336,8 +336,13 @@ class Drive(Skill):
         if self.was is not None and dt < .5:
             V = getattr(self, "V_was", self.V); y = (u - self.was) / dt - (self.drift(1.1, V) if self.flat else 0); x = np.array([self.did[0], self.did[0] * V / 10, 0. if self.flat else -self.bend(1.5) * V ** 2])
             if abs(y) < 4 and abs(u) < 1.2:
+                self.ear = .973 * self.ear + np.array([self.did[0] * (y - x[2] * self.th[2]), self.did[0] ** 2])      # does the car still do what we say?
                 P = self.P + np.diag([.0004, .0004, .000002]); err = y - x @ self.th; K = P @ x / ((.12 + x @ P @ x) * max(1, abs(err) / .6)); self.th = np.clip(self.th + K * err, [0, 0, .05], [4., 3., .8]); self.P = P - np.outer(K, x @ P)
         self.was = u; self.V_was = self.V; self.gain = float(max(.25, self.th[0] + self.th[1] * self.V / 10)); self.tau = float(self.th[2])
+    def deaf(self):
+        """The car goes its own way whatever we steer: the race is over and what we see is a show."""
+        if self.ear[1] < 6: self.mute = 0; return False
+        r = self.ear[0] / self.ear[1]; self.ear_best = max(self.ear_best, r); self.mute = self.mute + 1 if self.ear_best > .3 and r < .15 * self.ear_best else 0; return self.mute > 10
     def drift(self, z, v):
         """How fast we move across the road without steering. Behind the car, bends throw us outwards; from above, the road itself goes sideways."""
         if not self.flat: return -self.tau * self.bend(z) * v ** 2

@@ -294,7 +294,7 @@ class Circuit(Skill):
 
 class Car(Skill):
     """Which view is it? From behind (or a road that only scrolls down) is Drive's; a flat world our car turns in is Circuit's."""
-    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = lanes.Lanes(a) if lanes.wanted(a.brief) else self.drive; self.hop = self.now if self.now is not self.drive else None; self.yes = self.no = 0; self.sure = False; self.went = (0, 0); self.good = 0; self.tried = 0; self.wait = 0; self.down = 0; self.at_home = 0; self.alive_ = None
+    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = lanes.Lanes(a) if lanes.wanted(a.brief) else self.drive; self.hop = self.now if self.now is not self.drive else None; self.yes = self.no = 0; self.sure = False; self.went = (0, 0); self.good = 0; self.tried = 0; self.wait = 0; self.down = 0; self.at_home = 0; self.alive_ = None; self.call = 0.; self.calls = 0
     def __getattr__(self, k): return getattr(self.__dict__["now"], k) if "now" in self.__dict__ else (_ for _ in ()).throw(AttributeError(k))
     def living(self):
         """How much of the page the game takes up: the box round all that ever moved."""
@@ -328,4 +328,8 @@ class Car(Skill):
             if self.down > 2.5 * e.gray.shape[0] or self.at_home > 8: self.no = 99                                       # a road that scrolls by
             if self.no > 25: self.sure = True; c.new_world()                                     # nothing like a flat world: stop looking
             elif self.yes > 0 and self.wait < 12 and self.at_home < 8: self.wait += 1; self.drive.why = "which view is this?"; return self.prog().hold(self.drive.keys[0], 400)
-        q, d = self.drive.step(), self.drive; self.at_home = self.at_home + 1 if d.flat and d.me and not getattr(d, 'lost', True) else 0; return q      # the other skill knows its way
+        q, d = self.drive.step(), self.drive
+        if d.deaf() and e.t > self.call:                                                 # the race is over: ask for the next one, with the key the brief names
+            k = self.b.start[::-1] or ["Enter", "Space"]; self.calls += 1; self.call = e.t + min(60, 5 * self.calls); d.ear[:] = 0; d.why = "the car does not listen: asking for a new race"
+            return self.prog().tap(k[(self.calls - 1) % len(k)], 100, 100).hold(d.keys[0], 200)
+        d = self.drive; self.at_home = self.at_home + 1 if d.flat and d.me and not getattr(d, 'lost', True) else 0; return q      # the other skill knows its way
