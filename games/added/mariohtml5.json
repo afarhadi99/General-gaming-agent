@@ -1,0 +1,36 @@
+{
+ "repo": "robertkleffner/mariohtml5",
+ "commit": "1dcf623d5b3829e6a2efea93c387e81b1a3c6864",
+ "entry": "main.html",
+ "title": "Infinite Mario",
+ "genre": "Platformer",
+ "link": "https://github.com/robertkleffner/mariohtml5",
+ "description": "Run and jump through long side-on levels to the exit at the right end. Falling into a gap or touching an enemy costs a life; landing on most enemies beats them. After three lives the game starts again. Score is 100 for each level finished plus the percentage covered of the current one.",
+ "controls": "Left and right arrows move. S jumps, higher when held. Hold A to go faster. On the map between levels the arrow keys walk along the paths and S enters a level. S also starts a new game.",
+ "read": "globalThis.__s||0",
+ "human": 150,
+ "human10": 1000,
+ "patch": [
+  [
+   "main.html",
+   "$(document).ready(function() { new Enjine.Application().Initialize(new Mario.LoadingState(), 320, 240) });",
+   "new Enjine.Application().Initialize(new Mario.LoadingState(), 320, 240);"
+  ],
+  [
+   "code/levelState.js",
+   "    this.Camera.X = Mario.MarioCharacter.X - 160;",
+   "    this.Camera.X = Mario.MarioCharacter.X - 160;     if (!this.__won) globalThis.__s = 100 * (globalThis.__wins || 0) + Math.min(99, 100 * Math.max(0, Mario.MarioCharacter.X) / (this.Level.ExitX * 16));"
+  ],
+  [
+   "code/character.js",
+   "        this.Win();",
+   "        this.Win();         if (!this.World.__won) { this.World.__won = 1; globalThis.__wins = (globalThis.__wins || 0) + 1; globalThis.__s = 100 * globalThis.__wins; }"
+  ]
+ ],
+ "viewport": [
+  660,
+  500
+ ],
+ "group": "added",
+ "first": {}
+}

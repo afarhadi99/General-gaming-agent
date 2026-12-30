@@ -1,0 +1,25 @@
+{
+ "repo": "HunorMarton/gorillas",
+ "commit": "2c9cc51e3bb0425ea0c6bb86ef0b44393c707057",
+ "entry": "index.html",
+ "title": "Gorillas",
+ "genre": "Artillery",
+ "link": "https://github.com/HunorMarton/gorillas",
+ "description": "You are the gorilla on the left. Throw the bomb over the buildings to hit the gorilla on the right, before the computer hits you. Wind bends the flight. Score is the number of rounds you win.",
+ "controls": "Drag the bomb in your gorilla's hand with the mouse to aim: the bomb flies the other way when you release, and a longer drag throws harder. After a round, point at New Game and click Single Player.",
+ "read": "globalThis.__s||0",
+ "human": 3,
+ "human10": 30,
+ "patch": [
+  [
+   "index.js",
+   "state.phase = \"celebrating\";",
+   "state.phase = \"celebrating\"; if (state.currentPlayer === 1) globalThis.__s = (globalThis.__s || 0) + 1;"
+  ]
+ ],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added"
+}

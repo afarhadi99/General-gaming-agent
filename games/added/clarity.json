@@ -1,0 +1,26 @@
+{
+ "repo": "dissimulate/Clarity",
+ "commit": "a1cfbd95990e119c2bec641a22c0e79624b431f7",
+ "entry": "index.html",
+ "title": "Clarity",
+ "genre": "Platformer",
+ "link": "https://github.com/dissimulate/Clarity",
+ "description": "Explore a large cave seen from the side by running and jumping. Red blocks kill and start the level over. Yellow blocks finish the level, which also starts it over. Score is the number of different places reached, one point for every new block of the map you have been in, plus 500 for each finished level.",
+ "controls": "Left and right arrows move. Up arrow jumps, and swims up in water or climbs ladders. The level starts by itself.",
+ "read": "(globalThis.__seen?globalThis.__seen.size:0)+500*(globalThis.__done||0)",
+ "human": 150,
+ "human10": 1200,
+ "patch": [
+  [
+   "Clarity.js",
+   "    this.last_tile = tile.id;",
+   "    this.last_tile = tile.id;     (globalThis.__seen = globalThis.__seen || new Set()).add(Math.round(this.player.loc.x / this.tile_size) + ',' + Math.round(this.player.loc.y / this.tile_size));     if (tile.id === 8) globalThis.__done = (globalThis.__done || 0) + 1;"
+  ]
+ ],
+ "viewport": [
+  480,
+  560
+ ],
+ "group": "added",
+ "first": {}
+}

@@ -159,10 +159,11 @@ Things that catch people out:
 | File in `harness/` | What it does |
 |---|---|
 | `agent.py` | Menus, restarts, and handing over to a skill |
-| `brief.py` | Turns the brief into keys and a kind of game |
+| `brief.py` | Turns the brief into keys |
+| `kinds.py` | Which skill suits the brief: every kind lists what it needs and what speaks for it. `words.json` adds what was learned from test briefs. `python tests/score_briefs.py` measures both |
 | `vision.py` | Finds things and movement in the picture. `Eye.between()` gives the pictures drawn between two decisions |
 | `between.py` | Follows a small fast thing through those pictures |
-| `skills.py`, `puzzles.py`, `maze.py`, `dig.py`, `dungeon.py`, `ballmaze.py`, `flap.py`, `platform_plan.py`, `fight.py` | One class for each kind of game. `route()` in `skills.py` matches them up |
+| `skills.py` and most other files: `chase.py`, `paddle.py`, `match.py`, `board.py`, `side_scroll.py`, ... | One class for each kind of game. `route()` in `skills.py` matches them up |
 | `params.json` | Numbers worth tuning. `python lab/sweep.py <name> 10-13 "key=value" "key=value"` compares settings |
 
 Only the maintainer runs `loop.py round`, after merging.

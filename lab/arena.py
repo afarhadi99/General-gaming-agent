@@ -20,6 +20,7 @@ MIME = {".js": "text/javascript", ".json": "application/json", ".woff": "font/wo
 def launch(pw):
     exe = os.environ.get("CHROMIUM") or ("/opt/pw-browsers/chromium" if Path("/opt/pw-browsers/chromium").exists() else None)
     return pw.chromium.launch(executable_path=exe, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio", "--disable-smooth-scrolling", "--no-proxy-server",
+                                                         "--disable-partial-raster",      # redraw whole tiles: the edges of a repaired patch depend on how often the real screen refreshed
                                                          "--host-resolver-rules=MAP * ~NOTFOUND",      # the games get no network at all
                                                          "--autoplay-policy=no-user-gesture-required"])
 
@@ -69,16 +70,20 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         u = route.request.url; f = files.get(u) or files.get(u.split("#")[0]) or files.get(u.split("?")[0].split("#")[0])
         for _ in range(5):
             if f and "to" in f: f = files.get(urljoin(u, f["to"] or ""))
+        if (not f or "file" not in f) and route.request.is_navigation_request(): return refuse(route)
         if not f or "file" not in f: return route.fulfill(status=204 if route.request.is_navigation_request() or route.request.method != "GET" else 404, body="")
         route.fulfill(status=f["status"], body=still(base / f["file"]), headers={"content-type": f["type"], "access-control-allow-origin": "*"})
 
     slow = float(os.environ.get("LAB_SLOW", 0)); chance = random.Random()      # for lab/repeat.py: random delays that must change nothing
+    def refuse(route):                           # "no content" cancels a jump and leaves the game on screen
+        try: stayed[0] = stayed[0] or route.request.frame == page.main_frame
+        except PlaywrightError: stayed[0] = True
+        route.fulfill(status=204)
     def serve(route):
         if slow: time.sleep(chance.random() * slow)
         if snap: return replay(route)
         u = urlparse(route.request.url)
-        if u.hostname != "game.localhost":      # "no content" cancels a jump to another site and leaves the game on screen
-            return route.fulfill(status=204) if route.request.is_navigation_request() else route.abort()
+        if u.hostname != "game.localhost": return refuse(route) if route.request.is_navigation_request() else route.abort()
         f = (base / unquote(u.path).lstrip("/")).resolve()
         if f.is_dir(): f = f / "index.html"
         if not f.is_relative_to(base) or ".git" in f.parts or not f.is_file(): return route.fulfill(status=404, body="")
@@ -98,31 +103,54 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         """Move the mouse to where it already is, so that the browser notices what is under it now."""
         try: page.mouse.move(held[2], held[3]); page.evaluate("__lab.look()")
         except PlaywrightError: pass
-    reloads = 0
+    reloads = in_a_row = 0
     def advance(n, last=True, read=True):
         """Move the game n ticks (last: False if no photo follows, "peek" for a photo in between). A game that reloads itself (some do on "play again") is waited for, not failed."""
-        nonlocal reloads
+        nonlocal reloads, in_a_row
+        bad = []
         try:
-            bad = []
             while True:
-                r = page.evaluate("a => __lab.advance(a[0], a[1], a[2])", [n, g["read"] if read else None, last]); bad += r["errors"]
-                if r["stir"]: nudge()
-                if not r["left"]: return {**r, "errors": bad}
+                r = page.evaluate("a => __lab.mine ? __lab.advance(a[0], a[1], a[2]) : null", [n, g["read"] if read else None, last])
+                if not r: break                  # a new page that we have not greeted yet
+                bad += r["errors"]
+                if r.get("leaving"):
+                    if left(): break
+                elif r["stir"]: nudge()
                 n = r["left"]
+                if not n: in_a_row = 0; return {"score": None, **r, "errors": bad}
         except PlaywrightError as e:
             if "context was destroyed" not in str(e) and "navigat" not in str(e): raise
-            reloads += 1
-            if reloads > 20: raise
-            page.wait_for_load_state("load")
-            cdp.send("Animation.setPlaybackRate", {"playbackRate": 0})
-            for _ in range(8): settle(); page.evaluate("__lab.advance(5)")
-            return {"score": None, "errors": []}
+        reloads += 1
+        in_a_row += 1
+        if in_a_row > 20: raise RuntimeError("the page keeps loading itself again")      # without ever getting to play
+        greet()
+        return {"score": None, "errors": bad}
+    stayed = [False]
+    def left(limit=30.0):
+        """The page has started to leave. Wait in real time until the new one is there. False if it stays after all."""
+        end = time.time() + limit
+        while time.time() < end and not stayed[0]:
+            try:
+                if not page.evaluate("__lab.mine"): return True
+            except PlaywrightError: pass         # between two pages
+            page.wait_for_timeout(5)
+        stayed[0] = False; page.evaluate("__lab.stay()"); return False
+    def greet():
+        """Every new page gets the same time to load on the game's clock, however long it really took."""
+        try:
+            page.wait_for_load_state("load"); cdp.send("Animation.setPlaybackRate", {"playbackRate": 0}); page.evaluate("__lab.mine = true")
+            for _ in range(8):
+                settle()
+                if page.evaluate("__lab.advance(5)").get("leaving") and left(): return      # gone again: advance() greets the next one
+        except PlaywrightError as e:
+            if "context was destroyed" not in str(e) and "navigat" not in str(e): raise
     busy = [0]; page.on("request", lambda r: busy.__setitem__(0, busy[0] + 1))
     for n in ("requestfinished", "requestfailed"): page.on(n, lambda r: busy.__setitem__(0, busy[0] - 1))
     def settle(limit=6.0):
         """Wait in real time until nothing is loading, so a busy computer cannot change what the game does."""
         end, calm = time.time() + limit, 0
         while calm < 5 and time.time() < end: calm = calm + 1 if page.evaluate("__lab.settled()") and busy[0] <= 0 else 0
+    page.evaluate("__lab.mine = true")
     for _ in range(int(12 * g.get("load_s", 1))): settle(); advance(5)      # one game second to load, before the agent's clock starts
 
     stem = f"{gid}-s{seed}"; folder = Path(out) if out else None
@@ -151,6 +179,12 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
             except PlaywrightError: pass         # the page is reloading; advance() deals with that
         held = new
 
+    def photo():
+        if busy[0] > 0:                          # a background picture is still on its way: the photo waits, the game cannot tell
+            try: settle(2); page.evaluate("__lab.look()")
+            except PlaywrightError: pass             # the page is reloading; advance() deals with that
+        return shot()
+
     while f < total:
         if pending is not None and f >= lands:
             last = {"tool": pending.tool, "ok": True, "error": None}
@@ -159,7 +193,7 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
                 except Exception as e: last.update(ok=False, error=str(e)[:200]); refused.append(f"{pending.tool}: {e}"[:200])
             pending = None
         if pending is None:
-            img = shot(); t = f / FPS
+            img = photo(); t = f / FPS
             obs = Observation(img, t, {"description": g["description"], "controls": g["controls"], "remaining_s": (total - f) / FPS,
                                        "width": w, "height": h, "fps": FPS, "grid_frames": GRID}, (between + [(t, img)])[-GRID:] if frames != "off" else [], history[-8:], last)
             seen = [hashlib.md5(j).hexdigest()[:8] for _, j in between[1 - GRID:]]; between = []
@@ -186,8 +220,8 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
                 if run: advance(run * TICKS, last=False); run = 0
                 state = nxt; inputs(state)
             run += 1
-            if peek and i < GRID - 1: advance(run * TICKS, last="peek", read=False); run = 0; between.append((round((f + i + 1) / FPS, 3), shot()))
-        r = advance(run * TICKS); f += GRID; between += [(f / FPS, shot())] if peek and pending is not None and f < lands else []
+            if peek and i < GRID - 1: advance(run * TICKS, last="peek", read=False); run = 0; between.append((round((f + i + 1) / FPS, 3), photo()))
+        r = advance(run * TICKS); f += GRID; between += [(f / FPS, photo())] if peek and pending is not None and f < lands else []
         if r["score"] is not None: best = max(best, r["score"])
         for e in r["errors"]:
             if len(errors) < 5: errors.append(e)

@@ -7,7 +7,7 @@ WAYS = np.array([(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1,
 
 class Kind:
     """Things that look alike. Remembers what happened when they were shot, and how fast they go."""
-    def __init__(s, hist, size, small): s.hist, s.size, s.small, s.n, s.hits, s.passes, s.speeds, s.mine, s.moved, s.safe = hist, size, small, 1, 0.0, 0.0, {}, 0.0, 0.0, 0
+    def __init__(s, hist, size, small): s.hist, s.size, s.small, s.n, s.hits, s.passes, s.speeds, s.mine, s.moved, s.safe, s.fires = hist, size, small, 1, 0.0, 0.0, {}, 0.0, 0.0, 0, 0.0
     @property
     def foe(s): return (s.hits + 1.2) / (s.hits + s.passes + 2)            # how sure we are that shooting it does something
     def saw_speed(s, v):                                                   # a slowly fading tally of speeds: true matches agree, false ones do not
@@ -55,7 +55,7 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
-        self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None
+        self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box, self.foe_v = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None, None
     # ---- seeing
     def blobs(self):
         """Everything that stands out from the background, with what it looks like."""
@@ -156,13 +156,13 @@ class Dogfight(Skill):
             s.hit = None
             if s.v is None: continue
             p = s.p + s.v * self.dt; near = [b for b in free if b.kind is s.kind and np.hypot(*(p - (b.x, b.y))) < .012 * self.W + .12 * np.linalg.norm(s.v) * self.dt]
-            if near: b = min(near, key=lambda b: np.hypot(*(p - (b.x, b.y)))); free.remove(b); q = np.array((b.x, b.y)); s.last, s.p = (s.p if not s.miss else s.solid), q; s.solid = q; s.v = .5 * s.v + .5 * (q - s.last) / self.dt if s.age < 3 else s.v; s.age += 1; new.append(s); s.hit = False; s.was_hidden, s.miss = s.miss, 0
+            if near: b = min(near, key=lambda b: np.hypot(*(p - (b.x, b.y)))); free.remove(b); q = np.array((b.x, b.y)); s.last, s.p = (s.p if not s.miss else s.solid), q; s.solid = q; s.v = .5 * s.v + .5 * (q - s.last) / (self.dt * (1 + s.miss)) if s.age < 3 else s.v; s.age += 1; new.append(s); s.hit = False; s.was_hidden, s.miss = s.miss, 0
             else:
                 s.miss += 1; s.end = p; s.hit = True
                 if s.miss < 4 and 0 < p[0] < self.W and 0 < p[1] < self.H: s.p = p; new.append(s)      # perhaps it is only flying over something
         self.ended = [s for s in self.shots if s.hit and s.miss == 1]; old = [s for s in self.shots if s.v is None]
         for b in free:
-            q = np.array((b.x, b.y)); s = Shot(); s.kind, s.p, s.last, s.v, s.age, s.b, s.hit, s.miss, s.was_hidden, s.solid = b.kind, q, q, None, 0, b, False, 0, 0, q; way = b.axis
+            q = np.array((b.x, b.y)); s = Shot(); s.kind, s.p, s.last, s.v, s.age, s.b, s.hit, s.miss, s.was_hidden, s.solid = b.kind, q, q, None, 0, b, False, 0, 0, q; s.src = None; way = b.axis
             for o in old + new:                                            # vote on how far this kind flies between two pictures
                 if o.kind is not b.kind or o.age > 1 or o.p is s.p: continue
                 d = q - (o.p if o.v is None else o.last); r = np.linalg.norm(d)
@@ -172,7 +172,7 @@ class Dogfight(Skill):
             v = b.kind.speed(unit); src = me if b.kind.mine > .5 else None
             if src is None:                                                # not ours: it came from the nearest big thing, or it is coming for us
                 far = [o for o in self.things if o.id != self.id and np.hypot(o.x - b.x, o.y - b.y) < .14 * self.W]
-                if far: o = min(far, key=lambda o: np.hypot(o.x - b.x, o.y - b.y)); src = np.array((o.x, o.y))
+                if far: o = min(far, key=lambda o: np.hypot(o.x - b.x, o.y - b.y)); src = np.array((o.x, o.y)); s.src = o.kind
                 elif me is not None: src = 2 * q - me
             if v and src is not None:
                 way = (q - src) / max(1, np.linalg.norm(q - src)) if way is None else way * (1 if way @ (q - src) > 0 else -1); s.v = way * v
@@ -182,6 +182,10 @@ class Dogfight(Skill):
                 for m in (me, was, (me + was) / 2) if was is not None else (me,): a = self.aimed - m; d = q - m; fits = max(fits, a @ d / max(1, np.linalg.norm(a) * np.linalg.norm(d)))
                 b.kind.mine += .12 * ((fits > .96) - b.kind.mine)
         self.shots = new[:90]; ours = max((q for q in self.kinds if q.small and q.mine > .5 and (q.speed(unit) or 0) > .15 * self.W), key=lambda q: q.n, default=None); sp = [np.linalg.norm(s.v) for s in self.shots if s.kind is ours and s.v is not None and s.age > 1 and not s.miss]
+        for s in self.shots:
+            if s.kind.mine < .3 and s.v is not None and s.age == 2 and not s.miss and s.hit is False:
+                v = float(np.linalg.norm(s.v)); self.foe_v = v if self.foe_v is None else .9 * self.foe_v + .1 * v
+                if s.src is not None: s.src.fires = min(6.0, s.src.fires + 1)
         if sp: v = float(np.median(sp)); self.shot_v = v if self.shot_v is None else .9 * self.shot_v + .1 * v
     def judge(self, t):
         """Shots that end at a thing say it can be hit; shots that fly on through it say it is scenery."""
@@ -302,6 +306,10 @@ class Dogfight(Skill):
             if s.kind.mine > .5 or s.miss > 1: continue
             if s.v is None or np.linalg.norm(s.v) < .12 * self.W: continue
             u = s.v; X.append(s.p[0] + u[0] * q); Y.append(s.p[1] + u[1] * q); R.append(np.full(n, .5 * m * 2 + .006 * self.W)); G.append(1.0)
+        shy = [o for o in foes if o.kind.fires >= 2 and o.seen > t - .3] if self.foe_v else []
+        for o in sorted(shy, key=lambda o: np.hypot(o.x - start[0], o.y - start[1]))[:6]:         # it may fire at where we are at any moment: do not be there when that arrives
+            u = start - (o.x, o.y); r = np.linalg.norm(u); u = u / max(1, r) * self.foe_v
+            X.append(o.x + u[0] * (q - STEP)); Y.append(o.y + u[1] * (q - STEP)); R.append(np.full(n, .5 * m * 2 + .006 * self.W)); G.append(self.p["dog_guess"])
         cost = np.zeros(81)
         if X:
             X, Y, R, G = np.stack(X), np.stack(Y), np.stack(R), np.array(G); d = np.hypot(P[None, ..., 0] - X[..., None], P[None, ..., 1] - Y[..., None]) / R[..., None]
@@ -311,6 +319,8 @@ class Dogfight(Skill):
         real = [o for o in foes if o.foe > .3]
         for o in gifts[:3]: cost += 4 * np.minimum(.4, np.hypot(P[..., 0] - o.x, P[..., 1] - o.y) / self.W).mean(0)
         if real: g = np.min([np.abs(np.hypot(end[:, 0] - o.at(.8)[0], end[:, 1] - o.at(.8)[1]) - .3 * self.W) for o in real], 0) / self.W; cost += 2 * g
+        if shy:                                                             # stay so far from what shoots that a shot can be seen and dodged
+            near = np.min([np.hypot(end[:, 0] - o.at(.8)[0], end[:, 1] - o.at(.8)[1]) for o in shy], 0); cost += self.p["dog_shy"] * np.clip(1 - near / (self.p["dog_room"] * self.foe_v), 0, 1)
         cost += .05 * (A == 0) - .04 * (WAYS[A] == np.array(self.push)).all(1); return int(A[cost.argmin()])
     def shoot(self, foes, way, t):
         """Where to point: at the thing we are most likely to hit soon, where it will be when the shot gets there."""
