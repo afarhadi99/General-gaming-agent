@@ -401,7 +401,8 @@ class Dogfight(Skill):
             if self.prized(o): continue
             if o.id == self.id or o.kind in self.look or o.age < 1 or still and (not (self.box[0] <= o.x <= self.box[2] and self.box[1] <= o.y <= self.box[3]) or o.kind.hits < 2 and (o.born < getattr(self, 'first', t) + 5 or o.kind.passes >= 1)): continue                 # lives and scores along the rim, and what was there from the start, are not targets
             o.foe = o.kind.foe * (.4 if still and o.kind.hits < 2 else .6 if still else 1)
-            if o.kind.passes >= 2 and o.foe < .35: continue
+            if o.kind.hits >= 3 and o.kind.hits > .1 * o.kind.passes: o.foe = max(o.foe, .5 if still else .8)      # shots that go through what they hit are no proof of scenery
+            elif o.kind.passes >= 2 and o.foe < .35: continue
             out.append(o)
         return out
     def prized(self, o):
