@@ -271,8 +271,9 @@ class Swaps(Pieces):
         return p + w * min(n, 8) - (w / 1.5 * self.LEFT[n] if n < 4 else 0), D, L
     def choose(self, B, ban=()):
         """The best swap as (value, swap, board): four promising ones are followed one swap further."""
-        first = sorted(((*self.after(B, m), m) for m in self.legal(B) if m not in ban), key=lambda q: -q[0])[:4]
-        return max(((v + .5 * max((self.after(D, q)[0] for q in L[:14]), default=0), m, D) for v, D, L, m in first), key=lambda q: q[0], default=None)
+        first = sorted(((*self.after(B, m), m) for m in self.legal(B) if m not in ban), key=lambda q: -q[0])[:int(self.WIDTH) if self.short else 4]; w = self.NEXT if self.short else .5
+        return max(((v + w * max((self.after(D, q)[0] for q in L[:14]), default=0), m, D) for v, D, L, m in first), key=lambda q: q[0], default=None)
+    WIDTH, NEXT = 14, .8                                                        # for a game of so many moves
     def play(self, g, still):
         t = self.eye.t
         if self.dim: return self.again("something lies over the board: start again") if self.dim > 2 and t > self.sent + 1 else None

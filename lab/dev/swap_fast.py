@@ -33,5 +33,5 @@ def game(a):
     return pts, n
 if __name__ == "__main__":
     mode, N = sys.argv[1], int(sys.argv[2]); K = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3].isdigit() else 7 - (mode == "moves"); kw = {k: float(v) for k, v in (q.split("=") for q in sys.argv[3:] if "=" in q)}
-    with Pool(3) as p: R = np.array(p.map(game, [(mode, 1000 + i, K, kw) for i in range(N)]), float)
+    with Pool(2) as p: R = np.array(p.map(game, [(mode, 1000 + i, K, kw) for i in range(N)]), float)
     print(mode, K, kw, "points %.1f +- %.1f" % (R[:, 0].mean(), R[:, 0].std() / N ** .5), "best tenth %.0f" % np.sort(R[:, 0])[-max(1, N // 10):].mean(), "swaps %.0f" % R[:, 1].mean(), "ran dry %d" % (R[:, 1] < 450).sum() if mode != "moves" else "", flush=True)
