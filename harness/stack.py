@@ -22,14 +22,16 @@ KNOWN = {key(t) for s in SHAPES for t in turns(s)}
 
 # what makes a stack bad (found by random search in a simulated well, on random pieces)
 WEIGHTS = np.array([.42, 5.0, .37, .74, 3.96, 1.04, -1.31, .07, 4.22, 4.54, 1.83, -12.05])
-def cost(B, land, lines, w=WEIGHTS):
-    """One number per board: B is (n, rows, columns), land how high the last piece came to rest, lines how many rows it cleared."""
+HASTE = np.array([.42, 5.0, .37, .74, 3.96, 1.04, -1.31, .2, 4.0, 4.0, 1.0, -4.0, .15])      # the same for pieces that fall ten rows a second, and the last one is `calm`
+def cost(B, land, lines, w=WEIGHTS, calm=.4):
+    """One number per board: B is (n, rows, columns), land how high the last piece came to rest, lines how many rows it cleared.
+    calm: up to which part of the well a stack is nothing to worry about."""
     n, R, C = B.shape; up = R - np.arange(R)[None, :, None]; H = (B * up).max(1); seen = np.maximum.accumulate(B, 1); hole = seen & ~B
     holes = hole.sum((1, 2)); deep = (hole.any(2) * 1).sum(1)
     P = np.pad(B, ((0, 0), (0, 0), (1, 1)), constant_values=True); rowt = (P[:, :, 1:] != P[:, :, :-1]).sum(2); rowt = (rowt * (R - np.arange(R)[None] <= H.max(1)[:, None])).sum(1)
     colt = (B[:, 1:] != B[:, :-1]).sum((1, 2)) + (~B[:, -1]).sum(1)
     E = np.pad(H, ((0, 0), (1, 1)), constant_values=99); well = np.clip(np.minimum(E[:, :-2], E[:, 2:]) - H, 0, None); one = well.max(1); rest = (well * (well + 1) // 2).sum(1) - one * (one + 1) // 2
-    top = H.max(1); F = np.stack([land, holes, deep, rowt * .5, colt * .5, rest * .5, np.minimum(one, 4), np.clip(top - R * .4, 0, None) ** 2, lines == 1, lines == 2, lines == 3, lines >= 4], 1).astype(np.float32)
+    top = H.max(1); F = np.stack([land, holes, deep, rowt * .5, colt * .5, rest * .5, np.minimum(one, 4), np.clip(top - R * calm, 0, None) ** 2, lines == 1, lines == 2, lines == 3, lines >= 4], 1).astype(np.float32)
     return F @ w.astype(np.float32)[:12] + 1000 * (top > R - 2)
 
 def drop(B, q):
@@ -45,25 +47,28 @@ def drop(B, q):
     if len(hit): order = np.argsort(~full[hit], axis=1, kind="stable"); M = np.take_along_axis(N[hit], order[:, :, None], 1); M[np.arange(R)[None] < lines[hit][:, None]] = False; N[hit] = M
     return i, c, r, N, lines, R - r - (h - 1) / 2
 
-def search(S, ways, after=None, w=WEIGHTS, keep=10):
-    """ways: (shape, columns allowed or None, extra cost). after: the next piece if it is known. Returns (cost, index of the way, column, row), best first."""
+def search(S, ways, after=None, w=WEIGHTS, keep=10, calm=.4, start=None, fall=0.0):
+    """ways: (shape, columns allowed or None, extra cost). after: the next piece if it is known.
+    start: columns where new pieces appear, fall: rows they fall while they move one column. Returns (cost, index of the way, column, row), best first."""
     out = []; boards = []
     for k, (q, cols, extra) in enumerate(ways):
         d = drop(S[None], q)
         if d is None: continue
         i, c, r, N, lines, land = d; ok = np.ones(len(c), bool) if cols is None else np.isin(c, list(cols))
         if not ok.any(): continue
-        f = cost(N[ok], land[ok], lines[ok], w) + extra; out += [[float(a), k, int(b), int(e)] for a, b, e in zip(f, c[ok], r[ok])]; boards.append(N[ok]); last = cost(N[ok], 0 * land[ok], 0 * lines[ok], w); [o.append(float(v)) for o, v in zip(out[-len(f):], last)]
+        f = cost(N[ok], land[ok], lines[ok], w, calm) + extra; out += [[float(a), k, int(b), int(e)] for a, b, e in zip(f, c[ok], r[ok])]; boards.append(N[ok]); last = cost(N[ok], 0 * land[ok], 0 * lines[ok], w, calm); [o.append(float(v)) for o, v in zip(out[-len(f):], last)]
     if not out: return []
     N = np.concatenate(boards); order = sorted(range(len(out)), key=lambda j: out[j][0]); order = order[:keep if after is None else 40]; best = {}; nexts = [(after, 1.0)] if after is not None else [(s, 1 / 7) for s in SHAPES]
     total = np.zeros(len(order))
     for s, p in nexts:                                                         # what the piece after this one could do on each of these boards
-        low = np.full(len(order), 3000.0)
+        lows = [np.full(len(order), 400.0) for _ in start or [0]]
         for q in turns(s):
             d = drop(N[order], q)
             if d is None: continue
-            i, c, r, M, lines, land = d; np.minimum.at(low, i, cost(M, land, lines, w))
-        total += p * low
+            i, c, r, M, lines, land = d; f = cost(M, land, lines, w, calm)
+            for low, c0 in zip(lows, start or [None]):                         # only places the next piece can get to before it lands
+                ok = slice(None) if c0 is None else r >= fall * (4 + np.abs(c - min(c0, S.shape[1] - q.shape[1]))); np.minimum.at(low, i[ok], f[ok])
+        total += p * np.mean(lows, 0)
     res = [(out[j][0] - out[j][4] + total[n], out[j][1], out[j][2], out[j][3]) for n, j in enumerate(order)]
     return sorted(res)
 
@@ -82,7 +87,7 @@ class Falling(Skill):
     name = "falling"
     def __init__(self, a):
         super().__init__(a); d = self.b.dirs; self.turn, self.slam = buttons(self.b); self.left, self.right, self.down = d.get("left", "ArrowLeft"), d.get("right", "ArrowRight"), d.get("down", "ArrowDown")
-        self.well = self.size = self.empty = None; self.votes = {}; self.seen = None; self.colors = []; self.windows = []; self.shift = {}; self.holds = None; self.fast = 0.0; self.tap = 1.0       # rows for holding `down` 200 ms, and for one tap
+        self.well = self.size = self.empty = None; self.votes = {}; self.seen = None; self.colors = []; self.windows = []; self.shift = {}; self.births = []; self.falls = []; self.holds = None; self.fast = 0.0; self.tap = 1.0       # rows for holding `down` 200 ms, and for one tap
         self.rate = .5                                                         # seconds a row takes on its own
         self.sent = []; self.old = []; self.last = None; self.S = None; self.target = None; self.none_since = None; self.lost_long = False; self.after = None
 
@@ -212,12 +217,18 @@ class Falling(Skill):
         for w in ways:
             o = by.setdefault((key(w[4])), {}); n = w[0] * 1.01 + w[2]
             if w[5] not in o or n < o[w[5]][0]: o[w[5]] = (n, w)
-        items = list(by.values()); found = search(S, [(next(iter(o.values()))[1][4], set(o), 0) for o in items], self.after)
+        # the faster pieces fall, the less far they can go before they land: then a low stack is worth more than many rows at once
+        x = float(np.clip(np.log(.3 / self.rate) / np.log(3), 0, 1)); self.w = (1 - x) * WEIGHTS + x * HASTE[:12]; self.calm = (1 - x) * .4 + x * HASTE[12]
+        items = list(by.values()); found = search(S, [(next(iter(o.values()))[1][4], set(o), 0) for o in items], self.after, self.w, calm=self.calm, start=self.starts(), fall=.1 / self.rate)
         for f, k, col, row in found:
             w = items[k][col][1]
             if row >= w[6] - (w[0] + w[2] == 0) * 3: return w[4], col                 # it must not land before we are over the place
         return (items[found[0][1]][found[0][2]][1][4], found[0][2]) if found else None
 
+    def starts(self):
+        """Where new pieces appear: always in one place, or anywhere."""
+        if len(self.births) < 4: return None
+        b = self.births[-9:]; C = self.size[1]; return [round(sum(b) / len(b))] if max(b) - min(b) <= 2 else [0, C // 2 - 1, C - 1]
     def step(self):
         e, p = self.eye, self.prog()
         if self.well is None:
@@ -243,7 +254,7 @@ class Falling(Skill):
         if all(np.abs(col - k).max() > 18 for k in self.colors) and len(self.colors) < 14: self.colors.append(col)
         if same: self.learn(was, got, done)
         else:
-            self.learn_preview(q); self.target = None; self.after = self.next_piece()
+            self.learn_preview(q); self.births = self.births[-20:] + [c]; self.target = None; self.after = self.next_piece()
         self.S, self.last = S, got
         if self.slam and any(self.slam in f for f in sent): self.why = "dropped, waiting for the next one"; return self.send([()])       # a second press would drop the next piece too
         # where will it be when this reply takes effect?
@@ -296,6 +307,11 @@ class Falling(Skill):
         if n(self.turn) or rest == now[0]: return                              # it has landed: it would have gone further
         if held == 4 and self.holds is None: self.holds = free >= 2 * self.tap + 1; self.fast = float(fell)
         elif held == 4: self.fast = max(self.fast, float(fell))
-        elif not held: self.rate = 1 / max(.5, .93 / self.rate + .07 * fell / .2)
-        elif held == d: self.tap = max(1.0, .8 * self.tap + .2 * free / d); self.rate = 1 / max(.5, .97 / self.rate + .03 * max(0, fell - round(d * self.tap)) / .2)
+        elif not held: self.pace(fell)
+        elif held == d:
+            self.tap = max(1.0, .8 * self.tap + .2 * free / d)
+            if self.tap < 1.3: self.pace(max(0, fell - d))
+    def pace(self, rows):
+        """How long a row takes on its own: the last few looks together, because one look sees only whole rows."""
+        self.falls = self.falls[-19:] + [rows]; self.rate = min(2.0, (.2 * len(self.falls) + .3) / (sum(self.falls) + .6))
 ALL = [t for s in SHAPES for t in turns(s)]

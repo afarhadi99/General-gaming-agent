@@ -29,8 +29,8 @@ class Clock:
 class Snake(Skill):
     name = "snake"
     def __init__(self, a):
-        super().__init__(a); self.plain = puzzles.Snake(a); self.grid = None; self.prev = None; self.floor = None; self.samples = []; self.boards = []; self.wrap = bool(re.search(r"\bwraps?\b|other side|opposite side|through (?:the )?(?:walls?|edges?)", self.b.text.lower()))
-        self.grown = 6; self.taus = []; self.tau = None; self.bad = []; self.fails = 0; self.tries = 0; self.began = None; self.reset(); self.lost_long = False
+        super().__init__(a); self.plain = puzzles.Snake(a); self.grid = None; self.prev = None; self.floor = None; self.samples = []; self.boards = []; self.looks = 0; self.pick = None; self.wrap = bool(re.search(r"\bwraps?\b|other side|opposite side|through (?:the )?(?:walls?|edges?)", self.b.text.lower()))
+        self.grown = 6; self.taus = []; self.tau = None; self.bad = []; self.fails = 0; self.tries = 0; self.blind = 0; self.began = None; self.reset(); self.lost_long = False
     def reset(self):
         self.body = None; self.dir = None; self.clock = Clock(self.tau); self.count = 0; self.queue = []; self.sent = []; self.still = 0; self.foods = []; self.was = None; self.eaten = {}; self.debt = 0; self.full = 0; self.stuck = None; self.eat_len = None; self.cluster_age = {}; self.left = []; self.hard = None
     def marks(self):
@@ -47,11 +47,12 @@ class Snake(Skill):
         """From the first pictures in which something moves: the floor around it, the board, and a cell size that fits the board and every move."""
         e = self.eye; full, old = e.full, self.prev; H, W = full.shape[:2]
         if old is None or old.shape != full.shape: return False
+        z2 = 2 if W > 1000 else 1; full, old = full[::z2, ::z2], old[::z2, ::z2]; full, old = np.ascontiguousarray(full), np.ascontiguousarray(old); H, W = full.shape[:2]      # half the pixels are plenty on a big screen
         ch = (cv2.absdiff(full, old).max(2) > 40).astype(np.uint8); ch = cv2.morphologyEx(ch, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)); n, _, st, ce = cv2.connectedComponentsWithStats(ch); st = [(s, c) for s, c in zip(st[1:], ce[1:]) if s[4] >= 9 and max(s[2], s[3]) < .3 * W and min(s[2], s[3]) >= 4]
         if not st or len(st) > 30: return False
         s, c = max(st, key=lambda q: q[0][4]); r = int(max(.08 * W, 3 * max(s[2], s[3]))); x, y = int(c[0]), int(c[1]); q = full[max(0, y - r):y + r:2, max(0, x - r):x + r:2].reshape(-1, 3); code = (q >> 4).astype(int) @ np.array([256, 16, 1]); v, k = np.unique(code, return_counts=True); o = np.argsort(-k); floor = [np.median(q[code == v[o[0]]], 0)]
         for j in o[1:4]:                                                       # floors are often a chessboard of two shades
-            c2 = np.median(q[code == v[j]], 0); side = full[max(0, y - r):y + r, max(0, x - r):x + r]; n, _, z, _ = cv2.connectedComponentsWithStats((np.abs(side - c2).max(2) < 12).astype(np.uint8), connectivity=4); z = z[1:, 4]
+            c2 = np.median(q[code == v[j]], 0); side = full[max(0, y - r):y + r:2, max(0, x - r):x + r:2]; n, _, z, _ = cv2.connectedComponentsWithStats((np.abs(side - c2).max(2) < 12).astype(np.uint8), connectivity=4); z = z[1:, 4]
             if k[j] > .4 * k[o[0]] and np.abs(c2 - floor[0]).max() < 70 and (z > .1 * z.max()).sum() >= 5: floor.append(c2)
         self.floor = floor; now, was = self.solid(full), self.solid(old); box = None
         for join in (0, 5):                                                    # lines between the cells may cut the floor into pieces: close them if they do
@@ -61,25 +62,40 @@ class Snake(Skill):
             box = tuple(int(z) for z in sb[np.bincount(near).argmax()][:4])
             if box[2] > .2 * W and box[3] > .2 * H: break
         if box is None: return False
-        for m in (now & ~was, was & ~now):
+        for kind, m in ((0, now & ~was), (1, was & ~now)):
             n, _, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)))
             for s in st[1:]:
-                if s[4] >= 9 and min(s[2], s[3]) >= 3 and max(s[2], s[3]) < .3 * W: self.samples.append((min(s[2], s[3]), max(s[2], s[3]), box))
-        X, Y, BW, BH = box; k = min(1.0, 480 / BW); self.boards = [b for b in self.boards if b[0] == box][-4:] + [(box, cv2.resize(now[Y:Y + BH, X:X + BW].astype(np.float32), (max(8, int(BW * k)), max(8, int(BH * k))), interpolation=cv2.INTER_AREA))]
+                if s[4] >= 9 and min(s[2], s[3]) >= 3 and max(s[2], s[3]) < .3 * W: self.samples.append((min(s[2], s[3]), max(s[2], s[3]), box, kind, *map(int, s[:4])))
+        X, Y, BW, BH = box; k = min(1.0, 400 / BW); self.boards = [b for b in self.boards if b[0] == box][-3:] + [(box, cv2.resize(now[Y:Y + BH, X:X + BW].astype(np.float32), (max(8, int(BW * k)), max(8, int(BH * k))), interpolation=cv2.INTER_AREA))]
         if len(self.samples) < 6: return False
-        self.samples = self.samples[-24:]; boxes = [q[2] for q in self.samples]; X, Y, BW, BH = max(set(boxes), key=boxes.count); lo, hi = np.percentile([q[0] for q in self.samples], [30, 90]); sizes = []
+        self.samples = self.samples[-24:]; boxes = [q[2] for q in self.samples]; X, Y, BW, BH = max(set(boxes), key=boxes.count); found = [q for q in self.samples if q[2] == (X, Y, BW, BH)]
+        if len(found) < 5 + 3 * self.fails: return False                      # something else may be moving too, such as a counter beside the board
+        lo, hi = np.percentile([q[0] for q in found], [50, 90]); sizes = []
         for n in range(7, 121):
             size = BW / n; m = BH / size
-            if not .55 < lo / size or hi / size > 1.8 or size < 4 or abs(m - round(m)) * size > 3.5 or round(m) < 5: continue
-            runs = [q[1] / size for q in self.samples if q[1] > 1.6 * q[0]]; miss = np.mean([min(abs(z - round(z)), .5) for z in runs]) if runs else .25
-            sizes.append((.3 * miss + .1 * max(0, abs(m - round(m)) * size - 1) + .3 * max(0, np.log(lo * .95 / size), np.log(size / hi / 1.05)), size, round(m), n))
-        part = [b[1] for b in self.boards if b[0] == (X, Y, BW, BH)]; best = min(((fit + self.muddle(part, m, n), size, m, n) for fit, size, m, n in sorted(sizes)[:40]), default=None)
-        if best is None: return False
-        self.grid = (X, Y, best[1], best[2], best[3]); return True
+            if lo / size < .45 or hi / size > 2 or size < 4 or abs(m - round(m)) * size > 3.5 or round(m) < 5: continue
+            runs = [q[1] / size for q in found if q[1] > 1.6 * q[0]]; miss = np.mean([min(abs(z - round(z)), .5) for z in runs]) if runs else .25
+            sizes.append((.5 * self.beat(found, size) + .3 * miss + .1 * max(0, abs(m - round(m)) * size - 1) + .3 * max(0, np.log(lo * .95 / size), np.log(size / hi / 1.05)), size, round(m), n))
+        part = [b[1] for b in self.boards if b[0] == (X, Y, BW, BH)]; best = min(((fit + self.muddle(part, m, n), size, m, n) for fit, size, m, n in sorted(sizes)[:30]), default=None)
+        self.looks += 1
+        last, self.pick = self.pick, best and best[2:]
+        if best is None or (best[0] > .1 or last != self.pick) and self.looks < 30: return False      # it must fit well, twice in a row
+        self.looks = 0
+        self.grid = (X * z2, Y * z2, best[1] * z2, best[2], best[3]); return True
+    def beat(self, found, size):
+        """A line moves by whole cells, so its two ends always stop at the same place within a cell. 0: they do, 1: they stop anywhere."""
+        out = []
+        for kind in (0, 1):
+            for axis in (0, 1):
+                q = [f for f in found if f[3] == kind and f[6 + axis] > 1.3 * f[7 - axis]]
+                if len(q) < 3: continue
+                for ends in ([f[4 + axis] for f in q], [f[4 + axis] + f[6 + axis] for f in q]):
+                    if max(ends) - min(ends) > 2 * size: out.append(1 - abs(np.exp(2j * np.pi * np.array(ends) / size).mean()))
+        return float(np.mean(out)) if out else .3
     def muddle(self, boards, R, C):
         """How badly things fit into the cells, also compared with cells moved by half their size: things that lie in cells make a big difference."""
         def odd(b, y, x):
-            f = cv2.resize(b[y:len(b) - y, x:b.shape[1] - x], (C - (x > 0), R - (y > 0)), interpolation=cv2.INTER_AREA); f = f[f > .06]; return float(1 - np.abs(2 * f - 1).mean()) if len(f) else 1.0
+            f = cv2.resize(b[y:len(b) - y, x:b.shape[1] - x], (C - (x > 0), R - (y > 0)), interpolation=cv2.INTER_AREA); f = f[f > .06]; return float(1 - np.abs(2 * f - 1).mean()) if len(f) > 1 else 1.0
         return float(np.mean([2 * odd(b, 0, 0) - odd(b, int(round(len(b) / R / 2)), int(round(b.shape[1] / C / 2))) for b in boards]))
     def read(self):
         """Which cells have something in their middle."""
@@ -107,6 +123,7 @@ class Snake(Skill):
                     d2, z = n[0]; path.append(z); d = d2
                 line = path[::-1]; at = b; back = BACK[d]                       # and back along the line to its tail
                 while at is not None and at not in line and F[at] and len(line) < F.size:
+                    if len(line) > 1.2 * F.sum() or len(line) > 400: break
                     line.append(at); prev = line[-2]; n = [z for z in (self.go(at, g) for g in NAMES) if z is not None and z not in line and F[z]]; run = (2 * at[0] - prev[0], 2 * at[1] - prev[1]); at = run if run in n else n[0] if n else None
                 if best is None or len(line) > len(best[0]): best = (line, d, len(path))
         if best is None or len(best[0]) > .4 * F.size: return False
@@ -267,9 +284,11 @@ class Snake(Skill):
         if self.near is None: R, C = self.grid[3:]; self.near = {(r, c): [z for z in (self.go((r, c), d) for d in NAMES) if z is not None] for r in range(R) for c in range(C)}
         F = self.read(); p = None
         if self.body is None:
-            if F.mean() < .75 and self.catch(F): self.still = 0; self.tries = 0
-            self.was = F
-            if self.body is None: return self.wake()
+            if F.mean() < .75 and self.catch(F): self.still = 0; self.tries = 0; self.blind = 0
+            elif e.change > .0002: self.blind += 1
+            if self.blind > 12 and self.tau is None: self.grid = None; self.samples = []; self.boards = []; self.blind = 0; self.fails = min(3, self.fails + 1); self.was = None; return self.prog().hold((), 200)      # things move, but no line of ours: we measured something else
+            busy = self.was is not None and 0 < (F != self.was).sum() < 40; self.was = F
+            if self.body is None: return self.wake(busy)
         else:
             was, self.was = self.was, F; n = self.follow(F, was, self.sent); found = False
             if not n and (self.still or not any(t - v[0] < 1.6 for v in self.eaten.values()) and self.clock.tau and self.clock.steps(t) - self.count > 1): self.was = was; found = self.catch(F); self.was = F      # not where we thought: look for the line again
@@ -335,11 +354,11 @@ class Snake(Skill):
         for f in self.foods:
             if z in f and len(self.bad) < 6: cy, cx = np.mean(f, 0) + .5; self.bad.append(np.median(self.prev[int(Y + (cy - .3) * s):int(Y + (cy + .3) * s) + 1, int(X + (cx - .3) * s):int(X + (cx + .3) * s) + 1].reshape(-1, 3), 0))
         self.reset(); self.tries = 0; self.idle = self.eye.t
-    def wake(self):
+    def wake(self, busy=False):
         """Nothing of ours moves: press what starts a game, one key at a time, and look."""
         t = self.eye.t; self.idle = getattr(self, "idle", t); p = self.prog(); b = self.b
-        if self.tries == 0 and t - self.idle < .39: self.why = "looking for myself"; return p.hold((), 200)
-        if self.tries >= 10: self.lost_long = True; self.why = "cannot find myself"; self.fails += 1; self.tries = 0; self.idle = t; self.reset(); self.alive = -9; self.grid = None if self.fails % 2 == 0 else self.grid; self.samples = []; return p.hold((), 200)
+        if self.tries == 0 and t - self.idle < (1.1 if busy else .39): self.why = "looking for myself"; return p.hold((), 200)
+        if self.tries >= 10: self.lost_long = True; self.why = "cannot find myself"; self.fails = min(3, self.fails + 1); self.tries = 0; self.idle = t; self.reset(); self.alive = -9; self.grid = None; self.samples = []; self.boards = []; return p.hold((), 200)
         if t < getattr(self, "again", -9): return p.hold((), 200)
-        keys = list(b.start[:2]) or ["Space", "Enter"]; ds = [b.dirs.get(d) for d in ("up", "right", "down", "left") if b.dirs.get(d)]; order = keys * 2 + ds[:1] + keys + ds[1:2]
+        keys = list(b.start[:2]) or ["Space", "Enter"]; ds = [b.dirs.get(d) for d in ("up", "right", "down", "left") if b.dirs.get(d)]; order = keys * 2 if b.start else keys + ds[:1] + keys + ds[1:2]      # in a menu an arrow key would choose something else
         k = order[self.tries % len(order)]; self.tries += 1; self.again = t + .59; self.alive = t; self.why = f"starting again with {k}"; return p.tap(k, 100, 100)
