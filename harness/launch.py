@@ -78,7 +78,7 @@ class Launch(Skill):
             if self.intro: return self.start_screen()
         if self.quiet < 2 and t - self.since < (6 if self.golf else 3.5): self.why = f"waiting for things to stop"; return None
         if self.stone >= 4 or self.fails >= 14 and self.fails % 5 == 0:                                                  # nothing works any more: the keys that games restart with
-            ks = self.b.start + ["r", "Backspace", "Enter"]; k = ks[self.rescue % len(ks)]; self.rescue += 1; self.fails += 1; self.stone = min(self.stone, 4) - (self.rescue % len(ks) == 0) * 4; self.boxes = 0; self.since, self.quiet = t, 0; self.why = f"stuck: trying {k}"; p = self.prog().tap(k, 100, 700); p.commit = True; return p
+            ks = self.b.start + ["r", "Backspace", "Enter"]; k = ks[self.rescue % len(ks)]; self.rescue += 1; self.fails += 1; self.stone = 0 if self.rescue % len(ks) == 0 else 3; self.boxes = 0; self.since, self.quiet = t, 0; self.why = f"stuck: trying {k}"; p = self.prog().tap(k, 100, 700); p.commit = True; return p
         if self.fails >= 3 and self.fails % 4 == 3 or self.fails == 1 and self.menu_helps and self.result0 == "hit": return self.menu()
         if self.tap and self.need_tap: self.need_tap = False; self.since = t; self.quiet = 0; self.why = "a click to go on"; p = self.prog().click(*(self.ball or (e.W / 2, .6 * e.H))).hold((), 200); p.commit = True; return p
         return self.shoot(t)
@@ -235,6 +235,8 @@ class Launch(Skill):
             else: keep.append([c, 1])
         floor = [c for c, n in keep if n >= 6] or [keep[0][0]] if keep else []; free = np.zeros((h, w), np.uint8)
         for q in self.path: x, y = int(q[0] / k), int(q[1] / k); floor += [img[y, x]] if 0 <= x < w and 0 <= y < h and np.hypot(q[0] - self.at[0], q[1] - self.at[1]) > 3 * self.r and len(floor) < 30 else []
+        def broad_(c): return any(np.abs(c - o).max() < 9 for o in self.floors) or float(cv2.erode(near_colour(e.img, c, 17), np.ones((7, 7), np.uint8)).mean()) > .002      # the thin line of a wall is no floor, even if the ball once lay on it
+        floor = [c for i, c in enumerate(floor) if broad_(c)] or floor[:1]
         for c in floor: self.floors = ([] if any(np.abs(c - o).max() < 9 for o in self.floors) else [c]) + self.floors
         self.floors = self.floors[:7]
         for c in floor + self.floors: free |= near_colour(e.img, c, 17)
