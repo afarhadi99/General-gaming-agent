@@ -59,7 +59,7 @@ class Launch(Skill):
         self.tap = bool(re.search(r"(?:click|tap) (?:\w+ )?to (?:try again|continue|go on)|after a (?:launch|shot|throw), click", low)); self.taps = [0, 0]
         self.speeds = []; self.turn = []; self.acc = []; self.drags = []; self.good, self.bad, self.ball_like = [], [], []          # what the flights taught us
         self.phase, self.ball, self.fails, self.duds, self.blocked, self.nudge = "look", None, 0, {}, [], (0.0, 0.0)
-        self.turns, self.anywhere, self.shots, self.quiet, self.since, self.tried, self.phi, self.rate = False, None, 0, 0, 0.0, [], None, None; self.pressed = {}; self.targets = []; self.path = []; self.wall, self.done, self.soft, self.seen_long, self.floors, self.wall_cols, self.path_new = None, [], 0.0, 0, [], [], False; self.often = None; self.need_tap, self.story, self.film = True, "", []; self.intro = 5 if not self.tap and any(re.search(r"\b(?:click|press|tap|hit)\b.*\b(?:ok|start|play|begin)\b", c) and not re.search(r"\b(?:again|after)\b", c) for c in re.split(r"[.;]", low)) else 0; self.intro_img = None; self.scene = 0; self.grip, self.flown, self.raw = (0.0, 0.0), [], (0, 0); self.lag, self.lags, self.lag_cost = 0.0, (0.0, .02, .04, .06, .08, .1), np.array([0, 4, 6, 8, 12, 16.0]); self.home, self.absent, self.good_button, self.last_button = None, 0, None, None; self.last_parts, self.hops, self.found, self.claim, self.sure = [], [], False, None, []; self.hover, self.menus, self.menu_helps, self.result0 = None, 0, False, ""; self.boxes, self.result = 0, ""; self.told = self.golf or bool(re.search(r"\bhills?\b|\bgravity|\bfl(?:y|ies|ight)\b|\bjump|\bwind\b|\bthrow|\bcannon|slingshot|catapult|\bhoop|basket", low)); self.portrait, self.fr, self.goal, self.sunk = None, None, None, None; self.fresh, self.tone, self.fading = [], 0.0, 0; self.windy = bool(re.search(r'\bwind', low)); self.carry, self.org = [], (0.0, 0.0)      # does the ball come along with the mouse and start from where we let go?
+        self.turns, self.anywhere, self.shots, self.quiet, self.since, self.tried, self.phi, self.rate = False, None, 0, 0, 0.0, [], None, None; self.pressed = {}; self.targets = []; self.path = []; self.wall, self.done, self.soft, self.seen_long, self.floors, self.wall_cols, self.path_new = None, [], 0.0, 0, [], [], False; self.often = None; self.need_tap, self.story, self.film = True, "", []; self.intro = 5 if not self.tap and any(re.search(r"\b(?:click|press|tap|hit)\b.*\b(?:ok|start|play|begin)\b", c) and not re.search(r"\b(?:again|after)\b", c) for c in re.split(r"[.;]", low)) else 0; self.intro_img = None; self.scene = 0; self.grip, self.flown, self.raw = (0.0, 0.0), [], (0, 0); self.lag, self.lags, self.lag_cost = 0.0, (0.0, .02, .04, .06, .08, .1), np.array([0, 4, 6, 8, 12, 16.0]); self.home, self.absent, self.good_button, self.last_button = None, 0, None, None; self.last_parts, self.hops, self.found, self.claim, self.sure = [], [], False, None, []; self.hover, self.menus, self.menu_helps, self.result0 = None, 0, False, ""; self.boxes, self.result = 0, ""; self.told = self.golf or bool(re.search(r"\bhills?\b|\bgravity|\bfl(?:y|ies|ight)\b|\bjump|\bwind\b|\bthrow|\bcannon|slingshot|catapult|\bhoop|basket", low)); self.portrait, self.fr, self.goal, self.sunk, self.lay = None, None, None, None, None; self.stone, self.rescue, self.spot, self.putts = 0, 0, None, 0; self.fresh, self.tone, self.fading = [], 0.0, 0; self.windy = bool(re.search(r'\bwind', low)); self.carry, self.org = [], (0.0, 0.0)      # does the ball come along with the mouse and start from where we let go?
 
     # ---- the loop: look, shoot, watch, learn
     def step(self):
@@ -77,6 +77,8 @@ class Launch(Skill):
             same = self.intro_img is not None and self.intro_img.shape == e.gray.shape and float((cv2.absdiff(self.intro_img, e.gray) > 25).mean()) < .12; self.intro = 0 if same else self.intro - 1; self.intro_img = e.gray.copy()
             if self.intro: return self.start_screen()
         if self.quiet < 2 and t - self.since < (6 if self.golf else 3.5): self.why = f"waiting for things to stop"; return None
+        if self.stone >= 4 or self.fails >= 14 and self.fails % 5 == 0:                                                  # nothing works any more: the keys that games restart with
+            ks = self.b.start + ["r", "Backspace", "Enter"]; k = ks[self.rescue % len(ks)]; self.rescue += 1; self.fails += 1; self.stone = min(self.stone, 4) - (self.rescue % len(ks) == 0) * 4; self.boxes = 0; self.since, self.quiet = t, 0; self.why = f"stuck: trying {k}"; p = self.prog().tap(k, 100, 700); p.commit = True; return p
         if self.fails >= 3 and self.fails % 4 == 3 or self.fails == 1 and self.menu_helps and self.result0 == "hit": return self.menu()
         if self.tap and self.need_tap: self.need_tap = False; self.since = t; self.quiet = 0; self.why = "a click to go on"; p = self.prog().click(*(self.ball or (e.W / 2, .6 * e.H))).hold((), 200); p.commit = True; return p
         return self.shoot(t)
@@ -94,7 +96,7 @@ class Launch(Skill):
             if not named: x, y, r = int(p.x / e.k), int(p.y / e.k), int(p.r / e.k) + 1; box = e.img[max(0, y - r):y + r, max(0, x - r):x + r]; s += (0 if p.flat else 1.0) * min(1.0, p.r / (.02 * W)) + min(1.0, float(box.std(axis=(0, 1)).mean()) / 60) if box.size and p.y > .1 * H else -1
             if not self.golf: s += (1.0 if side else .25) * ((p.x < W / 2) == (side != "right"))
             if sum(1 for q in ps if q.flat and p.like(q) > .4) > 4: s -= .7                          # one of many: a window, a letter, a tile
-            if hint: s += .8 * math.exp(-sum((a - b) ** 2 for a, b in zip(p.col, hint)) / 9000)
+            if hint: s += (1.6 if self.golf else .8) * math.exp(-sum((a - b) ** 2 for a, b in zip(p.col, hint)) / 9000)
             if self.ball: s += 2.2 * math.exp(-((p.x - self.ball[0]) ** 2 + (p.y - self.ball[1]) ** 2) / (2 * p.r + .02 * W) ** 2)
             return s - .8 * self.duds.get((round(p.x / 16), round(p.y / 16)), 0)
         near = [p for p in ps if math.hypot(p.x - self.home[0], p.y - self.home[1]) < .15 * W] if self.home and not self.golf else ps      # where it flew from last time; somewhere else it may be an opponent's
@@ -239,13 +241,15 @@ class Launch(Skill):
         cv2.circle(free, (round(bx), round(by)), int(1.5 * r + 4), 1, -1)
         for wt, p in self.targets[:3]: cv2.circle(free, (round(p.x / k), round(p.y / k)), int(1.3 * p.r / k + 4), 1, -1)
         # a thin line or an outlined area is a wall to bounce off; a broad plain area without an outline is water, sand or a drop
-        solid = 1 - free; plain = solid & (top(cv2.morphologyEx(e.img, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))) < 40).astype(np.uint8); n = int(max(7, 3 * r)); broad = cv2.dilate(cv2.morphologyEx(plain, cv2.MORPH_OPEN, np.ones((n, n), np.uint8)), np.ones((3, 3), np.uint8)) & solid
+        solid = 1 - free; n, lab, st, _ = cv2.connectedComponentsWithStats(solid, connectivity=8); solid = np.where(st[:, 4][lab] < 8, 0, solid).astype(np.uint8)      # specks are no walls: crossing grid lines, blades of grass
+        plain = solid & (top(cv2.morphologyEx(e.img, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))) < 40).astype(np.uint8); n = int(max(7, 3 * r)); broad = cv2.dilate(cv2.morphologyEx(plain, cv2.MORPH_OPEN, np.ones((n, n), np.uint8)), np.ones((3, 3), np.uint8)) & solid
         return cv2.dilate(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(r) + 1,) * 2)), solid + broad
 
     def plan_roll(self):
         e = self.eye; k = e.k; solid, kind = self.ground(); h, w = solid.shape; cv2.circle(solid, (round(self.at[0] / k), round(self.at[1] / k)), int(self.r / k + 2), 0, -1)
         fric = self.drag_k(); m = self.pulls(); reach = self.speed(m) / fric / k; far = float(reach.max()); goal = self.targets[0][1] if self.targets else None
         if goal is None: return self.rng.uniform(-math.pi, math.pi), float(m[len(m) // 3])
+        near = self.goal and math.hypot(self.goal[0] - goal.x, self.goal[1] - goal.y) < 6; self.putts = self.putts + 1 if near else 1; self.doubt = np.array([self.rng.uniform(0, 4) for _ in m])      # the longer it takes, the more we vary
         gx, gy = (goal.x - self.nudge[0]) / k, (goal.y - self.nudge[1]) / k; gr = max(1.5, .8 * goal.r / k); cv2.circle(solid, (round(gx), round(gy)), int(gr + 2), 0, -1)
         # how far is every place from the hole, going around walls
         q = 4; sm = cv2.resize(solid.astype(np.float32), (w // q, h // q), interpolation=cv2.INTER_AREA) > .4; dist = np.full(sm.shape, 1e4, np.float32); gy0, gx0 = min(sm.shape[0] - 1, int(gy / q)), min(sm.shape[1] - 1, int(gx / q)); seen = np.zeros(sm.shape, np.uint8); seen[gy0, gx0] = 1; open_ = (~sm).astype(np.uint8); cross, box = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3)), np.ones((3, 3), np.uint8)
@@ -268,18 +272,18 @@ class Launch(Skill):
                 x, y = np.where(dead, x, nx), np.where(dead, y, ny); PX[i], PY[i], B[i], D[i] = x, y, b, dead
             return PX, PY, B, D, st
         def judge(ang):
-            PX, PY, B, D, st = roll(ang); s = (np.arange(len(PX)) + 1)[:, None] * st; d = np.hypot(PX - gx, PY - gy); ok = (d < gr) & ~D; first = np.where(ok.any(0), ok.argmax(0), -1); best = []
-            stop = np.clip((reach / st).astype(int) - 1, 0, len(PX) - 1); G = dist[np.clip((PY[stop] / q).astype(int), 0, sm.shape[0] - 1), np.clip((PX[stop] / q).astype(int), 0, sm.shape[1] - 1)] + 60 * D[stop] + 3 * B[stop]; wide = self.room(ang[None, :], m[:, None]); G = np.where(wide > 0, G + 40 * (1 - wide), 9e3)
+            PX, PY, B, D, st = roll(ang); s = (np.arange(len(PX)) + 1)[:, None] * st; d = np.hypot(PX - gx, PY - gy); ok = (d < gr) & ~D; first = np.where(ok.any(0), ok.argmax(0), -1); best = []; bump = np.where((B > 0).any(0), (B > 0).argmax(0), len(PX)) * st; knock = lambda h: 30 * h ** 2 + 200 * np.maximum(0, h - .5); hard = lambda go, a: float(knock(max(0.0, float(go) - float(bump[a])) / far))      # a hard knock against a wall can throw the ball anywhere
+            stop = np.clip((reach / st).astype(int) - 1, 0, len(PX) - 1); G = dist[np.clip((PY[stop] / q).astype(int), 0, sm.shape[0] - 1), np.clip((PX[stop] / q).astype(int), 0, sm.shape[1] - 1)] + 60 * D[stop] + 10 * B[stop] + self.doubt[:, None] * min(8, max(0, self.putts - 2)) + knock(np.maximum(0, reach[:, None] - bump) / far); wide = self.room(ang[None, :], m[:, None]); G = np.where(wide > 0, G + 40 * (1 - wide), 9e3)
             for a in range(len(ang)):
                 f = first[a]
                 if f >= 0:
                     need = st * (f + 1) * (1.12 + .25 * self.soft) + 4 + 14 * (1 - self.soft); j = int(np.searchsorted(reach, need)); near = float(d[max(0, f - 3):f + 8, a].min())
-                    if j < len(m) and wide[j, a]: best.append((-80 - 20 * wide[j, a] + 14 * B[f, a] + .03 * st * f + 6 * near / gr, a, float(np.interp(need, reach, m)))); continue
-                j = int(G[:, a].argmin()); best.append((float(G[j, a]), a, float(m[j])))
-            return min(best)
-        ang = np.radians(np.arange(0, 360, 1.5)); c, a, mm = judge(ang)
-        if c < -20: fine = ang[a] + np.radians(np.linspace(-1.4, 1.4, 15)); c, a, mm = judge(fine); return float(fine[a]), mm
-        self.why2 = f"no straight way, {c:.0f}"; return float(ang[a]), mm
+                    if j < len(m) and wide[j, a]: best.append((-80 - 20 * wide[j, a] + 14 * B[f, a] + .03 * st * f + 6 * near / gr + hard(need, a), a, float(np.interp(need, reach, m)), (gx, gy))); continue
+                j = int(G[:, a].argmin()); best.append((float(G[j, a]), a, float(m[j]), (PX[stop[j], a], PY[stop[j], a])))
+            return min(best, key=lambda b: b[:2])
+        ang = np.radians(np.arange(0, 360, 1.5)); c, a, mm, end = judge(ang)
+        if c < -20: fine = ang[a] + np.radians(np.linspace(-1.4, 1.4, 15)); c, a, mm, end = judge(fine); self.expect = (end[0] * k, end[1] * k); return float(fine[a]), mm
+        self.expect = (end[0] * k, end[1] * k); self.why2 = f"no straight way, {c:.0f}"; return float(ang[a]), mm
 
     def between(self, path): return [np.asarray(a) + (np.asarray(b) - a) * f for a, b in zip(path[:-1], path[1:]) for f in (0, .25, .5, .75)] + [np.asarray(q) for q in path[-1:]]
     def known_walls(self):
@@ -299,6 +303,9 @@ class Launch(Skill):
     # ---- acting
     def shoot(self, t):
         e = self.eye; self.look()
+        if self.golf and t - self.since < 9:                                                         # a slow ball hardly changes the picture: is it really lying still?
+            old, self.lay = self.lay, (*self.at, t)
+            if old is None or t - old[2] > .45 or math.hypot(old[0] - self.at[0], old[1] - self.at[1]) > 1.2 * e.k ** .5: self.why = "still rolling"; return None
         if self.box(e):
             tone = float(e.gray.mean()); fading = abs(tone - self.tone) > .12; self.tone = tone
             if fading and self.fading < 15: self.fading += 1; self.why = "a message is coming up"; return None
@@ -494,6 +501,7 @@ class Launch(Skill):
         f = self.fit(self.golf); other = self.fit(not self.golf) if self.shots < 4 or f is None else None; self.path = []
         if other and other[0] >= (f[0] if f else 0) + 2 and not self.speeds and not self.told: self.golf = not self.golf; f = other; self.speeds, self.turn, self.flown = [], [], []
         cut = float((top(cv2.absdiff(e.img, self.before)) > 30).mean()) if e.img.shape == self.before.shape else 1; key = (round(self.at[0] / 16), round(self.at[1] / 16)); self.result0 = getattr(self, "result", "") if self.fails == 0 else self.result0; self.result = "nothing moved"
+        self.stone = self.stone + 1 if f is None and self.spot and math.hypot(self.spot[0] - self.at[0], self.spot[1] - self.at[1]) < 3 and not any(len(o[1]) for o in self.obs) else 0; self.spot = self.at
         if f is None:
             self.fails += 1
             if self.test: self.anywhere = False
@@ -593,7 +601,7 @@ class Launch(Skill):
                 new = cv2.dilate((cv2.absdiff(e.gray, old) > 25).astype(np.uint8), np.ones((3, 9), np.uint8)); bs = [b for b in e.blobs(new, 20, .4) if b.w > .02 * e.W and b.y > at[1] + .012 * e.H and abs(b.x - at[0]) < .2 * e.W and b.top < at[1] + .15 * e.H]
                 if bs: b = min(bs, key=lambda b: b.top); at = (b.x, b.y if b.h < .06 * e.H else b.top + .03 * e.H)      # a list opened under the button: take its first line
             return p.hold((), 100, at).click(*at).hold((), 500)
-        spots = sorted(self.fresh or e.buttons(), key=lambda b: (self.pressed.get((round(b[0] / 20), round(b[1] / 20)), 0), -b[1] if self.fresh else 0))      # the button of a message is at its bottom
+        spots = sorted(self.fresh or e.buttons(), key=lambda b: (self.pressed.get((round(b[0] / 20), round(b[1] / 20)), 0), -round(b[1] / 20) if self.fresh else 0, b[0] if self.fresh else 0))      # the button of a message is at its bottom
         if self.good_button and self.menus < 2: spots.sort(key=lambda b: math.hypot(b[0] - self.good_button[0], b[1] - self.good_button[1]))      # the one that worked last time
         at = spots[0] if spots else (e.W / 2, e.H / 2); self.last_button = at; k = (round(at[0] / 20), round(at[1] / 20)); self.pressed[k] = self.pressed.get(k, 0) + 1
         self.hover = (at, e.gray.copy()); return p.hold((), 500, at)
