@@ -285,7 +285,7 @@ class Launch(Skill):
         self.absent = 0
         if not self.golf: self.known_walls()
         a, m = self.plan_roll() if self.golf else self.plan_flight(); p = self.prog(); m = m if self.seen_long or not self.shots else max(float(self.pulls()[0]), m * max(.3, .75 ** self.shots)); far = lambda x, y: (max(2, min(e.W - 3, x)), max(2, min(e.H - 3, y)))
-        self.anchors = [c for c in (self.cut_out(p.x, p.y, p.r) for _, p in self.targets[:4]) if c and self.alone(c, e.gray)][:2] if not self.golf else []; self.picture = self.cut_out(*self.at, max(self.r, 4 * e.k)); self.shift, self.lost_camera = (0.0, 0.0), False
+        self.anchors = [c for c in (self.cut_out(p.x, p.y, p.r) for _, p in self.targets[:4]) if c and self.alone(c, e.gray)][:2] if not self.golf else []; self.picture = self.cut_out(*self.at, max(self.r, 4 * e.k)); self.picture = self.picture if self.picture and self.r > 5 * e.k and self.alone(self.picture, e.gray) else None; self.shift, self.lost_camera, self.pan = (0.0, 0.0), False, (0.0, 0.0)
         self.film, self.first, self.t_big = [], None, None; self.before_gray = e.gray.copy(); self.before = e.img.copy(); self.want, self.m, self.obs, self.still = a, m, [], 0; u = a - self.off(); self.test = False
         if self.how == "drag":
             s = (round(self.at[0]), round(self.at[1])); end = (s[0] + self.grip[0] + m * math.cos(u), s[1] + self.grip[1] + m * math.sin(u)); inside = far(*end)
@@ -311,7 +311,8 @@ class Launch(Skill):
         if tau < .04 or e.prev_img is None: return False
         d = (top(cv2.absdiff(e.img, e.prev_img)) > 26); m = d & (top(cv2.absdiff(e.img, self.before)) > 26) & self.rest; lively = int((d & self.rest).sum()); share = float(m.mean())
         bs = e.blobs(cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8)), 6)[:14] if share < .3 else []
-        x, y, seen = self.find(self.picture, e.gray, None) if self.picture is not None else (0, 0, 0); pts = ([(b.x, b.y, math.sqrt(b.w * b.h)) for b in bs] if seen < .8 or self.golf else []) + ([(x * e.k, y * e.k, 2 * self.r)] if seen > .6 and math.hypot(x * e.k - self.at[0], y * e.k - self.at[1]) > 2 * self.r else [])
+        x, y, seen = self.find(self.picture, e.gray, None) if self.picture is not None else (0, 0, 0); away = math.hypot(x * e.k - self.at[0], y * e.k - self.at[1]) > 2 * self.r      # still at the start: the next ball may lie there already
+        pts = ([(b.x, b.y, math.sqrt(b.w * b.h)) for b in bs] if seen < .8 or not away or self.golf else []) + ([(x * e.k, y * e.k, 2 * self.r)] if seen > .6 and away else [])
         self.follow_camera(); pts = np.array(pts, float).reshape(-1, 3); pts[:, 0] -= self.shift[0]; pts[:, 1] -= self.shift[1]
         if self.t_big is None and float((top(cv2.absdiff(e.img, self.before)) > 30).mean()) > .1: self.t_big = tau
         if self.first is None: self.first = e.img.copy()
@@ -338,13 +339,13 @@ class Launch(Skill):
         x, y, T = cut; r = T.shape[0] // 2; m = cv2.matchTemplate(g, T, cv2.TM_CCOEFF_NORMED); m[max(0, y - 2 * r):y + 1, max(0, x - 2 * r):x + 1] = -1; return float(m.max()) < .75
     def follow_camera(self):
         """If the things we aim at slide across the picture while the ball flies, it is the camera that moves."""
-        k = self.eye.k; g = self.eye.gray; offs = []; sx, sy = self.shift[0] / k, self.shift[1] / k
+        k = self.eye.k; g = self.eye.gray; offs = []; sx, sy = (self.shift[0] + self.pan[0]) / k, (self.shift[1] + self.pan[1]) / k; old = self.shift      # it goes on moving as it did
         for c in self.anchors:
             x, y, T = c; r = T.shape[0] // 2
             if float(cv2.matchTemplate(g[y - r:y + r + 1, x - r:x + r + 1], T, cv2.TM_CCOEFF_NORMED)[0, 0]) > .7: offs.append((0.0, 0.0)); continue
             X, Y, v = self.find(c, g, (x + sx, y + sy))
             if v > .75: offs.append(((X - x) * k, (Y - y) * k))
-        if offs: self.shift = tuple(np.median(np.array(offs), 0)); self.lost_camera = False
+        if offs: self.shift = tuple(np.median(np.array(offs), 0)); self.lost_camera = False; self.pan = (self.shift[0] - old[0], self.shift[1] - old[1])
         elif self.shift != (0.0, 0.0): self.lost_camera = True                                      # it went out of the picture: positions mean nothing from here on
 
     def fit(self, golf):
@@ -362,16 +363,16 @@ class Launch(Skill):
                     if j > i: a1, a2 = r / q, z / s; g = 2 * (a2 - a1) / (s - q); hyp += [(*(a1 - g * q / 2), *g)] if (-.1 * H < g[1] < 6 * H if len(self.acc) < 3 else abs(g[1] - self.grav()[1]) < .35 * abs(self.grav()[1])) and abs(g[0]) < .5 * abs(g[1]) + .1 * W else []
         hyp = [h for h in hyp if .06 * W < math.hypot(h[0], h[1]) < fastest]
         if not hyp: return None
-        h = np.array(hyp); run, live, cost = np.zeros(len(h)), np.ones(len(h), bool), np.zeros(len(h)); slack = np.ones(len(h))
+        h = np.array(hyp); run, live, cost = np.zeros(len(h)), np.ones(len(h), bool), np.zeros(len(h)); slack = np.ones(len(h)); hole, holes = np.zeros(len(h)), np.zeros(len(h))
         def at(h, q):
             if golf: k = np.maximum(h[..., 2], 1e-6); f = (1 - np.exp(-k * q)) / k; return np.stack([h[..., 0] * f, h[..., 1] * f], -1)
             return np.stack([h[..., 0] * q + h[..., 2] * q * q / 2, h[..., 1] * q + h[..., 3] * q * q / 2], -1)
         tol = 4 + 1.2 * self.r + .006 * W; near = []
         for q, ps in obs:
-            d = np.linalg.norm(at(h, q)[:, None] - (ps - b)[None], axis=2); j = d.argmin(1); d = d.min(1); ok = d < tol; near.append(np.where(ok, j, -1)); above = at(h, q)[:, 1] + b[1] < .02 * H; live &= ok | above | (slack > 0); slack -= ~ok & ~above; run += live & ok; cost += np.where(live & ok, d, 0)
+            d = np.linalg.norm(at(h, q)[:, None] - (ps - b)[None], axis=2); j = d.argmin(1); d = d.min(1); ok = d < tol; near.append(np.where(ok, j, -1)); above = at(h, q)[:, 1] + b[1] < .02 * H; live &= ok | above | (slack > 0); slack -= ~ok & ~above; run += live & ok; holes += np.where(live & ok, hole, 0); hole = np.where(ok, 0, ~above); cost += np.where(live & ok, d, 0)
         dev = np.abs(wrap(np.arctan2(h[:, 1], h[:, 0]) - self.want)); known = self.seen_long > 1                    # it flies along the line of the pull, one way or the other: anything else is a bounce or another thing
         if self.how != "keys" or known: run = np.where((dev < .3) | (not known) & (run > 2) & (dev > math.pi - .3), run, 0)
-        rank = run - .5 * cost / np.maximum(run, 1) / tol; i = int(rank.argmax()); n = int(run[i]); need = 1
+        rank = run - .5 * cost / np.maximum(run, 1) / tol - .6 * holes; i = int(rank.argmax()); n = int(run[i]); need = 1
         if n < need: return None
         T, X, miss, gap = [], [], 0, 0
         for (q, ps), j in zip(obs, near):
@@ -394,8 +395,13 @@ class Launch(Skill):
     def who_moved(self):
         """We may be wrong about what we shoot with. Which thing in the picture was gone from its place just after the shot, and stood further along the line of the pull?"""
         e = self.eye; k = e.k; best = None
+        if e.gray.shape != self.before_gray.shape: return None
+        mine = self.cut_out(*self.at, max(self.r, 4 * k), True)
+        if mine and self.r > .012 * e.W:                                                             # what we took for it did leave its place: nothing to correct
+            x, y, T = mine; r = T.shape[0] // 2
+            if float(cv2.matchTemplate(self.film[0][1][y - r:y + r + 1, x - r:x + r + 1], T, cv2.TM_CCOEFF_NORMED)[0, 0]) < .5: return None
         for p in sorted(self.parts, key=lambda p: -p.r)[:40]:
-            c = self.cut_out(p.x, p.y, max(p.r, 4 * k), True) if e.gray.shape == self.before_gray.shape and p.edge < 1 else None
+            c = self.cut_out(p.x, p.y, max(p.r, 4 * k), True) if p.edge < 1 else None
             if c is None: continue
             x, y, T = c; r = T.shape[0] // 2
             tau, g = self.film[0]
