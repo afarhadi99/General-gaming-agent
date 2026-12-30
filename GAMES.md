@@ -65,7 +65,7 @@ The agent was never tuned on these. They show how well it copes with a game it h
 
 ## Waiting to be tested
 
-44 games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to
+43 games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to
 [games/waiting.csv](games/waiting.csv). A game leaves this list by itself once it is added.
 
 | Game | Type | Controls | What it is |
@@ -112,7 +112,6 @@ The agent was never tuned on these. They show how well it copes with a game it h
 | [Fermi Estimation Game](https://www.tradermath.org/market-games/fermi-estimation-game/) | Trivia | Not checked yet | Estimate quantities |
 | [Drift Boss](https://www.coolmathgames.com/0-drift-boss) | Racing | Not checked yet | Drift round corners without falling off |
 | [PolyTrack](https://www.kodub.com/apps/polytrack) | Racing | Not checked yet | Low-poly racing with loops and jumps |
-| [Hextris](https://github.com/Hextris/hextris) | Puzzle | Left and right arrows | Turn a hexagon to catch falling blocks |
 | [Celeste Classic](https://celesteclassic.github.io/) | Platformer | Arrows move, X and C act | Pixel platformer with hard levels |
 
 ## Suggested, but can't be tested here
