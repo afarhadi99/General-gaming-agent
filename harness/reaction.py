@@ -444,7 +444,7 @@ class Clicker(Skill):
     name = "clicker"; ENOUGH = 5
     def __init__(s, a):
         super().__init__(a); b = s.b; s.key = next((k for k in [b.act] + b.other if k and k not in a.hands_off and k not in ("Escape", "Tab", "@click")), None); s.n = 0; s.spot = None; s.goods = []; s.open = None; s.bought = 0.0
-        s.scan = -9.0; s.queue = None; s.test = None; s.best = (0.0, None); s.answer = 0.0; s.tried = -9.0; s.quiet = []
+        s.scan = -9.0; s.queue = None; s.test = None; s.best = (0.0, None); s.answer = 0.0; s.tried = -9.0; s.yes = []; s.no = []
     def boxes(s):
         """Everything that is drawn as a filled box: buttons, cards, rows of a list."""
         e = s.eye; g = e.gray; H, W = g.shape; out = []
@@ -481,6 +481,10 @@ class Clicker(Skill):
         for _ in range(2): p.hold((), 50, spot, "left").hold((), 50, spot)
         return p
     def crop(s, q): x, y, w, h = q; return s.eye.gray[y:y + h, x:x + w].copy()
+    def lit(s, c):
+        """Does it look like the things we could afford, and not like those we could not? None: we cannot tell them apart yet."""
+        if len(s.yes) < 3 or len(s.no) < 3: return None
+        a, b = np.median(s.yes, 0), np.median(s.no, 0); q = np.array([c.mean(), c.std()]); return bool(np.abs(q - a).sum() < np.abs(q - b).sum()) if np.abs(a - b).sum() > 8 else None
     def differs(s, a, b): return 1.0 if a.shape != b.shape else float((cv2.absdiff(a, b) > 22).mean())
     def stock(s):
         """Refresh the list of what can be bought: boxes that stay where they are."""
@@ -493,13 +497,15 @@ class Clicker(Skill):
         s.goods = [g for g in s.goods if e.t - g["seen"] < 9 or g["n"]][-60:]; s.goods.sort(key=lambda g: (g["box"][1] // 6, g["box"][0]))
     def pick(s):
         """What to try next: the dearest first. Of the cheaper ones only a few, unless there is nothing left to save for or it takes too long."""
-        t = s.eye.t; W = s.eye.gray.shape[1]; real = [g for g in s.goods if g["n"]]; like = lambda g: not real or any(abs(g["box"][2] - r["box"][2]) < .06 * W for r in real); enough = s.ENOUGH * (1 + int((t - s.bought) // 45)); goal = False
+        t = s.eye.t; W = s.eye.gray.shape[1]; real = [g for g in s.goods if g["n"]]; like = lambda g: not real or any(abs(g["box"][2] - r["box"][2]) < .06 * W for r in real); enough = s.ENOUGH * (1 + int((t - s.bought) // 120)); goal = False
         for g in reversed(s.goods):
             if g["bad"] or t - g["seen"] > 9: continue
             if g["n"] >= enough and goal: continue
             if not g["n"] and like(g): goal = True
-            wait = 1.5 if like(g) else 12.0
-            if t - g["at"] > wait or g["fail"] is not None and t - g["at"] > .7 and s.differs(s.crop(g["box"]), g["fail"]) > .08: return g
+            can = s.lit(s.crop(g["box"])) if like(g) else None
+            if can and t - g["at"] > .7: return g
+            wait = 8.0 if can is False else 1.5 if like(g) else 12.0
+            if t - g["at"] > wait or can is None and g["fail"] is not None and t - g["at"] > .7 and s.differs(s.crop(g["box"]), g["fail"]) > .08: return g
         return None
     def step(s):
         e = s.eye; t = e.t; s.n += 1; p = s.prog(); s.alive = t
@@ -509,8 +515,10 @@ class Clicker(Skill):
         if t - s.answer > 6: s.spot = None; s.queue = None; s.open = None; return s.seek(p)
         if s.open and t - s.open[1] > .55:
             g, at, old = s.open; s.open = None; now = s.crop(g["box"]); d = s.differs(old, now); whole = float((e.diff > 25).mean())
-            if d > .012: g["n"] += 1; s.bought = t; g["fail"] = None; s.scan = -9.0
+            done = d > .012 or s.lit(old)
+            if done: g["n"] += 1; s.bought = t; g["fail"] = None; s.scan = -9.0
             else: g["fail"] = now
+            k = s.yes if done else s.no; k.append((float(old.mean()), float(old.std()))) if d > .012 or not done else None; del k[:-20]
             if s.differs(s.page, e.gray) > .3: g["bad"] = True
         if t - s.scan > 2 and not s.open: s.stock()
         g = s.pick() if not s.open else None; x, y = s.spot; keys = [s.key] if s.key else []
