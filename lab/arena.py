@@ -156,6 +156,9 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
                 except Exception as e: last.update(ok=False, error=str(e)[:200]); refused.append(f"{pending.tool}: {e}"[:200])
             pending = None
         if pending is None:
+            if busy[0] > 0:                      # a background picture is still on its way: the photo waits, the game cannot tell
+                try: settle(2); page.evaluate("__lab.look()")
+                except PlaywrightError: pass         # the page is reloading; advance() deals with that
             img = shot(); t = f / FPS
             obs = Observation(img, t, {"description": g["description"], "controls": g["controls"], "remaining_s": (total - f) / FPS,
                                        "width": w, "height": h, "fps": FPS, "grid_frames": GRID}, [], history[-8:], last)
