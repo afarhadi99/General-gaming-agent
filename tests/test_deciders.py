@@ -64,7 +64,8 @@ class T(unittest.TestCase):
             o, chance, age = d.answer("page"); self.assertIn(o, OPTIONS); self.assertTrue(0 < chance <= 1 and age < 10)
         finally: p.terminate(); p.wait()
     def test_limits_were_measured(self):
-        """From a run of submit/gpu_choice_test.py on the real card: pages were always right from .70 on. What is None has not been measured in play."""
-        self.assertEqual(LIMITS, {"skill": None, "page": (.70, 1.0), "act": None})
+        """From a run of submit/gpu_choice_test.py on the real card: pages were always right from .70 on, the
+        skill for a brief nine times in ten (as a first choice; after a failed one it is not measured). What is None has not been measured in play."""
+        self.assertEqual(LIMITS, {"skill": (.70, 300.0), "page": (.70, 1.0), "act": None})
 
 if __name__ == "__main__": unittest.main()

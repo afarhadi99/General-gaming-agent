@@ -46,7 +46,7 @@ class Wander(Skill):
         self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
         self.steps = b.has(r"\b(?:each|every|per|one|single) (?:key ?)?press|\bhops?\b|\bone (?:step|square|tile|cell|space|lane)\b|\bat a time\b"); self.uphill = b.has(r"\bacross\b|\bclimb|\bto the top\b|\bupwards?\b|\bcross(?:es|ing)?\b"); self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
-        self.did_before, self.idle = None, 0.0; self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads, self.stayed = {}, [], [], [], {}, {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch|visit|deliver)\w*\b")
+        self.did_before, self.idle = None, 0.0; self.picks = b.has(r"\b(?:select|choose|pick|place|plant|put|drop|assign|equip|build|use|buy)s?\b|\bthen (?:click|an?|the)\b"); self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads, self.stayed = {}, [], [], [], {}, {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch|visit|deliver)\w*\b")
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
     def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
     def game_over(self):
@@ -228,7 +228,7 @@ class Wander(Skill):
         share = float(m.mean()); worked = share > .0004; self.flat = 0 if worked else self.flat + 1; x, y, q = int(spot[0] / e.k), int(spot[1] / e.k), m.shape[1] // 9; close = float(m[max(0, y - q):y + q, max(0, x - q):x + q].sum()) / max(1, int(m.sum())); good = (.05 + .3 * close if kind[0] != "draw" else .35) * worked / (1 + known)      # an answer where we clicked is part of the game, a whole new picture is mostly a menu
         if share > .15 and self.gain <= 0: self.leads[self.sig] = self.leads.get(self.sig, 0) + 1; good = .2 - .2 * self.leads[self.sig]        # it leads to other pages, but not to points
         if self.spots.value((kind[0], self.sig)) < .1: self.idle += .1 * (self.gain - self.idle)                     # points that come wherever we click are no credit to this click
-        good += (1.0 if self.a.watcher.sure else .6) * max(-1, min(1, self.gain - (self.idle if self.a.watcher.sure else 0))); self.gain = 0.0; m = self.a.watcher.mine; spent = m.downs if m else 0
+        good += (1.0 if self.a.watcher.sure else .6) * max(-1 if self.a.watcher.sure else 0, min(1, self.gain - (self.idle if self.a.watcher.sure else 0))); self.gain = 0.0; m = self.a.watcher.mine; spent = m.downs if m else 0
         if self.shop and spent > self.spent: good += .8                                             # we bought something
         self.spent = spent
         if worked: self.useful = e.t; self.turns = max(0, self.turns - .2)
@@ -261,16 +261,20 @@ class Wander(Skill):
             if moves: self.why = f"nothing answers: {moves[0]}"; self.dud = {}; g, w = moves[0]; self.did = e.t; return (p.tap(w, 100, 300) if g == "key" else p.swipe(w, 200, .7).hold((), 200))
         have = b.point or {"click"}; deeds = []
         if have & {"click", "move"} or b.clicks_act and not have & {"draw", "hold", "drag"}: deeds += [("click",)]
+        if "click" in have and self.picks: deeds += [("use", i) for i in range(2)]
         if "hold" in have and "draw" not in have: deeds += [("hold", ms) for ms in (300, 800, 1600)]
         if "swipe" in have: deeds += [("swipe", w) for w in ("left", "right", "up", "down")]
         if "drag" in have: deeds += [("sling", i, r) for i in range(8) for r in (.12, .3)] + [("onto",)]
         if have & {"drag", "click"} and b.has(r"\bswap|\bneighbou?r|\badjacent|\bnext to\b"): deeds += [("pair", i) for i in range(4)]
         if "draw" in have: deeds += [("draw", s, i) for s in ("line-up", "line-down", "line-left", "line-right", "vee", "caret", "circle", "zigzag", "box") for i in range(len(self.places()))]
-        deed = self.deeds.pick(deeds, lambda k: .15 if k[0] in ("click", "onto") else 0); self.did = e.t; self.why = " ".join(map(str, deed)) + f", {self.flat} duds"
+        deed = self.deeds.pick(deeds, lambda k: .15 if k[0] in ("click", "onto") else .25 if k[0] == "use" else 0); self.did = e.t; self.why = " ".join(map(str, deed)) + f", {self.flat} duds"
         if deed[0] == "draw": x, y, r = self.places()[deed[2]]; self.area = (max(0, x - 2 * r), x + 2 * r, max(0, y - 2 * r), y + 2 * r)
+        elif deed[0] == "use": first, (x, y, r) = self.couple()
         else: x, y, r = self.target(deed[0])
         self.last = (deed, (x, y), e.gray.copy()); self.sig = self.look(x, y)
+        if deed[0] == "use": self.sig = self.look(*first[:2]) + self.sig
         if deed[0] == "click": p.click(x, y)
+        elif deed[0] == "use": p.click(*first[:2]).hold((), 100).click(x, y)
         elif deed[0] == "hold": p.press(x, y, deed[1])
         elif deed[0] == "swipe": p.swipe(deed[1], 200, .6)
         elif deed[0] == "sling": a = deed[1] * math.pi / 4 + self.rng.uniform(-.3, .3); f = deed[2] * H; p.drag((x, y), (x + f * math.cos(a), y + f * math.sin(a)), 300, rest=100)
@@ -278,6 +282,21 @@ class Wander(Skill):
         elif deed[0] == "pair": a = deed[1] * math.pi / 2; q = (x + 1.15 * r * round(math.cos(a)), y + 1.15 * r * round(math.sin(a))); p.click(x, y).hold((), 100).click(*q) if "click" in have else p.drag((x, y), q, 200)
         else: p.stroke(self.shape(deed[1], x, y, r), 600)
         return p.hold((), 150)
+    def couple(self):
+        """Choose something, then use it somewhere else: a seed and a plot, a card and a place. Which kinds go together is learned like
+        everything else, so that one good pair is repeated on all others like it."""
+        e, W, H = self.eye, self.eye.W, self.eye.H; things = [(o.x, o.y, max(o.w, o.h)) for o in e.track(e.things()) if o.area > .0006 * W * H and max(o.w / W, o.h / H) < .4][:14] + [(x, y, .05 * W) for x, y in e.buttons()[:4]]
+        import puzzles                                                                      # faint fields, too: plots, slots and squares often differ from the ground by a shade only
+        for X, Y, A, B in puzzles.rects(e.gray, .05, .3)[:30]:
+            q = ((X + A / 2) * e.k, (Y + B / 2) * e.k, max(A, B) * e.k)
+            if len(things) < 26 and all(abs(q[0] - o[0]) + abs(q[1] - o[1]) > .03 * W for o in things): things.append(q)
+        text = self.a.watcher.boxes(); things = [q for q in things if 0 <= q[0] < W and 0 <= q[1] < H and not any(abs(q[0] - x) < w and abs(q[1] - y) < h and q[2] < 3 * h for x, y, w, h in text)] or [(W / 2, H / 2, .05 * W)]; looks = [self.look(*q[:2]) for q in things]; best = None
+        for i, a in enumerate(things):
+            for j, b in enumerate(things):
+                if i == j or abs(a[0] - b[0]) + abs(a[1] - b[1]) < .06 * W: continue
+                v = self.spots.value(("use", looks[i] + looks[j])) - .3 * self.dud.get((round(b[0] / 24), round(b[1] / 24)), 0) + .15 * (looks[i] != looks[j]) + self.rng.random() * .3
+                if best is None or v > best[0]: best = (v, a, b)
+        return best[1:] if best else (things[0], things[-1])
     def target(self, deed):
         """A place to act on: things and buttons on the screen first, and now and then anywhere at all."""
         e, W, H = self.eye, self.eye.W, self.eye.H; spots = [(o.x + o.vx * .3, o.y + o.vy * .3, max(o.w, o.h)) for o in e.track(e.things()) if o.area > .0002 * W * H and max(o.w / W, o.h / H) < .4][:40]

@@ -20,6 +20,7 @@ from deciders import Deciders
 from page_judge import Judge
 import skills
 
+OVER_FOR_SURE = ("GAMEOVER", "YOUDIED", "YOULOSE", "YOULOST", "YOUAREDEAD", "YOUREDEAD", "YOUCRASHED", "TIMEISUP", "TIMESUP", "TIMEUP", "OUTOFTIME", "TRYAGAIN", "PLAYAGAIN", "FINALSCORE")
 PARAMS = json.loads(Path(__file__).with_name("params.json").read_text())
 
 class Agent:
@@ -95,11 +96,25 @@ class Agent:
         if getattr(self, "probing", None) != self.still_since: self.probing, self.probe_n = self.still_since, 0
         if self.probe_n >= len(keys) or getattr(self.skill, "alive", -9) > t - 3 or not isinstance(self.skill, skills.Wander): self.probed = self.still_since; return None
         k = keys[self.probe_n]; self.probe_n += 1; self.note = f"it stands still: trying {k}"; p = self.prog().tap(k, 100, 100); p.commit = True; return p
+    def adrift(self, t):
+        """Has the skill said for three seconds on end that it cannot find what it plays with? Between two shots or two balls that is normal."""
+        if isinstance(self.skill, skills.Wander): return True
+        out = any(getattr(self.skill, k, False) in (True,) for k in ("lost", "lost_long", "resign"))      # in some skills "lost" is a function
+        if not out or t - self.asked_at > .5: self.lost_from = None if not out else t
+        self.asked_at = t; self.lost_from = self.lost_from if self.lost_from is not None or not out else t; return out and t - self.lost_from > 3
+    asked_at, lost_from = -9.0, None
+    over_since = None
+    def heed(self, told, t):
+        """Whether to act on what the page says. Instructions printed on the page and "next level" signs are no concern of a skill that is doing
+        its work. Only the plain news that the game is over counts then, and only once it has stood there for a while without any points."""
+        if self.adrift(t): self.over_since = None; return told
+        sure = any(k[0] in OVER_FOR_SURE for k in self.watcher.said); self.over_since = None if not sure else t if self.over_since is None else self.over_since
+        return told if told and sure and not getattr(self.skill, "in_game", False) and t - max(self.over_since, self.watcher.changed) > 2.5 else None
     def new_panel(self, t):
         """A panel stands there that was not there before, and no points have come since. Each one is acted on a few times, less and less often."""
         q = self.panels.now
         if not q or getattr(self.skill, "in_game", False) or not .9 < t - q["t"] or t - self.last_restart < 1 or t - self.play_since < 3 or t - self.watcher.changed < .8: return False
-        if not isinstance(self.skill, skills.Wander) and not (getattr(self.skill, "lost", False) or getattr(self.skill, "lost_long", False) or getattr(self.skill, "resign", False)): return False      # a skill that sees what it plays with knows better
+        if not self.adrift(t): return False                                                # a skill that sees what it plays with knows better
         k = self.panels.key(); n, last = self.acted_on.get(k, (0, -99.0))
         if t - last < min(60, 4 * 2 ** n): return False
         self.acted_on[k] = (n + 1, t); return True
@@ -133,7 +148,7 @@ class Agent:
                 else: self.hunt += 1
             self.last_restart, self.mode, self.tries, self.frozen = t, "start", 0, True; self.note = "nothing to play with: restarting" if lost else "screen is frozen: restarting"
             self.game_over(); return self.start_try()
-        told = self.watcher.message()                                             # the page says that the game is over, or which key goes on
+        told = self.heed(self.watcher.message(), t)                               # the page says that the game is over, or which key goes on
         if told and t - self.last_restart > .7: self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
         kind = self.judge.page(t)
         if kind:
@@ -142,7 +157,7 @@ class Agent:
             return self.start_try()
         if self.new_panel(t): self.mode, self.tries, self.frozen, self.hunting, self.told, self.panel = "start", 0, True, False, False, True; self.last_restart = t; self.note = "a panel has appeared"; self.game_over(); return self.start_try()
         if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; self.game_over(); return self.start_try()
-        way = None if getattr(self.skill, "in_game", False) or not (isinstance(self.skill, skills.Wander) or getattr(self.skill, "lost", False) or getattr(self.skill, "lost_long", False) or t - self.play_since > 10) else self.watcher.menu(self.play_since)
+        way = None if getattr(self.skill, "in_game", False) or not (self.adrift(t) or t - self.play_since > 10) else self.watcher.menu(self.play_since)
         if way: self.note = f"still in a menu: {way[0]}"; p = self.prog().click(*way[1]).hold((), 500); p.commit = True; return p
         spot = self.menu_button(t)
         if spot: self.note = "a button is still waiting: click it"; p = self.prog().click(*spot).hold((), 400); p.commit = True; return p
@@ -188,6 +203,7 @@ class Agent:
         says = [q for q in self.watcher.ways() if q[0] == "click" or q[1] not in b.avoid] if self.tries == 0 else []
         if self.tries == 0:
             self.menu = e.gray.copy(); self.froze = self.frozen; self.laps = self.turned = 0; self.how = None; again = [k for g, k in b.again if g == "key" and k in b.start]; keys = [k for k in b.start if k not in again]
+            spots = self.buttons()[:4] if says else []; says = [("click", min(near, key=lambda q: abs(q[0] - w[0]) + abs(q[1] - w[1]))) if g == "click" and (near := [q for q in spots if abs(q[0] - w[0]) < .1 * e.W and abs(q[1] - w[1]) < .04 * e.H]) else (g, w) for g, w in says]      # a word on a button we see: click the button's middle
             strokes = [("drag", w) for g, w in b.first + (b.again if self.frozen else []) if g in ("drag", "swipe") and w]
             self.queue = strokes + [("key", k) for k in (again + keys if self.frozen else keys)[:2 + len(again) * self.frozen]]
             if b.click_start or not b.start and not strokes: self.queue += [q for q in says if q[0] == "click"] + [("click", s) for s in self.buttons()[:4]]

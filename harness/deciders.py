@@ -11,7 +11,7 @@ long it takes). None means not measured yet: the answer can be looked at with an
 import base64, json, math, os, queue, threading, time, urllib.request
 from pathlib import Path
 
-LIMITS = {"skill": None, "page": (.70, 1.0), "act": None}               # name: (least probability, greatest age in seconds)
+LIMITS = {"skill": (.70, 300.0), "page": (.70, 1.0), "act": None}               # name: (least probability, greatest age in seconds)
 GIVE_UP = {"act": 2.0}                                              # seconds until a question is dropped; 10 for the others
 
 def address():

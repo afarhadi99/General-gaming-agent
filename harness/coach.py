@@ -11,8 +11,9 @@ class Coach:
     until = 0.0
     def __init__(s, a):
         s.a = a; s.kind = s.now = a.brief.kind if a.brief.kind in skills.route() else "wander"; s.time, s.games = {}, {}; s.last, s.dry, s.seen, s.stale, s.top, s.peak, s.long, s.starts, s.turn = None, 0.0, 0, 0.0, 0, 0, 0.0, 0, 0.0
-        b = a.brief; able = kinds.able(b); fits = lambda k: k in able; s.others = [k for k in dict.fromkeys(["wander", *b.others, "platform" if b.jump else None, "shooter" if b.fire else None, "aim" if b.mouse and b.dirs else None]) if k and k != s.kind and (k == "wander" or fits(k))]
-        s.makers = {}; s.able, s.tip, s.asked = able, None, None
+        # what else the brief may mean, best first; the fallback last
+        s.others = [k for k in a.brief.others if k in skills.route() and k != s.kind][:2] + ["wander"] * (s.kind != "wander")
+        s.makers = {}; s.able, s.tip, s.asked = kinds.able(a.brief), None, None
         if a.pilot.link: s.invite()
     def add(s, name, make):
         """Let another player take turns as well. make(agent) returns something with step(), which may return None when it has no answer yet."""
@@ -70,7 +71,7 @@ class Coach:
     adrift, gone, quits = 0.0, 0.0, 0
     def resigned(s, dt):
         """A skill that cannot find what it plays with says so: resign, or lost_long, is True. After half a minute somebody else takes over."""
-        k = s.a.skill; out = bool(getattr(k, "resign", False) or getattr(k, "lost_long", False)) and not isinstance(k, skills.Wander)
+        k = s.a.skill; out = any(getattr(k, q, False) in (True,) for q in ("resign", "lost_long")) and not isinstance(k, skills.Wander)
         s.adrift += dt * out; s.gone = 0.0 if out else s.gone + dt
         if s.gone > 5: s.adrift = 0.0                                                          # it has been fine for a while
         if s.adrift < 30 or s.a.watcher.doubtful is False and s.dry < 15: return False            # points come in all the same
