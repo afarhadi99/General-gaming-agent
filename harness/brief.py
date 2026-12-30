@@ -21,6 +21,10 @@ KINDS = {   # first match wins; words a brief would use, never a title
     "lanes": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|notes?|rhythm|frogs?|chickens?|cross\w*|towers?)\b)(?=.*\blanes?\b).*\b(?:run\w*|jump\w*|dodg\w+|obstacles?|endless|slid\w+)\b",      # seen from behind: change lanes, jump, slide
     "follow": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|jump\w*|mouse)\b).*\b(?:stay|keep|remain|follow|stick)\w*(?: \w+){0,7} (?:line|path|trail|ribbon|lane|strip|road|track|rope|beam|route)\b",
     "command": r"\bbuild\b.*\bright[- ]click(?:s|ing)? (?:to )?(?:moves?|sends?|orders?)\b",      # one unit sent about with the mouse, and things to build
+    "rhythm": r"\bnotes?\b[^.;]*\b(?:lines?|lanes?|beat|keys?|cross\w*|reach\w*)\b|\brhythm\b|\b(?:piano|black) tiles?\b|\b(?:on|to|with) the (?:beat|music|song)\b|\bin time with\b|\b(?:each|every) note\b",
+    "clicker": r"^(?!.*\b(?:enem\w+|towers?|waves?|monsters?|soldiers?|units?)\b).*(?:\bidle\b|\bclicker\b|\b(?:click|press|tap)\w*\b.*\b(?:buy|buys|upgrades?)\b)",
+    "catch": r"^(?!.*\b(?:fish\w*|claws?|hook|ball)\b)(?=.*\b(?:basket|bucket|catch\w*|(?:collect|gather|grab) (?:the )?falling)\b).*\b(?:fall\w*|drop\w*|rain\w*|basket|bucket)\b",
+    "targets": r"^(?!.*\b(?:groups? of|same|matching|cards?|words?|merge\w*|aim)\b).*(?:\bwhac\w*|\bmoles?\b|\bballoons?\b|\btargets\b|\bswat\w*|\bsquash\w*|\bsla(?:sh|shes|shing)\b|\bslic(?:e|es|ing)\b[^.;]*\b(?:fruit|pieces?|them|every\w*)|\bfruit\b[^.;]*\bslic|\bpop up\b|\b(?:click|tap|hit|pop|burst|smash|shoot|strike)\w*\b[^.;]*\b(?:before (?:they|it)\b|as (?:they|it) (?:appear|fl|pass|pop|float|cross|run|rise)))",
     "roll": r"\b(?:ball|marble)\b.*\b(?:maze|labyrinth)\b|\b(?:maze|labyrinth)\b.*\b(?:ball|marble)\b",
     "launch": r"\bgolf|\bputts?\b|slingshot|catapult|\bcannonball|\bbilliards?\b|\b(?:drag|pull)\w*\b.*\brelease\b|\brelease\b.*\b(?:launch|shoot|throw)",
     "slide": r"\bslide\b.*\btiles?\b|\btiles?\b.*\bmerge|\b(?:slide|swipe)\b.*\b(?:merg|combin)\w+", "falling": r"falling pieces|full rows|clear (?:lines|rows)|stack the falling",
@@ -33,6 +37,8 @@ KINDS = {   # first match wins; words a brief would use, never a title
 STEER = lambda b: bool({"left", "right"} <= set(b.dirs) or {"up", "down"} <= set(b.dirs))
 CLICK = lambda b: b.clicks_act or bool(b.point & {"click", "hold"})
 FITS = {    # a word can mislead ("hold longer", "park the car", "avoid the mines"): the controls must suit the skill as well
+    "rhythm": lambda b: len(set(b.other) | set(b.dirs.values())) > 2 and not b.jump, "clicker": lambda b: not b.dirs and (CLICK(b) or bool(b.act)), "targets": lambda b: not b.dirs and not b.jump and bool(b.point & {"click", "drag", "swipe", "hold", "draw"}),
+    "catch": lambda b: bool({"left", "right"} <= set(b.dirs) or b.point & {"drag", "move"}) and not b.jump and not b.fire,
     "board": lambda b: __import__("board").family(b) is not None,
     "lanes": lambda b: {"left", "right"} <= set(b.dirs), "roll": STEER, "slide": STEER, "falling": STEER, "paddle": STEER, "dig": STEER, "maze": lambda b: STEER(b) and not b.fire_dirs, "dungeon": lambda b: STEER(b) and not b.fire_dirs, "snake": lambda b: STEER(b) and not b.has(r"\b(?:hold|holding|drag|press)\w*\b[^.]*\blonger|longer (?:drag|hold|press|pull)"),
     "mines": lambda b: "click" in b.point and not b.dirs and not b.has(r"\bdig(?:ging)? for\b|\bgold ?mine\b|\bmine carts?\b"),
