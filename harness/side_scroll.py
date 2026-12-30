@@ -183,9 +183,12 @@ class Side(Skill):
         try: return self.look() if self.odds < 12 else self.one.step()
         except (ValueError, IndexError, TypeError, ArithmeticError, cv2.error, np.linalg.LinAlgError) as err:
             self.odds += 1; self.mine = True; self.atlas = self.place = None; self.places = []; self.copies = self.copies[:1]; self.shift = Shift(); self.pics = []; self.fresh(); self.why = f"surprised: {type(err).__name__}"; return self.prog().hold((), 200)
-    odds = 0
+    odds = failed = 0; blind = -1.
     def look(self):
-        e = self.eye; cur = e.gray; prev = e.prev; self.code = codes(e.img); floor = self.ground_edges(); near = self.loose(prev, cur, floor); guess, trust = self.expected(); dx, dy, sure = self.shift.see(cur, guess, trust, near); cut = False
+        e = self.eye; cur = e.gray
+        if e.t < self.blind: p = self.one.step(); self.why = self.one.why; return p
+        if self.blind > 0: self.blind = -1.; self.shift = Shift(); self.pics = []; self.fresh()
+        prev = e.prev; self.code = codes(e.img); floor = self.ground_edges(); near = self.loose(prev, cur, floor); guess, trust = self.expected(); dx, dy, sure = self.shift.see(cur, guess, trust, near); cut = False
         if prev is None or prev.shape != cur.shape: dx = dy = 0; cut = prev is not None
         elif e.change < .0006: dx = dy = 0                                    # flat colours: even a slow slide changes only a few edges
         elif sure < .28 and e.change > .25: cut = True; dx = dy = 0
@@ -291,7 +294,7 @@ class Side(Skill):
     stepped = 0.; stalls = []; rested = 0; copies = (); kept = k = fails = 0; lately = []
     def keep(self):
         """We go where we push, so what we have learned is worth a copy."""
-        self.fails = 0; self.kept = self.k; self.copies = (*self.copies, (self.k, copy.deepcopy({n: getattr(self, n) for n in self.KNOWN})))[-6:]
+        self.fails = self.failed = 0; self.kept = self.k; self.copies = (*self.copies, (self.k, copy.deepcopy({n: getattr(self, n) for n in self.KNOWN})))[-6:]
     def recall(self):
         """The last seconds before a new scene, a menu or a fade taught us nonsense: go back to a copy from before that."""
         if not self.copies: return
@@ -356,7 +359,10 @@ class Side(Skill):
         for t in good if k > 3 else ():
             if self.adopt(t[6]): self.why = "found myself"; return self.play()
             self.tracks = [(*q[:4], -2., 0., *q[6:]) if q[:4] == t[:4] else q for q in self.tracks]      # half the picture has these colours: a piece of scenery
-        if k >= (1 if self.proved else 2) * len(self.PUSH): return self.walk()
+        if k >= (1 if self.proved else 2) * len(self.PUSH):
+            self.failed += 1
+            if self.failed > 2 and not self.copies: self.failed = 1; self.blind = e.t + 30; self.one.off = True; return self.one.step()      # we never find ourselves here: running and jumping blindly gets further than looking on
+            return self.walk()
         d, j = self.PUSH[k % len(self.PUSH)]; self.pushes.append((d, j)); self.why = f"which one am I? {len(now)} things move"
         return self.prog().hold([{1: self.R, -1: self.L}.get(d), self.jump if j else None], 200)
     def spread(self):
