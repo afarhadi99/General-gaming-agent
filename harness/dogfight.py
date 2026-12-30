@@ -56,7 +56,7 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
-        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes, self.births = None, [], []; self.let_go = -9.0; self.ghost, self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
+        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes, self.births = None, [], []; self.let_go, self.touching = -9.0, []; self.ghost, self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
         self.keys = dict(WASD) if self.b.has(r"\bwasd\b") and self.b.dirs else self.b.dirs      # arrow keys can scroll the page under the game, letters never do
         self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None
     # ---- a view that moves
@@ -281,9 +281,9 @@ class Dogfight(Skill):
         a, f = self.shape; b = getattr(o, 'now', o); return .72 < b.area / a < 1.4 and abs(b.area / (b.w * b.h) - f) < .16 and .7 < max(b.w, b.h) / self.size < 1.4
     def touch(self, o, t):
         near = [q for q in self.things if q.id != self.id and q.age > 2 and np.hypot(q.x - self.guess[0], q.y - self.guess[1]) < 2 * self.size + .5 * max(q.w, q.h)]; q = min(near, key=lambda q: np.hypot(q.x - self.guess[0], q.y - self.guess[1]), default=None)
-        v, r = (np.clip(np.hypot(q.vx, q.vy), .1 * self.W, .5 * self.fly.top), .46 * min(q.w, q.h)) if q is not None else (.12 * self.W, .4 * self.size)
-        if self.ghost is None: self.ghost = np.array((*(self.pos if q is None else (q.x, q.y)), v, min(r, .06 * self.W), t), float)
-        self.ghost[4] = t
+        self.touching = self.touching[-3:] + [t]
+        if self.ghost is None and q is not None and len(self.touching) > 1 and self.touching[-2] > t - 1.5 * self.dt: self.ghost = np.array((q.x, q.y, np.clip(np.hypot(q.vx, q.vy), .1 * self.W, .5 * self.fly.top), min(.46 * min(q.w, q.h), .06 * self.W), t), float)      # it lasts, so it clings to us. A brush with sparks does not
+        if self.ghost is not None: self.ghost[4] = t
     def inside(self, o):
         """Our outline has run into another. Our body is the densest patch about our size in there, not far from where we were going."""
         k = self.k; n = max(3, round(.8 * self.size / k)); a, b = o.now.w / 2 / k, o.now.h / 2 / k; cx, cy = o.now.sx / k, o.now.sy / k; x0, y0 = max(0, int(cx - a - 1)), max(0, int(cy - b - 1)); m = self.mask[y0:int(cy + b) + 2, x0:int(cx + a) + 2].astype(np.float32); q = np.maximum(0, .5 * np.array((o.now.w, o.now.h)) - .4 * self.size); c = np.array((o.x, o.y)); g = np.clip(self.guess, c - q, c + q)
@@ -421,7 +421,7 @@ class Dogfight(Skill):
         out.sort(key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]))
         for o in out[:1]:
             o.wish = getattr(o, 'wish', 0) + 1
-            if o.wish > 40: o.dud = 9                                      # out of reach
+            if o.wish > 15: o.dud = 9                                      # out of reach
         return out
     def steer(self, foes, t):
         """Try every way to go now and a little later, and take the one that stays clear of trouble and in a good place to shoot from."""
