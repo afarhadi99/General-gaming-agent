@@ -1,0 +1,320 @@
+{
+"basket 10 chance direct": {
+"raw": 5
+},
+"basket 10 chance guided": {
+"raw": 20
+},
+"basket 10 ours": {
+"raw": 45.0
+},
+"basket 11 chance direct": {
+"raw": 10
+},
+"basket 11 chance guided": {
+"raw": 10
+},
+"basket 11 ours": {
+"raw": 25.0
+},
+"cart 10 chance direct": {
+"raw": 5
+},
+"cart 10 chance guided": {
+"raw": 10
+},
+"cart 10 ours": {
+"raw": 55.0
+},
+"cart 11 chance direct": {
+"raw": 10
+},
+"cart 11 chance guided": {
+"raw": 15
+},
+"cart 11 ours": {
+"raw": 0.0
+},
+"chests 10 chance direct": {
+"raw": 20
+},
+"chests 10 chance guided": {
+"raw": 50
+},
+"chests 10 ours": {
+"raw": 10.0
+},
+"chests 11 chance direct": {
+"raw": 10
+},
+"chests 11 chance guided": {
+"raw": 50
+},
+"chests 11 ours": {
+"raw": 20.0
+},
+"coins 10 chance direct": {
+"raw": 0.0
+},
+"coins 10 chance guided": {
+"raw": 1
+},
+"coins 10 ours": {
+"raw": 6.0
+},
+"coins 11 chance direct": {
+"raw": 1
+},
+"coins 11 chance guided": {
+"raw": 2
+},
+"coins 11 ours": {
+"raw": 16.0
+},
+"foreign 10 chance direct": {
+"raw": 45
+},
+"foreign 10 chance guided": {
+"raw": 19
+},
+"foreign 10 ours": {
+"raw": 21.0
+},
+"foreign 11 chance direct": {
+"raw": 30
+},
+"foreign 11 chance guided": {
+"raw": 6
+},
+"foreign 11 ours": {
+"raw": 23.0
+},
+"garden 10 chance direct": {
+"raw": 0.0
+},
+"garden 10 ours": {
+"raw": 20.0
+},
+"garden 11 chance direct": {
+"raw": 0.0
+},
+"garden 11 ours": {
+"raw": 35.0
+},
+"gemshop 10 chance direct": {
+"raw": 22
+},
+"gemshop 10 ours": {
+"raw": 139.0
+},
+"gemshop 11 chance direct": {
+"raw": 42
+},
+"gemshop 11 ours": {
+"raw": 139.0
+},
+"horde 10 chance direct": {
+"raw": 67
+},
+"horde 10 chance guided": {
+"raw": 65
+},
+"horde 10 ours": {
+"raw": 62.0
+},
+"horde 11 chance direct": {
+"raw": 65
+},
+"horde 11 chance guided": {
+"raw": 64
+},
+"horde 11 ours": {
+"raw": 63.0
+},
+"keys 10 chance direct": {
+"raw": 1
+},
+"keys 10 chance guided": {
+"raw": 0.0
+},
+"keys 10 ours": {
+"raw": 1.0
+},
+"keys 11 chance direct": {
+"raw": 1
+},
+"keys 11 chance guided": {
+"raw": 1
+},
+"keys 11 ours": {
+"raw": 2.0
+},
+"lamps 10 chance direct": {
+"raw": 0.0
+},
+"lamps 10 ours": {
+"raw": 0.0
+},
+"lamps 11 chance direct": {
+"raw": 1
+},
+"lamps 11 ours": {
+"raw": 0.0
+},
+"lander 10 chance direct": {
+"raw": 0.0
+},
+"lander 10 chance guided": {
+"raw": 0.0
+},
+"lander 10 ours": {
+"raw": 0.0
+},
+"lander 11 chance direct": {
+"raw": 0.0
+},
+"lander 11 chance guided": {
+"raw": 100
+},
+"lander 11 ours": {
+"raw": 0.0
+},
+"moles 10 chance direct": {
+"raw": 32
+},
+"moles 10 ours": {
+"raw": 45.0
+},
+"moles 11 chance direct": {
+"raw": 39
+},
+"moles 11 ours": {
+"raw": 41.0
+},
+"notes 10 chance direct": {
+"raw": 40
+},
+"notes 10 ours": {
+"raw": 10.0
+},
+"notes 11 chance direct": {
+"raw": 50
+},
+"notes 11 ours": {
+"raw": 30.0
+},
+"picture 10 chance direct": {
+"raw": 2
+},
+"picture 10 chance guided": {
+"raw": 3
+},
+"picture 10 ours": {
+"raw": 6.0
+},
+"picture 11 chance direct": {
+"raw": 2
+},
+"picture 11 chance guided": {
+"raw": 3
+},
+"picture 11 ours": {
+"raw": 3.0
+},
+"putt 10 ours": {
+"raw": 2.0
+},
+"putt 11 ours": {
+"raw": 0.0
+},
+"quiet 10 chance direct": {
+"raw": 2
+},
+"quiet 10 chance guided": {
+"raw": 5
+},
+"quiet 10 ours": {
+"raw": 17.0
+},
+"quiet 11 chance direct": {
+"raw": 4
+},
+"quiet 11 chance guided": {
+"raw": 16
+},
+"quiet 11 ours": {
+"raw": 4.0
+},
+"road 10 chance direct": {
+"raw": 0.0
+},
+"road 10 chance guided": {
+"raw": 0.0
+},
+"road 10 ours": {
+"raw": 0.0
+},
+"road 11 chance direct": {
+"raw": 0.0
+},
+"road 11 chance guided": {
+"raw": 0.0
+},
+"road 11 ours": {
+"raw": 0.0
+},
+"rocks 10 chance direct": {
+"raw": 230
+},
+"rocks 10 chance guided": {
+"raw": 450
+},
+"rocks 10 ours": {
+"raw": 110.0
+},
+"rocks 11 chance direct": {
+"raw": 280
+},
+"rocks 11 chance guided": {
+"raw": 230
+},
+"rocks 11 ours": {
+"raw": 260.0
+},
+"tale 10 chance direct": {
+"raw": 9
+},
+"tale 10 chance guided": {
+"raw": 6
+},
+"tale 10 ours": {
+"raw": 4.0
+},
+"tale 11 chance direct": {
+"raw": 2
+},
+"tale 11 chance guided": {
+"raw": 3
+},
+"tale 11 ours": {
+"raw": 25.0
+},
+"wings 10 chance direct": {
+"raw": 300
+},
+"wings 10 chance guided": {
+"raw": 525
+},
+"wings 10 ours": {
+"raw": 1700.0
+},
+"wings 11 chance direct": {
+"raw": 350
+},
+"wings 11 chance guided": {
+"raw": 475
+},
+"wings 11 ours": {
+"raw": 2100.0
+}
+}
