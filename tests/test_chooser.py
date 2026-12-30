@@ -97,10 +97,10 @@ class T(unittest.TestCase):
     def test_the_general_player_can_be_the_choosing_one(self):
         a = Agent(); a.deciders = Fake(); a.params["chooser"] = ""; info = {"description": "Help the gardener finish the day.", "controls": "Arrow keys walk, Space waters."}; a.new_game(info); self.assertIs(type(a.skill), skills.Wander)
         a.params["chooser"] = "guided"; a.new_game(info); self.assertIs(type(a.skill), Chooser); a.new_game({"description": GAMES["wings"][0], "controls": GAMES["wings"][1]}); self.assertIsNot(type(a.skill), Chooser)
-    def duel(self, rate, up=True, seconds=160, over=None, brief=None):
+    def duel(self, rate, up=True, seconds=160, over=None, brief=None, label=3, ups=5):
         """A game no skill knows. rate(who) points a second. Returns who played, with the times."""
         a = Agent(); d = a.deciders = Fake(); d.up = up; a.new_game(brief or {"description": "Help the gardener finish the day. Score is flowers.", "controls": "Arrow keys walk, Space waters."}); w = a.watcher
-        w.mine = type("Mine", (), dict(label=3, starts=0, v=1, ups=5, downs=0))(); old, type(w).doubtful = type(w).doubtful, False; who = []; have = 0.0
+        w.mine = type("Mine", (), dict(label=label, starts=0, v=1, ups=ups, downs=0))(); old, type(w).doubtful = type(w).doubtful, False; who = []; have = 0.0
         try:
             for i in range(seconds * 5):
                 have += rate(a.coach.now) / 5; w.points = int(have); a.coach.watch(i * .2)
@@ -113,6 +113,7 @@ class T(unittest.TestCase):
             order, who = self.duel(lambda k: 2 if k == "plain" else 1, over=over); self.assertEqual(order, ["wander", "plain"], over); self.assertEqual([q[2] for q in who], [Chooser, skills.Wander]); self.assertTrue(45 < who[1][1] < 60)
             order, who = self.duel(lambda k: 1 if k == "plain" else 2, over=over); self.assertEqual(order, ["wander", "plain", "wander"], over); self.assertTrue(95 < who[2][1] < 110)
         self.assertEqual(self.duel(lambda k: 0)[0][:3], ["wander", "plain", "wander"])                                   # nobody earns anything: the model's player stays
+        self.assertEqual(self.duel(lambda k: 2 if k == "plain" else 1, label=0)[0], ["wander", "plain"]); self.assertEqual(self.duel(lambda k: 1, label=0, ups=2)[0], ["wander"])      # a bare number that rises will do, one we are not sure of will not
         self.assertNotIn("plain", self.duel(lambda k: 1, up=False)[0])                                                    # no model, no second player
         self.assertEqual(self.duel(lambda k: 1, brief={"description": GAMES["wings"][0], "controls": GAMES["wings"][1]})[0], ["gunner"])      # a skill that fits stays in charge
     def test_a_game_without_points_gets_more_to_choose_from(self):

@@ -75,6 +75,8 @@ class Coach:
         """Our general player lets the decision model choose, or decides by itself: which is better depends on the game. Both get an equal turn, and the
         better one stays. The one with the model starts, and stays if neither earns anything."""
         if not s.duel or s.kind != "wander" or s.now not in ("wander", "plain"): return False
+        w = s.a.watcher
+        if not w.sure or w.doubtful: return False                                            # a number that keeps rising will do here, also without a word beside it
         if s.now == "wander" and not s.a.deciders.up: s.turn = 0.0; return False            # the model is not there: both would be the same player
         if s.turn < s.DUEL: return True                                                     # nobody is doubted before the turn is over
         g = s.games.setdefault(s.now, [])
@@ -105,10 +107,10 @@ class Coach:
         s.turn += dt; s.time[s.now] = s.time.get(s.now, 0) + dt; s.long += dt; s.dry = 0.0 if got else s.dry + dt; s.peak += got; s.watched += got * (s.now == s.kind); s.stale = 0.0 if s.peak > s.top else s.stale + dt
         if s.a.deciders.url and (s.adrift > 5 or s.dry > .5 * s.patience(s.FIRST) or s.stale > .5 * s.patience(s.STALE) or s.now != s.kind): s.consult()
         if s.resigned(dt): return
+        if s.duelling(): return
         if not s.known():
             if s.now != s.kind and s.turn > 1.4 * s.TURN: s.home()                                                      # a guest nobody can judge does not stay
             s.dry = min(s.dry, s.FIRST - 10); return                                                     # we cannot see a score, so silence means nothing
-        if s.duelling(): return
         late = s.now != s.kind and s.stale > -1 and s.turn > 1.4 * s.TURN and s.stale > 10                              # a guest has had its turn, and the game does not end by itself
         if s.trial and s.kind == s.now and s.others[0] not in s.time and s.a.pilot.link.up and s.turn > 1.4 * s.TURN: s.games.setdefault(s.now, []).append(s.peak); s.top = max(s.top, s.peak); s.peak = 0; s.change(); return      # both get an equal first turn, also when the first one earns
         if t < s.until and s.now == s.kind: return
