@@ -91,7 +91,7 @@ Two runs of each were played twice, and gave exactly the same score.
 
     python submit/build_notebook.py              # writes submit/submission.ipynb from harness/
 
-Import that notebook on Kaggle, attach the competition's data, turn the internet off, leave the accelerator on None, press **Save & Run
+Import that notebook on Kaggle, attach the competition's data, turn the internet off, choose the accelerator **RTX Pro 6000** even for an agent without a model (see below), press **Save & Run
 All**, then **Submit to Competition**. Each team gets one submission a day, and the score takes 6 to 7 hours.
 
 | Submitted | Version | Public score |
@@ -101,7 +101,12 @@ All**, then **Submit to Competition**. Each team gets one submission a day, and 
 
 For comparison: the median team has 0.333 and the best has 0.588. Kaggle's public score covers the 4 published games and 12 secret ones. Version 8 played the
 published games badly and had almost nothing for the secret ones. Version 14 did better, but not as well as our own tests of the published games promised: they
-alone should have given about 0.23. Finding out why comes first. The strongest public notebooks let a large vision model play games they have no
+alone should have given about 0.23. We found the likely reason: we had submitted
+without an accelerator.
+
+**Always submit with the accelerator on.** Without a graphics card, Kaggle's computers draw three of the four published games at only 0.3 of real speed,
+and the competition's own program stops every game after 14 real minutes. An agent then plays about 4 of its 10 minutes. We measured this by running that
+program ourselves (`submit/build_gateway_check.py`); on the RTX Pro 6000 machine, the games we timed ran at full speed. The strongest public notebooks let a large vision model play games they have no
 special code for. That is our next step.
 
 ## Repeating a result
