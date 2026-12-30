@@ -116,7 +116,7 @@ class Board:
         belong to the furniture, so each is acted on only twice until it has been away for a while."""
         p = s.page
         if p is None or p.t != s.e.t: return None
-        said = {(w, round(hit[0].y / 40)) for w in OVER + HALT * (s.e.news < .0003) for hit, _ in p.find(w) if sum(len(q.p) for q in p.line(hit[0])) < 32}      # a long line is an explanation, not an announcement
+        said = {(w, round(hit[0].y / 40)) for w in OVER + HALT * (s.e.news < .0003) for hit, _ in p.find(w) if (w not in HALT or len(hit) == 1) and sum(len(q.p) for q in p.line(hit[0])) < 32}      # a long line is an explanation, not an announcement
         for w in ASK:
             for hit, _ in p.find(w):
                 if len(p.line(hit[0])) < 9 and (s.keys(p.line(hit[0])) or w != "HIT" and hit[0] is p.line(hit[0])[0] and (any(q for v in GO for q in p.find(v)) or len(p.line(hit[0])) > 1 and p.line(hit[0])[1].text in ("T0", "ANYWHERE", "ANYWHER", "HERE", "ANY"))): said.add((w, round(hit[0].y / 40)))
