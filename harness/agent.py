@@ -10,6 +10,7 @@ import cv2
 from brief import Brief
 from program import Program
 from vision import Eye
+from model_player import Pilot
 import skills
 
 PARAMS = json.loads(Path(__file__).with_name("params.json").read_text())
@@ -23,7 +24,7 @@ class Agent:
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
-        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.skill = self.choose()
+        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.skill = self.choose(); self.pilot = Pilot(self)
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
     def choose(self): return skills.route().get(self.brief.kind, skills.Wander)(self)
@@ -32,14 +33,14 @@ class Agent:
     def step(self, obs, tools):
         t = obs.elapsed_s
         if self.last_t is None or t < self.last_t: self.new_game(obs.info)      # one instance plays every game
-        self.last_t = t; self.eye.see(obs.image, t)
+        self.last_t = t; self.jpeg = obs.image; self.eye.see(obs.image, t)
         self.still_since = t if self.still_since is None or self.eye.news > .00004 else self.still_since
         if (obs.last_action or {}).get("ok") is False: self.busy = 0
         if t < self.busy - .2001: return Action("skip", {})
         self.follow(); p = self.act(t)
         if p is None or not p.steps: self.sent = None; return Action("skip", {})
         if self.mode == "play":                                                 # pause, mute and restart keys are not for playing with
-            for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in self.hands_off]
+            for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in self.hands_off or getattr(p, "free", False)]
         self.busy = t + .2 + p.ms / 1000 if getattr(p, "commit", False) else 0; self.sent = p.steps, bool(self.busy)
         self.log = self.log[-15:] + [(t + .2, {k for s in p.steps[:4] for k in s["keys"]})]
         return Action("sequence", {"steps": p.steps})
@@ -57,7 +58,7 @@ class Agent:
             p = self.start_try()
             if p: self.note = f"start: try {self.tries}"; return p
             self.mode = "play"; self.still_since = self.play_since = t
-        self.still_since = max(self.still_since, getattr(self.skill, "alive", -9)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
+        self.still_since = max(self.still_since, getattr(self.skill, "alive", -9), self.pilot.alive); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
         lost = getattr(self.skill, "lost_long", False) and (self.brief.start or self.brief.first)                    # the skill cannot find what it plays with: probably a menu
         if (t - self.still_since > wait or lost) and t - self.last_restart > wait:
             if self.fails >= 2 and not isinstance(self.skill, skills.Wander): self.skill = skills.Wander(self)      # neither this skill nor any restart does anything: explore instead
@@ -70,6 +71,8 @@ class Agent:
         if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; getattr(self.skill, "game_over", int)(); return self.start_try()
         spot = self.menu_button(t)
         if spot: self.note = "a button is still waiting: click it"; p = self.prog().click(*spot).hold((), 400); p.commit = True; return p
+        mine, p = self.pilot.step(self.jpeg, t)                                 # a model, if there is one and it is its turn
+        if mine: self.note = f"{self.pilot.why}"; return p
         p = self.skill.step(); self.note = f"{self.skill.name}: {getattr(self.skill, 'why', '')}".rstrip(": ")
         return p
 
