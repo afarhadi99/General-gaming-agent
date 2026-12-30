@@ -99,10 +99,10 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         """Move the mouse to where it already is, so that the browser notices what is under it now."""
         try: page.mouse.move(held[2], held[3]); page.evaluate("__lab.look()")
         except PlaywrightError: pass
-    reloads = 0
+    reloads = in_a_row = 0
     def advance(n, last=True):
         """Move the game n ticks. A game that reloads itself (some do on "play again") is waited for, not failed."""
-        nonlocal reloads
+        nonlocal reloads, in_a_row
         bad = []
         try:
             while True:
@@ -113,11 +113,12 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
                     if left(): break
                 elif r["stir"]: nudge()
                 n = r["left"]
-                if not n: return {"score": None, **r, "errors": bad}
+                if not n: in_a_row = 0; return {"score": None, **r, "errors": bad}
         except PlaywrightError as e:
             if "context was destroyed" not in str(e) and "navigat" not in str(e): raise
         reloads += 1
-        if reloads > 20: raise RuntimeError("the page keeps loading itself again")
+        in_a_row += 1
+        if in_a_row > 20: raise RuntimeError("the page keeps loading itself again")      # without ever getting to play
         greet()
         return {"score": None, "errors": bad}
     stayed = [False]
@@ -132,8 +133,13 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         stayed[0] = False; page.evaluate("__lab.stay()"); return False
     def greet():
         """Every new page gets the same time to load on the game's clock, however long it really took."""
-        page.wait_for_load_state("load"); cdp.send("Animation.setPlaybackRate", {"playbackRate": 0}); page.evaluate("__lab.mine = true")
-        for _ in range(8): settle(); page.evaluate("__lab.advance(5)")
+        try:
+            page.wait_for_load_state("load"); cdp.send("Animation.setPlaybackRate", {"playbackRate": 0}); page.evaluate("__lab.mine = true")
+            for _ in range(8):
+                settle()
+                if page.evaluate("__lab.advance(5)").get("leaving") and left(): return      # gone again: advance() greets the next one
+        except PlaywrightError as e:
+            if "context was destroyed" not in str(e) and "navigat" not in str(e): raise
     busy = [0]; page.on("request", lambda r: busy.__setitem__(0, busy[0] + 1))
     for n in ("requestfinished", "requestfailed"): page.on(n, lambda r: busy.__setitem__(0, busy[0] - 1))
     def settle(limit=6.0):
