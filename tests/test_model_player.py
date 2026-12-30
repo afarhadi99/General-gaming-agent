@@ -71,6 +71,12 @@ class T(unittest.TestCase):
         p.take_code(good, t); self.assertTrue(p.auto_on); keys = {k for q in go(20) if q and q[0] for s in q[0].steps for k in s["keys"]}; self.assertEqual(keys, {"ArrowLeft", "ArrowRight"}); p.take_code("CODE: none", t); self.assertFalse(p.auto_on); p.take_code("CODE: keep", t); self.assertTrue(p.auto_on)
         p.take_code(late, t); self.assertTrue(p.auto_on); go(12); self.assertFalse(p.auto_on); self.assertIsNone(p.auto); self.assertIn("nothing is not known", p.said); p.take_code("CODE: keep", t); self.assertFalse(p.auto_on)
         p.take_code(evil, t); self.assertIn("Import does not exist", p.said); p.take_code(evil, t); p.take_code(good, t); self.assertFalse(p.auto_on); self.assertEqual(p.broken, 3)
+    def test_who_may_press_the_restart_key(self):
+        """The model may, because it can read a page. The fallback that fills in for it may not, and nobody may press pause."""
+        info = dict(VAGUE, controls="Arrow keys walk, Space waters. R restarts. P pauses."); os.environ["MODEL_URL"] = "http://127.0.0.1:9"; a = Agent(); play(a, 3, info, pace=0); self.assertEqual(a.skill.name, "model"); self.assertIn("r", a.hands_off)
+        def keys(free):
+            p = a.prog().hold(["r", "p", "Space"], 100); p.free = free; a.mode = "play"; a.busy = 0; a.act = lambda t: p; o = Observation(picture(1), a.last_t + .2, {**info, "remaining_s": 590}); return a.step(o, []).params["steps"][0]["keys"]
+        self.assertEqual(keys(True), ["r", "Space"]); self.assertEqual(keys(False), ["Space"])
     def test_nothing_is_carried_into_the_next_game(self):
         self.start(PORT + 3, bad=0, coach=1, actor=(.05, .1), turns=1); a = Agent(); play(a, 30); self.assertTrue(a.pilot.notes); first = a.pilot; play(a, 1); self.assertIsNot(a.pilot, first); self.assertEqual((a.pilot.notes, a.pilot.mode, a.pilot.log), ({}, "live", [])); self.assertIs(a.pilot.link, first.link)
 
