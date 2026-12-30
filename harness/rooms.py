@@ -13,14 +13,56 @@ class Mover:
     __slots__ = ("x", "y", "w", "h", "vx", "vy", "seen", "still", "missed", "far", "mine", "x0", "y0", "obeyed", "near", "live")
     def __init__(s, x, y, w, h): s.x, s.y, s.w, s.h, s.vx, s.vy, s.seen, s.still, s.missed, s.far, s.mine, s.x0, s.y0, s.obeyed, s.near, s.live = x, y, w, h, 0.0, 0.0, 0, 0, 0, 0.0, False, x, y, 0, None, False
 
+class Finder:
+    """Which part of the picture goes where we push, by any distance? Whoever does so in several directions is us."""
+    def __init__(self): self.guesses = []
+    def look(self, e, push, slid, n):
+        if not any(push) or e.prev is None: return None
+        H, W = e.gray.shape; s = H // 11; prev = e.prev if not any(slid) else cv2.warpAffine(e.prev, np.float32([[1, 0, slid[0]], [0, 1, slid[1]]]), (W, H)); g, p = cv2.blur(e.gray, (3, 3)).astype(np.int16), cv2.blur(prev, (3, 3)).astype(np.int16); was = np.minimum(np.abs(g - p), 60).astype(np.float32); best = []
+        for v in range(3, max(18, H // 9), 2):
+            dx, dy = push[0] * v, push[1] * v; M = np.zeros((H, W), np.float32); x0, x1, y0, y1 = max(0, dx), min(W, W + dx), max(0, dy), min(H, H + dy)
+            now = np.minimum(np.abs(g[y0:y1, x0:x1] - p[y0 - dy:y1 - dy, x0 - dx:x1 - dx]), 60).astype(np.float32); M[y0:y1, x0:x1] = was[y0:y1, x0:x1] - 1.5 * now      # here now, not here before, and there before
+            M = cv2.blur(M, (s, s))
+            for _ in (0, 1): j, i = np.unravel_index(M.argmax(), M.shape); best.append((float(M[j, i]), int(i), int(j), v)); M[max(0, j - s):j + s, max(0, i - s):i + s] = 0
+        best.sort(reverse=True); top = []
+        for q, i, j, v in best:
+            if q > 3 and all(abs(i - o[1]) + abs(j - o[2]) > s for o in top): top.append((q, i, j, v))
+            if len(top) == 4: break
+        for q, i, j, v in top:
+            fits = [g for g in self.guesses if abs(g["x"] - i) + abs(g["y"] - j) < 1.1 * s + v + 6 * (n - g["n"])]; g = max(fits, key=lambda g: g["q"], default=None)
+            if g is None: g = {"q": 0.0, "dirs": set(), "hits": 0}; self.guesses.append(g)
+            g.update(x=i, y=j, n=n); g["q"] += min(q, 12) / 12; g["dirs"].add(push); g["hits"] += 1
+        self.guesses = [g for g in self.guesses if g["n"] > n - 12]; g = max(self.guesses, key=lambda g: g["q"] * len(g["dirs"]), default=None)
+        if g and g["n"] == n and len(g["dirs"]) > 1 and g["hits"] >= 4: self.guesses = []; return float(g["x"]), float(g["y"])
+        return None
+
+class Tracker:
+    """Keeps hold of us by what we look like, for places where we are hard to cut out from what is around us."""
+    def __init__(self, e, x, y, w, h): self.w, self.h = int(w) // 2 + 2, int(h) // 2 + 2; self.faces = [self.patch(e, x, y)]; self.pos = (x, y); self.lost = 0; self.good = 0
+    def patch(self, e, x, y): w, h = self.w, self.h; img = cv2.copyMakeBorder(e.img, h, h, w, w, cv2.BORDER_REPLICATE); return img[int(y):int(y) + 2 * h + 1, int(x):int(x) + 2 * w + 1].copy()
+    def update(self, e, step, slid):
+        """step: how far our keys should have taken us. A wall may have stopped us, so standing still is as likely."""
+        H, W = e.gray.shape; w, h = self.w, self.h; s = w + h; x, y = self.pos[0] + slid[0], self.pos[1] + slid[1]; gx, gy = x + step[0], y + step[1]; far = int(np.hypot(*step) + (.6 + .4 * min(self.lost, 6)) * s)
+        x0, x1, y0, y1 = max(0, int(x) - far), min(W, int(x) + far + 1), max(0, int(y) - far), min(H, int(y) + far + 1)
+        if x1 - x0 < 4 or y1 - y0 < 4: self.lost += 1; return None
+        area = cv2.copyMakeBorder(e.img, h, h, w, w, cv2.BORDER_REPLICATE)[y0:y1 + 2 * h, x0:x1 + 2 * w]; ys, xs = np.mgrid[y0:y1, x0:x1]; off = .2 * np.minimum(np.hypot(xs - gx, ys - gy), np.hypot(xs - x, ys - y)) / far; best = None
+        for f in self.faces:
+            q = cv2.matchTemplate(area, f, cv2.TM_CCOEFF_NORMED)[:y1 - y0, :x1 - x0]; z = q - off; j, i = np.unravel_index(z.argmax(), z.shape)
+            if best is None or z[j, i] > best[0]: best = (float(z[j, i]), float(q[j, i]), float(i + x0), float(j + y0))
+        if best[1] < (.5 if self.lost < 4 else .65): self.lost += 1; self.good = 0; return None
+        self.pos = best[2:]; self.lost = 0; self.good += 1; now = self.patch(e, *self.pos)
+        if best[1] > .85: k = max(range(len(self.faces)), key=lambda i: float(cv2.matchTemplate(now, self.faces[i], cv2.TM_CCOEFF_NORMED)[0, 0])); self.faces[k] = cv2.addWeighted(self.faces[k], .9, now, .1, 0)
+        elif best[1] < .72 and self.good > 3 and np.hypot(self.pos[0] - x, self.pos[1] - y) > .1 * s and len(self.faces) < 8: self.faces.append(now)      # another side of us
+        return self.pos
+
 class Rooms(Skill):
     name = "rooms"
     def __init__(self, a):
         super().__init__(a); self.n = 0; self.sent = [(0, 0)] * 4; self.shots = [None] * 4; self.faces, self.size, self.speed, self.pace = [], None, None, []
         self.mouse = not self.b.fire_dirs; self.pos = None; self.trust = 0; self.lost_for = 0; self.t0 = None; self.found_at = -99.0; self.floor = []; self.at = (0, 0); self.map = {}; self.trying = None; self.last_t = None
-        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.hint = None; self.centred = 0; self.new_room()
+        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.hint = None; self.centred = 0; self.finder = Finder(); self.new_room()
     def new_room(self):
-        self.bg = None; self.things = []; self.drops = []; self.solid = {}; self.since = self.n; self.guesses = []; self.quiet = 0; self.goal = None; self.goal_n = self.pushing = 0; self.bumps = 0; self.cells = None; self.trail = []; self.nests = []; self.done = []; self.spots = []; self.kick = (0, (0, 0))
+        self.bg = None; self.things = []; self.drops = []; self.solid = {}; self.since = self.n; self.quiet = 0; self.goal = None; self.goal_n = self.pushing = 0; self.bumps = 0; self.cells = None; self.trail = []; self.nests = []; self.done = []; self.spots = []; self.kick = (0, (0, 0))
     def marks(self):
         k = self.eye.k; out = [((o.x) * k, (o.y) * k, (0, 255, 0) if o.mine else (255, 0, 255)) for o in self.things]
         if self.pos: out.append((self.pos[0] * k, self.pos[1] * k, (0, 0, 255)))
@@ -115,26 +157,8 @@ class Rooms(Skill):
 
     # ---- ourselves
     def who(self):
-        """Everything that went the way we pushed just now, by any distance. Whoever does so in several directions is us."""
-        e = self.eye; push = self.sent[-2]
-        if not any(push) or e.prev is None: return
-        H, W = e.gray.shape; s = int(self.body()); g, p = cv2.blur(e.gray, (3, 3)).astype(np.int16), cv2.blur(e.prev, (3, 3)).astype(np.int16); was = np.minimum(np.abs(g - p), 60).astype(np.float32); best = []
-        for v in range(3, max(18, H // 9), 2):
-            dx, dy = push[0] * v, push[1] * v; M = np.zeros((H, W), np.float32); x0, x1, y0, y1 = max(0, dx), min(W, W + dx), max(0, dy), min(H, H + dy)
-            now = np.minimum(np.abs(g[y0:y1, x0:x1] - p[y0 - dy:y1 - dy, x0 - dx:x1 - dx]), 60).astype(np.float32); M[y0:y1, x0:x1] = was[y0:y1, x0:x1] - 1.5 * now      # here now, not here before, and there before
-            M = cv2.blur(M, (s, s)); j, i = np.unravel_index(M.argmax(), M.shape); best.append((float(M[j, i]), int(i), int(j), v))
-            M[max(0, j - s):j + s, max(0, i - s):i + s] = 0; j, i = np.unravel_index(M.argmax(), M.shape); best.append((float(M[j, i]), int(i), int(j), v))
-        best.sort(reverse=True); top = []
-        for q, i, j, v in best:
-            if q > 3 and all(abs(i - o[1]) + abs(j - o[2]) > s for o in top): top.append((q, i, j, v))
-            if len(top) == 4: break
-        for q, i, j, v in top:
-            fits = [g for g in self.guesses if abs(g["x"] - i) + abs(g["y"] - j) < 1.1 * s + v + 6 * (self.n - g["n"])]
-            g = max(fits, key=lambda g: g["q"], default=None)
-            if g is None: g = {"q": 0.0, "dirs": set(), "hits": 0}; self.guesses.append(g)
-            g.update(x=i, y=j, n=self.n, v=v); g["q"] += min(q, 12) / 12; g["dirs"].add(push); g["hits"] += 1
-        self.guesses = [g for g in self.guesses if g["n"] > self.n - 12]; g = max(self.guesses, key=lambda g: g["q"] * len(g["dirs"]), default=None)
-        if g and g["n"] == self.n and len(g["dirs"]) > 1 and g["hits"] >= 4: self.pos = (float(g["x"]), float(g["y"])); self.faces = [self.patch(*self.pos)]; self.trust = 2; self.lost_for = 0; self.found_at = e.t; self.guesses = []; self.size = self.size or self.body(); self.centred = 0
+        got = self.finder.look(self.eye, self.sent[-2], (0, 0), self.n)            # the scrolling is already taken out of the last picture
+        if got: self.pos = got; self.faces = [self.patch(*self.pos)]; self.trust = 2; self.lost_for = 0; self.found_at = self.eye.t; self.size = self.size or self.body(); self.centred = 0
     @property
     def in_game(self): return self.pos is not None and self.trust > 1
     def centre(self, mask):
@@ -177,7 +201,7 @@ class Rooms(Skill):
                     if along > .25 * s and abs(dx * push[1] - dy * push[0]) < .5 * along: self.trust = min(12, self.trust + 1); self.pace = (self.pace + [d / e.dt])[-20:]; self.speed = float(np.median(self.pace)); self.bumps = 0; self.alive = e.t
                     elif d > .3 * s: self.trust -= 1
                     else: self.trust -= .25 if self.trust > 3 else .5; self.bumps += 1; self.bump(push) if self.bumps > 1 else None
-                if self.trust < -2: self.faces = []; self.pos = None; self.trust = 0; self.guesses = []
+                if self.trust < -2: self.faces = []; self.pos = None; self.trust = 0
         else:
             self.lost_for += 1
             if self.pos and self.lost_for < 4: v = (self.speed or 0) * e.dt * .7; H, W = e.gray.shape; self.pos = (min(W - 1, max(0, self.pos[0] + push[0] * v)), min(H - 1, max(0, self.pos[1] + push[1] * v)))
