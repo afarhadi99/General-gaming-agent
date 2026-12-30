@@ -14,6 +14,7 @@ ROLES = {   # what a control is for, from the words around it. One control can h
     "jump": r"\bjumps?\b|\bflaps?\b|\bhops?\b|\bleaps?\b", "fire": r"\bfires?\b|\bshoots?\b|\battacks?\b|\bstrikes?\b|\bpunch(?:es)?\b",
     "aim": r"\baims?\b|\bpoints? (?:the|your)\b", "move": r"(?<!\ba )(?<!\byour )\bmov(?:e|es|ing)\b|\bsteers?\b|\bslides?\b|(?<!\bin )(?<!\byour )\bturns?\b|\bfl(?:y|ies)\b|\baccelerates?\b|\brotates?\b|\bducks?\b|\bwalks?\b|\bruns?\b|\bdrives?\b|\bswims?\b|\bscrolls?\b|\bthrusts?\b"}
 KINDS = {   # first match wins; words a brief would use, never a title
+    "board": r"^",                                              # turn-based board games: board.py knows their rules by the words
     "crawl": r"^(?=.*(?:arrows?\b|wasd)).*(?:\bturn-based\b|\broguelikes?\b|\bone (?:grid )?(?:step|tile|square|cell) (?:per|for each|with each) (?:key ?)?press)",
     "towers": r"^(?!.*\b(?:gather|harvest|mine|workers?|barracks|villagers?|colony)\b)(?=.*\b(?:build|plac|put|buy|set)\w*\b[^.;]*\b(?:towers?|turrets?|cannons?)\b)(?=.*\b(?:paths?|roads?|routes?|waves?|enem\w+|creeps?|monsters?)\b)|\btower defen[cs]e\b",
     "match": r"\b(?:same|matching) (?:colou?r|kind|type)|\bmatch(?:es|ing)? (?:three|3|colou?r)|\b(?:three|3) (?:or more|in a row|of a kind)\b|\bswap\b.*\b(?:gems?|jewels?|cand(?:y|ies)|tiles?|neighbou?rs?)\b",
@@ -31,6 +32,7 @@ KINDS = {   # first match wins; words a brief would use, never a title
 STEER = lambda b: bool({"left", "right"} <= set(b.dirs) or {"up", "down"} <= set(b.dirs))
 CLICK = lambda b: b.clicks_act or bool(b.point & {"click", "hold"})
 FITS = {    # a word can mislead ("hold longer", "park the car", "avoid the mines"): the controls must suit the skill as well
+    "board": lambda b: __import__("board").family(b) is not None,
     "roll": STEER, "slide": STEER, "falling": STEER, "paddle": STEER, "dig": STEER, "maze": lambda b: STEER(b) and not b.fire_dirs, "dungeon": lambda b: STEER(b) and not b.fire_dirs, "snake": lambda b: STEER(b) and not b.has(r"\b(?:hold|holding|drag|press)\w*\b[^.]*\blonger|longer (?:drag|hold|press|pull)"),
     "mines": lambda b: "click" in b.point and not b.dirs and not b.has(r"\bdig(?:ging)? for\b|\bgold ?mine\b|\bmine carts?\b"),
     "race": lambda b: STEER(b) and not b.has(r"\bpark(?:s|ed|ing)?\b|\bcross(?:es|ing)? (?:the|a|busy|each)\b"),
