@@ -56,11 +56,11 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
-        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes = None, []; self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
+        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes, self.births = None, [], []; self.ghost, self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
         self.keys = dict(WASD) if self.b.has(r"\bwasd\b") and self.b.dirs else self.b.dirs      # arrow keys can scroll the page under the game, letters never do
         self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None
     # ---- a view that moves
-    def new_world(self): self.cam, self.pan, self.seen_lo, self.seen_hi, self.ends = np.zeros(2), np.zeros(2), np.zeros(2), None, [None] * 4
+    def new_world(self): self.ghost = None; self.cam, self.pan, self.seen_lo, self.seen_hi, self.ends = np.zeros(2), np.zeros(2), np.zeros(2), None, [None] * 4
     def on_screen(self, x, y, rim=0.0):
         x, y = x - self.cam[0], y - self.cam[1]; return rim * self.W < x < (1 - rim) * self.W and rim * self.W < y < self.H - rim * self.W
     def backdrop(self):
@@ -275,6 +275,11 @@ class Dogfight(Skill):
     def like_me(self, o):
         """Our size and how solid we are stay the same when we flash or change colour."""
         a, f = self.shape; b = getattr(o, 'now', o); return .72 < b.area / a < 1.4 and abs(b.area / (b.w * b.h) - f) < .16 and .7 < max(b.w, b.h) / self.size < 1.4
+    def touch(self, o, t):
+        near = [q for q in self.things if q.id != self.id and q.age > 2 and np.hypot(q.x - self.guess[0], q.y - self.guess[1]) < 2 * self.size + .5 * max(q.w, q.h)]; q = min(near, key=lambda q: np.hypot(q.x - self.guess[0], q.y - self.guess[1]), default=None)
+        v, r = (np.clip(np.hypot(q.vx, q.vy), .1 * self.W, .5 * self.fly.top), .46 * min(q.w, q.h)) if q is not None else (.12 * self.W, .4 * self.size)
+        if self.ghost is None: self.ghost = np.array((*(self.pos if q is None else (q.x, q.y)), v, min(r, .06 * self.W), t), float)
+        self.ghost[4] = t
     def inside(self, o):
         """Our outline has run into another. Our body is the densest patch about our size in there, not far from where we were going."""
         k = self.k; n = max(3, round(.8 * self.size / k)); a, b = o.now.w / 2 / k, o.now.h / 2 / k; cx, cy = o.now.sx / k, o.now.sy / k; x0, y0 = max(0, int(cx - a - 1)), max(0, int(cy - b - 1)); m = self.mask[y0:int(cy + b) + 2, x0:int(cx + a) + 2].astype(np.float32); q = np.maximum(0, .5 * np.array((o.now.w, o.now.h)) - .4 * self.size); c = np.array((o.x, o.y)); g = np.clip(self.guess, c - q, c + q)
@@ -308,7 +313,7 @@ class Dogfight(Skill):
         elif self.shape and self.pos is not None and (me is None or me.seen < t) and t - self.seen_me < 1.5 and not any(o.seen == t and self.like_me(o) and np.hypot(o.x - self.guess[0], o.y - self.guess[1]) < .1 * self.W for o in self.things):
             over = [(max(abs(o.x - self.guess[0]) - o.now.w / 2, abs(o.y - self.guess[1]) - o.now.h / 2), o) for o in self.things if o.seen == t and o.now.area > 1.1 * self.shape[0] and max(o.now.w, o.now.h) > 1.2 * self.size]; gap, o = min(over, key=lambda q: q[0], default=(1e9, None))
             if gap < .03 * self.W:                                         # something swallowed our outline: we are still in there, most likely on the side we were heading for
-                self.pos = self.inside(o); self.vel = self.fly.fly(self.vel, push, 4)[-1]; self.seen_me = t - .19; self.v0, self.was = self.vel, t; self.guess = np.clip(self.pos + sum(self.fly.fly(self.vel, np.array(self.push, float), 4)) * SUB, self.box[:2], self.box[2:]); return
+                self.touch(o, t); self.pos = self.inside(o); self.vel = self.fly.fly(self.vel, push, 4)[-1]; self.seen_me = t - .19; self.v0, self.was = self.vel, t; self.guess = np.clip(self.pos + sum(self.fly.fly(self.vel, np.array(self.push, float), 4)) * SUB, self.box[:2], self.box[2:]); return
         self.odd = self.odd + 1 if me is not None and self.look and me.kind not in self.look else 0
         if me is None or me.seen < t or self.odd > 5:                                      # out of sight: the thing that looks like us, or the one that obeys best
             alike = [o for o in self.things if o.kind in self.look and o.seen == t and .7 < max(o.w, o.h) / self.size < 1.4 and (o.range > .02 * self.W or t - o.born < 1) and (t - self.seen_me > .6 or np.hypot(o.x - self.pos[0], o.y - self.pos[1]) < .15 * self.W)] if self.size else []
@@ -322,7 +327,7 @@ class Dogfight(Skill):
                 if best is not None and self.trust[best] > (5 if self.look else 2) and live[best].seen == t: me = live[best]
         if me is not None and me.seen == t:
             p = np.array((me.x, me.y))
-            if blur: p = self.inside(me)
+            if blur: self.touch(None, t); p = self.inside(me)
             if self.fly is None: self.fly = Flight(.25 * self.W)
             if self.pos is not None and me.id == self.id and self.seen_me == self.was and not stuck and not blur: self.fly.learn(self.v0, self.before, p - self.pos, self.dt)
             jump = self.pos is None or me.id != self.id; self.id = me.id
@@ -376,9 +381,16 @@ class Dogfight(Skill):
         spots = ([first] if first else []) + [b for b in found if not first or not near(b, first)] or [(self.W / 2, self.H / 2)]
         self.before = self.push = (0, 0); self.aim = None; self.last_click = t; self.clicks += 1; self.why = "my ship is gone: looking for a way to play again"
         s = min(spots, key=lambda q: sum(near(q, c) for c in self.pressed)); self.pressed = self.pressed[-30:] + [s]; p.click(*s).hold((), 200); return p      # the one pressed least
+    def display(self, o, t):
+        """Digits and labels keep turning up anew in the same place. A thing that keeps still where several did before is one of them."""
+        if o.range > .012 * self.W: return False
+        if not hasattr(o, 'again'):
+            x, y = o.x0 - self.cam[0], o.y0 - self.cam[1]; self.births = [q for q in self.births if t - q[0] < 60][-250:]; o.again = sum(abs(q[1] - x) < .025 * self.W and abs(q[2] - y) < .025 * self.W for q in self.births); self.births.append((t, x, y))
+        return o.again >= 3
     def targets(self, t):
         out = []
         for o in self.things:
+            if o.age >= 1 and self.display(o, t): continue
             still = o.range < .012 * self.W or o.age > 4 and np.ptp([q[1] for q in o.pts]) + np.ptp([q[2] for q in o.pts]) < .004 * self.W
             if o.id == self.id or o.kind in self.look or o.age < 1 or still and (not (self.box[0] <= o.x <= self.box[2] and self.box[1] <= o.y <= self.box[3]) or o.kind.hits < 2 and (o.born < getattr(self, 'first', t) + 5 or o.kind.passes >= 1)): continue                 # lives and scores along the rim, and what was there from the start, are not targets
             o.foe = o.kind.foe * (.4 if still and o.kind.hits < 2 else .6 if still else 1)
@@ -392,14 +404,18 @@ class Dogfight(Skill):
         if kind and .3 < t - when < 1.2 and t - self.seen_me > .3: kind.bad = True
         elif kind and .5 < t - when < 1.2 and not any(o.id == one for o in self.things) and not getattr(kind, 'bad', False): kind.good = True
         for o in self.things:
-            if o.id == self.id or o.kind.small or o.kind.hits >= 2 or getattr(o.kind, 'bad', False): continue
+            if o.id == self.id or o.kind.small or o.kind.hits >= 2 or getattr(o.kind, 'bad', False) or getattr(o, 'again', 0) >= 3: continue
             if not hasattr(o, 'left'): o.left = o.born > self.first + 2 and self.on_screen(o.x, o.y, .08)      # it did not come in from outside
             left = getattr(o, 'left', False) and (getattr(o.kind, 'good', False) or o.kind.passes >= 1) and o.age >= 4 and o.kind.hits < 1 and np.hypot(o.vx, o.vy) < .2 * self.W and .2 * m * m < o.w * o.h < 6 * m * m
             still = o.range < .012 * self.W and o.age >= 3 and o.born > self.first + 5 and .05 * m * m < o.area < 1.5 * m * m
             if not (left or still) or getattr(o, 'dud', 0) > 2 or not (self.box[0] < o.x < self.box[2] and self.box[1] < o.y < self.box[3]): continue
             if abs(o.x - self.pos[0]) < .5 * m + .5 * o.w * left and abs(o.y - self.pos[1]) < .5 * m + .5 * o.h * left: o.dud = getattr(o, 'dud', 0) + 1; self.touched = (t, o.kind, o.id)
-            if left or o.age >= 8: out.append(o)
-        return sorted(out, key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]))
+            if (left or o.age >= 8) and sum(q is not o and abs(q.y - o.y) < .4 * o.h and abs(q.h - o.h) < .4 * o.h and abs(q.x - o.x) < 4 * o.h for q in self.things) < 2: out.append(o)      # three in a row are letters
+        out.sort(key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]))
+        for o in out[:1]:
+            o.wish = getattr(o, 'wish', 0) + 1
+            if o.wish > 40: o.dud = 9                                      # out of reach
+        return out
     def steer(self, foes, t):
         """Try every way to go now and a little later, and take the one that stays clear of trouble and in a good place to shoot from."""
         n = 30; v = self.fly.fly(self.vel, np.array(self.push, float), 4); start = self.pos + sum(v) * SUB; A, B = np.repeat(np.arange(9), 9), np.tile(np.arange(9), 9)
@@ -409,7 +425,8 @@ class Dogfight(Skill):
         for o in foes:
             if o in gifts: continue
             d = self.pos - (o.x, o.y); r = np.hypot(*d); c = np.hypot(o.vx, o.vy)
-            if o.age > 3 and r > .06 * self.W and c > .03 * self.W: o.kind.hunts += .06 * ((d @ (o.vx, o.vy) > .93 * r * c) - o.kind.hunts); o.hunts = getattr(o, 'hunts', .3); o.hunts += .15 * ((d @ (o.vx, o.vy) > .93 * r * c) - o.hunts)      # does it always fly towards us?
+            if o.age > 4 and r > .06 * self.W:                             # does it always fly towards us, all in all?
+                (t0, x0, y0), (t1, x1, y1) = o.trail[-min(7, len(o.trail))], o.trail[-1]; e = np.array((x1 - x0, y1 - y0)); c = np.hypot(*e) / max(.2, t1 - t0); yes = c > .03 * self.W and e @ d > .88 * r * np.hypot(*e); o.kind.hunts += .06 * (yes - o.kind.hunts); o.hunts = getattr(o, 'hunts', .3); o.hunts += .15 * (yes - o.hunts)
             size = .46 * m * 2 + .46 * min(o.w, o.h)
             if max(getattr(o, 'hunts', 0), o.kind.hunts) > .6 and o.age > 3: chase.append((*o.at(STEP), c, size, min(1, o.foe * 2))); continue
             x, y = o.at(q); X.append(x); Y.append(y); R.append(np.full(n, size) + .02 * self.W * q); G.append(min(1, o.foe * 2))
@@ -421,6 +438,10 @@ class Dogfight(Skill):
         if X:
             X, Y, R, G = np.stack(X), np.stack(Y), np.stack(R), np.array(G); d = np.hypot(P[None, ..., 0] - X[..., None], P[None, ..., 1] - Y[..., None]) / R[..., None]
             hit = (np.clip(1.9 - d, 0, .9) / .9) ** 2 * .35 + (d < 1); hit = hit * (.97 ** np.arange(n))[None, :, None]; cost += (hit.max(1) * G[:, None]).sum(0) * 10
+        g = self.ghost
+        if g is not None:                                                  # what touched us hides under us and comes after us: run from where it must be
+            d = self.pos - g[:2]; r = np.hypot(*d); g[:2] += d * min(1, g[2] * self.dt / max(1, r)); chase.append((g[0], g[1], g[2], .46 * m * 2 + g[3], 1.0))
+            if t - g[4] > 1: self.ghost = None
         near = np.zeros(81)
         if len(X): near += (G[:, None] * np.clip(1 - np.hypot(P[-1, :, 0] - X[:, -1:], P[-1, :, 1] - Y[:, -1:]) / (.25 * self.W), 0, 1) ** 2).sum(0)
         if chase:                                                          # hunters turn as we turn: fly their pursuit of each of our paths
@@ -445,7 +466,8 @@ class Dogfight(Skill):
             x, y = o.at(q)
             if not self.on_screen(x - self.pan[0] * STEP, y - self.pan[1] * STEP): continue
             f = q - wait; o.sent = [s for s in o.sent if s > t - .1]; err = .008 * self.W + (.12 * self.W if o.age < 3 else .02 * self.W if o.lane is not None else .02 * self.W + .25 * np.hypot(o.ax, o.ay)) * f; p = min(1, .5 * min(o.w, o.h) / err)
-            worth = o.foe ** 2 * p / (.35 + f) * (1.25 if o is self.target else 1) * (1.5 if o.age > 4 and o.kind.hits + o.kind.passes < 1 else 1) / (1 + .25 * len(o.sent))
+            d = me - (o.x, o.y); gap = max(1.0, np.hypot(*d) - .5 * min(o.w, o.h) - .5 * (self.size or .04 * self.W)); soon = gap / max(.02 * self.W, (d @ (o.vx, o.vy)) / max(1.0, np.hypot(*d)))      # seconds until it is upon us
+            worth = o.foe ** 2 * p * (1 + 1.5 * np.exp(-soon / .7)) / (.35 + f) * (1.25 if o is self.target else 1) * (1.5 if o.age > 4 and o.kind.hits + o.kind.passes < 1 else 1) / (1 + .25 * len(o.sent))
             if best is None or worth > best[0]: best = (worth, o, (x, y), f)
         if best is None: self.target = None; return [np.array(self.aim) if self.aim is not None else self.cam + (self.W * .75, self.H / 2)] * 6
         _, o, _, f = best; self.target = o; o.sent.append(t + wait + f); at = self.pos + sum(v) * SUB; out = []; w = self.fly.fly(v[-1], WAYS[way], 6)
