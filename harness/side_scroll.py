@@ -176,7 +176,7 @@ class Side(Skill):
     def fresh(self):
         """A new place, or the start of a level."""
         self.store(); self.place = None; self.graves = []; self.recall()
-        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.arm = False; self.guesses = None; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.rising = -9.; self.gone = self.hops = 0; self.blinks = []; self.drift = (0, 0); self.old = []; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0; self.stood = None; self.steady = None; self.slides = 0
+        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.arm = False; self.guesses = None; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.rising = -9.; self.gone = self.hops = 0; self.blinks = {}; self.drift = (0, 0); self.old = []; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0; self.stood = None; self.steady = None; self.slides = 0
     # ---- what the screen shows ----
     def marks(self):
         if not self.mine: return self.one.marks()
@@ -218,7 +218,7 @@ class Side(Skill):
                 self.why = getattr(self.one, "why", ""); self.bad = min(30, self.bad + 1) if self.one.me and self.one.miss > .4 else max(0, self.bad - 1); self.one.off |= self.bad > 24      # its predictions keep failing: it does not understand this picture
                 return p
         if self.ratio and not self.sure_ratio:                                # until now we took hills for ground now and then: the map and the speeds are nonsense
-            self.sure_ratio = True; self.atlas = self.place = None; self.places = []; self.bumps, self.graves, self.blinks, self.deaths, self.foes, self.pics, self.paces, self.log, self.steps, self.path = [], [], [], [], [], [], [], [], [], []; self.phys = None; self.copies = (); self.high = -1e9; self.fresh_high = e.t; self.search = False; self.doubt = 0.
+            self.sure_ratio = True; self.atlas = self.place = None; self.places = []; self.blinks = {}; self.bumps, self.graves, self.deaths, self.foes, self.pics, self.paces, self.log, self.steps, self.path = [], [], [], [], [], [], [], [], []; self.phys = None; self.copies = (); self.high = -1e9; self.fresh_high = e.t; self.search = False; self.doubt = 0.
             if self.mode == "play" and self.me: self.me = (self.me[0] - self.ox, self.me[1] - self.oy, 0., 0., self.me[4]); self.ox = self.oy = 0; self.leap = self.plan = None; self.begin()
             if self.me: self.high = self.me[0]
         if cut: self.moved_on()
@@ -622,7 +622,7 @@ class Side(Skill):
     steps = (); lately_way = 0; peaks = []
     def curve(self, j, g):
         """The one curve that fits the last jumps best, when each may have begun a moment earlier or later than we think."""
-        h = self.size[1]; off = np.arange(-.08, .081, .01); best = None; tops = sorted(t[t[:, 2] > 0, 1].max() for t in self.jumps); tall = tops[-2] if len(tops) > 2 else tops[-1]; reach = min(sorted(self.peaks)[-2] if len(self.peaks) > 1 else 0., 1.2 * tall)      # a ceiling makes some jumps low: we can go as high as we have been seen twice
+        h = self.size[1]; off = np.arange(-.08, .081, .01); best = None; tops = sorted(t[t[:, 2] > 0, 1].max() for t in self.jumps); tall = tops[int(.75 * (len(tops) - 1) + .5)]; reach = min(sorted(self.peaks)[int(.7 * (len(self.peaks) - 1))] if len(self.peaks) > 1 else 0., 1.2 * tall)      # a ceiling makes some jumps low: a creature we bounce off makes some high: we go as high as in most of them
         for a in (.12, .18, .25, .35, .5):                                  # the time to the top, to begin with
             top = tops[-1]; g0 = 2 * top / a ** 2; q = np.array([g0 * a, g0])
             for _ in range(5):
@@ -693,7 +693,7 @@ class Side(Skill):
             q = self.danger[self.code].astype(np.uint8) * 255; bad = self.things(.4 * min(w, h), 6 * max(w, h), cv2.morphologyEx(q, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)))
             bad = [b for b in bad if (q[int(b[1]):int(b[1] + b[3]), int(b[0]):int(b[0] + b[2])] > 0).sum() > .06 * w * h and min(b[2], b[3]) > .25 * min(w, h)]
         for b in bad:
-            x, y = b[0] + self.ox, b[1] + self.oy; f = min((f for f in self.foes if abs(f[0] + f[4] * T - x) < 1.2 * w and abs(f[1] - y) < 1.2 * h), key=lambda f: abs(f[0] + f[4] * T - x) + abs(f[1] - y), default=None); v = float(np.clip((x - f[0]) / T, -8 * w, 8 * w)) if f else 0.; now.append((x, y, b[2], b[3], .5 * f[4] + .5 * v if f and f[6] else v, 0, 1 if f is None else f[6] + 1, 0, True, 0., 0.))
+            x, y = b[0] + self.ox, b[1] + self.oy; f = min((f for f in self.foes if abs(f[0] + f[4] * T - x) < 1.2 * w and abs(f[1] - y) < 1.2 * h), key=lambda f: abs(f[0] + f[4] * T - x) + abs(f[1] - y), default=None); v = float(np.clip((x - f[0]) / T, -8 * w, 8 * w)) if f else 0.; now.append((x, y, b[2], b[3], .5 * f[4] + .5 * v if f and f[6] else v, 0, 1 if f is None else f[6] + 1, 0, True, 0., 0., (x, y) if f is None else f[11]))
         wild = cv2.countNonZero(self.lively) > .1 * self.lively.size          # the scroll was misjudged, or something else shook the whole picture
         right = self.frame()[2]
         for b in self.things(.35 * min(w, h), 3 * max(w, h), self.lively):
@@ -709,16 +709,21 @@ class Side(Skill):
                 if float(self.known_colour[self.code[cut][on]].mean()) > .85: continue
             v = float(np.clip((x - f[0]) / T, -15 * w, 15 * w)) if f else self.pace * w * (1 if x < self.me[0] else -1)      # a stranger is coming for us
             if f and f[7] > 1: self.pace = .9 * self.pace + .1 * min(8., abs(v) / w)
-            v = .5 * f[4] + .5 * v if f and f[6] > 1 else v; now.append((x, y, bw, bh, v, 0, 0 if f is None else f[6] + 1, *self.goes(f, x, y)))
-        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, *f[6:]) for f in self.foes if f[5] < (5 if f[7] > 0 else 2 if f[6] else 1) and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]; self.foes = sorted(now + kept, key=lambda f: not f[8])[:24]
+            v = .5 * f[4] + .5 * v if f and f[6] > 1 else v; now.append((x, y, bw, bh, v, 0, 0 if f is None else f[6] + 1, *self.goes(f, x, y), (x, y) if f is None else f[11]))
+        kept = [(f[0] + f[4] * T, f[1], f[2], f[3], f[4], f[5] + 1, *f[6:]) for f in self.foes if f[5] < (5 if f[7] > 0 else 2 if f[6] else 1) and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now)]
+        for f in self.foes:                                                  # gone without having gone anywhere: a coin that turns, a brick that shines, the edge of a hill
+            if f[5] == 0 and f[6] and not any(abs(f[0] + f[4] * T - n[0]) < 1.2 * w and abs(f[1] - n[1]) < 1.2 * h for n in now) and abs(f[0] - f[11][0]) < 1.5 * w and len(self.blinks) < 400 and abs(f[0] - self.me[0]) > 1.5 * w: self.blinks[self.place_of(*f[:2])] = self.blinks.get(self.place_of(*f[:2]), 0) + 1
+        self.foes = sorted(now + kept, key=lambda f: not f[8])[:24]
+    def place_of(self, x, y): return round(x / self.size[0]), round(y / self.size[1])
+    def blinking(self, x, y): a, b = self.place_of(x, y); return any((a + i, b + j) in self.blinks for i in (-1, 0, 1) for j in (-1, 0, 1))
 
     def goes(self, f, x, y):
         """A creature goes on the way it went, step by step. What only blinks, or the edge of a wall, is cleared after two looks."""
         w, h = self.size
-        if f is None: return 0, abs(x - self.me[0]) < 5 * w and not any(abs(a - x) < .6 * w and abs(b - y) < .6 * h for a, b in self.blinks), 0., 0.      # near us we do not wait for a second look
+        if f is None: return 0, abs(x - self.me[0]) < 5 * w and not self.blinking(x, y), 0., 0.      # near us we do not wait for a second look
         dx, dy = x - f[0], y - f[1]; on = lambda d, old, s: .07 * s < abs(d) < 1.1 * s and (d * old > 0 or old == 0); n = min(4, f[7] + 1) if on(dx, f[9], w) or on(dy, f[10], h) else max(0, f[7] - 1); 
-        if n == 0 and f[7] == 0 and len(self.blinks) < 200 and f[6] >= 1: self.blinks.append((x, y))      # it only blinks: a box, or a corner of the scenery
-        return n, n > 0, dx, dy
+        if n == 0 and f[7] == 0 and len(self.blinks) < 400 and f[6] >= 1: self.blinks[self.place_of(x, y)] = 1      # it only blinks: a box, or a corner of the scenery
+        return n, n > 0 and (abs(x - f[11][0]) + abs(y - f[11][1]) > .9 * w or not self.blinking(x, y)), dx, dy
 
     # ---- the next move ----
     def spots(self, x, y): return int(x // (2 * self.size[0])), int(y // (2 * self.size[1]))
@@ -742,6 +747,8 @@ class Side(Skill):
         if self.plan is not None: K = np.concatenate([K, self.plan[:, None]], 1)      # going on as planned is one of the choices, and wins a near tie
         if self.was: K = K.copy(); K[4] = np.maximum(K[4], SLOT)                 # let go of the key first
         o = pp.play(G, par, S, K, g); cost = self.price(S[0], o["x"], o["y"], o["t"] * DT, o["dead"], o["landed"], K)
+        grim = 0. if g is None or cost.min() < 11 else pp.play(G, par, S, K, pp.Goals(g.X, g.Y, g.w - .3 * w, .8 * g.h, g.foe, g.kill))      # every way out looks deadly: then rather a close shave than a full hit, and rather later than now
+        if g is not None and cost.min() >= 11: cost = cost - 4 * (o["dead"] & ~grim["dead"]) - np.minimum(o["t"] * DT, 1.) * o["dead"] * 2; o["dead"] = grim["dead"]
         first = cost; again = np.zeros(len(cost))
         for a, b in self.deaths[-12:]: again += (o["jt"] < 99) & (np.abs(self.expect[0] + S[2] * o["jt"] * DT - a) < .3 * w) & (abs(self.expect[1] - b) < h)
         cost = cost + np.minimum(.4 * again, 1.)                            # this very jump killed us before: rather jump a little earlier or later
