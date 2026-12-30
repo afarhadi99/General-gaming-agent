@@ -66,7 +66,14 @@ Confirmed on seeds 100 to 107, which were never used to build or judge a version
 
 Two runs of each were played twice, and gave exactly the same score.
 
-On the real Kaggle game Off Line, a new skill scores 1,030 against Kaggle's reference of 781. It is in `harness/` and not judged yet.
+**Kaggle's own four games, played for 10 minutes in Kaggle's official runner** (one run each, December 30, not a Kaggle score):
+
+| Game | Score | Kaggle's reference | Share |
+|---|---|---|---|
+| Off Line | 3,437 | 781 | 1.00 |
+| Blarglike | 6,426 | 902 | 1.00 |
+| Asteroid Capitalist | $5,190 | 5,760 | 0.90 |
+| Cavebots | 464 s | 600 s | 0.77 |
 
 On 6 games it was never tuned on, version 7 averaged 0.13, against 0.03 at baseline.
 

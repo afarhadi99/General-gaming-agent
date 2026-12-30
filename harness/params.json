@@ -35,5 +35,22 @@
  "follow_on": 1.6,
  "follow_hit": 6.0,
  "follow_item": 8.0,
- "follow_mend": 0.13
+ "follow_mend": 0.13,
+ "chase_life": 60.0,
+ "chase_fade": 0.97,
+ "chase_double": 0.6,
+ "chase_edge": 0.4,
+ "chase_prey": 12.0,
+ "chase_reach": 9.0,
+ "chase_wait": 1.0,
+ "chase_near": 0.8,
+ "chase_rich": 0.3,
+ "chase_far": 0.25,
+ "chase_back": 0.3,
+ "chase_hurry": 0.98,
+ "chase_last": 15.0,
+ "chase_shell": 0.2,
+ "dog_guess": 0.3,
+ "dog_shy": 6.0,
+ "dog_room": 1.0
 }

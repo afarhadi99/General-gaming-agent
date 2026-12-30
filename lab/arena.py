@@ -4,9 +4,10 @@
 decision k+1 (200 ms later), or later still if the agent took more than 150 ms. The game never waits.
 Everything runs on a virtual clock with seeded randomness, so the same actions give the same score.
 """
-import base64, hashlib, json, mimetypes, os, random, subprocess, time, traceback
+import base64, functools, hashlib, io, json, mimetypes, os, random, subprocess, time, traceback
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
+from PIL import Image
 from playwright.sync_api import Error as PlaywrightError
 from protocol import FPS, GRID, TICKS, TOOLS, Observation, compile_action
 
@@ -21,6 +22,16 @@ def launch(pw):
     return pw.chromium.launch(executable_path=exe, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio", "--disable-smooth-scrolling", "--no-proxy-server",
                                                          "--host-resolver-rules=MAP * ~NOTFOUND",      # the games get no network at all
                                                          "--autoplay-policy=no-user-gesture-required"])
+
+@functools.lru_cache(64)
+def still(path):
+    """A file as the games get it. Moving pictures (GIF, WebP, PNG) run on the real clock and can't be steered, so games get their first frame."""
+    body = Path(path).read_bytes()
+    if body[:4] == b"GIF8" or body[8:16] in (b"WEBPVP8X",) or (body[:4] == b"\x89PNG" and b"acTL" in body[:200]):
+        im = Image.open(io.BytesIO(body))
+        if getattr(im, "n_frames", 1) > 1:
+            out = io.BytesIO(); im.seek(0); first = im.convert("RGBA"); first.save(out, "PNG"); return out.getvalue()
+    return body
 
 class Replay:
     """A small mp4 of the run, five frames a second."""
@@ -55,7 +66,7 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         for _ in range(5):
             if f and "to" in f: f = files.get(urljoin(u, f["to"] or ""))
         if not f or "file" not in f: return route.fulfill(status=204 if route.request.is_navigation_request() or route.request.method != "GET" else 404, body="")
-        route.fulfill(status=f["status"], body=(base / f["file"]).read_bytes(), headers={"content-type": f["type"], "access-control-allow-origin": "*"})
+        route.fulfill(status=f["status"], body=still(base / f["file"]), headers={"content-type": f["type"], "access-control-allow-origin": "*"})
 
     slow = float(os.environ.get("LAB_SLOW", 0)); chance = random.Random()      # for lab/repeat.py: random delays that must change nothing
     def serve(route):
@@ -67,7 +78,7 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
         f = (base / unquote(u.path).lstrip("/")).resolve()
         if f.is_dir(): f = f / "index.html"
         if not f.is_relative_to(base) or ".git" in f.parts or not f.is_file(): return route.fulfill(status=404, body="")
-        body = f.read_bytes(); rel = str(f.relative_to(base))
+        body = still(f); rel = str(f.relative_to(base))
         for old, new in patches.get(rel, ()): body = body.replace(old.encode(), new.encode())
         route.fulfill(status=200, body=body, content_type=MIME.get(f.suffix) or mimetypes.guess_type(f.name)[0] or "application/octet-stream")
     cx.route("**/*", serve)
@@ -76,7 +87,7 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
     page.on("pageerror", lambda e: errors.append(str(e)[:160]) if len(errors) < 5 else None)
     page.on("dialog", lambda d: d.dismiss())
     cdp = cx.new_cdp_session(page); cdp.send("Animation.enable"); cdp.send("Animation.setPlaybackRate", {"playbackRate": 0})      # fades stand still unless our clock moves them
-    page.goto(start, wait_until="load", timeout=30000)
+    page.goto(start, wait_until="load", timeout=240000)      # a busy computer can need minutes to load a game that makes its own sounds
     shot = lambda: base64.b64decode(cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 75, "optimizeForSpeed": True})["data"])
     held = (frozenset(), frozenset(), w // 2, h // 2)
     def nudge():
