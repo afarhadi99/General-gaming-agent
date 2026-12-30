@@ -417,3 +417,8 @@ class Run(Skill):
         else: self.risk = 0
         self.why = f"{'in the air' if air else 'running'}, height {F - foot if foot is not None else -1:.0f} ({guess:.0f}), {len(self.things)} ahead, speed {(self.pace or 0) * e.k:.0f}, risk {self.risk:.1f}, fit {self.phys.err * H:.1f}"
         return self.send(keys, slot)
+
+def pick(a):
+    """Some runners turn gravity over instead of jumping."""
+    from flip import Flip
+    return Flip(a) if a.brief.has(r"\bgravity\b") else Run(a)

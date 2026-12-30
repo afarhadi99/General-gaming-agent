@@ -447,7 +447,7 @@ def route():
         "platform": platform_plan.Planner,
         "race": Race,
         "roll": ballmaze.Roll,
-        "runner": run.Run,
+        "runner": run.pick,
         "shooter": shooter.Gunship,
         "slide": tiles.Tiles,
         "snake": puzzles.Snake,
