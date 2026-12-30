@@ -35,7 +35,7 @@ def load(name):
 def controls_wrong(b, want):
     """The controls that were misunderstood, as short words. Empty when all is well."""
     bad = []; maybe = set(want.get("maybe", "").split(",")) - {""}; loose = {key(k) for k in maybe}; lst = lambda w: [k for k in want.get(w, "").split(",") if k]
-    lent = {key(k) for w in ("jump", "gas", "use") for k in re.split(r"[|,]", want.get(w, ""))}; plain = lambda d: {w: k for w, k in d.items() if w in ("left", "right") or k not in lent}      # "up jumps" may be a direction or a jump key: skills look at both
+    lent = {key(k) for w in ("jump", "gas", "use") for k in re.split(r"[|,]", want.get(w, ""))}; plain = lambda d: {w: k for w, k in d.items() if k not in lent}      # "up jumps" may be a direction or a jump key: skills look at both
     if "move" not in maybe or "move" in want and not b.dirs:
         if not any(plain(b.dirs) == plain(d) for d in (ways(want["move"]) if "move" in want else [{}])): bad.append(f"move {b.dirs}")
     if "aim" not in maybe and not any(b.fire_dirs == d for d in (ways(want["aim"]) if "aim" in want else [{}])): bad.append(f"aim {b.fire_dirs}")
