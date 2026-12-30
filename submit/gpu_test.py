@@ -27,13 +27,18 @@ class Model:
             with urllib.request.urlopen(q, timeout=wait) as r: return re.sub(r"(?s)<think>.*?(</think>|$)", "", json.loads(r.read())["choices"][0]["message"].get("content") or "").strip(), time.time() - t
         except Exception as e: RESULTS.setdefault("failures", []).append(f"{type(e).__name__}: {e}"[:150]); return "", time.time() - t
 
-def a_server():
-    global server
-    if not os.environ.get("NO_GPU_CHECK"):                                      # the wrong machine would only burn time
+def right_card():
+    """The wrong machine would only burn time."""
+    if not os.environ.get("NO_GPU_CHECK"):
         try: card = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], text=True, capture_output=True, timeout=60).stdout.strip()
         except (OSError, subprocess.TimeoutExpired): card = ""
         say("graphics card:", card or "none"); keep("card", card)
         if "6000" not in card: say("this is not an RTX Pro 6000: stopping at once"); return False
+    return True
+
+def a_server():
+    global server
+    if not right_card(): return False
     (SRC / "model.json").unlink(missing_ok=True); log = OUT / "model.log"; server = subprocess.Popen([sys.executable, str(HERE / "model_server.py"), str(SRC)], stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True); t = time.time()
     while not (SRC / "model.json").exists():
         if server.poll() is not None or time.time() - t > SERVER: say("A. THE SERVER DID NOT START. Its log:"); print(log.read_text()[-5000:]); keep("server", None); return False

@@ -41,3 +41,10 @@ Kaggle. We could not find a licence stated in these notebooks, so nothing was co
 - dfranzen: the server build (`pennyroyal-v253`), the 4-bit model and its helper, and how to start them
 
 The model (Qwen3.8-Flash-Next) and the server are attached on Kaggle under their own terms and are not part of this repository.
+
+## The decision model and Gemma
+
+`submit/decision_server.py` loads and asks Drex Max and Gemma 4 the way the organisers' starter notebooks do (martynaplomecka on Kaggle:
+[Drex Max](https://www.kaggle.com/code/martynaplomecka/gga-starter-drex-max-decision-model),
+[Gemma 4 31B](https://www.kaggle.com/code/martynaplomecka/gga-starter-gemma-4-31b-on-transformers)). The code is ours. The models are attached on Kaggle and
+not part of this repository: Drex Max by Nace.AI under its Open RAIL-M licence, Gemma 4 by Google under Apache 2.0.
