@@ -426,7 +426,7 @@ class Dogfight(Skill):
         Touch one. If it is gone and we are not, that kind is good to have; if it costs us our ship, never again."""
         out = []; m = self.size or .04 * self.W; when, kind, one, form = getattr(self, 'touched', (-9, None, 0, None))
         if kind and .3 < t - when < 1.2 and t - self.seen_me > .3: kind.bad = True
-        elif kind and .5 < t - when < 1.2 and not any(o.id == one.id for o in self.things) and not getattr(kind, 'bad', False) and getattr(one, 'struck', -9) < when - 1 and kind.hits < 3: kind.good, kind.forms, self.touched = True, (getattr(kind, 'forms', []) + [form])[-6:], (-9, None, 0, None)
+        elif kind and .5 < t - when < 1.2 and not any(o.id == one.id for o in self.things) and not getattr(kind, 'bad', False) and (self.scrolls >= 3 or getattr(one, 'struck', -9) < when - 1 and kind.hits < 3): kind.good, kind.forms, self.touched = True, (getattr(kind, 'forms', []) + [form])[-6:], (-9, None, 0, None)
         for o in self.things:
             if o.id == self.id or o.kind.small or getattr(o.kind, 'bad', False) or getattr(o, 'again', 0) >= 3: continue
             if not hasattr(o, 'left'): o.left = o.born > self.first + 2 and self.on_screen(o.x, o.y, .08)      # it did not come in from outside
