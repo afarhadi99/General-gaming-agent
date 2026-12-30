@@ -52,7 +52,7 @@ def lattice(b):
 class Board:
     """Finds the lattice and reads it. grid[r, c] is the number of a look, or -1 when a cell looks like nothing seen before."""
     SAME = 8.0
-    def __init__(self): self.at = None; self.looks = np.zeros((0, 48), np.float32); self.fresh = {}; self.part = 0; self.best = None; self.like = np.zeros(0, int); self.merge = False
+    def __init__(self): self.at = None; self.looks = np.zeros((0, 48), np.float32); self.fresh = {}; self.part = 0; self.best = None; self.like = np.zeros(0, int); self.merge = False; self.hold = 1
 
     @staticmethod
     def masks(im, ways=(0, 1, 2, 3, 4)):
@@ -97,11 +97,13 @@ class Board:
 
     def read(self, full, learn=True):
         p = self.patches(full); R, C = p.shape[:2]; d = self.code(p); g = self.sort(d)
-        if learn and (g < 0).any():                                 # a look is learnt when it holds still for two pictures
+        if learn and (g < 0).any():                                 # a look is learnt when it holds still: two pictures at first, longer once the board is known (flashes and bars drawn over a line are no pieces)
+            new = {}
             for i in np.where(g < 0)[0]:
-                old = self.fresh.get(i)
-                if g[i] < 0 and old is not None and np.abs(old - d[i]).mean() < 3 and len(self.looks) < 40: self.learn(d[i]); g = self.sort(d)
-            self.fresh = {int(i): d[i] for i in np.where(g < 0)[0]}
+                old, n = self.fresh.get(int(i), (None, 0)); n = n + 1 if old is not None and np.abs(old - d[i]).mean() < 3 else 0; new[int(i)] = d[i], n
+                if g[i] < 0 and n >= self.hold and len(self.looks) < 40: self.learn(d[i]); g = self.sort(d)
+            self.fresh = {i: q for i, q in new.items() if g[i] < 0}
+        else: self.fresh = {}
         self.raw = d; return g.reshape(R, C)
 
     def learn(self, d):
@@ -160,7 +162,7 @@ class Pieces(Skill):
         b, e = self.b_, self.eye
         if b.at is None:
             if not b.find(e.full): return None, False
-            self.found(); self.grown = 0
+            self.found(); self.grown = 0; b.hold = 1
         if self.veiled(): return (self.grid if self.grid is not None else np.zeros((1, 1), int)), False
         g = b.read(e.full)
         if not self.grown:                                                       # the first time we know the pieces: is there more of the board?
@@ -168,11 +170,11 @@ class Pieces(Skill):
             if self.young > 25: self.young = 0; b.at = None; return None, False   # it never became clear: look again
             if (g >= 0).mean() < .9: return g, False
             if self.GROW: b.grow(e.full)
-            self.young = 0; self.grown = 1; g = b.read(e.full)
+            self.young = 0; self.grown = 1; g = b.read(e.full); b.hold = self.HOLD
         self.old, self.grid = self.grid, g; still = self.old is not None and self.old.shape == g.shape and bool((self.old == g).all())
         return g, still
     def found(self): pass
-    SHEET = False
+    SHEET = False; HOLD = 1
     def contrast(self):
         """How much the cells differ from each other. A half transparent sheet over the board ("Game over") makes it drop."""
         x0, y0, px, py, sh, R, C = self.b_.at; im = self.eye.full; r, c = np.mgrid[0:R, 0:C]; x = np.clip(x0 + (c + sh * (r % 2)) * px, 0, im.shape[1] - 1).astype(int); y = np.clip(y0 + r * py, 0, im.shape[0] - 1).astype(int)
@@ -219,7 +221,7 @@ class Pieces(Skill):
 class Swaps(Pieces):
     """Swap two neighbours to make lines. Every swap is played through in the head, chains included. A swap that leaves more
     swaps for later is worth more, because these games end when none is left."""
-    name = "swaps"; SHEET = True
+    name = "swaps"; SHEET = True; HOLD = 5
     def __init__(self, a):
         super().__init__(a); self.b_.merge = True; t = self.b.text.lower(); self.drag = bool(re.search(r"\bdrags?\b|\bswipe", t)); self.fails = self.duds = 0; self.never = {}; self.changed = 0.0
         self.short = bool(re.search(r"\b\d+ (?:moves|swaps|turns)\b|\blimited (?:number of )?(?:moves|swaps)\b", t))     # a game of so many moves cannot run dry
