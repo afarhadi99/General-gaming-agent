@@ -87,6 +87,14 @@ class T(unittest.TestCase):
         agent = Agent(); size = {"viewport": (800, 600)}
         for name, (text, controls, _, want) in MADE_UP.items():
             with self.subTest(name): self.drive(agent, {**size, "description": text, "controls": controls}); self.assertFalse({k for _, ks in agent.log for k in ks} & set(want.get("avoid", ())))
+    def test_a_skill_may_restart_on_purpose(self):
+        """The fallback must not press the restart key while it tries keys, but a skill that asks for a new game must get it."""
+        agent = Agent(); self.drive(agent, {"viewport": (800, 600), "description": "Race against other cars on a winding road.", "controls": "Arrow keys drive: up accelerates. Press X to start. When the race is over, press Z to restart."})
+        class Asks:
+            name = "asks"
+            def step(self): return Program(800, 600).tap("z")
+        agent.skill = Asks(); agent.mode = "play"; agent.act = lambda t: agent.skill.step(); agent.busy = 0; obs = Observation(frame(800, 600, 40, None), agent.last_t + .2, {"description": "", "controls": "", "remaining_s": 50, "width": 800, "height": 600}, [], [], {})
+        a = agent.step(obs, TOOLS); self.assertIn("z", [k for s in a.params["steps"] for k in s["keys"]])
     def test_gestures(self):
         p = Program(800, 600, (100, 100)); p.drag((400, 300), (200, 300), 200); held = [(s["x"], s["y"]) for s in p.steps if s["buttons"]]; self.assertEqual((held[0], held[-1]), ((400, 300), (200, 300))); self.assertEqual(p.steps[-1]["buttons"], [])
         p = Program(800, 600, (100, 100)); p.hold("@right", 200); self.assertEqual([s["y"] for s in p.steps], [100] * 4); self.assertGreater(p.steps[-1]["x"], 200)
