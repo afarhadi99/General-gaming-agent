@@ -205,6 +205,7 @@ class Chase(Maze):
         ghostly = self.dim(g, im, solid); parts = [(lab, st, i) for i in range(1, n)] + ([(ghostly[0], ghostly[1], i) for i in range(1, len(ghostly[1]))] if ghostly else [])
         for lab, st, i in parts:
             x, y, w, h, a = st[i]
+            if ghostly and st is not ghostly[1] and any(q[2] and q[0] - 2 <= x + w / 2 <= q[0] + q[2] + 2 and q[1] - 2 <= y + h / 2 <= q[1] + q[3] + 2 for q in ghostly[1][1:]): continue        # the eyes of a shadow
             if max(w, h) < .5 * g.p or a < .16 * g.p * g.p or max(w, h) > 3.2 * g.p: continue
             box = im[y:y + h, x:x + w][lab[y:y + h, x:x + w] == i]; 
             if self.hot is not None:
@@ -219,7 +220,7 @@ class Chase(Maze):
             code = (box >> 5).astype(int) @ np.array([64, 8, 1]); v, c = np.unique(code, return_counts=True); lum = [cc * (1.6 if (max(q >> 6, q >> 3 & 7, q & 7) - min(q >> 6, q >> 3 & 7, q & 7)) > 1 else 1) for q, cc in zip(v, c)]; col = np.median(box[code == v[int(np.argmax(lum))]], 0)
             if self.hot is not None:                                               # our own soft edge is not somebody else
                 q, r_ = col - g.floor, self.hot - g.floor.astype(int); z = float(q @ r_) / max(1.0, float(r_ @ r_))
-                if .1 < z < .92 and np.abs(q - z * r_).max() < 35: continue
+                if .1 < z < .92 and np.abs(q).max() > 50 and np.abs(q - z * r_).max() < 35: continue
             if max(w, h) < .8 * g.p:                                               # a big thing to collect, lying still in its cell
                 j, l = int(round((y + h / 2 - g.cy[0]) / (g.py / g.k))), int(round((x + w / 2 - g.cx[0]) / (g.px / g.k)))
                 if 0 <= j < g.rows and 0 <= l < g.cols and seen[j, l]: continue
@@ -240,7 +241,7 @@ class Chase(Maze):
         return text
     def dim(self, g, im, solid):
         """Hunters we have eaten may go on as a shadow that is hardly darker or lighter than the floor. Look for one only after a meal."""
-        if self.eye.t - self.fed > 15: return None
+        if self.eye.t - max(self.fed, self.power_t) > 20: return None
         d = cv2.absdiff(im, np.full_like(im, g.floor)).max(2); m = ((d > 14) & (solid == 0)).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
         for i in range(1, n):
             if st[i][4] < .25 * g.p * g.p or np.median(d[lab == i]) > 60: st[i][2:] = 0
@@ -320,7 +321,7 @@ class Chase(Maze):
         for j, (x, y, s, col) in enumerate(self.bodies):
             if j in taken or self.on_grid(x, y) is None: continue
             if self.pos and s < .75 and abs(x - self.pos[0]) + abs(y - self.pos[1]) < P: continue
-            o = Other(x, y, col, t); o.s = s; o.lone = True; o.kind = self.kind(col, t); o.at = self.place(x, y); p = self.pace.get(o.kind, []); o.v = float(np.percentile(p, 60)) if len(p) > 4 else (self.v or 5.0); new.append(o)
+            o = Other(x, y, col, t); o.s = s; o.lone = True; o.kind = self.kind(col, t); o.at = self.place(x, y); o.dark = self.fed if o.kind == "shadow" and t - self.fed < 6 else None; p = self.pace.get(o.kind, []); o.v = float(np.percentile(p, 60)) if len(p) > 4 else (self.v or 5.0); new.append(o)
         self.others = new[:10]
         if len(turned) >= 2 and len(turned) >= .6 * sum(o.t == t for o in self.others) and max(np.abs(c - turned[0]).max() for c in turned) < 60 and t - self.power_t > 1:              # several change to one colour at once: the hunt has turned
             self.power_t = t - .1; self.scared = False; self.ends = 0
