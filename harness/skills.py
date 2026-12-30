@@ -46,7 +46,7 @@ class Wander(Skill):
         self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
         self.uphill = b.has(r"\bacross\b|\bclimb|\bto the top\b|\bupwards?\b|\bcross(?:es|ing)?\b"); self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
-        self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads = {}, [], [], [], {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch)\w*\b")
+        self.did_before, self.idle = None, 0.0; self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads = {}, [], [], [], {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch)\w*\b")
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
     def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
     def game_over(self):
@@ -215,16 +215,17 @@ class Wander(Skill):
         if len(self.pages) > 4000: self.pages = {}
         share = float(m.mean()); worked = share > .0004; self.flat = 0 if worked else self.flat + 1; x, y, q = int(spot[0] / e.k), int(spot[1] / e.k), m.shape[1] // 9; close = float(m[max(0, y - q):y + q, max(0, x - q):x + q].sum()) / max(1, int(m.sum())); good = (.05 + .3 * close if kind[0] != "draw" else .35) * worked / (1 + known)      # an answer where we clicked is part of the game, a whole new picture is mostly a menu
         if share > .15 and self.gain <= 0: self.leads[self.sig] = self.leads.get(self.sig, 0) + 1; good = .2 - .2 * self.leads[self.sig]        # it leads to other pages, but not to points
-        self.idle = .92 * getattr(self, "idle", 0.0) + .08 * self.gain                                    # points that come whatever we do are no credit to this click
+        if self.spots.value((kind[0], self.sig)) < .1: self.idle += .1 * (self.gain - self.idle)                     # points that come wherever we click are no credit to this click
         good += (1.0 if self.a.board.sure else .6) * max(-1, min(1, self.gain - (self.idle if self.a.board.sure else 0))); self.gain = 0.0; m = self.a.board.mine; spent = m.downs if m else 0
         if self.shop and spent > self.spent: good += .8                                             # we bought something
         self.spent = spent
         if worked: self.useful = e.t; self.turns = max(0, self.turns - .2)
         key = (round(spot[0] / 24), round(spot[1] / 24))
         if share > .15: self.dud = {}                                                            # another screen: everything is worth a new try
-        elif not worked: self.dud[key] = self.dud.get(key, 0) + 1
+        elif not worked and good < .1: self.dud[key] = self.dud.get(key, 0) + 1
         else: self.dud.pop(key, None)
-        self.spots.tell((kind[0], self.sig), good); self.deeds.tell(kind, good)
+        self.spots.tell((kind[0], self.sig), good); self.deeds.tell(kind, good); was, self.did_before = self.did_before, (kind, self.sig)
+        if was and self.a.board.sure and good > .3: k, q = was; self.spots.sums[k[0], q] = self.spots.sums.get((k[0], q), 0) + .5 * good; self.deeds.sums[k] = self.deeds.sums.get(k, 0) + .3 * good      # a number is believed only at the second look, so the one before may deserve it
     def dodge(self, want, foes, me, size):
         """Look a second ahead for each way we could go. Keep to the plan unless something would hit us, then take the clearest way."""
         import numpy as np
@@ -270,6 +271,8 @@ class Wander(Skill):
         e, W, H = self.eye, self.eye.W, self.eye.H; spots = [(o.x + o.vx * .3, o.y + o.vy * .3, max(o.w, o.h)) for o in e.track(e.things()) if o.area > .0002 * W * H and max(o.w / W, o.h / H) < .4][:40]
         spots += [(x, y, .05 * W) for x, y in e.buttons()] + [(self.rng.uniform(.04, .96) * W, self.rng.uniform(.05, .95) * H, .06 * W) for _ in range(12)]; n = len(spots) - 12
         spots = [q for q in spots if 0 <= q[0] < W and 0 <= q[1] < H]; keys = {i: (deed, self.look(*q[:2])) for i, q in enumerate(spots)}; best = self.spots.pick(list(set(keys.values())), lambda k: 0) if deed != "drop" and self.rng.random() < .5 else None
+        known = [self.spots.value(k) - .5 * self.dud.get((round(spots[i][0] / 24), round(spots[i][1] / 24)), 0) for i, k in keys.items()]
+        if self.a.board.sure and max(known) > .12 and self.rng.random() < .75: return spots[known.index(max(known))]              # we know what brings points: mostly do that
         def worth(i):
             q = spots[i]; return self.spots.value(keys[i]) + .3 * (keys[i] == best) - .5 * self.dud.get((round(q[0] / 24), round(q[1] / 24)), 0) + .15 * (i < n) + .15 * min(1, q[2] / (.05 * W)) + self.rng.random() * (.2 if self.a.board.sure else .4)
         return spots[max(range(len(spots)), key=worth)]
