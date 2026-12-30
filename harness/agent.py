@@ -122,6 +122,7 @@ class Agent:
             if self.vague: self.queue = [("key", "Space"), ("key", "Enter")] + self.queue
             if not b.start and not self.queue or self.frozen: self.queue += [("click", (e.W / 2, e.H / 2)), ("key", "Space"), ("key", "Enter")]
             if self.frozen and self.fails: self.queue += [("key", k) for k in b.avoid[:2]] + [("drag", w) for w in ("left", "up") if not b.dirs]      # perhaps it is paused, or wants a swipe
+            if self.frozen and self.fails: self.queue += [q for q in [("click", s) for s in e.buttons()[:3]] if q not in self.queue]                      # perhaps it wants us to choose something
             if self.frozen: self.queue = self.suspects() + self.queue
             self.queue.sort(key=lambda q: -self.luck.get(self.name(q), 0) if abs(self.luck.get(self.name(q), 0)) > 2 else 0)      # what worked before goes first, what failed three times last
             if self.told: self.queue = (says[:1] + says + [q for q in self.queue if q not in says])[:len(says) + 4]; self.board.acted()

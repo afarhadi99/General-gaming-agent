@@ -55,6 +55,15 @@ class Eye:
         return out
 
     def objects(self): return self.blobs(self.background())
+    def things(self):
+        """Separate objects, also on a patterned floor. On a plain one they are whatever has another colour. Otherwise we remember what each
+        place looks like when nothing happens there, and see what differs from that now. Call it once for every picture."""
+        fg = self.background(); same = self.prev is not None and self.diff.shape == self.gray.shape
+        if not same or self.change > .3 or getattr(self, "scene", None) is None or self.scene.shape != self.img.shape: self.scene = self.img.copy(); self.rest = np.zeros(self.gray.shape, np.uint8)
+        else:
+            self.rest = np.where(self.diff < 10, np.minimum(self.rest, 200) + 1, 0).astype(np.uint8); m = self.rest >= 15; self.scene[m] = self.img[m]
+        if self.bg_share > .45: return self.blobs(fg)
+        m = (cv2.absdiff(self.img, self.scene).max(2) > 30).astype(np.uint8); return self.blobs(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))) if m.mean() < .2 else self.blobs(fg)
     def movers(self, min_area=8):
         """Where moving things are NOW. A plain frame difference also lights up where they just were, so a pixel must
         differ from both of the last two frames."""

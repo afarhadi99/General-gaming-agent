@@ -32,7 +32,7 @@ class Page:
 
 class Slot:
     """A place where a number stands."""
-    def __init__(s, w, t): s.move(w, t); s.v = s.new = None; s.since = t; s.label = 0.0; s.names = {}; s.ups, s.downs, s.ticks, s.low, s.wrote = 0, 0, 0, 0, -9.0
+    def __init__(s, w, t): s.move(w, t); s.v = s.new = None; s.since = t; s.label = 0.0; s.names = {}; s.ups, s.downs, s.low, s.wrote, s.steps = 0, 0, 0, -9.0, []
     def move(s, w, t): s.x, s.y, s.w, s.h, s.light, s.seen = w.x, w.y, w.w, w.h, w.light, t
     def near(s, w): return abs(s.y - w.y) < .35 * max(s.h, w.h) and .6 < s.h / w.h < 1.6 and abs(s.x - w.x) < .5 * (s.w + w.w) + .5 * s.h
     def tell(s, v, t, calm):
@@ -42,7 +42,7 @@ class Slot:
         if s.v is None: s.low = sure
         elif sure != s.v and calm:
             if sure > s.v:
-                got = sure - s.v; s.ups += 1; s.ticks += got == 1 and abs(t - s.wrote - 1) < .25; s.wrote = t
+                got = sure - s.v; s.ups += 1; s.steps = s.steps[-11:] + [(t - s.wrote, got)]; s.wrote = t
             elif sure > s.low: s.downs += 1; s.wrote = t                              # back to where it began is a new game, not a loss
         s.v = sure; return got
 
@@ -95,10 +95,10 @@ class Board:
         if ranked and ranked[0][0] > 1.2: q = s.slots[ranked[0][1]]; s.mine = q if s.mine is None or s.mine not in s.slots or ranked[0][0] > s.worth(s.mine) + .5 else s.mine
         elif s.mine and s.worth(s.mine) < .5: s.mine = None
     def worth(s, q):
-        n = q.ups + q.downs; clock = q.ticks > 4 and q.ticks > .7 * q.ups
+        n = q.ups + q.downs; clock = q.ups > 4 and sum(.65 < v / d < 1.5 and v < 4 for d, v in q.steps) > .55 * len(q.steps)      # one a second, as a rule
         return q.label + 1.6 * min(1, q.ups / 3) - 4 * q.downs / (n + 1) - 2.5 * (clock and not s.timed) - (1.0 if not n else 0) - (q.h > .09 * s.e.H) * 1.0
     @property
-    def sure(s): return s.mine is not None and s.mine.ups >= 1
+    def sure(s): return s.mine is not None and (s.mine.ups >= 1 and s.mine.label >= 1 or s.mine.ups >= 4)
 
     # -- pages that are not the game
     def message(s):

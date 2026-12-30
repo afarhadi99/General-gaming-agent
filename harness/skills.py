@@ -46,7 +46,7 @@ class Wander(Skill):
         self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
         self.uphill = b.has(r"\bacross\b|\bclimb|\bto the top\b|\bupwards?\b|\bcross(?:es|ing)?\b"); self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
-        self.taste, self.close, self.sorts, self.near = {}, [], [], []; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch)\w*\b")
+        self.taste, self.close, self.sorts, self.near, self.leads = {}, [], [], [], {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch)\w*\b")
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
     def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
     def game_over(self):
@@ -122,7 +122,7 @@ class Wander(Skill):
         return len(self.sorts) - 1
     def steer(self):
         import math
-        e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; e.track(); me = self.feel(); W, H = e.W, e.H
+        e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; e.track(e.things()); me = self.feel(); W, H = e.W, e.H
         shoots = bool(b.fire or b.fire_dirs or b.clicks_act and "click" in b.point | {"hold"} & b.point); ways = [w for w in ("left", "right", "up", "down") if d.get(w)]
         fx, fy = abs(self.flow[0]), abs(self.flow[1])                                          # do things mostly come from one side? then line up with them
         if t >= self.until or self.plan is None:
@@ -156,8 +156,8 @@ class Wander(Skill):
             doors = {(-1, 0): (.01, .5), (16, 0): (.99, .5), (0, -1): (.5, .01), (0, 10): (.5, .99)}
             if e.change > .3: self.seen = {min(doors, key=lambda q: abs(doors[q][0] * W - me[0]) + abs(doors[q][1] * H - me[1])): 6}; self.goal = None      # another room, and we stand where we came in
             goal = getattr(self, "goal", None); was, self.was = getattr(self, "was", me), me; self.jam = 0 if abs(was[0] - me[0]) + abs(was[1] - me[1]) > .004 * W else getattr(self, "jam", 0) + 1
-            if goal and (goal[2] not in doors and abs(goal[0] - me[0]) + abs(goal[1] - me[1]) < 1.2 * size or self.jam > 5): self.seen[goal[2]] = self.seen.get(goal[2], 0) + 4; goal = None; self.jam = 0
-            if not goal: goal = min([((i + .5) * W / 16, (j + .5) * H / 10, (i, j)) for i in range(16) for j in range(10)] + [(u * W, v * H, q) for q, (u, v) in doors.items()], key=lambda q: self.seen.get(q[2], 0) - (4 if self.roomy else 1) * (q[2] in doors) + self.rng.random() * 2)
+            if goal and (goal[2] not in doors and abs(goal[0] - me[0]) + abs(goal[1] - me[1]) < 1.2 * size or self.jam > 5 or t - self.set_out > 7): self.seen[goal[2]] = self.seen.get(goal[2], 0) + 4; goal = None; self.jam = 0
+            if not goal: self.set_out = t; goal = min([((i + .5) * W / 16, (j + .5) * H / 10, (i, j)) for i in range(16) for j in range(10)] + [(u * W, v * H, q) for q, (u, v) in doors.items()], key=lambda q: self.seen.get(q[2], 0) - (4 if self.roomy else 1) * (q[2] in doors) + self.rng.random() * 2)
             self.goal = goal; want[0] += (abs(goal[0] - me[0]) > .4 * size) * (1 if goal[0] > me[0] else -1); want[1] += (abs(goal[1] - me[1]) > .4 * size) * (1 if goal[1] > me[1] else -1)
         if plan == "fetch" and me:
             axes = [i for i, w in ((0, "left"), (1, "up")) if d.get(w)]; best = None
@@ -213,6 +213,7 @@ class Wander(Skill):
         place = (cv2.resize(e.gray, (24, 15), interpolation=cv2.INTER_AREA) // 32).tobytes(); known = self.pages.get(place, 0); self.pages[place] = known + 1      # going back to a picture we have had is not progress
         if len(self.pages) > 4000: self.pages = {}
         share = float(m.mean()); worked = share > .0004; self.flat = 0 if worked else self.flat + 1; x, y, q = int(spot[0] / e.k), int(spot[1] / e.k), m.shape[1] // 9; close = float(m[max(0, y - q):y + q, max(0, x - q):x + q].sum()) / max(1, int(m.sum())); good = (.05 + .3 * close if kind[0] != "draw" else .35) * worked / (1 + known)      # an answer where we clicked is part of the game, a whole new picture is mostly a menu
+        if share > .15 and self.gain <= 0: self.leads[self.sig] = self.leads.get(self.sig, 0) + 1; good = .2 - .2 * self.leads[self.sig]        # it leads to other pages, but not to points
         good += .6 * max(-1, min(1, self.gain)); self.gain = 0.0
         if worked: self.useful = e.t; self.turns = max(0, self.turns - .2)
         key = (round(spot[0] / 24), round(spot[1] / 24))
