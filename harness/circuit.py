@@ -155,7 +155,7 @@ class Circuit(Skill):
         j = int((arm[0] + arm[1] - 2.5 * L / c * np.abs(-np.sin(a) * ux + np.cos(a) * uy)).argmin()); fx, fy = -ay[j], ax[j]
         if fx * ux + fy * uy < 0: fx, fy = -fx, -fy
         if not self.trail or np.hypot(self.trail[-1][0] - x0 - sx * c, self.trail[-1][1] - y0 - sy * c) > .4 * L: self.trail = self.trail[-2000:] + [(x0 + sx * c, y0 + sy * c, float(np.arctan2(fy, fx)))]
-        free = road.copy(); bx, by = sx - fx * .8 * L / c, sy - fy * .8 * L / c; q = 1.5 * L / c      # a wall behind that place, right across the road
+        self.fwd = float(np.arctan2(fy, fx)); free = road.copy(); bx, by = sx - fx * .8 * L / c, sy - fy * .8 * L / c; q = 1.5 * L / c      # a wall behind that place, right across the road
         for s, n in ((1, arm[0][j] + q), (-1, arm[1][j] + q)): cv2.line(free, (int(bx), int(by)), (int(bx + s * ax[j] * n), int(by + s * ay[j] * n)), 0, 3)
         free[sy, sx] = 1; sx, sy = (ex, ey) if free[ey, ex] and (ex - bx) * fx + (ey - by) * fy > 2 else (sx, sy)
         front[sy, sx] = 1; seen = front.copy(); far = np.zeros((G, G), np.float32); S, X = np.ones((3, 3), np.uint8), cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3)); reach = int(2.6 * R / c)
@@ -182,7 +182,7 @@ class Circuit(Skill):
         go = lambda v0, s: np.minimum(max(top, v0 * .98), v0 + .8 * top * s) if gas else np.full(len(s), top)
         out.append((0, go(v, t)))
         for how, cut, rate in ((1, .4, .45), (1, 1.2, .45), (2, .4, 1.5), (2, .9, 1.5)):
-            if gas and (how == 1 or brake and v > .4 * top): low = np.maximum(0, v - rate * top * t); at = max(0, v - rate * top * cut); out.append((how, np.where(t <= cut, low, go(at, np.maximum(0, t - cut)))))
+            if gas and v > (.15 if how == 1 else .4) * top: low = np.maximum(0, v - rate * top * t); at = max(0, v - rate * top * cut); out.append((how, np.where(t <= cut, low, go(at, np.maximum(0, t - cut)))))
         if self.boost and v > .5 * top:
             fast = self.fast or 2.2 * top
             for cut in (.4, 1.): out.append((3, np.where(t <= cut, fast, top)))
@@ -194,18 +194,20 @@ class Circuit(Skill):
         for _ in range(4): h += turn(o.v) * s0 * .05; x += np.cos(h) * o.v * .05; y += np.sin(h) * o.v * .05       # until this reply counts, the last one does
         A = np.array([(a, b) for a in (0, -1, 1, -.5, .5) for b in (9, 0, -1, 1)], float); n = len(A); A = np.tile(A, (len(modes), 1)); V = np.repeat(np.stack([v for _, v in modes]), n, 0); hows = np.repeat([h_ for h_, _ in modes], n); M = len(A)
         x, y, h = np.full(M, x), np.full(M, y), np.full(M, h); good = far - 2.5 * outd - 1.5 * np.maximum(0, .5 * B + .35 * L - clear); X, Y = np.zeros((M, T)), np.zeros((M, T)); cell = lambda u, u0: np.clip((u - u0) / c, 0, G - 1).astype(int)
+        lost = abs(wrap(o.h - self.fwd)) > 1.3
         for i in range(T):
             v = V[:, i]; w = turn(v)
             if i < 2: s_ = A[:, 0]                                                     # the first moves are given, after them each try follows the road by itself
             else:
                 q = np.maximum(1.2 * L, .45 * v); val = np.stack([good[cell(y + np.sin(h + k * w * .3) * q, y0), cell(x + np.cos(h + k * w * .3) * q, x0)] - (0 if k else -1) for k in (-1, 0, 1)]); s_ = val.argmax(0) - 1.
+                if lost: e_ = wrap(self.fwd - h); s_ = np.where(np.abs(e_) > .7, np.sign(e_), s_)      # facing the wrong way: turn round first
                 if i < 5: s_ = np.where(A[:, 1] == 9, s_, A[:, 1])
             h = h + s_ * w * DT; x = x + np.cos(h) * v * DT; y = y + np.sin(h) * v * DT; X[:, i], Y[:, i] = x, y
         i, j = cell(Y, y0), cell(X, x0); od, cl = outd[i, j], clear[i, j]; ded = (3 * (od > 0) + 2 * np.minimum(1.5, od / L) + 1. * np.clip(1 - cl / (.5 * B + .35 * L), 0, 1)) * np.linspace(1, .6, T)
         for m in self.movers:
             if m is o or m.age < 4 or m.h is None or not .4 * L < m.L < 3 * L or m.v > 3 * top or np.hypot(m.x - m.at[0], m.y - m.at[1]) < m.L or np.hypot(m.x - o.x, m.y - o.y) < .6 * L: continue
             tt = .2 + np.arange(1, T + 1) * DT; dist = np.hypot(X - m.x - m.vx * tt, Y - m.y - m.vy * tt); ded = ded + 3 * np.clip(1.5 - dist / (.47 * (L + m.L)), 0, 1) * (tt < 1.4)
-        J = far[i[:, -1], j[:, -1]] + .5 * far[i[:, 14], j[:, 14]] - 1.5 * top * DT * ded.sum(1) - .03 * top * (np.abs(A[:, 0]) + .5 * np.abs(A[:, 0] - s0)) - .02 * top * (hows > 0); b = int(J.argmax())
+        J = far[i[:, -1], j[:, -1]] + .5 * far[i[:, 14], j[:, 14]] - 1.5 * top * DT * ded.sum(1) - .03 * top * (np.abs(A[:, 0]) + .5 * np.abs(A[:, 0] - s0)) - .02 * top * (hows > 0) + (1.5 * top * np.cos(h - self.fwd) if lost else 0); b = int(J.argmax())
         return float(J[b]), A[b], int(hows[b]), np.stack([X[b], Y[b]], 1), float(ded[b].sum())
 
     def step(self):
@@ -241,7 +243,7 @@ class Circuit(Skill):
 
 class Car(Skill):
     """Which view is it? From behind (or a road that only scrolls down) is Drive's; a flat world our car turns in is Circuit's."""
-    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = self.drive; self.yes = self.no = 0; self.sure = False
+    def __init__(self, a): super().__init__(a); self.drive = Drive(a); self.top = Circuit(a); self.now = self.drive; self.yes = self.no = 0; self.sure = False; self.went = (0, 0)
     def __getattr__(self, k): return getattr(self.__dict__["now"], k) if "now" in self.__dict__ else (_ for _ in ()).throw(AttributeError(k))
     def step(self):
         c, e = self.top, self.eye
@@ -253,7 +255,8 @@ class Car(Skill):
             ok = c.see(); dx, dy = c.shift
             if ok and c.miss < .04:
                 far = [o for o in c.movers if o.age >= 3 and o.h is not None and np.hypot(o.x - o.at[0], o.y - o.at[1]) > 1.3 * o.L and .012 * e.gray.shape[1] < o.L < .2 * e.gray.shape[1] and o.v < 3 * e.gray.shape[1]]
-                side = abs(dx) > 2 and abs(dx) > .15 * abs(dy) or dy > 2; self.yes += 1 if side or far and not (dx or dy) else -.2 if e.change > .05 else 0
+                self.went = self.went[0] + dx, self.went[1] + dy; side = (dx or dy) and (abs(self.went[0]) > max(.03 * e.gray.shape[1], .12 * abs(self.went[1])) or self.went[1] > .05 * e.gray.shape[0])      # a road that scrolls by only ever comes straight down
+                self.yes += 1 if side or far and not (dx or dy) else -.2 if e.change > .05 else 0
             elif e.change > .03: self.no += 1; self.yes = max(0, self.yes - 2)
             if self.yes >= 3: self.now = c; self.no = 0; return c.drive()
             if self.no > 25: self.sure = True; c.new_world()                                     # nothing like a flat world: stop looking
