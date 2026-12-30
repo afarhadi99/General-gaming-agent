@@ -1,6 +1,7 @@
 """Arena fighting on foot. Lessons first: many of these games will not begin until each control has been used a few times."""
 import re
 import cv2, numpy as np
+from movers import Stage
 from skills import Skill
 
 VERBS = {"guard": r"\bblock|\bguard|\bshield|\bparr|\bdefend", "dodge": r"\broll|\bdodg|\bdash|\bevade", "strike": r"\bstrike|\battack|\bhit|\bslash|\bswing|\bpunch|\bfight|\bfire"}
@@ -40,6 +41,7 @@ class Lesson:
         for n in (1, 2):
             d = round(.42 * h * n); r = w - round(.33 * h); a = g[:, r - d:r]; a = a - a.mean()
             for o in range(round((.29 + .47 * n) * h), round((.42 + .55 * n) * h)):
+                if r - d - o < 0: break
                 b = g[:, r - d - o:r - o]; b = b - b.mean(); best = max(best, float((a * b).sum() / (np.sqrt((a * a).sum() * (b * b).sum()) + 1)))
         return best
     def look(self, e, t):
@@ -72,15 +74,18 @@ class Lesson:
 
 class Crowd:
     """Everything whose colour this place has hardly shown before: people, and pointers to people out of sight."""
-    def __init__(self): self.seen, self.mine = np.zeros(512), np.zeros(512); self.bright = 0.0; self.foes = []; self.me = None; self.lag = np.zeros(2); self.quiet = True; self.settle = False; self.night = 0
+    def __init__(self): self.seen, self.mine = np.zeros(512), np.zeros(512); self.bright = 0.0; self.foes = []; self.me = None; self.lag = np.zeros(2); self.quiet = True; self.settle = False; self.night = self.dim = 0
     def look(self, e, walk, text=None):
-        img, (H, W) = e.img, e.gray.shape; m = float(e.gray.mean()); self.bright = max(self.bright, m); self.dark = m < .75 * self.bright
+        img, (H, W) = e.img, e.gray.shape; m = float(e.gray.mean()); self.bright = max(self.bright, m); self.dim = self.dim + 1 if m < .75 * self.bright else 0
+        if self.dim > 20 and m > .35 * self.bright: self.bright = m / .8; self.dim = 0                               # it stays like this: a shady place, not a fade
+        self.dark = self.dim > 0
         cx, cy = W / 2, H * .54; self.lag += (np.array(walk, float) * .078 * W - self.lag) * .45
         self.night = max(0, self.night) + 1 if self.dark else -12 if self.night >= 16 else min(0, self.night + 1) if self.night < 0 else 0      # a long dark spell ends in another place
         if self.dark: self.foes = []; self.me = (cx * e.k, cy * e.k); return []
         q = (img >> 5).astype(np.int32); code = (q[..., 0] << 6) | (q[..., 1] << 3) | q[..., 2]; bx, by = int(.09 * W), int(.17 * H); out = code.copy(); out[int(cy) - by:int(cy) + by, int(cx) - bx:int(cx) + bx] = -1
         share = np.bincount(out[out >= 0], minlength=512) / out.size; self.seen[share > .012] = 999
-        if self.quiet: self.seen += share > .0001
+        edge = int(.07 * W); inner = np.bincount(code[int(.1 * H):-edge, edge:-edge].ravel(), minlength=512) / out.size
+        if self.quiet: self.seen += inner > .0001                                    # what only ever shows at the edge points to someone out of sight
         if text: x, y, w, h = (int(v / e.k) for v in text); ink = np.bincount(code[y:y + h + 1, x:x + w].ravel(), minlength=512); self.seen[int(np.nonzero(ink > 6)[0].max(initial=511))] = 999      # writing is not a person
         if self.settle or self.night < 0: self.seen[share > .0001] = 999; self.settle = False                      # from now on only newcomers count
         new = (self.seen < 25)[code].astype(np.uint8); new = cv2.morphologyEx(new, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)); new = cv2.morphologyEx(new, cv2.MORPH_CLOSE, np.ones((9, 5), np.uint8)); self.mask = new
@@ -97,15 +102,45 @@ class Crowd:
         self.foes = [b for b in bs if b.area > max(90, .3 * b.w * b.h) and np.hypot(b.x - self.me[0], b.y - self.me[1]) > .025 * e.W and not (b.left < self.me[0] < b.right and b.top < self.me[1] < b.bottom)]
         return self.foes
 
+class Spot:
+    """Somebody to fight, in real screen pixels."""
+    def __init__(s, x, y, w, h): s.x, s.y, s.w, s.h = x, y, w, h
 class Arena(Skill):
     """Follow the lessons a game gives, each with the control the brief names next, then hunt: run at the nearest foe and strike without pause."""
     name = "fight"; PATIENCE = {"move": 2.0, "tap": 2.0, "hold": 4.5}; CHARGE = 1.7
     def __init__(self, a):
-        super().__init__(a); self.lesson, self.crowd, self.uses = Lesson(), Crowd(), controls(self.b); self.i = 0; self.begun = self.passed = self.last = self.far = False; self.back = None; self.home = (0, 0); self.pushed = self.detour = 0; self.braced = -9.0; self.step_to, self.gap = (1, 0), 0.0; self.before = (0, 0); self.good = self.heading = None; self.close = 1e9; self.headed = -9.0
+        super().__init__(a); self.lesson, self.crowd, self.uses, self.stage = Lesson(), Crowd(), controls(self.b), Stage(False); self.own = None; self.doubt = 0; self.signs = []; self.size = .05 * self.eye.W if hasattr(self.eye, 'W') else 40.0; self.points = []; self.i = 0; self.begun = self.passed = self.last = self.far = self.over = False; self.idle = 0; self.back = None; self.home = (0, 0); self.pushed = self.detour = 0; self.braced = -9.0; self.step_to, self.gap = (1, 0), 0.0; self.before = (0, 0); self.good = self.heading = None; self.close = 1e9; self.headed = -9.0
         self.since = self.worked = -9.0; self.down = None; self.walked = 0.0; self.side = 1; self.aim = None; self.aims = []; self.tried = []; self.walk = (0, 0); self.calm = 0.0; self.last_foe = -9.0; self.dodges = []; self.foe = None
         self.strike = next((u[1] for u in self.uses if u[2] == "strike" and u[0] == "tap"), next((u[1] for u in self.uses if u[2] == "strike"), None)) or (("mouse", "left") if self.b.mouse else ("key", self.b.act or "Space"))
         self.dodge = next((u[1] for u in self.uses if u[2] == "dodge"), None)
     def marks(self): return [(*self.crowd.me, (255, 0, 0))] + [(f.x, f.y, (0, 0, 255)) for f in self.crowd.foes[:6]] if self.crowd.me else []
+    def walkers(self):
+        """Whoever moves by himself is a foe, whatever his colour. It beats going by colours, once there are real fights."""
+        e, C, S = self.eye, self.crowd, self.stage; bs = S.look(e, 0); k = S.k
+        if C.dark or not bs or not self.over: return                                          # in a lesson the targets may be dummies that never move
+        ax, ay = (.5 * e.W + C.lag[0] * e.k, .54 * e.H + C.lag[1] * e.k)      # the camera keeps us about here
+        off = lambda b: float(np.hypot(b.x * k - ax, b.y * k - ay)); now = [b for b in bs if b.t == e.t and off(b) < .2 * e.W and max(b.w, b.h) * k < .22 * e.W]
+        if self.own not in bs or e.t - self.own.t > .7: self.own = None
+        best = max(now, key=lambda b: min(b.e, 60) * max(0, 1 - off(b) / (.2 * e.W)), default=None)
+        if self.own is None: self.own = best if best and off(best) < .14 * e.W else None; self.doubt = 0
+        elif best is not None and best is not self.own and off(best) + .06 * e.W < off(self.own):
+            self.doubt += 1
+            if self.doubt > 4: self.own, self.doubt = best, 0
+        else: self.doubt = 0
+        if self.own: C.me = (self.own.x * k, self.own.y * k)
+        x, y = C.me
+        if self.own and self.own.hits > 4 and self.own.h * k < .2 * e.H: self.size += .05 * (max(self.own.w, .8 * self.own.h) * k - self.size)
+        self.points = self.points[-3:] + [self.a.cursor or (-99, -99)]; big = 1.9 * max(self.size, .03 * e.W); out = []
+        for b in bs:
+            bx, by = b.x * k, b.y * k; n = float(np.hypot(bx - x, by - y))
+            if b.hits == 1: b.near = n < .11 * e.W                                             # born beside us: more likely our own blade than a person
+            if b is self.own or b.hits < (9 if getattr(b, "near", True) else 4) or e.t - b.t > .25 or b.w > 1.8 * b.h or b.h * k < .5 * self.size or b.w * b.h * k * k < .2 * self.size ** 2 or max(b.w, .8 * b.h) * k > big: continue
+            if n < .02 * e.W or b.went < 5 or by < .16 * e.H and abs(bx - e.W / 2) < .22 * e.W or any(np.hypot(bx - u, by - v) < .025 * e.W for u, v in self.points): continue      # ourselves, what only trembles, the bars at the top, our own pointer
+            out.append(Spot(bx, by, b.w * k, b.h * k))
+        edge = lambda f: min(f.x, e.W - f.x) < .08 * e.W or min(f.y, e.H - f.y) < .12 * e.H; cand = [f for f in C.foes if all(np.hypot(f.x - u, f.y - v) > .025 * e.W for u, v in self.points)]; old, self.signs = self.signs, []
+        for f in cand:                                                                         # a mark that stays at the edge while the place goes by points to somebody
+            if edge(f): self.signs.append((f.x, f.y, 1 + max([n for a, b, n in old if np.hypot(a - f.x, b - f.y) < .07 * e.W], default=0)))
+        C.foes = out or [f for f in cand if not self.over or edge(f) and any(n > 5 and (a, b) == (f.x, f.y) for a, b, n in self.signs)]
     # -- small helpers
     def keys(self, v):
         self.pushed = self.pushed + 1 if any(v) and any(self.before) and self.eye.change < .05 else 0; self.before = v      # we walk but the picture stands still: something is in the way
@@ -122,7 +157,10 @@ class Arena(Skill):
         return (int(dx > .38 * n) - int(dx < -.38 * n), int(dy > .38 * n) - int(dy < -.38 * n)), n, (x + dx / n * far, y + dy / n * far)
     def step(self):
         e, t = self.eye, self.eye.t; ev = self.lesson.look(e, t); self.crowd.look(e, self.walk, self.lesson.box if self.lesson.on else None); self.walk = (0, 0); L = self.lesson
-        p = self.study(t, ev) if self.begun or L.on or ev or t < 3 else None
+        if self.crowd.night < 0 and 2 * self.i >= len(self.uses): self.over = True               # the lessons were in another place
+        self.idle = 0 if ev == "tick" else self.idle + (self.begun and L.on)
+        if self.idle > 5 * 4 * sum(self.PATIENCE[u[0]] for u in self.uses): self.over = True                 # nothing we can do changes this line: it is only a hint
+        self.walkers(); p = self.study(t, ev) if not self.over and (self.begun or L.on or ev or t < 3) else None
         return p or self.hunt(t)
     # -- lessons
     def study(self, t, ev):
