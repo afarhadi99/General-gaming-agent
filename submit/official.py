@@ -4,7 +4,8 @@
 
 The data folder is the unpacked download from the competition's Data page (it holds gga/ and games.json). Join the competition to get it, and keep it
 to yourself: its rules don't allow sharing it, so it must never be committed. Replies count against the real clock here, so run one game at a time on a
-computer that does nothing else. Pictures (one every 5 seconds), steps.jsonl and run.log end up in the out folder."""
+computer that does nothing else. Pictures (one every 5 seconds, and last.jpg), steps.jsonl and run.log end up in the out folder. Without a
+screen it needs Mesa's EGL (apt-get install libegl-mesa0 libegl1), or games are drawn at half speed and some not at all."""
 import json, os, shutil, statistics, subprocess, sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ class Agent(Player):
         except Exception: err = traceback.format_exc()[-900:]
         with open(OUT + "/steps.jsonl", "a") as f: f.write(json.dumps(dict(t=round(obs.elapsed_s, 2), ms=round((time.perf_counter() - t) * 1000), skill=self.skill.name, note=self.note[:120], refused=obs.last_action.get("error"), tool=a and a.tool, params=a and a.params, err=err)) + "\\n")
         if self.n % 25 == 0: open(f"{{OUT}}/{{self.n:05d}}.jpg", "wb").write(obs.image)
+        if obs.info.get("remaining_s", 9) < 1: open(OUT + "/last.jpg", "wb").write(obs.image)
         self.n += 1
         if err: raise RuntimeError("see steps.jsonl")
         return a
@@ -31,8 +33,9 @@ if __name__ == "__main__":        # the runner starts this file a second time, f
     from playwright.async_api import BrowserType
     real, exe = BrowserType.launch, "/opt/pw-browsers/chromium"
     if Path(exe).exists(): BrowserType.launch = lambda self, **k: real(self, **{**k, "executable_path": exe})
-    from gga.game import main
-    main()
+    import gga.game
+    gga.game.WALL_SLACK_S = 3000.0      # a computer that draws slower than real time still gets to the end; replies are timed as before
+    gga.game.main()
 '''
 
 if __name__ == "__main__":
