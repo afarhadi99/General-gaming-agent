@@ -50,7 +50,7 @@ class Lanes(Skill):
     # ---- the things on it
     def look(self):
         e = self.eye; g = e.gray; h, w = g.shape; vx, vy = self.eyeline; L, foot, tall = self.size(); y1 = int(foot - tall); y0 = int(vy) + 2
-        far = (cv2.absdiff(g, self.med) > 22).astype(np.uint8); far[:y0] = 0; far[max(y0, y1):] = 0; Y, X = np.mgrid[0:h, 0:w]; road = np.abs(X - vx) < (self.n / 2 + .3) * L * np.maximum(Y - vy, 1) / (foot - vy) + 2; far &= road.astype(np.uint8)
+        far = (cv2.absdiff(g, self.med) > 22).astype(np.uint8); far[:y0] = 0; far[max(y0, y1):] = 0; Y, X = np.mgrid[0:h, 0:w]; road = np.abs(X - vx) < (self.n / 2 + .3) * L * np.maximum(Y - vy, 1) / (foot - vy) + 2; far &= road.astype(np.uint8); raw = far
         n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(far, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))); out = []
         places = (X - vx) * (foot - vy) / (L * np.maximum(Y - vy, 1)) + (self.n - 1) / 2; parts = []
         for i in range(1, n):
@@ -71,7 +71,7 @@ class Lanes(Skill):
             if low - vy < 3: continue
             u = (low - vy) / (foot - vy); wide = bw / (L * u); at = (x + bw / 2 - vx) / (L * u) + (self.n - 1) / 2
             if wide < .25 or not -.45 < at < self.n - .55: continue
-            hsv = cv2.cvtColor(e.img[y:low, x:x + bw][m].reshape(1, -1, 3), cv2.COLOR_BGR2HSV)[0]; s = hsv[hsv[:, 1] > 70]; hue = int(np.median(s[:, 0])) // 15 if len(s) > .3 * len(hsv) else 20
+            m = m & (raw[y:low, x:x + bw] > 0); m = m if m.any() else np.ones_like(m); hsv = cv2.cvtColor(e.img[y:low, x:x + bw][m].reshape(1, -1, 3), cv2.COLOR_BGR2HSV)[0]; s = hsv[hsv[:, 1] > 70]; hue = int(np.median(s[:, 0])) // 15 if len(s) > .65 * len(hsv) else 20      # one colour all over, or a mixture
             out.append(dict(x=x + bw / 2, y=float(low), r=1 / u, at=at, wide=wide, hue=hue, t=e.t, n=1, seen=[(e.t, 1 / u)], met=False))
         used = set()
         for q in out:                                                          # the same thing a moment later is nearer, in the same lane
@@ -85,7 +85,7 @@ class Lanes(Skill):
         for q in out:
             if q["n"] >= 3: a = np.array(q["seen"]); v = -np.polyfit(a[:, 0], a[:, 1], 1)[0]; self.rate = v if self.rate is None and v > .5 else self.rate if v < .3 else self.rate + .15 * (v - self.rate)
         for i, o in enumerate(self.tracks):                                    # nearly here, and hidden behind us
-            if i not in used and self.rate and o["n"] > 1 and e.t - o["t"] < 1.2: out.append(o)
+            if i not in used and self.rate and o["n"] > 1 and e.t - o["t"] < 1.2 and not any(abs(q["at"] - o["at"]) < .7 and abs(self.eta(q) - self.eta(o)) < .4 for q in out): out.append(o)
         self.tracks = out
     def eta(self, q): return (q["r"] - 1) / max(.5, self.rate or 3) - (self.eye.t - q["t"])
     def value(self, q):
@@ -114,8 +114,8 @@ class Lanes(Skill):
                 continue
             l = q["at"]; j0, j1 = int(np.floor((T - body) / STEP)), int(np.ceil((T + body * .6) / STEP))
             for i in range(n):
-                hit = abs(l - i) < .5 * (q["wide"] + .55)
-                if hit and v < 0: C[max(0, j0):max(0, min(N, j1) + 1), i] += 20
+                far = abs(l - i); bad = 20 if far < .5 * min(q["wide"], 1.1) + .05 else 3 if far < .5 * q["wide"] + .27 else 0      # far off, the lane is not certain yet, so what is near counts for more
+                if bad and v < 0: C[max(0, j0):max(0, min(N, j1) + 1), i] += bad * .86 ** max(0, j0)
                 elif abs(l - i) < .5 and v > 0 and 0 <= round(T / STEP) <= N: C[round(T / STEP), i] -= v
         V = C[N].copy(); go = np.zeros((N, n), int)
         for j in range(N - 1, -1, -1):
