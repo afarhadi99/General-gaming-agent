@@ -71,6 +71,32 @@ class T(unittest.TestCase):
         game = ("Fly on and on. Score is metres.", "Press Enter to start. Left and right arrows move. Press R after a crash.")
         tries = lambda page, still: sum("start: try" in q[2] or "restart" in q[2] or "sees a page" in q[2] for q in play(game, "wander", Fake(page=page), 60, still)[1][12:])
         self.assertGreater(tries("over", False), tries("", False)); self.assertGreater(tries("", True), tries("playing", True))
+    def next_one(self, tip, points=lambda t: 0, seconds=400, model=True):
+        """Who plays, one after the other, in a game that brings our first skill nothing. tip(options) is the model's advice."""
+        class Advice(Fake):
+            url = "somewhere" if model else None; skill = None; put = []
+            def ask(s, name, state, instructions, options, jpeg=None):
+                if name == "skill": s.put.append((state, list(options))); s.skill = tip(list(options))
+                return True
+            def better(s, name, ours): got, s.skill = (s.skill, None) if name == "skill" else (None, s.skill); return got or ours
+        a = Agent(); a.deciders = d = Advice(); d.put = []; a.new_game({"description": "Fly your ship and aim at the enemy ships. Score is points.", "controls": "WASD moves, the mouse aims, hold the left button to fire."}); w = a.watcher
+        w.mine = type("Mine", (), dict(label=3, starts=0, v=1, ups=5, downs=0))(); old, type(w).doubtful = type(w).doubtful, False; who = []
+        try:
+            for i in range(seconds * 5):
+                w.points += points(i * .2); a.coach.watch(i * .2)
+                if not who or who[-1] != a.coach.now: who.append(a.coach.now)
+        finally: type(w).doubtful = old
+        return who, d.put, a
+    def test_the_model_says_who_comes_next(self):
+        """Never who starts, only among those not tried yet, and without advice the order is ours."""
+        ours, asked, a = self.next_one(lambda o: None); self.assertTrue(asked); alone, none, _ = self.next_one(lambda o: None, model=False); self.assertEqual(ours, alone); self.assertFalse(none)
+        want = next(k for k in asked[0][1] if k != ours[1]); who, asked, a = self.next_one(lambda o: want if want in o else None)
+        self.assertEqual(who[:2], [ours[0], want]); self.assertNotIn(ours[0], asked[0][1]); self.assertTrue(all(want not in o for _, o in asked[1:] if a.coach.time.get(want))); self.assertIn("did not work: " + ours[0], asked[0][0])
+        self.assertEqual(self.next_one(lambda o: "nonsense")[0], ours)
+        self.assertEqual(self.next_one(lambda o: want, lambda t: 10 * (int(t * 5) % 100 == 0))[:2], ([ours[0]], []))              # it scores: nobody is asked, nobody is replaced
+    def test_the_general_player_can_be_the_choosing_one(self):
+        a = Agent(); a.deciders = Fake(); info = {"description": "Help the gardener finish the day.", "controls": "Arrow keys walk, Space waters."}; a.new_game(info); self.assertIs(type(a.skill), skills.Wander)
+        a.params["chooser"] = "guided"; a.new_game(info); self.assertIs(type(a.skill), Chooser); a.new_game({"description": GAMES["wings"][0], "controls": GAMES["wings"][1]}); self.assertIsNot(type(a.skill), Chooser)
     def test_the_picture_is_small(self): self.assertEqual(cv2.imdecode(np.frombuffer(small(picture(0)), np.uint8), 1).shape, (336, 448, 3))
 
 if __name__ == "__main__": unittest.main()

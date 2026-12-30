@@ -3,6 +3,7 @@
     python submit/build_notebook.py              # the working copy
     python submit/build_notebook.py v07          # a saved version
     python submit/build_notebook.py v16 --gpu    # with a vision model behind the skills: writes submission_gpu.ipynb instead
+    python submit/build_notebook.py v18 --drex   # with the decision model Drex Max beside the skills: writes submission_drex.ipynb instead
 
 On Kaggle: create a notebook, choose File > Import Notebook, attach the competition's data, turn the internet off, leave the
 accelerator on None, press Save & Run All, then Submit to Competition. One submission a day; the score takes about 6 hours.
@@ -78,6 +79,31 @@ the competition; the datasets `dfranzen/pennyroyal-v253`; the models `dfranzen/i
 Credits: the model is Qwen3.8-Flash-Next, prepared and served the way dfranzen worked out. The idea of a fast actor beside a slow coach comes from
 the public notebooks of nihilisticneuralnet, lightningv08, kindasomethin and ozertuu. The code here is our own."""
 
+DREX = '''# The decision model starts in the background, as a program of its own. If it never comes up, or dies later, the skills play alone, as in the version without a GPU.
+import json, os, subprocess, sys, threading, time, urllib.request
+from pathlib import Path
+LOG, URL = Path("/kaggle/working/drex.log"), "http://127.0.0.1:8101"
+Path("/kaggle/working/harness/model.json").write_text(json.dumps({"choose": URL}))      # the player looks there by itself until somebody answers
+def is_up():
+    try: return urllib.request.urlopen(URL + "/v1/models", timeout=3).status == 200
+    except Exception: return False
+def keep_going():
+    """Starts it again if it stops, three times at most."""
+    for n in range(3):
+        with open(LOG, "a") as f: p = subprocess.Popen([sys.executable, "/kaggle/working/decision_server.py", "drex", "8101", *os.environ.get("DREX_EXTRA", "").split()], stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
+        p.wait(); open(LOG, "a").write(f"it stopped with code {p.returncode} (start {n + 1} of 3)\\n"); time.sleep(5)
+keeper = threading.Thread(target=keep_going, daemon=True); keeper.start()
+end = time.time() + 60 * float(os.environ.get("DREX_WAIT", @WAIT@))                     # Kaggle wants us to be ready within 15 minutes
+while keeper.is_alive() and time.time() < end and not is_up(): time.sleep(1)
+print(LOG.read_text()[-3000:] if LOG.exists() else "no log"); print("the model is ready" if is_up() else "starting without the model; it joins in when it is ready")'''
+
+DREX_INPUTS = """
+
+Beside the skills it has a decision model that says what kind of page is on the screen, and which skill comes next when one gets nowhere. Turn the internet off,
+choose the accelerator RTX Pro 6000, and attach the competition and the model `nace-ai/drex-max/Transformers/v1/1`.
+
+Credits: Drex Max is by Nace.AI (Open RAIL-M licence). How to load and ask it follows the starter notebook of martynaplomecka. The code here is our own."""
+
 SERVE = '''# Last cell, always run: plays all 32 games in the scored rerun, and writes a placeholder otherwise.
 from kaggle_evaluation.gga.gga_inference_server import GGAInferenceServer
 server = GGAInferenceServer()
@@ -90,16 +116,17 @@ def pack(src):
     text = base64.b64encode(zlib.compress(json.dumps(files).encode(), 9)).decode(); lines = "\n".join(text[k:k + 200] for k in range(0, len(text), 200))      # Kaggle notebooks can hold about 1 MB
     return UNPACK.replace("@DATA@", lines).replace("@FROM@", str(src.relative_to(ROOT)))
 
-def build(src, gpu=False, wait=10):
+def build(src, gpu=False, wait=10, drex=False):
     cells = [("markdown", f"# Generalist Gaming Agent\n\nOne agent for browser games it has never seen. It reads the brief, picks a skill for that kind of game, and plays from the picture alone. "
-              f"{'The skills come first.' if gpu else 'No model and no GPU.'} Built from `{src.relative_to(ROOT)}` of https://github.com/afarhadi99/General-gaming-agent" + (INPUTS if gpu else "")), ("code", SETUP)]
+              f"{'The skills come first.' if gpu or drex else 'No model and no GPU.'} Built from `{src.relative_to(ROOT)}` of https://github.com/afarhadi99/General-gaming-agent" + (INPUTS if gpu else DREX_INPUTS if drex else "")), ("code", SETUP)]
     cells.append(("code", pack(src)))
     cells += [("code", "%%writefile /kaggle/working/agent.py\n" + AGENT), ("code", TRY)]
     if gpu: assert (src / "model_player.py").exists(), f"{src} has no model player: build a newer version"; cells += [("code", "%%writefile /kaggle/working/model_server.py\n" + (ROOT / "submit/model_server.py").read_text()), ("code", MODEL.replace("@WAIT@", str(wait)))]
+    if drex: assert (src / "deciders.py").exists(), f"{src} cannot use the decision model: build a newer version"; cells += [("code", "%%writefile /kaggle/working/decision_server.py\n" + (ROOT / "submit/decision_server.py").read_text()), ("code", DREX.replace("@WAIT@", str(wait)))]
     cells.append(("code", SERVE))
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}, "language_info": {"name": "python"}},
             "cells": [{"cell_type": k, "id": f"c{i}", "metadata": {}, "source": s.splitlines(True), **({"outputs": [], "execution_count": None} if k == "code" else {})} for i, (k, s) in enumerate(cells)]}
 
 if __name__ == "__main__":
-    names = [a for a in sys.argv[1:] if a != "--gpu"]; gpu = "--gpu" in sys.argv; v = names[0] if names else "work"; src = ROOT / ("harness" if v == "work" else f"versions/{v}"); out = ROOT / f"submit/submission{'_gpu' if gpu else ''}.ipynb"
-    out.write_text(json.dumps(build(src, gpu), indent=1)); print("wrote", out.relative_to(ROOT), f"{out.stat().st_size / 1000:.0f} KB from {src.relative_to(ROOT)}")
+    names = [a for a in sys.argv[1:] if not a.startswith("--")]; gpu, drex = "--gpu" in sys.argv, "--drex" in sys.argv; v = names[0] if names else "work"; src = ROOT / ("harness" if v == "work" else f"versions/{v}"); out = ROOT / f"submit/submission{'_gpu' if gpu else '_drex' if drex else ''}.ipynb"
+    out.write_text(json.dumps(build(src, gpu, drex=drex), indent=1)); print("wrote", out.relative_to(ROOT), f"{out.stat().st_size / 1000:.0f} KB from {src.relative_to(ROOT)}")

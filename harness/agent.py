@@ -47,7 +47,11 @@ class Agent:
     def choose(self):
         g = self.params.get("general")                                        # for tests: "wander", "direct" or "guided" plays everything, whatever the brief says
         if g: return skills.Wander(self) if g == "wander" else Chooser(self, self.deciders, g)
-        return skills.route().get(self.brief.kind, skills.Wander)(self)
+        return self.make(self.brief.kind)
+    def make(self, kind):
+        """The skill for this kind of game. Where none fits, the general player, which may let the decision model choose (params: chooser)."""
+        how = self.params.get("chooser") if self.deciders.url else ""
+        return Chooser(self, self.deciders, how) if how and (kind == "wander" or kind not in skills.route()) else skills.route().get(kind, skills.Wander)(self)
     def prog(self): return Program(self.eye.W, self.eye.H, self.cursor)
 
     def step(self, obs, tools):
@@ -122,7 +126,7 @@ class Agent:
             p = self.probe(t)                                                   # perhaps it only waits for us
             if p: return p
         if (t - self.still_since > wait or lost) and t - self.last_restart > wait:
-            if self.fails >= 2 and not isinstance(self.skill, skills.Wander) and not getattr(self.skill, "stays", False): self.skill = skills.Wander(self)      # neither this skill nor any restart does anything: explore instead
+            if self.fails >= 2 and not isinstance(self.skill, skills.Wander) and not getattr(self.skill, "stays", False): self.skill = self.make("wander")      # neither this skill nor any restart does anything: explore instead
             held = getattr(self.skill, "held", None); self.hunting = lost and held is not None and t - self.still_since <= wait
             if self.hunting:                                                    # one try at a time, then see whether anything obeys us again
                 if held > self.last_restart and self.asked: self.luck[self.asked] = max(0, self.luck.get(self.asked, 0)) + 3; self.hunt = 0
