@@ -22,7 +22,7 @@ def words(text):
 
 def shades(px):
     """How much of some pixels (BGR, n by 3) is each of the named colours."""
-    q = cv2.cvtColor(px.reshape(1, -1, 3), cv2.COLOR_BGR2HSV)[0].astype(int); h, s, v = q.T; n = np.select([(v < 60) | (v < 105) & ((s < 90) | (h > 86) & (h < 150)), (s < 60) & (v > 185), s < 60, (h < 8) | (h > 172), (h < 21) & (v > 175), h < 21, h < 35, h < 86, h < 129, h < 150], [10, 8, 9, 0, 1, 7, 2, 3, 4, 5], 6)
+    q = cv2.cvtColor(px.reshape(1, -1, 3), cv2.COLOR_BGR2HSV)[0].astype(int); h, s, v = q.T; n = np.select([(v < 60) | (v < 88) & ((s < 90) | (h > 86) & (h < 150)), (s < 60) & (v > 185), s < 60, (h < 8) | (h > 172), (h < 21) & (v > 175), h < 21, h < 35, h < 86, h < 129, h < 150], [10, 8, 9, 0, 1, 7, 2, 3, 4, 5], 6)
     return np.bincount(n, minlength=11) / max(1, len(n))
 def look_of(px):
     """The colours of a thing as a blurred count, so that a turn or a change of light makes little difference."""
@@ -32,21 +32,22 @@ def look_of(px):
 
 class Kind:
     """Things that look alike, and what came of hitting them."""
-    def __init__(s, look, shade): s.look, s.shade, s.seen, s.n, s.good, s.loss, s.over, s.tough, s.mine = look, shade, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+    def __init__(s, look, shade): s.look, s.shade, s.seen, s.n, s.good, s.loss, s.over, s.tough, s.mine, s.scrap = look, shade, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, .5
 class Thing:
-    def __init__(s, x, y, w, h, area, kind, t): s.x, s.y, s.w, s.h, s.area, s.kind, s.path, s.born, s.hit, s.lost, s.debris, s.fit = x, y, w, h, area, kind, [(t, x, y, area)], t, -9.0, 0, 0.0, None
+    def __init__(s, x, y, w, h, area, kind, t): s.x, s.y, s.w, s.h, s.area, s.kind, s.path, s.born, s.hit, s.lost, s.debris, s.fit, s.ink, s.dire, s.keep = x, y, w, h, area, kind, [(t, x, y, area)], t, -9.0, 0, 0.0, None, None, -9.0, 1
     def motion(s, fall):
         """Place, speed and pull (only up and down) from its last places. Leaves out places where it was still half hidden. With few places the pull
         is the one usual here."""
         if s.fit and s.fit[0] == (len(s.path), s.path[-1][0], fall): return s.fit[1]
-        p = s.path[-5:]; big = .6 * max(q[3] for q in p); p = [q for q in p if q[3] > big]; t0 = p[-1][0]
+        p = s.sure()[-5:]; t0 = p[-1][0]
         if len(p) < 2 or max(abs(q[1] - p[0][1]) + abs(q[2] - p[0][2]) for q in p) < 5: out = (t0, p[-1][1], p[-1][2], 0.0, 0.0, 0.0)
         else:
             T = np.array([q[0] - t0 for q in p]); X = np.array([q[1] for q in p]); Y = np.array([q[2] for q in p]); A = np.c_[np.ones(len(p)), T]; (x, vx), (y, vy) = np.linalg.lstsq(A, X, rcond=None)[0], np.linalg.lstsq(A, Y, rcond=None)[0]; g = 0.0
             if len(p) > 2 or fall: B = np.vstack([np.c_[A, .5 * T * T], [0, 0, .012]]); y, vy, g = np.linalg.lstsq(B, np.r_[Y, .012 * fall], rcond=None)[0]
             out = (t0, float(x), float(y), float(vx), float(vy), float(g))
         s.fit = ((len(s.path), s.path[-1][0], fall), out); return out
-    def firm(s): big = .6 * max(q[3] for q in s.path); return sum(q[3] > big for q in s.path)
+    def sure(s): a = s.path[-1][3]; return [q for q in s.path if .6 * a < q[3] < 1.7 * a]                       # places seen at its present size: not half hidden, not run together with a neighbour
+    def firm(s): return len(s.sure())
     def at(s, t, fall=0.0): t0, x, y, vx, vy, g = s.motion(fall); d = t - t0; return x + vx * d, y + vy * d + .5 * g * d * d
     def speed(s, fall=0.0): return s.motion(fall)[3:5]
 
@@ -70,11 +71,11 @@ class Scene:
             if a < .0004 * W * H or w > .4 * W or h > .5 * H: continue
             px = img[y:y + h, x:x + w][(lab[y:y + h, x:x + w] == i) & (d[y:y + h, x:x + w] > 24)]
             if len(px) < 8 or a < .2 * w * h or max(w, h) > 7 * min(w, h): continue                    # a stroke, a thin bar
-            now.append(Thing((x + w / 2) * k, (y + h / 2) * k, w * k, h * k, a * k * k, s.kind(px[::max(1, len(px) // 600)]), e.t))
+            few = px[::max(1, len(px) // 600)]; now.append(Thing((x + w / 2) * k, (y + h / 2) * k, w * k, h * k, a * k * k, s.kind(few), e.t)); now[-1].ink = shades(few) * len(px)
         s.follow(now); return s.things
     def kind(s, px):
         v = look_of(px); best = max(s.kinds, key=lambda q: float(q.look @ v), default=None)
-        if best is None or float(best.look @ v) < .82:
+        if best is None or float(best.look @ v) < .9:
             if len(s.kinds) >= 40: s.kinds.remove(min(s.kinds, key=lambda q: q.seen + 20 * q.n))
             best = Kind(v, shades(px)); s.kinds.append(best)
         elif best.seen < 60: r = 1 / (best.seen + 2); best.look = best.look + r * (v - best.look); best.look /= np.linalg.norm(best.look); best.shade = best.shade + r * (shades(px) - best.shade)
@@ -90,7 +91,7 @@ class Scene:
         for d, i, j in sorted(pairs):
             if i in a or j in b: continue
             a.add(i); b.add(j); o, q = s.things[i], now[j]; o.x, o.y, o.w, o.h, o.area, o.lost = q.x, q.y, q.w, q.h, q.area, 0; o.path = o.path[-5:] + [(t, q.x, q.y, q.area)]
-            if o.kind is not q.kind and len(o.path) < 4: o.kind = q.kind
+            o.kind, o.ink = q.kind, q.ink
             keep.append(o)
             if len(o.path) == 2: s.lively = .93 * s.lively + .07 * (abs(q.x - o.path[0][1]) + abs(q.y - o.path[0][2]) > .03 * W)
             if len(o.path) >= 3:
@@ -98,7 +99,7 @@ class Scene:
                 if abs(y2 - y0) > .03 * s.e.H: s.falls = s.falls[-60:] + [((y2 - y1) / (t2 - t1) - (y1 - y0) / (t1 - t0)) / (.5 * (t2 - t0))]
         if len(s.falls) > 8: g = float(np.median(s.falls)); s.fall = g if g > .25 * s.e.H and np.percentile(s.falls, 25) > .1 * s.e.H else 0.0
         for i, o in enumerate(s.things):
-            if i not in a and o.lost < 1 and len(o.path) > 1: o.lost += 1; o.x, o.y = o.at(t, s.fall); keep.append(o)      # hidden for a moment
+            if i not in a and o.lost < o.keep and len(o.path) > 1: o.lost += 1; o.x, o.y = o.at(t, s.fall); keep.append(o)      # hidden for a moment
         s.things = keep + [q for j, q in enumerate(now) if j not in b]
 
 class Bells:
@@ -133,14 +134,19 @@ class Bells:
 
 class Reactor(Skill):
     """What the hitting and the catching share: things, what they are worth, and waking up a game that has ended."""
-    def __init__(s, a): super().__init__(a); s.scene = Scene(a.eye); s.bells = Bells(); s.good, s.bad = words(s.b.text); s.open = []; s.wins = -9.0; s.n = 0; s.last_new = -9.0; s.blows = []; s.trail = []; s.heed = s.b.has(BAD)
+    def __init__(s, a): super().__init__(a); s.scene = Scene(a.eye); s.bells = Bells(); s.good, s.bad = words(s.b.text); s.open = []; s.wins = -9.0; s.n = 0; s.last_new = -9.0; s.blows = []; s.dark = 0.0; s.trail = []; s.heed = s.b.has(BAD)
     def marks(s): return [(o.x, o.y, (0, 255, 0) if s.worth(o.kind) > 0 else (0, 0, 255)) for o in s.scene.things]
     def fear(s, k):
         """How bad a kind looks from the brief alone: from -1, the colour of something good, to 1."""
         if not s.bad: return 0.0
-        f = lambda names: sum(k.shade[COLOURS.index(c)] for c in names); return float(np.clip(1.6 * f(s.bad) - f(s.good), -1, 1))
+        f = lambda names: sum(k.shade[COLOURS.index(c)] for c in names); return float(np.clip(2 * f(s.bad) - f(s.good), -1, 1))
     def worth(s, k):
-        f = s.fear(k); n = k.n + 1.5; return (k.good + 1.5 * (.7 - 2.2 * max(0, f - .3))) / n - 1.5 * k.loss / n - 4 * k.over / n
+        f = s.fear(k); n = k.n + 1.5; return (k.good + 1.5 * (.7 - 2.2 * max(0, f - .3) + .2 * max(0, -f))) / n - 1.5 * k.loss / n - 4 * k.over / n
+    def grim(s, o):
+        """Is something bad in this thing, perhaps hidden behind something good? Counts its bad-coloured spots against those of the bad things seen whole."""
+        ink = sum(o.ink[COLOURS.index(c)] for c in s.bad); proven = o.kind.n > 1.5 and o.kind.good > .5 * o.kind.n; bad = s.worth(o.kind) < .12 and s.fear(o.kind) + o.kind.over + o.kind.loss > .2 or not proven and (s.fear(o.kind) > .4 or s.dark > 0 and ink > max(.6 * s.dark, .13 * o.ink.sum()))
+        if bad: o.dire = s.eye.t; o.keep = 4
+        return bad or s.eye.t - o.dire < .5
     def sense(s):
         """Look, and settle what came of earlier hits."""
         e = s.eye; s.n += 1; hide = None; s.bells.look(e)
@@ -162,14 +168,18 @@ class Reactor(Skill):
             if good or good is None and gone: s.wins = e.t
         s.open = keep; at = s.trail[-1] if s.trail else None
         for o in things:
-            if len(o.path) == 1 and o.born == e.t and any(-.1 < e.t - z[0] < .5 and np.hypot(o.x - z[1], o.y - z[2]) < .06 * e.W + .8 * z[3] for z in s.blows): o.debris = e.t + 1.2      # a piece of what we just hit
-            if at and len(o.path) == 1: k = o.kind; k.mine += .15 * ((np.hypot(o.x - at[0], o.y - at[1]) < .06 * e.W) - k.mine)      # what always appears where we point is our own hammer, or a "+10"
+            if s.bad and not o.lost and s.fear(o.kind) > .5 and o.firm() > 2: n = sum(o.ink[COLOURS.index(c)] for c in s.bad); s.dark += (1 if not s.dark else .3 if n < s.dark else .03) * (n - s.dark)
+            if len(o.path) > 1 or o.born != e.t: continue
+            close = any(-.1 < e.t - z[0] < .5 and np.hypot(o.x - z[1], o.y - z[2]) < .06 * e.W + .8 * z[3] for z in s.blows); o.kind.scrap += .25 * (close - o.kind.scrap)
+            if close and o.kind.scrap > .5: o.debris = e.t + (1.2 if s.scene.lively > .6 else .4)       # looks like the pieces that are left when we hit something
+            if at: k = o.kind; k.mine += .15 * ((np.hypot(o.x - at[0], o.y - at[1]) < .06 * e.W) - k.mine)      # what always appears where we point is our own hammer, or a "+10"
         s.blows = [z for z in s.blows if e.t - z[0] < .6]; s.trail = s.trail[-3:] + [s.a.cursor or (0, 0)]
         for k in s.scene.kinds:
             if k.n > 12: f = 12 / k.n; k.n, k.good, k.loss, k.over, k.tough = (v * f for v in (k.n, k.good, k.loss, k.over, k.tough))
         return things
     def struck(s, o, t):
-        x, y = o.at(t, s.scene.fall); s.blows.append((t, x, y, max(o.w, o.h))); o.hit = t; s.open.append([t, o.kind, set(), o])
+        x, y = o.at(t, s.scene.fall); s.blows.append((t, x, y, max(o.w, o.h))); again = t - o.hit < .5; o.hit = t
+        if not again: s.open.append([t, o.kind, set(), o])
     def game_over(s):
         for h in s.open: h[1].over += .5 / len(s.open); h[1].n += 1
         s.open = []
@@ -177,12 +187,13 @@ class Reactor(Skill):
 class Targets(Reactor):
     """Click, or slice, what appears: the most valuable first, then what leaves soonest. Two clicks fit in one reply, aimed at where things will be."""
     name = "targets"
-    def __init__(s, a): super().__init__(a); b = s.b; s.cut = bool(b.point & {"drag", "swipe", "draw"}) and b.has(r"\bslic\w*|\bslash\w*|\bcut\w*|\bswip\w*|\bdrag\b"); s.down = None; s.own_start = False
+    def __init__(s, a): super().__init__(a); b = s.b; s.cut = bool(b.point & {"drag", "swipe", "draw"}) and b.has(r"\bslic\w*|\bslash\w*|\bcut\w*|\bswip\w*|\bdrag\b"); s.crowd = np.zeros(8)
     def ready(s):
         W, H = s.eye.W, s.eye.H; t = s.eye.t; out = []
         for o in s.things:
             v = s.worth(o.kind)
-            if o.lost or t < o.debris or o.kind.mine > .5 or s.scene.lively > .6 and o.firm() < 2 or t - o.hit < .38 or max(o.w, o.h) < .02 * W or v < .12: continue
+            if o.lost or t < o.debris or s.trail and np.hypot(o.x - s.trail[-2 if len(s.trail) > 1 else -1][0], o.y - s.trail[-2 if len(s.trail) > 1 else -1][1]) < .02 * W and not s.cut and t - o.born < .3 and o.kind.mine > .2 or o.kind.mine > .5 or (s.cut or s.scene.lively > .6) and o.firm() < 2 or t - o.hit < (.08 if s.cut else .38) or max(o.w, o.h) < .02 * W or v < .12 or s.grim(o): continue
+            if s.cut and s.scene.lively > .6 and o.firm() > 2 and max(map(abs, o.speed(s.scene.fall))) < 15: continue                  # a mark, not something to slice
             x, y = o.at(t + .25, s.scene.fall)
             if not (0 < x < W and 0 < y < H): continue
             vx, vy = o.speed(s.scene.fall); left = 9.0
@@ -200,21 +211,27 @@ class Targets(Reactor):
         t = s.eye.t
         for i, o in enumerate(todo[:2]):
             at = o.at(t + .22 + .1 * i, s.scene.fall); p.hold((), 50, at, "left").hold((), 50, at); s.struck(o, t + .2 + .1 * i)
-        return p.hold((), 200 - p.ms) if p.ms < 200 else p
+        return p.hold((), 200 - p.ms, s.park()) if p.ms < 200 else p
+    def park(s):
+        """Between hits the pointer waits at the quietest place on the edge, so that a hammer drawn there hides nothing."""
+        W, H = s.eye.W, s.eye.H; P = [(.03, .97), (.97, .97), (.5, .97), (.03, .5), (.97, .5), (.03, .2), (.97, .2), (.5, .03)]
+        for o in s.things:
+            if not o.lost and o.kind.mine < .5: s.crowd = .999 * s.crowd + [np.hypot(o.x - x * W, o.y - y * H) < .1 * W + .5 * max(o.w, o.h) for x, y in P]
+        x, y = P[int(s.crowd.argmin())]; return x * W, y * H
     def slice(s, p, todo):
-        """One stroke through up to two things, in whichever direction keeps clear of the bad ones."""
-        t = s.eye.t; f = s.scene.fall; foes = [o for o in s.things if s.worth(o.kind) < .12 and s.fear(o.kind) + o.kind.over + o.kind.loss > .2]; best = None
+        """One stroke through up to two things, in whichever slanting direction keeps clear of the bad ones."""
+        t = s.eye.t; f = s.scene.fall; foes = [o for o in s.things if s.grim(o) and (o.firm() < 3 or max(map(abs, o.speed(f))) > 15)]; best = None      # a bad thing that never moves is part of a menu
         if not todo: return p.hold((), 200)
         for n in range(min(2, len(todo)), 0, -1):
-            for i in range(8):
-                a = i * np.pi / 4; r = .9 * max(todo[0].w, todo[0].h); x, y = todo[0].at(t + .3, f); q = [(x - r * np.cos(a), y - r * np.sin(a))]; risk = 0.0
+            for i in range(16):
+                a = i * np.pi / 4 + .4; wide = 1.2 if i < 8 else .55; r = wide * max(todo[0].w, todo[0].h); x, y = todo[0].at(t + .3, f); q = [(x - r * np.cos(a), y - r * np.sin(a))]; risk = 0.0; vx, vy = todo[0].speed(f); along = .2 * abs(vx * np.cos(a) + vy * np.sin(a)) / (np.hypot(vx, vy) + 50)      # we are mostly wrong about how far it has flown, so cut along its way
                 for j, o in enumerate(todo[:n]):
-                    x, y = o.at(t + .3 + .05 * j, f); dx, dy = x - q[-1][0], y - q[-1][1]; d = max(1.0, float(np.hypot(dx, dy))); r = .9 * max(o.w, o.h); q.append((x + dx / d * r, y + dy / d * r))
+                    x, y = o.at(t + .3 + .05 * j, f); dx, dy = x - q[-1][0], y - q[-1][1]; d = max(1.0, float(np.hypot(dx, dy))); r = wide * max(o.w, o.h); q.append((x + dx / d * r, y + dy / d * r))
                     for z in foes:
                         zx, zy = z.at(t + .3 + .05 * j, f); ax, ay = q[-2]; bx, by = q[-1]; u = np.clip(((zx - ax) * (bx - ax) + (zy - ay) * (by - ay)) / max(1.0, (bx - ax) ** 2 + (by - ay) ** 2), 0, 1); gap = np.hypot(ax + u * (bx - ax) - zx, ay + u * (by - ay) - zy) - .75 * max(z.w, z.h); risk += max(0.0, 1 - gap / (.03 * s.eye.W)) if gap < .03 * s.eye.W else 0
-                if best is None or n - 5 * risk > best[0] + .01: best = (n - 5 * risk, q, n)
-        if best[0] <= 0: s.why = "something bad is in the way"; return p.hold((), 200)
-        q = best[1]; g = 4 / max(4.0, float(np.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]))); q.insert(1, (q[0][0] + g * (q[1][0] - q[0][0]), q[0][1] + g * (q[1][1] - q[0][1])))      # many games take the first small move as the start of a stroke
+                if best is None or n - 5 * risk + along > best[0] + .01: best = (n - 5 * risk + along, q, n)
+        if best[0] <= .2: s.why = "something bad is in the way"; return p.hold((), 200)
+        q = best[1]; g = 8 / max(8.0, float(np.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]))); q.insert(1, (q[0][0] + g * (q[1][0] - q[0][0]), q[0][1] + g * (q[1][1] - q[0][1])))      # many games take the first small move as the start of a stroke
         for at in q: p.hold((), 50, at, "left")
         for o in todo[:best[2]]: s.struck(o, t + .3)
         return p.hold((), max(50, 200 - p.ms))
