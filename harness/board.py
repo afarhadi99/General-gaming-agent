@@ -94,7 +94,7 @@ class Cells:
             grown = False
             for side in range(4):
                 X, Y = x0 - px / 2, y0 - py / 2; strip = ((X, Y - py, C * px, py), (X, Y + R * py, C * px, py), (X - px, Y, px, R * py), (X + C * px, Y, px, R * py))[side]
-                if busy(*strip, side) >= max(3, .3 * (C if side < 2 else R)) and R + C < 60: grown = True; y0 -= py * (side == 0); x0 -= px * (side == 2); R += side < 2; C += side > 1
+                if busy(*strip, side) >= max(3, .2 * (C if side < 2 else R)) and R + C < 60: grown = True; y0 -= py * (side == 0); x0 -= px * (side == 2); R += side < 2; C += side > 1
             if not grown: break
         self.at = (x0, y0, px, py, 0, R, C)
     def look(self, full, part=.84, whole=False):
