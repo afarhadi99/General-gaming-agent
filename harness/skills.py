@@ -167,7 +167,7 @@ class Wander(Skill):
             if not goal: self.set_out = t; goal = min([((i + .5) * W / 16, (j + .5) * H / 10, (i, j)) for i in range(16) for j in range(10)] + [(u * W, v * H, q) for q, (u, v) in doors.items()], key=lambda q: self.seen.get(q[2], 0) - (4 if self.roomy else 1) * (q[2] in doors) + self.rng.random() * 2)
             self.goal = goal; want[0] += (abs(goal[0] - me[0]) > .4 * size) * (1 if goal[0] > me[0] else -1); want[1] += (abs(goal[1] - me[1]) > .4 * size) * (1 if goal[1] > me[1] else -1)
         if plan == "fetch" and me:
-            axes = [i for i, w in ((0, "left"), (1, "up")) if d.get(w)]; best = None; ahead = .2 * self.pace * (self.held > t - 3); X, Y = me[0] + self.push[0] * ahead, me[1] + self.push[1] * ahead      # where we will be when this reply lands
+            axes = [i for i, w in ((0, "left"), (1, "up")) if d.get(w)]; best = None; ahead = .2 * self.pace * (self.held > t - 3) * (not self.steps); X, Y = me[0] + self.push[0] * ahead, me[1] + self.push[1] * ahead      # where we will be when this reply lands
             for o in others:
                 if value[id(o)] < .3 or max(o.w, o.h) > 5 * size: continue
                 x, y = o.x + .4 * o.vx, o.y + .4 * o.vy
