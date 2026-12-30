@@ -38,7 +38,7 @@ class Jump:
         if len(self.data) > 12 and self.err < .02 and abs(max(0, y) - max(0, self.height(self.p[None], np.array([t]), np.array([hold]), np.array([drop]))[0, 0])) > .1 and self.odd < 4: self.odd += 1; return      # that was no jump of ours
         self.odd = 0; self.data = self.data[-79:] + [(t, hold, drop, y)]; self.n += 1
     def loss(self, Q):
-        m = self.height(Q, self.D[:, 0], self.D[:, 1], self.D[:, 2]); y = self.D[:, 3]; e = np.minimum(np.where(y < 0, np.maximum(m, 0), np.abs(m - y)), .12); return (e ** 2 * self.w).sum(1) + self.TRUST * (np.log((Q + .1) / (self.FIRST + .1)) ** 2).sum(1)
+        m = self.height(Q, self.D[:, 0], self.D[:, 1], self.D[:, 2]); y = self.D[:, 3]; e = np.minimum(np.where(y < 0, np.maximum(m, 0), np.abs(m - y)), .06); return (e ** 2 * self.w).sum(1) + self.TRUST * (np.log((Q + .1) / (self.FIRST + .1)) ** 2).sum(1)
     def fit(self, rounds=24):
         """Forty guesses that learn from each other (differential evolution). New sightings weigh more, because some games jump higher as
         they speed up. A negative height only says that we had landed."""
@@ -46,7 +46,7 @@ class Jump:
         self.D = np.array(self.data); w = .98 ** np.arange(len(self.data))[::-1]; self.w = w / w.sum(); r, P = self.rng, self.pop; n = len(P); S = self.loss(P)
         for _ in range(rounds):
             best = P[S.argmin()]; a, b = P[r.integers(0, n, n)], P[r.integers(0, n, n)]; f = r.uniform(.3, .9, (n, 1)); lead = np.where(r.random((n, 1)) < .5, best, P); Q = np.where(r.random(P.shape) < .7, lead + f * (a - b) + r.normal(0, .004, P.shape) * (self.HIGH - self.LOW), P); Q = np.clip(Q, self.LOW, self.HIGH); s = self.loss(Q); ok = s < S; P[ok], S[ok] = Q[ok], s[ok]
-        i = int(S.argmin()); self.p = P[i].copy(); self.err = float(np.sqrt((np.minimum(np.where(self.D[:, 3] < 0, np.maximum(self.height(self.p[None], *self.D[:, :3].T)[0], 0), np.abs(self.height(self.p[None], *self.D[:, :3].T)[0] - self.D[:, 3])), .12) ** 2 * self.w).sum()))
+        i = int(S.argmin()); self.p = P[i].copy(); self.err = float(np.sqrt((np.minimum(np.where(self.D[:, 3] < 0, np.maximum(self.height(self.p[None], *self.D[:, :3].T)[0], 0), np.abs(self.height(self.p[None], *self.D[:, :3].T)[0] - self.D[:, 3])), .06) ** 2 * self.w).sum()))
     def path(self, holds, drops):
         """Heights for each (hold, drop) in slots, at ticks 1, 2, ... after the press."""
         T = np.arange(1, AIR + 1) * TICK; n = len(holds); t = np.tile(T, n); h = np.repeat(np.array(holds) * SLOT, AIR); d = np.repeat(np.array(drops) * SLOT, AIR)
@@ -54,8 +54,8 @@ class Jump:
 
 # ---- things that come --------------------------------------------------------------------------------------------------------------
 class Thing:
-    __slots__ = ("high", "vy", "x", "w", "top", "bot", "t", "n", "v", "seen", "x0", "t0", "hue", "area", "y")
-    def __init__(s, x, top, bot, t, hue, area): s.x, s.top, s.bot, s.t, s.n, s.v, s.seen, s.x0, s.t0, s.hue, s.area = x, top, bot, t, 1, None, t, x, t, hue, area; s.w = len(top); s.high, s.vy = False, 0.; s.y = float(bot.min() + top.max()) / 2
+    __slots__ = ("solid", "high", "vy", "x", "w", "top", "bot", "t", "n", "v", "seen", "x0", "t0", "hue", "area", "y")
+    def __init__(s, x, top, bot, t, hue, area): s.x, s.top, s.bot, s.t, s.n, s.v, s.seen, s.x0, s.t0, s.hue, s.area = x, top, bot, t, 1, None, t, x, t, hue, area; s.w = len(top); s.high, s.vy, s.solid = False, 0., False; s.y = float(bot.min() + top.max()) / 2
 
 class Run(Skill):
     name = "run"
@@ -123,7 +123,7 @@ class Run(Skill):
             r = r + .3 * np.minimum(self.new, .8); good = .55; self.clear = best
         if guess is not None: at = np.arange(len(r)) + h; r = r - (.4 if self.shade is None or self.clear < .3 else .2) * np.minimum(1, np.abs(at - guess) / (.35 * len(fg)))
         i = int(r.argmax())
-        if self.shade is not None and r[i] > good and self.dead == 0 and len(self.poses) < 8 and self.clear > .3 and guess is not None and abs(i + h - guess) < .08 * len(fg):      # another pose of ours
+        if self.shade is not None and r[i] > good and self.dead == 0 and len(self.poses) < 5 and self.clear > .3 and guess is not None and abs(i + h - guess) < .08 * len(fg):      # another pose of ours
             q = self.eye.img[i:i + h, x:x + w]; m = self.look > 0
             if q.shape == self.shade.shape and min(np.abs(q[m].astype(int) - z[m]).mean() for z in self.poses) > 14: self.poses.append(q.copy())
         return float(i + h) if r[i] > good else None
@@ -135,17 +135,21 @@ class Run(Skill):
         F = int(round(foot)) if foot is not None else None
         if F is not None and F + D < h and len(self.rest) > 2 and max(self.rest[-3:]) - min(self.rest[-3:]) < 1.5:                         # we stand: remember what is under us
             here = np.median(img[F - 1:F - 1 + D, x + mw // 4:x + mw - mw // 4], 1); above = np.median(img[max(0, F - D - 2):F - 2, min(w - 1, x + mw + 3):x + 2 * mw + 3], 1)
-            if len(above) == D and np.abs(here - above).mean() > 14 and all(np.abs(here - s).mean() > 12 for s in self.soil): self.soil = self.soil[-5:] + [here]
+            if len(above) == D and np.abs(here - above).mean() > 14 and all(np.abs(here - s).mean() > 12 for s in self.soil): self.soil = self.soil[-3:] + [here]
         if not self.soil: return flat
-        img = cv2.blur(img, (3, 1)).astype(np.int16); lo = max(0, int(self.floor - 3.5 * mh)); best = np.full((h - D - lo + 1, w), 999, np.float32)
-        for s in self.soil:
-            d = np.zeros_like(best)
-            for i in range(D): d += np.abs(img[lo + i:h - D + 1 + i] - s[i].astype(np.int16)).mean(2)
-            best = np.minimum(best, d / D)
-        fit = best < 16; row = fit.argmax(0); s = np.where(fit.any(0), self.floor - (row + lo + 1), -1e4).astype(np.float32)
+        lo = max(0, int(self.floor - 3.5 * mh)); part = cv2.blur(img[lo:], (3, 1))[:, ::2]; best = None
+        for z in self.soil: q = cv2.matchTemplate(part, z.astype(np.uint8)[:, None], cv2.TM_SQDIFF); best = q if best is None else np.minimum(best, q)
+        best = np.repeat(np.sqrt(np.maximum(best, 0) / (3 * D)), 2, 1)[:, :w]
+        fit = best < 22; row = fit.argmax(0); s = np.where(fit.any(0), self.floor - (row + lo + 1), -1e4).astype(np.float32)
         n = max(2, int(.25 * mw)) * 2 + 1; k = np.ones(n, np.uint8); level = cv2.dilate(s[None], k)[0] - cv2.erode(s[None], k)[0] < 2.5; return np.where(cv2.dilate(level.astype(np.uint8)[None], k)[0] > 0, s, -1e4)      # ground is level, hills are round
     def surface(self, foot):
-        s = self.ground(foot); w = len(s); x, mw, _ = self.box; out = s.copy()
+        s = self.ground(foot); w = len(s); x, mw, _ = self.box
+        if self.gaps and self.soil and self.pace:                              # scenery can look like ground too, but it goes by at another speed: a column is what most of its last pictures say
+            self.gone += self.pace * self.eye.dt; self.strata = [q for q in list(self.strata) if self.gone - q[1] < w][-4:] + [(s, self.gone)]; A = np.full((len(self.strata), w), np.nan, np.float32)
+            for i, (q, at) in enumerate(self.strata): d = int(round(self.gone - at)); A[i, :w - d] = q[d:]
+            n = np.sum(~np.isnan(A), 0); s = np.sort(A, 0)[(n - 1) // 2, np.arange(w)].copy()
+        else: self.strata = []
+        out = s.copy()
         for i in range(1, 5): out[i:-i or None] = np.where((s[i:-i] < -999) & (s[:-2 * i] > -999) & (np.abs(s[:-2 * i] - s[2 * i:]) < 4), s[:-2 * i], out[i:-i])      # small cracks don't matter
         at = out[x + mw // 4:x + 3 * mw // 4]; self.sure_ground = bool(self.soil) and foot is not None and np.median(at) > -999
         return out
@@ -182,6 +186,17 @@ class Run(Skill):
         self.things = [u for u in out if u.x + u.w > mx - .1 * w]
         if self.began is not None and self.pace: self.paces[int((t - self.began) / 2)] = self.pace
 
+    def boards(self, S):
+        """Where there are gaps, a wide thing with a level top that comes with the ground is one more place to stand, whatever it is made of."""
+        S = S.copy(); mw = self.box[1]
+        for u in self.things if self.gaps and self.pace else ():
+            u.solid = False
+            if u.n < 2 or u.v is None or abs(u.v - self.pace) > .2 * self.pace or u.w < 1.4 * mw or u.x + u.w < 0: continue
+            top = float(np.median(u.top)); even = np.abs(u.top - top) < 3
+            if even.mean() < .75 or top > 3.2 * self.box[2] + (self.y or 0): continue
+            c = np.flatnonzero(even) + int(round(u.x)); c = c[(c >= 0) & (c < len(S))]
+            if len(c): S[c[0]:c[-1] + 1] = np.maximum(S[c[0]:c[-1] + 1], top); u.solid = True
+        return S
     def edges(self, S):
         """The speed of the world from the ends of the ground, when nothing stands on it."""
         s = S > -999; d = np.flatnonzero((s[1:] != s[:-1]) | (np.abs(S[1:] - S[:-1]) > 4)); now = [(int(x), bool(s[x + 1]), float(max(S[x], S[x + 1]))) for x in d if 3 < x < len(S) - 4]; was, self.ends = getattr(self, "ends", []), now; w = len(S)
@@ -236,6 +251,7 @@ class Run(Skill):
         for u in self.things:
             v = pace if u.v is None or u.n < 3 else u.v
             if u.v is not None and abs(u.v) < .02 * w or v < .45 * pace and u.n >= 3 and not (self.greedy and u.high): continue      # the display, and scenery far away that goes by slowly
+            if u.solid: continue
             good = self.kind.get(u.hue, 0); treat = u.high and self.greedy and good >= 0 and len(u.top) < mw and u.top.max(initial=0) - u.bot.min(initial=0) < 1.1 * mh; climb = u.vy if u.high and u.n > 2 else 0.
             left = u.x - v * T; near = np.flatnonzero((left < mx + mw + ph + step) & (left + u.w > mx - ph - step))
             for j in near:
@@ -316,7 +332,7 @@ class Run(Skill):
         h, d = todo[self.lesson]; self.lesson += 1; return [[self.down]] * 4 if h == 0 else [[self.jump] if s < h else [self.down] if s >= d else [] for s in range(4)]
 
     # ---- the end of a run
-    def game_over(self): self.things = []; self.began = None; self.pace = None; self.air = None; self.dead = self.blind = 0; self.ends = []; self.rest = []
+    def game_over(self): self.things = []; self.began = None; self.pace = None; self.air = None; self.dead = self.blind = 0; self.ends = []; self.rest = []; self.strata = []
     def crashed(self, slot):
         """Everything stands still: start again with whatever the brief says does that, one try after the other."""
         t = self.eye.t; self.why = "crashed: start again"
@@ -331,7 +347,7 @@ class Run(Skill):
         ways = [self.works] * (self.works is not None) + ways; how, what = self.tried = ways[self.tries % len(ways)]; self.tries += 1; return self.prog().hold(what, 100).hold((), 100) if how == "key" else self.prog().click(*what)
     def touches(self, u, more=0.):
         x, w, h = self.box; y = self.y or 0; return u.x < x + w * (1 + more) and u.x + u.w > x - w * more and u.bot.min() < y + h * (1 + more) and u.top.max() > y - h * more
-    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = 0
+    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = 0; gone = 0.; strata = (); last = None
     def hops(self, slot): beat = round(self.eye.t / .2) % 7 == 3; self.still = self.eye.img.copy() if beat else self.still; return self.send([[self.jump] if beat and i < 2 else [] for i in range(4)], slot)
     def step(self):
         e, t = self.eye, self.eye.t; slot = round((t + .2) / SLOT); now = slot - 4; self.alive = t if self.dead < 12 else -9
@@ -339,7 +355,7 @@ class Run(Skill):
         if self.dead >= 2: return self.crashed(slot)
         if self.began is None:
             if self.tried: self.works = self.tried
-            self.began = t; self.rest = []; self.cmd = {}; self.air = None; self.pace = self.paces.get(0, None); self.things = []; self.y = None
+            self.began = t; self.rest = []; self.strata = []; self.cmd = {}; self.air = None; self.pace = self.paces.get(0, None); self.things = []; self.y = None
         fg = self.mask(); lab, ps = self.pieces(fg); H, W = fg.shape
         if self.look is None:
             self.find_me(fg, ps); self.why = "who am I? hopping to find out"
@@ -367,6 +383,7 @@ class Run(Skill):
                 if jumped and y < g0 + .02 * H and guess > g0 + .06 * H and since >= 3 and abs(y - air[2]) < .02 * H and self.heights(air, now, 1)[0] > guess - .02 * H + (0 if since < 6 else 9e9): air = None; y = guess = max(y, g0)      # the press did nothing
                 else:
                     if jumped and since >= 1 and not air[6] and y > g0 + .01 * H: self.phys.add(since * SLOT, (12 if air[4] else air[3]) * SLOT, (99 if air[5] is None else air[5]) * SLOT, (y - air[2]) / H)
+                    if abs(y - guess) > .07 * H and self.last is not None and self.phys.err < .03: air = ("fall", now, y, (y - self.last) / e.dt - self.phys.p[1] * H * e.dt / 2); guess = y; jumped = False      # not where we thought: go by the last two pictures
                     self.fix = max(-.06 * H, min(.06 * H, y - guess)); self.flew = air if jumped and not air[6] and abs(g0 - air[2]) < 3 else None
             else:
                 if getattr(self, "flew", None) and y < g0 + .01 * H: f = self.flew; self.phys.add((now - f[1]) * SLOT, f[3] * SLOT, (99 if f[5] is None else f[5]) * SLOT, -1.)
@@ -374,6 +391,7 @@ class Run(Skill):
                 if y > g0 + .04 * H: G = self.phys.p[1] * H; top = max(y - g0, .8 * self.phys.path([2], [99])[0].max() * H); air = ("fall", now, y, -float(np.sqrt(2 * G * (top - y + g0))))      # higher than we thought: still coming down
                 elif abs(y - guess) < .05 * H and self.gaps: guess = y if g0 < -999 or abs(g0 - y) > 5 else g0
             self.y = y
+        self.last = y
         if self.phys.n != getattr(self, "fitted", -1): self.fitted = self.phys.n; self.phys.fit()
         b = int(F - (y if y is not None else guess)); body = fg.copy(); body[max(0, b - h - 1):b + 1, max(0, x - 1):x + w + (w // 2 if ducking else 1)] = 0
         if self.gaps and self.soil: rows = np.arange(H)[:, None]; body[rows >= np.where(S > -999, F - S, H)[None]] = 0; self.edges(S)
@@ -381,7 +399,7 @@ class Run(Skill):
         lab, ps = self.pieces(body)
         for u in self.things:
             if u.n > 1 and self.touches(u, -.1) and self.greedy: self.kind[u.hue] = self.kind.get(u.hue, 0) + 1
-        self.lastS = S; self.follow(ps, lab, S); C, D, G = self.blocked(S); y = guess if air is None or y is None else y
+        self.follow(ps, lab, S); S = self.boards(S); self.lastS = S; C, D, G = self.blocked(S); y = guess if air is None or y is None else y
         for i in range(4): air, y = self.forward(air, now + i, y, G[i * SUB:(i + 1) * SUB])
         self.air, self.y = air, y; keys = self.practise(C, G) if not air and not any(self.cmd.get(slot - i, 0) for i in (1, 2, 3)) and self.phys.n < 60 else None
         if keys is None: keys = self.plan(C, D, G, slot, air, y)
