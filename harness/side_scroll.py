@@ -265,17 +265,13 @@ class Side(Skill):
         return (self.drift, .0012) if q is None else ((q[0] - x0 - mx, q[1] - y0 - my), .004)
     def stir(self, prev, dx, dy, cut):
         """What moves in the world: it differs from several earlier pictures, laid over this one as the ground slides, and also as the hills far away slide."""
-        g = self.eye.gray; H, W = g.shape; low, high = cv2.erode(g, BOX), cv2.dilate(g, BOX); R = self.ratio or 0
+        g = self.eye.img; H, W = g.shape[:2]; low, high = cv2.erode(g, BOX), cv2.dilate(g, BOX); R = self.ratio or 0      # in colour: old games draw figures as bright as the sky behind them
         def off(old, x, y, new):
-            a = cv2.warpAffine(old, np.float32([[1, 0, x], [0, 1, y]]), (W, H), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE); d = np.maximum(cv2.subtract(low, a), cv2.subtract(a, high))      # a pixel of slack
-            if x > 0: d[:, :x] = new
-            elif x < 0: d[:, x:] = new
-            if y > 0: d[:y] = new
-            elif y < 0: d[y:] = new
-            return d
-        self.moving = np.zeros_like(g); self.lively = self.moving
+            d = np.full((H, W), new, np.uint8); A, B = (slice(max(0, y), H + min(0, y)), slice(max(0, x), W + min(0, x))), (slice(max(0, -y), H + min(0, -y)), slice(max(0, -x), W + min(0, -x)))
+            q = old[B]; q = cv2.max(cv2.subtract(low[A], q), cv2.subtract(q, high[A])); d[A] = cv2.max(cv2.max(q[..., 0], q[..., 1]), q[..., 2]); return d      # a pixel of slack
+        self.moving = np.zeros((H, W), np.uint8); self.lively = self.moving; prev = self.eye.prev_img
         if cut or prev is None: self.pics = []; return
-        self.pics = [(p, x + dx, y + dy) for p, x, y in self.pics[-5:]] + [(prev, dx, dy)]; m = np.full(g.shape, 255, np.uint8); glass = m; n = len(self.pics)
+        self.pics = [(p, x + dx, y + dy) for p, x, y in self.pics[-5:]] + [(prev, dx, dy)]; m = np.full((H, W), 255, np.uint8); glass = m; n = len(self.pics)
         for i in sorted({0, max(0, n - 3), n - 1}):                          # also one from a second ago: the place that a slow walker has just left is no creature
             p, x, y = self.pics[i]
             if abs(x) >= W or abs(y) >= H: continue
@@ -283,7 +279,7 @@ class Side(Skill):
             if (fx, fy) != (x, y): d = np.minimum(d, off(p, fx, fy, new))
             m = np.minimum(m, d)
             if x or y: glass = np.minimum(glass, off(p, 0, 0, new))          # what stays where it is on the screen, like the score. Or like us
-        self.moving = (m > 12).astype(np.uint8) * 255; self.lively = self.moving & ((glass > 12).astype(np.uint8) * 255)
+        self.moving = (m > 20).astype(np.uint8) * 255; self.lively = self.moving & ((glass > 20).astype(np.uint8) * 255)
         if self.k % 2 == 0: c = self.code[1::3, 1::3]; self.view_colours.add(c[self.moving[1::3, 1::3] == 0])
     def things(self, lo, hi, m=None):
         n, _, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(self.moving if m is None else m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), connectivity=8); st = st[1:]; st = st[(np.maximum(st[:, 2], st[:, 3]) >= lo) & (st[:, 2] <= hi) & (st[:, 3] <= hi) & (st[:, 4] > 6)]
@@ -336,7 +332,7 @@ class Side(Skill):
     usual = got = 0.; doubt = far = 0.; odd = flops = 0
 
     # ---- who are we ----
-    PUSH = [(1, 0), (1, 0), (1, 0), (1, 1), (1, 1), (0, 0), (0, 0), (-1, 0), (-1, 0), (-1, 0), (-1, 1), (-1, 1), (0, 0), (0, 0)]
+    PUSH = [(1, 0), (1, 0), (1, 1), (1, 1), (1, 0), (1, 0), (1, 0), (1, 1), (1, 1), (1, 0), (1, 0), (1, 0), (-1, 0), (-1, 0), (-1, 1), (-1, 1), (-1, 0), (0, 0)]      # the way the level goes on, so that no time is lost
     def find(self):
         e = self.eye; H, W = e.gray.shape; k = len(self.pushes)
         if self.size and not self.proved and k == 0: self.misses += 1
@@ -345,17 +341,17 @@ class Side(Skill):
             q = self.spot(None)
             if q and k > 1: self.me = (*q, 0., 0., True); self.begin(); return self.play()
             if k < 8: self.pushes.append((0, 0)); self.why = "looking for myself"; return self.prog().hold((), 200)      # running blindly kills
-        push = self.pushes[k - 2] if k > 1 else (0, 0); now = []; b = self.followed()
+        push = self.pushes[k - 2] if k > 1 else (0, 0); turned = k > 2 and self.pushes[k - 3][0] != push[0]; now = []; b = self.followed()
         if b and self.adopt(b, self.steady > 1.2): self.why = "the view follows me"; return self.play()
         for b in self.things(.012 * W, .15 * W):
             cut = slice(int(b[1]), int(b[1] + b[3])), slice(int(b[0]), int(b[0] + b[2]))
             x, y = b[0] + b[2] / 2 + self.ox, b[1] + b[3] / 2 + self.oy; near = [t for t in self.tracks if abs(t[0] - x) < .16 * W and abs(t[1] - y) < .25 * H and .4 < (t[2] + 4) / (b[2] + 4) < 2.5 and .4 < (t[3] + 4) / (b[3] + 4) < 2.5]; t = min(near, key=lambda t: abs(t[0] - x) + abs(t[1] - y) - .06 * W * max(0., t[4]) + .04 * W * t[8], default=None); s, up = (0., 0.) if t is None else (t[4] * .9, t[5])
             if t is not None:
-                dx, dy = x - t[0], y - t[1]; s = max(-1., s - max(0., abs(np.log((t[2] + 4) / (b[2] + 4))) - .25) - max(0., abs(np.log((t[3] + 4) / (b[3] + 4))) - .25)); s += (1 if dx * push[0] > 1.5 else -1 if dx * push[0] < -1.5 else -.3) if push[0] else (.2 if abs(dx) < 1.5 else -.1)
-                if (push[1] or k > 2 and self.pushes[k - 3][1]) and dy < -max(.02 * H, .3 * b[3]) and .7 < (t[3] + 2) / (b[3] + 2) < 1.4: up = 1.
+                dx, dy = x - t[0], y - t[1]; s = max(-1.5, s - max(0., abs(np.log((t[2] + 4) / (b[2] + 4))) - .25) * .5 - max(0., abs(np.log((t[3] + 4) / (b[3] + 4))) - .25) * .5); s += (1 if dx * push[0] > 1.5 else 0 if turned else -1 if dx * push[0] < -1.5 else -.3) if push[0] else (.2 if abs(dx) < 1.5 else -.1)      # who has just been told to turn slides on a little
+                if (push[1] or k > 2 and self.pushes[k - 3][1]) and dy < -max(.02 * H, .3 * b[3]) and dy + (b[3] - t[3]) / 2 < -.4 * b[3] and abs(dx) < .12 * W: up = 1.; s += .5
             sx, sy = b[0] + b[2] / 2, b[1] + b[3] / 2
             if .08 * H < sy < .97 * H: now.append((x, y, b[2], b[3], s, up, b, 0 if t is None else t[7] + 1, 0))
-        self.tracks = now + [(*t[:8], t[8] + 1) for t in self.tracks if t[8] < 3 and not any(abs(t[0] - n[0]) + abs(t[1] - n[1]) < 25 for n in now)][:20]; good = sorted((t for t in now if t[4] > 1.4 and t[5] > 0 and t[7] > 2), key=lambda t: -t[4])
+        self.tracks = now + [(*t[:8], t[8] + 1) for t in self.tracks if t[8] < 3 and not any(abs(t[0] - n[0]) + abs(t[1] - n[1]) < 25 for n in now)][:20]; good = sorted((t for t in now if t[4] > 1.4 and t[5] > 0 and t[7] > 2 and max(t[2], t[3]) > .028 * W), key=lambda t: -t[4] - .04 * min(40., t[2]))
         for t in good if k > 3 else ():
             if self.adopt(t[6]): self.why = "found myself"; return self.play()
             self.tracks = [(*q[:4], -2., 0., *q[6:]) if q[:4] == t[:4] else q for q in self.tracks]      # half the picture has these colours: a piece of scenery
@@ -367,7 +363,7 @@ class Side(Skill):
         return self.prog().hold([{1: self.R, -1: self.L}.get(d), self.jump if j else None], 200)
     def spread(self):
         """How much of the picture has our colours, measured in bodies."""
-        me, other = self.body.of(self.code), self.free.of(self.code); m = (me > other + 4e-3 * self.body.total).astype(np.uint8); return cv2.countNonZero(m) / (self.size[0] * self.size[1])
+        me, other = self.body.of(self.code), self.free.of(self.code) + self.body.total * self.share(self.view_colours)[self.code]; m = (me > other + 4e-3 * self.body.total).astype(np.uint8); return cv2.countNonZero(m) / (self.size[0] * self.size[1])
     def adopt(self, b, held=None):
         """Is this us? Not if half the picture has these colours: then it is a piece of scenery."""
         self.size = (max(6., b[2]), max(6., b[3])); self.learn_me(b, held)
@@ -376,16 +372,20 @@ class Side(Skill):
     def followed(self):
         """Most views follow us. Then the world slides, and we stay where we are on the screen."""
         g, prev = self.eye.gray, self.eye.prev; dx, dy = self.drift; H, W = g.shape
-        if abs(dx) + abs(dy) < 8 or self.cut or prev is None or self.eye.change < .06: return None
+        if abs(dx) + abs(dy) < 8 or self.cut or prev is None or self.eye.change < .02: return None
         d = lambda x, y: cv2.absdiff(cv2.warpAffine(prev, np.float32([[1, 0, x], [0, 1, y]]), (W, H), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE), g); near = np.minimum.reduce([d(round(dx * f), round(dy * f)) for f in (1, .75, .67, .5, .33, .25)])      # a hill far away slides too, only less
         q = ((cv2.erode(near, np.ones((2, 2), np.uint8)) > 22) & (d(0, 0) < 14)).astype(np.float32); self.steady = q if self.steady is None or self.steady.shape != q.shape else .75 * self.steady + q; self.slides += 1
         if self.slides < 2 or q.mean() > .12: return None
         n, _, st, ce = cv2.connectedComponentsWithStats(cv2.morphologyEx((self.steady > 1.2).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))); best = None
         for (x, y, w, h, a), (cx, cy) in zip(st[1:], ce[1:]):
-            if not (.018 * W < max(w, h) < .16 * W and min(w, h) > .012 * W and a > .3 * w * h and .12 * H < cy < .95 * H and .1 * W < cx < .9 * W): continue
+            if not (.012 * W < max(w, h) < .16 * W and min(w, h) > .008 * W and a > .3 * w * h and .12 * H < cy < .95 * H and .1 * W < cx < .9 * W): continue
             z = a * (1 - abs(cx / W - .5))
             if best is None or z > best[0]: best = (z, (float(x), float(y), float(w), float(h)))
-        return best and best[1]
+        if best is None: return None
+        x, y, w, h = best[1]; cx, cy = x + w / 2, y + h / 2                    # legs that run never look the same: what moves around it is the rest of us
+        whole = [t for t in self.things(.012 * W, .16 * W) if t[0] - 3 < cx < t[0] + t[2] + 3 and t[1] - 3 < cy < t[1] + t[3] + 3]
+        if whole: a = max(whole, key=lambda t: t[2] * t[3]); q = min(x, a[0]), min(y, a[1]); best = 0, (*q, max(x + w, a[0] + a[2]) - q[0], max(y + h, a[1] + a[3]) - q[1])
+        return best[1] if max(best[1][2:]) > .028 * W else None
     steady = None; slides = apart = 0; rose = None
     def known_place(self):
         """Have we begun here before? Then the map, the walls and the deadly places of that time still hold."""
