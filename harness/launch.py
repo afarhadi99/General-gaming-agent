@@ -101,10 +101,6 @@ class Launch(Skill):
         best = max(near, key=ball, default=None); known = self.ball
         if best is None or known and ball(best) < 2 and not self.golf and self.shots: self.at = known or (.5 * W if self.golf else .2 * W, .75 * H); self.r = getattr(self, "r", .01 * W)
         else: self.at = (best.x, best.y); self.r = best.r; self.me = best
-        if self.claim is not None:                                                                   # a thing we hit does not stand there unchanged afterwards
-            c, shot = self.claim; self.claim = None
-            if any(p.like(c) > .5 and math.hypot(p.x - c.x, p.y - c.y) < .3 * c.r + 4 for p in ps): self.good = [q for q in self.good if q.like(c) < .3]; self.bad = (self.bad + [c])[-12:]; self.done = (self.done + [shot])[-12:]
-            else: self.sure = [q for q in self.sure if q.like(c) < .5][-5:] + [c]
         if self.last_parts:                                                                          # what stands somewhere else after every shot is what we are meant to hit; the scenery stays
             for p in ps:
                 if p.r > .01 * W and not p.edge and not p.text and math.hypot(p.x - self.at[0], p.y - self.at[1]) > 3 * self.r + p.r:
@@ -112,6 +108,10 @@ class Launch(Skill):
                     if twins and min(twins) > .03 * W + p.r and sum(p.like(q) > .4 for q in ps) < 3: self.hops = [q for q in self.hops if q.like(p) < .5][-5:] + [p]
         self.last_parts = ps if not self.golf else []
         self.gone = bool(self.ball_like) and max([(p.round if max(q.round for q in self.ball_like) > .5 else 1.0) * max(p.like(q) for q in self.ball_like) for p in ps if math.hypot(p.x - self.at[0], p.y - self.at[1]) < 2 * self.r], default=0) < .15
+        if self.claim is not None and not self.gone:                                                                   # a thing we hit does not stand there unchanged afterwards
+            c, shot = self.claim; self.claim = None
+            if any(p.like(c) > .5 and math.hypot(p.x - c.x, p.y - c.y) < .3 * c.r + 4 for p in ps): self.good = [q for q in self.good if q.like(c) < .3]; self.bad = (self.bad + [c])[-12:]; self.done = (self.done + [shot])[-12:]
+            else: self.sure = [q for q in self.sure if q.like(c) < .5][-5:] + [c]
         m = re.search(r"(?:target|enem\w+|opponent|hit|other)\b[^.;]*\bon the (left|right)\b", low); right = m[1] if m else {"left": "right", "right": "left"}.get(side); self.targets = []
         ours = [p for p in ps if not self.golf and 2 * self.r < p.r and math.hypot(p.x - self.at[0], p.y - self.at[1]) < p.r + 6 * self.r]          # who is throwing? someone just like that further away is the opponent
         for p in ps:
@@ -190,7 +190,8 @@ class Launch(Skill):
             for w, p in self.targets:
                 px, py = p.x - bx - X, p.y - by - Y; f = np.clip(-(px * dx + py * dy) / L2, 0, 1); d = np.hypot(px + f * dx, py + f * dy); d = np.where(alive, d, 1e4).min(-1); R = .5 * p.r + .5 * self.r + 2
                 tot += w * (np.exp(-(d / R) ** 2 / 2) + .02 * np.exp(-d / (.25 * W)))
-            for a1, m1 in self.done: tot = tot * (1 - .9 * np.exp(-((A - a1) / .045) ** 2 - ((M - m1) / (.05 * m[-1])) ** 2))
+            for a1, m1 in self.done: tot = tot * (1 - .995 * np.exp(-((A - a1) / .05) ** 2 - ((M - m1) / (.05 * m[-1])) ** 2))
+            tot = tot * np.where((Y < 0).any(-1), .45, 1.0)                                           # out of sight we learn nothing
             return tot + 1e-4 * np.minimum(1, M / m[-1]) * tot
         ang = np.radians(np.arange(-178, 60, 4.0)); A, M = np.meshgrid(ang, m, indexing="ij"); V = np.broadcast_to(v, A.shape); S = self.room(A, M) * score(A, M, V)
         i, j = np.unravel_index(S.argmax(), S.shape); a, mm = ang[i], m[j]; da, dm = math.radians(4), m[1] - m[0]
@@ -350,14 +351,14 @@ class Launch(Skill):
         """The flight that explains the most pictures in a row from the start. Returns (pictures, v, extra, path, last time) or None."""
         seen = [o for o in self.obs if len(o[1]) and o[0] - self.lag > .03]; obs = [(o[0] - self.lag, o[1]) for o in seen][:20]; sizes = [o[3] for o in seen]; H, W = self.eye.H, self.eye.W; b = np.array(self.at)
         if not obs: return None
-        P = [(i, q, x - b) for i, (q, ps) in enumerate(obs[:5]) for x in ps[:10]]; hyp = []; fastest = 6 * max(W, H)
+        P = [(i, q, x - b) for i, (q, ps) in enumerate(obs[:5]) for x in ps[:10]]; far = [(i, q, x - b) for i, (q, ps) in enumerate(obs) for x in ps[:4]]; hyp = []; fastest = 6 * max(W, H)
         if golf:
             for i, q, r in P:
                 for k in (.0, .3, .6, .9, 1.3, 1.8, 2.5, 3.5, 5.0): f = (1 - math.exp(-k * q)) / k if k else q; hyp.append((r[0] / f, r[1] / f, k, 0.0))
         else:
             for i, q, r in P:
                 g = self.grav(); hyp.append((r[0] / q - g[0] * q / 2, r[1] / q - g[1] * q / 2, *g))
-                for j, s, z in P:
+                for j, s, z in far if len(P) * len(far) < 3000 else P:
                     if j > i: a1, a2 = r / q, z / s; g = 2 * (a2 - a1) / (s - q); hyp += [(*(a1 - g * q / 2), *g)] if (-.1 * H < g[1] < 6 * H if len(self.acc) < 3 else abs(g[1] - self.grav()[1]) < .35 * abs(self.grav()[1])) and abs(g[0]) < .5 * abs(g[1]) + .1 * W else []
         hyp = [h for h in hyp if .06 * W < math.hypot(h[0], h[1]) < fastest]
         if not hyp: return None
@@ -462,8 +463,7 @@ class Launch(Skill):
             p = min(near, key=lambda c: c[0] / c[1])[2]; F = np.array([at(np.array(par), s) for s in np.arange(1, 81) * .05]) + np.array(self.at); i = int(np.hypot(F[:, 0] - p.x, F[:, 1] - p.y).argmin()); s = .05 * (i + 1); v0, g = float(self.speed(self.m)), self.grav(); a = self.u + self.off()
             self.nudge = (float(F[i, 0] - self.at[0] - v0 * math.cos(a) * s - g[0] * s * s / 2), float(F[i, 1] - self.at[1] - v0 * math.sin(a) * s - g[1] * s * s / 2))
         if cut > .3: self.home = None
-        self.scene += cut > .3 or hit
-        if cut > .3 or hit: self.blocked, self.done, self.wall, self.nudge, self.ball = [], [], None, (0.0, 0.0), None if self.golf else self.at
+        if cut > .3 or hit: self.new_scene(); self.ball = None if self.golf else self.at
         else: self.ball = tuple(self.obs_end()) if self.golf else self.at
         if not hit: self.done = (self.done + [(self.want, self.m)])[-12:]                    # the same shot would miss again
         else: self.done = []
@@ -481,6 +481,8 @@ class Launch(Skill):
             c = at_(q); self.wall_cols = [o for o in self.wall_cols if np.abs(o - c).max() > 12][-3:] + [c]
             m = cv2.dilate(m, np.ones((3, 3), np.uint8), iterations=1 + int(self.r / k)); cv2.circle(m, (int(self.at[0] / k), int(self.at[1] / k)), int(2 * self.r / k) + 3, 0, -1); self.wall = m if self.wall is None or self.wall.shape != m.shape else self.wall | m
 
+    def new_scene(self): self.scene += 1; self.blocked, self.done, self.wall, self.nudge = [], [], None, (0.0, 0.0)
+
     def obs_end(self):
         """Where the rolling ball was last seen moving."""
         x = self.path[-1] if len(self.path) else self.at
@@ -497,7 +499,7 @@ class Launch(Skill):
         """Shots do nothing: perhaps a message is waiting. Point at a button, see whether that opens a list, then click."""
         e = self.eye; p = self.prog(); p.commit = True; self.since = e.t; self.why = "nothing to shoot with: " + ("clicking" if self.hover else "pointing at a button")
         if self.hover is not None:
-            at, old = self.hover; self.hover = self.home = None; self.scene += 1; self.fails += 1; self.menus += 1
+            at, old = self.hover; self.hover = self.home = None; self.new_scene(); self.fails += 1; self.menus += 1
             if old.shape == e.gray.shape:
                 new = cv2.dilate((cv2.absdiff(e.gray, old) > 25).astype(np.uint8), np.ones((3, 9), np.uint8)); bs = [b for b in e.blobs(new, 20, .4) if b.w > .02 * e.W and b.y > at[1] + .012 * e.H and abs(b.x - at[0]) < .2 * e.W and b.top < at[1] + .15 * e.H]
                 if bs: b = min(bs, key=lambda b: b.top); at = (b.x, b.y if b.h < .06 * e.H else b.top + .03 * e.H)      # a list opened under the button: take its first line
