@@ -23,7 +23,7 @@ def marks(gray):
             x, y, w1, h1 = (int(v) for v in st[i, :4]); q = d[y:y + h1, x:x + w1] * (lab[y:y + h1, x:x + w1] == i)
             for u, v, w2, h2 in bright(q): apart.add(int(i)); out.append((x + u, y + v, w2, h2, light)); raw.append(q[v:v + h2, u:u + w2]); pics.append(picture(raw[-1]))
         ok = (h >= 7) & (h <= 48) & (w >= 1) & (w <= 1.8 * h) & (a >= .12 * w * h) & (a >= 6); ok[0] = False; ok[list(apart)] = False; idx = np.flatnonzero(ok)
-        if len(idx) > 700: idx = idx[:700]
+        if len(idx) > 350: idx = idx[:350]                                                  # a page full of letters: enough is enough
         for i in idx:
             x, y, w, h = (int(v) for v in st[i, :4])
             if h > 5 * max(1, w) and h > 40: continue

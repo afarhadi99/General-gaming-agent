@@ -49,7 +49,7 @@ class Slot:
 
 class Board:
     def __init__(s, brief, eye):
-        s.b, s.e, s.slots, s.page, s.mine, s.points, s.got, s.n, s.changed = brief, eye, [], None, None, 0, 0, 0, -9.0; s.tried, s.found, s.first = {}, None, {}
+        s.b, s.e, s.slots, s.page, s.mine, s.points, s.got, s.n, s.changed = brief, eye, [], None, None, 0, 0, 0, -9.0; s.half, s.first = None, {}
         low = brief.text.lower(); m = re.search(r"\bscore is (?:the )?([^.]*)", low); goal = m[1] if m else ""; s.timed = bool(re.search(r"\bsecond|\btime\b|\bsurviv|\blong\b|\bdistance", goal))
         s.names = {**BAD, **GOOD}
         for w in re.findall(r"[a-z]{4,}", goal):
@@ -69,15 +69,24 @@ class Board:
     def look(s, t, playing, calm):
         """Once for every picture. playing: a game is on. calm: no menu or restart lately, so a change of a number means something."""
         s.n += 1; s.got = 0
-        if s.page is None or not playing or t - s.page.t > .95: s.whole(t, calm)
+        if s.page is None or not playing: s.half = None; s.whole(s.scan(), t, calm)
+        elif s.half is not None or t - s.page.t > .35:                                  # while we play, the page is read in strips, to answer in time
+            s.half = (s.half or []) + [s.part(len(s.half or []))]
+            if len(s.half) == s.STRIPS: words, s.half = sum(s.half, []), None; s.whole(words, t, calm)
         elif s.mine and playing:
             q = s.mine; words = [w for w in s.scan((q.x - q.w / 2 - 2.5 * q.h, q.y - 1.2 * q.h, q.x + q.w / 2 + 3 * q.h, q.y + 1.2 * q.h)) if w.number is not None and q.near(w)]
             if words: w = min(words, key=lambda w: abs(w.x - q.x)); q.move(w, t); s.count(q, q.tell(w.number, t, calm))
     def count(s, q, got):
         if q is s.mine and got: s.got += got; s.points += got; s.changed = s.e.t
 
-    def whole(s, t, calm):
-        s.page = p = Page(s.scan(), t); used = set(); names = [(w, v, i) for w, v in s.names.items() for hit, _ in p.find(w) for i in [hit[0]]]
+    STRIPS = 4
+    def part(s, i):
+        """The words of one strip of the screen, the first at the top."""
+        W, H = s.e.W, s.e.H; a, b = i * H / s.STRIPS, (i + 1) * H / s.STRIPS; words = [w for w in s.scan((0, a - 30, W, b + 30)) if a <= w.y < b]
+        for w in words: w.row += 10000 * i
+        return words
+    def whole(s, words, t, calm):
+        s.page = p = Page(words, t); used = set(); names = [(w, v, i) for w, v in s.names.items() for hit, _ in p.find(w) for i in [hit[0]]]
         for w in p.words:
             v = w.number
             if v is None or w.h < 8: continue

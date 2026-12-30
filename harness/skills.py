@@ -162,17 +162,17 @@ class Wander(Skill):
             if not goal: self.set_out = t; goal = min([((i + .5) * W / 16, (j + .5) * H / 10, (i, j)) for i in range(16) for j in range(10)] + [(u * W, v * H, q) for q, (u, v) in doors.items()], key=lambda q: self.seen.get(q[2], 0) - (4 if self.roomy else 1) * (q[2] in doors) + self.rng.random() * 2)
             self.goal = goal; want[0] += (abs(goal[0] - me[0]) > .4 * size) * (1 if goal[0] > me[0] else -1); want[1] += (abs(goal[1] - me[1]) > .4 * size) * (1 if goal[1] > me[1] else -1)
         if plan == "fetch" and me:
-            axes = [i for i, w in ((0, "left"), (1, "up")) if d.get(w)]; best = None
+            axes = [i for i, w in ((0, "left"), (1, "up")) if d.get(w)]; best = None; ahead = .2 * self.pace * (self.held > t - 3); X, Y = me[0] + self.push[0] * ahead, me[1] + self.push[1] * ahead      # where we will be when this reply lands
             for o in others:
                 if value[id(o)] < .3 or max(o.w, o.h) > 5 * size: continue
                 x, y = o.x + .4 * o.vx, o.y + .4 * o.vy
                 if axes == [0]:                                                       # we only go sideways: meet it where it comes down to us
-                    if o.vy > 10 and o.y < me[1]: T = (me[1] - o.y) / o.vy; x = o.x + o.vx * T; far = abs(x - me[0]) / self.pace; late = far > T + .3; c = T + 5 * late
+                    if o.vy > 10 and o.y < me[1]: T = (me[1] - o.y) / o.vy; x = o.x + o.vx * T; far = abs(x - X) / self.pace; late = far > T; c = T + 5 * late
                     else: continue
-                else: c = math.hypot(x - me[0], y - me[1]) / self.pace
+                else: c = math.hypot(x - X, y - Y) / self.pace
                 c -= .5 * value[id(o)]
                 if best is None or c < best[0]: best = (c, x, y)
-            if best: dx, dy = best[1] - me[0], best[2] - me[1]; m = max(abs(dx), abs(dy), 1); want = [2 * dx / m if abs(dx) > .25 * size else 0, 2 * dy / m if abs(dy) > .25 * size else 0]
+            if best: dx, dy = best[1] - X, best[2] - Y; m = max(abs(dx), abs(dy), 1); want = [2 * dx / m if abs(dx) > .25 * size else 0, 2 * dy / m if abs(dy) > .25 * size else 0]
         if foe and plan in ("level", "under", "chase", "flee"):
             r = near(foe); dx, dy = foe.x + foe.vx * .3 - me[0], foe.y + foe.vy * .3 - me[1]
             if plan == "chase": toward(foe, 1.0)
