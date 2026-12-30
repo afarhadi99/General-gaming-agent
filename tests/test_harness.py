@@ -6,9 +6,37 @@ sys.path[:0] = [str(ROOT / "harness"), str(ROOT / "lab")]
 import cv2, numpy as np
 from agent import Agent
 from brief import Brief
+from program import Program
 from protocol import TOOLS, Observation, compile_action
 import games
 GAMES = games.load()
+
+# Made-up games of many kinds. For each: description, controls, the kinds that would be sensible, and what the brief must have understood
+K, C = (lambda *k: [("key", q) for q in k]), ("click", None)
+MADE_UP = {
+    "rhythm": ("Hit each note as it crosses the line at the bottom. Score is points from hits.", "Press Enter to start. D, F, J and K play the four lanes, P pauses.", "unknown", dict(first=K("Enter"), avoid=["p"], other=["Enter", "d", "f", "j", "k"], dirs={}, point=set())),
+    "fishing": ("Lower the hook past the junk and bring up the biggest fish. Score is the money from your catch.", "Click to cast the line. Hold the left button to reel in and release to let it sink. Click Sell to go on.", "unknown drop", dict(dirs={}, point={"click", "hold"}, start=[], mouse=True)),
+    "golf": ("Get the ball into each hole in as few shots as you can. Score is holes finished.", "Click Start. Drag back from the ball and release to shoot; a longer drag hits harder. R restarts the hole.", "unknown", dict(first=[C], again=K("r"), point={"drag"}, click_start=True, act=None)),
+    "stacking": ("Place each sliding slab on top of the pile; whatever hangs over is cut off. Score is the height of the pile.", "Press Space to place the slab, and to start again after a miss.", "drop", dict(act="Space", again=K("Space"), first=[], dirs={}, point=set())),
+    "cards": ("Move every card to the four piles in order. Score is cards on the piles.", "Drag a card onto another, double-click sends it to a pile, click the deck to deal. U undoes a move, N deals a new game.", "unknown", dict(first=K("n"), avoid=["u"], point={"click", "drag"}, dirs={})),
+    "words": ("Find the hidden word in six guesses. Score is words solved.", "Type letters on the keyboard, Enter submits a guess and Backspace deletes. Click New word to go on.", "unknown", dict(types=True, dirs={}, again=[C], first=[])),
+    "merge": ("Matching fruit merge into bigger ones. The game ends when the box overflows. Score is points.", "Move the mouse to choose a place, click to drop a fruit. Click Retry after a loss.", "unknown drop", dict(dirs={}, again=[C], first=[], point={"move", "click"}, clicks_act=True)),
+    "clicker": ("Earn as many coins as possible.", "Click the big gem for coins, click upgrades in the shop on the right to buy them. S saves the game, M mutes the sound.", "unknown", dict(avoid=["s", "m"], point={"click"}, act=None, first=[], dirs={})),
+    "stealth": ("Sneak past the guards, take the paintings and leave by the exit without being seen. Score is rooms finished.", "Press any key to begin. WASD moves, hold Shift to creep, E picks things up, M shows the map.", "maze dungeon unknown", dict(first=K("Space", "Enter"), avoid=["m"], dirs=dict(left="a", right="d", up="w", down="s"), other=["Shift", "e"])),
+    "parking": ("Park the car in the marked space without touching the others. Score is levels finished.", "Arrow keys drive and steer, Space is the handbrake, R restarts the level, Esc opens the menu.", "unknown", dict(again=K("r"), avoid=["Escape"], first=[], act="Space", axis="xy", point=set())),
+    "sling": ("Knock down the towers with pumpkins. Score is points from things broken.", "Click Play. Pull back the sling with the mouse and release to fire. Click the arrow for the next level.", "unknown", dict(first=[C], click_start=True, point={"drag"}, dirs={})),
+    "bubbles": ("Shoot bubbles to make groups of three or more of one colour before the rows reach you. Score is points.", "Click Play to start. Move the mouse to aim and click to shoot.", "unknown", dict(first=[C], point={"move", "click"}, dirs={}, clicks_act=True)),
+    "gems": ("Swap neighbours to line up three or more gems of one kind. Score is points in one minute.", "Tap to begin. Click a gem and then a neighbour, or drag one onto the next, to swap them.", "unknown", dict(first=[C], point={"click", "drag"}, dirs={})),
+    "tug": ("Pull the rope over the line before the computer does. Score is rounds won.", "Press Space to begin. Press A and D in turn as fast as you can to pull.", "unknown", dict(first=K("Space"), mash=True, other=["Space", "a", "d"], point=set())),
+    "grapple": ("Swing across the gaps and reach the flag. Score is flags reached.", "A and D move, W jumps, hold the left mouse button to fire the grapple at the pointer and release to let go. Esc pauses, R tries again.", "platform", dict(dirs=dict(left="a", right="d"), jump="w", point={"hold"}, avoid=["Escape"], first=[])),
+    "mouse paddle": ("Keep the ball in play with the paddle.", "Click to start. Move the mouse to move the paddle left and right.", "paddle", dict(first=[C], dirs=dict(left="@left", right="@right"), axis="x")),
+    "swipes": ("Slide the tiles; equal tiles merge.", "Swipe up, down, left or right to move the tiles.", "slide", dict(dirs={w: "@swipe-" + w for w in ("left", "right", "up", "down")}, first=[])),
+    "tapping": ("Fly between the pipes.", "Click or tap to flap. Click Restart after a crash.", "flap", dict(jump="@click", first=[], again=[C])),
+    "two sticks": ("Survive the waves of robots.", "Press Enter to start. Move with WASD and shoot with the arrow keys. M toggles music.", "unknown aim", dict(first=K("Enter"), avoid=["m"], dirs=dict(left="a", right="d", up="w", down="s"), fire_dirs=dict(left="ArrowLeft", right="ArrowRight", up="ArrowUp", down="ArrowDown"))),
+    "runes": ("Draw signs to move the stone into the enemies before they reach the tower.", "Hold the left mouse button and draw a sign at the bottom.", "unknown", dict(point={"hold", "draw"}, first=[], dirs={})),
+    "swipe menu": ("Clear every tile. Score is boards cleared.", "Drag left to start. Click a tile to use it. Drag right to reset the board, drag left to skip it.", "unknown", dict(first=[("drag", "left")], again=[("drag", "right")], point={"click"}, click_start=False)),
+    "key menu": ("Lead the robot to the exit of each level.", "WASD moves, K jumps and confirms, hold L to aim, Enter pauses.", "platform", dict(first=K("k"), jump="k", avoid=["Enter"], dirs=dict(left="a", right="d", up="w", down="s"))),
+}
 
 def frame(w, h, i, rng):
     im = np.full((h, w, 3), (30, 20, 20), np.uint8)
@@ -48,4 +76,16 @@ class T(unittest.TestCase):
         from follow import colour_words
         self.assertEqual(colour_words("Follow the yellow path. Red blocks hurt you and pink hearts heal you."), {"line": ["yellow"], "good": ["pink"], "bad": ["red"]})
         self.assertEqual(colour_words("Keep to the white road; grab gold coins but dodge purple mines."), {"line": ["white"], "good": ["gold"], "bad": ["purple"]})
+    def test_made_up_games_are_understood(self):
+        for name, (text, controls, kinds, want) in MADE_UP.items():
+            b = Brief(text, controls)
+            with self.subTest(name): self.assertIn(b.kind, kinds.split()); self.assertEqual({k: getattr(b, k) for k in want}, want)
+    def test_made_up_games_play_without_refusals_or_forbidden_keys(self):
+        agent = Agent(); size = {"viewport": (800, 600)}
+        for name, (text, controls, _, want) in MADE_UP.items():
+            with self.subTest(name): self.drive(agent, {**size, "description": text, "controls": controls}); self.assertFalse({k for _, ks in agent.log for k in ks} & set(want.get("avoid", ())))
+    def test_gestures(self):
+        p = Program(800, 600, (100, 100)); p.drag((400, 300), (200, 300), 200); held = [(s["x"], s["y"]) for s in p.steps if s["buttons"]]; self.assertEqual((held[0], held[-1]), ((400, 300), (200, 300))); self.assertEqual(p.steps[-1]["buttons"], [])
+        p = Program(800, 600, (100, 100)); p.hold("@right", 200); self.assertEqual([s["y"] for s in p.steps], [100] * 4); self.assertGreater(p.steps[-1]["x"], 200)
+        p = Program(800, 600); p.tap("@swipe-up"); held = [s for s in p.steps if s["buttons"]]; self.assertLess(held[-1]["y"], held[0]["y"] - 80); p = Program(800, 600); p.tap("@click"); self.assertEqual([s["buttons"] for s in p.steps], [["left"], []])
 if __name__ == "__main__": unittest.main()
