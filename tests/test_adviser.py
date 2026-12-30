@@ -11,7 +11,8 @@ F = lambda **k: {**dict(SKILL="none", SECOND="none", MOVE="none", JUMP="none", F
 class T(unittest.TestCase):
     setUp, tearDown, start = t.T.setUp, t.T.tearDown, t.T.start
     def test_a_missed_control_is_added(self):
-        b, new = corrected(Brief("Reach the flag.", "A and D walk, K makes you leap over gaps. Begin with J."), F(skill="platform", move="left=a right=d", jump="K", start="J")); self.assertTrue(new)
+        old = Brief("Reach the flag.", "A and D walk, K makes you leap over gaps. Begin with J."); old.kind, old.dirs, old.jump, old.first, old.start = "unknown", {}, None, [], []      # as if we had understood none of it
+        b, new = corrected(old, F(skill="platform", move="left=a right=d", jump="K", start="J")); self.assertTrue(new)
         self.assertEqual((b.kind, b.dirs, b.jump, b.first[0], b.start[0]), ("platform", {"left": "a", "right": "d"}, "k", ("key", "j"), "j"))
     def test_invented_keys_and_skills_are_ignored(self):
         old = Brief("Eat the dots in the maze and avoid the ghosts.", "Arrow keys steer. Press Enter to start."); b, _ = corrected(old, F(skill="maze", move="left=q right=e up=w down=s", jump="x", fire="Space", start="F5", again="r", leave="p Escape")); self.assertEqual((b.kind, b.dirs, b.jump, b.fire, b.first, b.again), ("maze", old.dirs, old.jump, old.fire, old.first, old.again)); self.assertFalse(corrected(old, F(skill="maze"))[1])
@@ -20,8 +21,8 @@ class T(unittest.TestCase):
         old = Brief("Shoot the rocks.", "Space fires, arrow keys turn. P pauses."); was = repr(sorted((k, str(v)) for k, v in old.__dict__.items())); corrected(old, F(skill="none", fire="Space", leave="Space p", good="red", move="left=ArrowRight")); self.assertEqual(was, repr(sorted((k, str(v)) for k, v in old.__dict__.items())))
     def test_at_once_it_may_only_add(self):
         """What we found ourselves stays: the kind, the keys to move, the start. What we missed is filled in."""
-        old = Brief("Eat the dots in the maze and avoid the ghosts.", "Arrow keys steer. Press Enter to start. The Q key gives a hint."); f = F(skill="crawl", second="snake", move="left=ArrowRight right=ArrowLeft", start="q", fire="q", good="red"); b, new = corrected(old, f, False)
-        self.assertTrue(new); self.assertEqual((b.kind, b.dirs, b.first[0], b.start[0], b.fire, b.second), ("maze", old.dirs, ("key", "Enter"), "Enter", "q", "snake")); self.assertEqual(corrected(old, f, True)[0].kind, "crawl")
+        old = Brief("Eat the dots in the maze and avoid the ghosts.", "Arrow keys steer. Press Enter to start. The Q key gives a hint."); f = F(skill="crawl", second="slide", move="left=ArrowRight right=ArrowLeft", start="q", fire="q", good="red"); b, new = corrected(old, f, False)
+        self.assertTrue(new); self.assertEqual((b.kind, b.dirs, b.first[0], b.start[0], b.fire, b.second), ("maze", old.dirs, ("key", "Enter"), "Enter", "q", "slide")); self.assertEqual(corrected(old, f, True)[0].kind, "crawl")
     def test_our_skill_gets_its_chance_first(self):
         """A wrong or a right answer may replace our skill only when a score is in sight and nothing was won for a while."""
         def kind(points, label, seconds):
@@ -31,7 +32,7 @@ class T(unittest.TestCase):
     def test_the_form_may_be_untidy(self): self.assertEqual(form("Sure!\n**SKILL:** maze.\n- second: none\nMOVE : left=a"), {"SKILL": "maze", "SECOND": "none", "MOVE": "left=a"})
     def test_the_answer_changes_the_game(self):
         """Ours first, then the model's reading. Not once our skill has scored, and not when the next game has begun."""
-        info = dict(t.VAGUE, description="Bring the lamp home.", controls="A and D walk, K hops."); self.start(18461, bad=0, coach=9, actor=(.1, .15), form="SKILL: platform\nSECOND: fight\nMOVE: left=a right=d\nJUMP: K"); a = Agent(); play(a, .4, info); first = a.brief; self.assertNotEqual(first.kind, "platform"); play_on(a, 12, info); self.assertEqual((a.brief.kind, a.brief.jump, self.pretend.seen["brief"]), ("platform", "k", 1)); self.assertIsNot(a.brief, first)
+        info = dict(t.VAGUE, description="Bring the lamp home.", controls="A and D are for the feet, K is for the ledges."); self.start(18461, bad=0, coach=9, actor=(.1, .15), form="SKILL: platform\nSECOND: fight\nMOVE: left=a right=d\nJUMP: K"); a = Agent(); play(a, .4, info); first = a.brief; self.assertNotEqual(first.kind, "platform"); play_on(a, 12, info); self.assertEqual((a.brief.kind, a.brief.jump, self.pretend.seen["brief"]), ("platform", "k", 1)); self.assertIsNot(a.brief, first)
         body = self.pretend.last["brief"]; self.assertEqual(len(body["messages"][1]["content"]), 1); self.assertIn("Bring the lamp home", body["messages"][1]["content"][0]["text"]); self.assertEqual(a.coach.others[:2], ["model", "fight"] if a.coach.others[0] == "model" else ["fight", a.coach.others[1]])
         b = Agent(); play(b, .4, info); b.adviser.scoring = lambda: True; play_on(b, 12, info); self.assertNotEqual(b.brief.kind, "platform")
     def test_a_menu_is_left(self):

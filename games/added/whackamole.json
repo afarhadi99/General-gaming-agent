@@ -1,0 +1,37 @@
+{
+ "repo": "SiliconValley007/Whack-A-Mole",
+ "commit": "f8c3ff2f06ebdcce1d70c828782b230975ce6977",
+ "entry": "index.html",
+ "title": "Whack-A-Mole",
+ "genre": "Reaction",
+ "link": "https://github.com/SiliconValley007/Whack-A-Mole",
+ "description": "Whack the moles as they pop up out of their holes. A mole that gets away costs one of three lives, and so does hitting a spiked bomb. Hits in quick succession raise a multiplier. A gold mole is worth five times as much, a mole with a helmet needs two hits, a green heart gives a life. Score is points in the best 60-second round.",
+ "controls": "Click a mole to hit it. Click Play to start and Play Again after a round. The first time there is a short lesson: click Next, then Practice, or click Skip. P or Escape pauses.",
+ "read": "Number(document.querySelector('#score').textContent)||0",
+ "human": 1500,
+ "patch": [
+  [
+   "game.js",
+   "if (Math.abs(nd - DPR) < 0.01 && c.width) return;",
+   "if (Math.abs(nd - DPR) < 0.01 && c.width === Math.round(W * DPR)) return;"
+  ]
+ ],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v08": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "human10": 4000
+}

@@ -1,7 +1,7 @@
 """Decides whether the skill in charge should stay. A brief can mislead us about the kind of game. When we can see the score and a skill
 earns nothing for a good while, or dies again and again without beating its record, others whose controls fit get a turn. What each gets in
 one game is compared, and the best stays. If there is a vision model (model_player.py), it is one of them."""
-import skills, brief, model_player
+import kinds, model_player, skills
 
 class Coach:
     FIRST, TURN, STALE, REST = 75.0, 45.0, 120.0, 240.0      # seconds without a point before we doubt a skill, how long another may try, how long a skill may go without a record, and how long nobody is doubted after a guest did worse
@@ -9,7 +9,7 @@ class Coach:
     until = 0.0
     def __init__(s, a):
         s.a = a; s.kind = s.now = a.brief.kind if a.brief.kind in skills.route() else "wander"; s.time, s.games = {}, {}; s.last, s.dry, s.seen, s.stale, s.top, s.peak, s.long, s.starts, s.turn = None, 0.0, 0, 0.0, 0, 0, 0.0, 0, 0.0
-        b = a.brief; fits = lambda k: brief.FITS.get(k, lambda b: True)(b); s.others = [k for k in ["wander", "platform" if b.jump else None, "shooter" if b.fire else None, "aim" if b.mouse and b.dirs else None] if k and k != s.kind and (k == "wander" or fits(k))]
+        b = a.brief; able = kinds.able(b); fits = lambda k: k in able; s.others = [k for k in dict.fromkeys(["wander", *b.others, "platform" if b.jump else None, "shooter" if b.fire else None, "aim" if b.mouse and b.dirs else None]) if k and k != s.kind and (k == "wander" or fits(k))]
         s.makers = {}
         if a.pilot.link: s.invite()
     def add(s, name, make):

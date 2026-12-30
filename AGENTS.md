@@ -159,7 +159,8 @@ Things that catch people out:
 | File in `harness/` | What it does |
 |---|---|
 | `agent.py` | Menus, restarts, and handing over to a skill |
-| `brief.py` | Turns the brief into keys and a kind of game |
+| `brief.py` | Turns the brief into keys |
+| `kinds.py` | Which skill suits the brief: every kind lists what it needs and what speaks for it. `python tests/score_briefs.py` measures both |
 | `vision.py` | Finds things and movement in the picture |
 | `model_player.py` | A vision model behind the skills, for games none of them know. Does nothing unless `MODEL_URL` is set. Try it without a GPU: `python tests/stand_in_model.py` pretends to be one, `python tests/test_model_player.py` checks it |
 | `skills.py` and most other files: `chase.py`, `paddle.py`, `match.py`, `board.py`, `side_scroll.py`, ... | One class for each kind of game. `route()` in `skills.py` matches them up |

@@ -1,6 +1,6 @@
 """One short session on Kaggle's GPU that answers what we cannot find out without one, and prints it as small tables: python gpu_test.py
 
-  a  does the model's server start, and how long does it take?       c  does the model read briefs better than our patterns?
+  a  does the model's server start, and how long does it take?       c  does the model read briefs better than our reader?
   b  how long do its answers take, alone and all at once?            d  does it tell menus and end pages from the game?
   e  three minutes of each sample game in the official runner with the model leading: valid commands, late replies, errors
 
@@ -65,12 +65,12 @@ def b_speed(m):
     rows += [[names[k], "all at once", *spread(mixed[k])] for k in q]; say("B. seconds until an answer"); table(["question", "how", "asked", "median", "90% under", "slowest"], rows); keep("speed", dict(alone=alone, mixed=mixed))
 
 def c_briefs(m):
-    """Every brief once through our patterns, once through the model. The rules are those of tests/score_briefs.py."""
+    """Every brief once through our reader, once through the model, and both together. The rules are those of tests/score_briefs.py."""
     import score_briefs as sb
     from adviser import ABOUT, corrected, form, reader
     from brief import Brief
     kinds = set(ABOUT); say("C. reading briefs"); rows = []; saved = {}
-    for part in ("work", "exam"):
+    for part in os.environ.get("BRIEF_PARTS", "exam").split(","):
         if not (sb.HERE / "briefs" / f"{part}.txt").exists(): continue
         briefs = sb.load(part); briefs = briefs[::max(1, len(briefs) // int(os.environ.get("BRIEFS", 999)))]; answers = [None] * len(briefs)
         def ask(i): answers[i] = m.ask(dict(messages=[{"role": "system", "content": reader(kinds)}, {"role": "user", "content": [{"type": "text", "text": f"Brief: {briefs[i][2]} {briefs[i][3]}"}]}], temperature=0, max_tokens=170, chat_template_kwargs={"enable_thinking": False}))[0] if left() > 1500 else ""
@@ -80,10 +80,13 @@ def c_briefs(m):
                 try: ask(todo.pop())
                 except IndexError: return
         ts = [threading.Thread(target=go) for _ in range(2)]; [t.start() for t in ts]; [t.join() for t in ts]; saved.update({b[0]: x for b, x in zip(briefs, answers)} if part != "exam" else {})      # the exam is only scored, never looked into
+        def close(b):
+            """Our reader is not sure: it found no kind, or the next one is less than a point behind."""
+            ours = [s for s, own, _, _ in b.ranked if own]; return b.kind == "unknown" or len(ours) > 1 and ours[0] - ours[1] < 1
         def maker(full):
             by = {(b[2], b[3]): form(x or "") for b, x in zip(briefs, answers)}
-            return lambda text, controls: (lambda old: corrected(old, by[text, controls], full or old.kind == "unknown", kinds)[0])(Brief(text, controls))
-        for name, make in (("our patterns", Brief), ("model may only add", maker(False)), ("model decides", maker(True))):
+            return lambda text, controls: (lambda old: corrected(old, by[text, controls], full(old), kinds)[0])(Brief(text, controls))
+        for name, make in (("our reader", Brief), ("ours, model where it found none", maker(lambda b: b.kind == "unknown")), ("ours, model where unsure", maker(close)), ("model decides", maker(lambda b: True))):
             n, mixed, v = sb.score(make, briefs); pc = lambda k: f"{n[k] / max(1, n['all']):.0%}"; rows.append([part, name, n["all"], pc("best"), pc("fits"), pc("silent"), pc("wrong"), f"{v:.3f}", pc("controls")]); keep(f"briefs {part} {name}", dict(n=dict(n), value=v, **({} if part == "exam" else {"confused": mixed.most_common(15)})))
     table(["briefs", "who reads", "number", "best skill", "best or 2nd", "unknown, wrongly", "wrong skill", "value", "all controls right"], rows); keep("brief answers", saved)
 

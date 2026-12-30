@@ -2,11 +2,11 @@
 
   the brief   once a game, words only: which of our skills fits, what each control does, how to start, what is good and what hurts. A model
               reads a brief better than our patterns do, but it can also make things up. So a key counts only if the brief names it, a skill only
-              if it can work with these controls. At once it may only add controls we missed. Our choice of skill, and controls we did
+              if it can work with these controls (kinds.py knows). At once it may only add controls we missed. Our choice of skill, and controls we did
               find, give way only if our reading found no kind of game, or if a score is in sight and still nothing was won after DOUBT seconds.
   the page    when the whole picture changed, or nothing we press does anything: is this a menu, an end page, or the game? What gets us on?"""
 import copy, re
-import brief as reading, skills
+import brief as reading, kinds as rules, skills
 from model_player import HELP, compile, key, show, understand
 
 ABOUT = {   # what our skills can do, in words a stranger would use
@@ -70,7 +70,7 @@ def corrected(old, f, full=True, kinds=None):
             else: b.start = [c] + [k for k in b.start if k != c] if field == "first" and (full or not b.start) else b.start + [c] * (c not in b.start)
     b.again = [m for m in b.again if m not in b.first]; b.act = b.fire or b.jump or b.act if full or not old.act else old.act
     for word, field in (("GOOD", "likes"), ("BAD", "shuns")): setattr(b, field, list(dict.fromkeys(getattr(b, field) + [c for c in re.findall(rf"\b({reading.COLORS})\b", f.get(word, "").lower()) if c in old.text.lower()])))
-    fits = lambda k: k in ABOUT and k in kinds and reading.FITS.get(k, lambda q: True)(b); pick = [k for k in (re.sub(r"[^a-z]", "", (f.get(w) or "").lower()) for w in ("SKILL", "SECOND"))]
+    able = rules.able(b) if b.dirs or b.point or b.other else set(); fits = lambda k: k in ABOUT and k in kinds and k in able; pick = [k for k in (re.sub(r"[^a-z]", "", (f.get(w) or "").lower()) for w in ("SKILL", "SECOND"))]
     if full: b.kind = pick[0] if fits(pick[0]) else "unknown" if pick[0] == "none" else old.kind
     b.second = pick[1] if fits(pick[1]) and pick[1] != b.kind else None
     same = all(getattr(b, k) == getattr(old, k) for k in ("kind", "dirs", "jump", "fire", "first", "again", "avoid", "start", "likes", "shuns", "act", "click_start"))
