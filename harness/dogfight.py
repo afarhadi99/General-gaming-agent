@@ -336,7 +336,7 @@ class Dogfight(Skill):
             else: v = self.fly.fly(self.v0, push, 4)[-1]; v = v + .5 * ((p - self.pos) / self.dt - sum(self.fly.fly(self.v0, push, 4)) / 4)
             self.pos, self.vel, self.seen_me, self.clicks = p, v, t, 0
             if self.pressed and self.trust.get(me.id, 0) > 5: self.good = self.pressed[-1]; self.pressed = []
-            if not blur and not me.edge and self.trust.get(me.id, 0) > 2 and me.kind.hits < 3 and len(me.obeyed) > 1: self.look = [q for q in self.look if q is not me.kind][-3:] + [me.kind]; self.sizes = (getattr(self, 'sizes', []) + [max(me.w, me.h)])[-40:]; self.size = float(np.median(self.sizes)); self.shapes = (self.shapes + [(me.now.area, me.now.area / (me.now.w * me.now.h))])[-40:]; self.shape = tuple(np.median(self.shapes, 0)) if len(self.shapes) > 5 else None
+            if not blur and not me.edge and self.trust.get(me.id, 0) > 2 and me.kind.hits < 3 and len(me.obeyed) > 1: self.look = [q for q in self.look if q is not me.kind][-3:] + [me.kind]; self.sizes = (getattr(self, 'sizes', []) + [max(me.w, me.h)])[-40:]; self.size = float(np.median(self.sizes)); self.shapes = (self.shapes + [(me.now.area, me.now.area / (me.now.w * me.now.h))])[-40:]; self.shape = tuple(np.median(self.shapes, 0)) if len(self.shapes) > 5 else None; self.in_game = True      # from now on we find our own way through menus
         elif self.pos is not None:                                         # not in the picture: where we should be by now
             vs = self.fly.fly(self.vel, push, 4); self.pos = np.clip(self.pos + sum(vs) * SUB, self.box[:2], self.box[2:]); self.vel = vs[-1]
         self.v0 = self.vel; self.was = t
@@ -354,6 +354,7 @@ class Dogfight(Skill):
         self.aims = [self.aims[1], self.aim]; self.fired = self.aims[0] is not None; self.aimed = self.aims[0]
         was = self.pos; self.track(big, t); self.find_me(t); self.follow_shots(small, t, was); self.judge(t); self.lanes(t)
         p = self.prog(); self.begin = getattr(self, 'begin', t); was = self.lost; self.lost = t - self.seen_me > (2.6 if self.look else 1.6) and t > self.begin + 4
+        if self.lost and not was: self.last_hit = None
         if self.lost and not was and self.scrolls >= 3: self.new_world(); self.things, self.shots, self.past, self.box, self.pos = [], [], [], None, None      # the next game starts somewhere else
         if self.lost and t - self.last_click > min(3, 1 + .4 * self.clicks): return self.again(p, t)
         if self.pos is None or not self.look: return self.explore(p, t)
@@ -375,10 +376,10 @@ class Dogfight(Skill):
         return p.hold(keys, 300, self.to_glass(at, .3), None if self.lost else "left")      # in a menu a stray shot is a click
     def again(self, p, t):
         """Our ship has been gone too long: probably a menu. Press what started the game last time, then anything like a button."""
-        near = lambda a, b: abs(a[0] - b[0]) + abs(a[1] - b[1]) < 20; first = self.good or (self.a.spot if getattr(self.a, "how", "") == "click" else None); found = self.menu_spots()[:5]
+        near = lambda a, b: abs(a[0] - b[0]) + abs(a[1] - b[1]) < .025 * self.W; first = self.good or (self.a.spot if getattr(self.a, "how", "") == "click" else None); found = self.menu_spots()[:5]
         col = sorted((b for b in found if found and abs(b[0] - found[0][0]) < .02 * self.W), key=lambda b: b[1])      # buttons in a column are evenly spaced, and the faintest is easily missed: try one place above the first
         if len(col) > 1 and .03 * self.H < col[1][1] - col[0][1] < .2 * self.H: found = [(col[0][0], 2 * col[0][1] - col[1][1])] + found
-        spots = ([first] if first else []) + [b for b in found if not first or not near(b, first)] or [(self.W / 2, self.H / 2)]
+        known = [b for b in found if first and near(b, first)]; spots = known + [b for b in found if b not in known] + ([first] if first and not known else []) or [(self.W / 2, self.H / 2)]      # what worked before, if it is there again; else from the top
         self.before = self.push = (0, 0); self.aim = None; self.last_click = t; self.clicks += 1; self.why = "my ship is gone: looking for a way to play again"
         s = min(spots, key=lambda q: sum(near(q, c) for c in self.pressed)); self.pressed = self.pressed[-30:] + [s]; p.click(*s).hold((), 200); return p      # the one pressed least
     def display(self, o, t):
@@ -418,8 +419,8 @@ class Dogfight(Skill):
         return out
     def steer(self, foes, t):
         """Try every way to go now and a little later, and take the one that stays clear of trouble and in a good place to shoot from."""
-        n = 30; v = self.fly.fly(self.vel, np.array(self.push, float), 4); start = self.pos + sum(v) * SUB; A, B = np.repeat(np.arange(9), 9), np.tile(np.arange(9), 9)
-        vs = self.fly.fly(np.repeat(v[-1][None], 81, 0), [WAYS[A] if i < 8 else WAYS[B] for i in range(n)], n); m = .5 * (self.size or .04 * self.W); P = start + np.cumsum(np.stack(vs), 0) * SUB; P = np.clip(P, self.box[:2], self.box[2:]); q = STEP + SUB * (1 + np.arange(n))
+        n = 34; v = self.fly.fly(self.vel, np.array(self.push, float), 4); start = self.pos + sum(v) * SUB; A, B, C = (q.ravel() for q in np.meshgrid(np.arange(9), np.arange(9), (4, 8, 16), indexing='ij')); N = len(A)      # go one way, then another from a fifth, two fifths or four fifths of a second on
+        vs = self.fly.fly(np.repeat(v[-1][None], N, 0), [WAYS[np.where(i < C, A, B)] for i in range(n)], n); m = .5 * (self.size or .04 * self.W); P = start + np.cumsum(np.stack(vs), 0) * SUB; P = np.clip(P, self.box[:2], self.box[2:]); q = STEP + SUB * (1 + np.arange(n))
         X, Y, R, G, chase = [], [], [], [], []
         gifts = self.gifts(t); self.n_gifts = len(gifts)
         for o in foes:
@@ -434,7 +435,7 @@ class Dogfight(Skill):
             if s.kind.mine > .5 or s.miss > 1: continue
             if s.v is None or np.linalg.norm(s.v) < .12 * self.W: continue
             u = s.v; X.append(s.p[0] + u[0] * q); Y.append(s.p[1] + u[1] * q); R.append(np.full(n, .5 * m * 2 + .006 * self.W)); G.append(1.0)
-        cost = np.zeros(81)
+        cost = np.zeros(N)
         if X:
             X, Y, R, G = np.stack(X), np.stack(Y), np.stack(R), np.array(G); d = np.hypot(P[None, ..., 0] - X[..., None], P[None, ..., 1] - Y[..., None]) / R[..., None]
             hit = (np.clip(1.9 - d, 0, .9) / .9) ** 2 * .35 + (d < 1); hit = hit * (.97 ** np.arange(n))[None, :, None]; cost += (hit.max(1) * G[:, None]).sum(0) * 10
@@ -442,10 +443,10 @@ class Dogfight(Skill):
         if g is not None:                                                  # what touched us hides under us and comes after us: run from where it must be
             d = self.pos - g[:2]; r = np.hypot(*d); g[:2] += d * min(1, g[2] * self.dt / max(1, r)); chase.append((g[0], g[1], g[2], .46 * m * 2 + g[3], 1.0))
             if t - g[4] > 1: self.ghost = None
-        near = np.zeros(81)
+        near = np.zeros(N)
         if len(X): near += (G[:, None] * np.clip(1 - np.hypot(P[-1, :, 0] - X[:, -1:], P[-1, :, 1] - Y[:, -1:]) / (.25 * self.W), 0, 1) ** 2).sum(0)
         if chase:                                                          # hunters turn as we turn: fly their pursuit of each of our paths
-            H = np.array(chase, float).T[..., None]; x, y = np.repeat(H[0], 81, 1), np.repeat(H[1], 81, 1); go = H[2] * SUB; hit = np.zeros(x.shape)
+            H = np.array(chase, float).T[..., None]; x, y = np.repeat(H[0], N, 1), np.repeat(H[1], N, 1); go = H[2] * SUB; hit = np.zeros(x.shape)
             for i in range(n):
                 dx, dy = P[i, :, 0] - x, P[i, :, 1] - y; r = np.hypot(dx, dy) + 1e-3; f = np.minimum(1, go / r); x += dx * f; y += dy * f; d = r / (H[3] + .01 * self.W * q[i]); hit = np.maximum(hit, ((np.clip(1.9 - d, 0, .9) / .9) ** 2 * .35 + (d < 1)) * .97 ** i)
             cost += (hit * H[4]).sum(0) * 10; near += (H[4] * np.clip(1 - np.hypot(P[-1, :, 0] - x, P[-1, :, 1] - y) / (.25 * self.W), 0, 1) ** 2).sum(0)
