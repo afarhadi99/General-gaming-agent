@@ -39,7 +39,8 @@
   if (window.fetch) { const f = window.fetch.bind(window); window.fetch = (...a) => owe(f(...a)); for (const n of ['json', 'text', 'blob', 'arrayBuffer']) { const b = Response.prototype[n]; Response.prototype[n] = function () { return owe(b.call(this)); }; } }
   const send = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (...a) { owed++; let once = () => { once = () => { }; owed--; }; this.addEventListener('loadend', () => once()); try { return send.apply(this, a); } catch (e) { once(); throw e; } };
   for (const C of [window.BaseAudioContext, window.webkitAudioContext]) if (C && C.prototype.decodeAudioData && !C.prototype.__lab) { C.prototype.__lab = true; const d = C.prototype.decodeAudioData; C.prototype.decodeAudioData = function (...a) { const p = d.apply(this, a); return p && p.then ? owe(p) : p; }; Object.defineProperty(C.prototype, 'currentTime', { get: () => now / 1000, configurable: true }); }
-  const coming = () => { for (const i of [...pics]) if (i.complete) pics.delete(i); return owed > 0 || [...pics].some(i => i.src); };
+  const lettering = () => { if (!document.fonts.size) return false; document.body?.offsetHeight; return document.fonts.status === 'loading'; };      // laying out the page is what makes the browser ask for a font
+  const coming = () => { for (const i of [...pics]) if (i.complete) pics.delete(i); return owed > 0 || lettering() || [...pics].some(i => i.src); };
   let patience = 6000;                                     // in all, for things that never arrive
   const arrived = async () => { while (coming() && patience > 0) { await new Promise(r => native.setTimeout(r, 5)); patience -= 5; if (!coming()) await new Promise(r => native.setTimeout(r, 5)); } };
   // Everything the page has asked for so far has arrived (or failed), and the page has been told
