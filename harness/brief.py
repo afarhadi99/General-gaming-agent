@@ -6,7 +6,7 @@ START = r"start|begin|new game|play again|restart|retry|replay|try again|after a
 KINDS = {   # first match wins; words a brief would use, never a title
     "crawl": r"^(?=.*(?:arrows?\b|wasd)).*(?:\bturn-based\b|\broguelikes?\b|\bone (?:grid )?(?:step|tile|square|cell) (?:per|for each|with each) (?:key ?)?press)",
     "follow": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|jump\w*|mouse)\b).*\b(?:stay|keep|remain|follow|stick)\w*(?: \w+){0,7} (?:line|path|trail|ribbon|lane|strip|road|track|rope|beam|route)\b",
-    "roam": r"^(?!.*\b(?:jump\w*|mazes?|labyrinth|paddle|bricks?|towers?|pipes?|cars?|laps?|roads?|dungeons?|rooms?|tiles?|runner|endless|runs? (?:through|as far|along|forward|from)|aims?|aiming|mines?|(?:to|hold \w+ to) (?:fire|shoot|attack)|strikes?|(?:fires|shoots|attacks))\b).*(?:\b(?:eat|swallow|absorb|consume)\w*\b.*\b(?:smaller|bigger|larger)\b|\b(?:smaller|bigger|larger)\b.*\b(?:eat|swallow|absorb|consume)\w*\b|\bsurviv\w*\b.*\b(?:waves?|hordes?|swarms?|enem\w+|zombies|monsters|chas\w+)\b|\b(?:waves?|hordes?|swarms?|enem\w+|zombies|monsters)\b.*\bsurviv\w*\b|\bdodg\w+\b|\b(?:snake|worm|cell|blob)\b.*\b(?:mouse|cursor|pointer)\b)",
+    "roam": r"^(?!.*\b(?:jump\w*|mazes?|labyrinth|paddle|bricks?|towers?|pipes?|cars?|laps?|roads?|dungeons?|rooms?|tiles?|runner|endless|runs? (?:through|as far|along|forward|from)|aims?|aiming|mines?|(?:to|hold \w+ to) (?:fire|shoot|attack)|strikes?|(?:fires|shoots|attacks)(?! (?:by (?:itself|themselves)|on (?:its|their) own|auto\w+|for you)))\b).*(?:\b(?:eat|swallow|absorb|consume)\w*\b.*\b(?:smaller|bigger|larger)\b|\b(?:smaller|bigger|larger)\b.*\b(?:eat|swallow|absorb|consume)\w*\b|\bsurviv\w*\b.*\b(?:waves?|hordes?|swarms?|enem\w+|zombies|monsters|chas\w+)\b|\b(?:waves?|hordes?|swarms?|enem\w+|zombies|monsters)\b.*\bsurviv\w*\b|\bdodg\w+\b|\b(?:snake|worm|cell|blob)\b.*\b(?:mouse|cursor|pointer)\b|\bcatch\w*\b.*\bfall\w*\b|\bfall\w*\b.*\bcatch\w*\b)",
     "roll": r"\b(?:ball|marble)\b.*\b(?:maze|labyrinth)\b|\b(?:maze|labyrinth)\b.*\b(?:ball|marble)\b",
     "slide": r"\bslide\b.*\btiles?\b|\btiles?\b.*\bmerge|\b(?:slide|swipe)\b.*\b(?:merg|combin)\w+", "falling": r"falling pieces|full rows|clear (?:lines|rows)|stack the falling",
     "mines": r"\bmines?\b|mine(?:field|sweeper)|\b(?:reveal|uncover)\w*\b.*\bbombs?\b", "race": r"\bdrive\b|\brace\b|\blap\b|\bcar\b|\btrack\b|\broad\b",
@@ -14,7 +14,8 @@ KINDS = {   # first match wins; words a brief would use, never a title
     "paddle": r"paddle|table tennis|\bball in play\b|\b(?:ball|racket|bat)\b.*\bbricks?\b|\bbricks?\b.*\bball\b", "drop": r"swinging|\bdrops?\b.*\b(?:block|claw|it)\b|\bclaw\b",
     "defense": r"\btowers?\b.*\b(?:waves?|enem)|turrets?", "dogfight": r"mouse aims|\b(?:ships?|fly)\b.*\baim\b|\baim\b.*\b(?:ships?|fly)\b", "aim": r"mouse aims|\baim\b", "shooter": r"\bbombs?\b|invaders?|\bshoot\b.*\brows?\b|ship",
     "snake": r"\bsnake\b|longer", "platform": r"\bjumps?\b", "fight": r"\bstrikes?\b|\bknight\b|\battack\b|\bfight\b",
-    "dungeon": r"\bdungeons?\b", "dig": r"\bdig\b", "maze": r"\bmaze\b|\bdots?\b|\bdungeon\b|\bdig\b|\bexit\b"}
+    "dungeon": r"\bdungeons?\b", "dig": r"\bdig\b", "maze": r"\bmaze\b|\bdots?\b|\bdungeon\b|\bdig\b|\bexit\b",
+    "field": r"^(?!.*\b(?:shoot\w*|fir(?:e|es|ing)|drag|type|typing|words?|cards?)\b).*\b(?:avoid|collect|eat|catch|gather|surviv|escape|dodg)\w*"}
 
 class Brief:
     def __init__(self, description="", controls=""):

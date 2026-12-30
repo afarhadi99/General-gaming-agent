@@ -103,7 +103,8 @@ class Roam(Skill):
         if np.hypot(*g) > 2: tries.append((-int(round(g[0])), -int(round(g[1]))))
         was = getattr(self, "slid", np.zeros(2)); was.any() and tries.append((-int(round(was[0])), -int(round(was[1]))))
         x0, y0, x1, y1 = (int(v) for v in self.rect); P, C = e.prev, e.gray; mg = 4; grad = cv2.morphologyEx(P, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)); tex = cv2.dilate((grad > 12).astype(np.uint8), np.ones((3, 3), np.uint8)); nx, ny = 15, 10
-        def off(dx, dy):
+        moved = cv2.dilate((cv2.absdiff(P, C) > 9).astype(np.uint8), np.ones((3, 3), np.uint8)) & tex      # only what changed needs explaining: letters on the glass stay out of it
+        def off(dx, dy, tex=tex):
             """How badly each part of the picture fits if it slid this far."""
             t = np.zeros_like(tex); a0, a1, b0, b1 = max(x0 + mg, x0 - dx, -dx), min(x1 - mg, x1 - dx, self.W - dx), max(y0 + mg, y0 - dy, -dy), min(y1 - mg, y1 - dy, self.H - dy)
             if a1 - a0 < 60 or b1 - b0 < 40: return np.zeros((ny, nx)), np.zeros((ny, nx))
@@ -112,13 +113,13 @@ class Roam(Skill):
         gx, gy = np.linspace(x0 + mg, x1 - mg, nx + 1).astype(int), np.linspace(y0 + mg, y1 - mg, ny + 1).astype(int); cell = np.outer(np.diff(gy), np.diff(gx)) + 1e-6
         if x1 - x0 < 100 or y1 - y0 < 80: return np.zeros(2)
         # A grid on the ground fits at many shifts, so first ask the strongest outlines, a little blurred, which shift is right
-        bold = (grad > max(40, .5 * float(np.percentile(grad[::3, ::3][tex[::3, ::3] > 0], 97)) if tex[::3, ::3].any() else 40)).astype(np.uint8); Pb, Cb = cv2.blur(P, (3, 3)), cv2.blur(C, (3, 3)); seen = {}
+        bold = (grad > 45).astype(np.uint8); bold &= moved; Pb, Cb = cv2.blur(P, (3, 3)), cv2.blur(C, (3, 3)); seen = {}
         def rough(dx, dy):
             a0, a1, b0, b1 = max(x0 + mg, x0 - dx, -dx), min(x1 - mg, x1 - dx, self.W - dx), max(y0 + mg, y0 - dy, -dy), min(y1 - mg, y1 - dy, self.H - dy)
             if a1 - a0 < 60 or b1 - b0 < 40: return 99.0
-            t = bold[b0:b1, a0:a1]; return float(cv2.mean(cv2.min(cv2.absdiff(Pb[b0:b1, a0:a1], Cb[b0 + dy:b1 + dy, a0 + dx:a1 + dx]), 60), t)[0]) if cv2.countNonZero(t) > 60 else 99.0
+            t = bold[b0:b1, a0:a1]; k = cv2.countNonZero(t); return 1 - cv2.countNonZero(cv2.min(cv2.threshold(cv2.absdiff(Pb[b0:b1, a0:a1], Cb[b0 + dy:b1 + dy, a0 + dx:a1 + dx]), 14, 1, cv2.THRESH_BINARY_INV)[1], t)) / k if k > 60 else 99.0      # how much of it finds its like
         def fit(dx, dy):
-            if (dx, dy) not in seen: d, n = off(dx, dy); seen[dx, dy] = float(d.sum() / (n.sum() + 1e-6)) if n.any() else 99.0
+            if (dx, dy) not in seen: d, n = off(dx, dy, moved); seen[dx, dy] = float(d.sum() / (n.sum() + 1e-6)) if n.any() else 99.0
             return seen[dx, dy]
         s = min(dict.fromkeys((int(a), int(b)) for a, b in tries), key=lambda q: rough(*q))
         for _ in range(3):

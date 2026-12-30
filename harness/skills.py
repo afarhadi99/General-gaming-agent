@@ -277,6 +277,7 @@ def route():
         "drop": Drop,
         "dungeon": dungeon.Dungeon,
         "falling": puzzles.Falling,
+        "field": arena_run.Roam,
         "fight": fight.Arena,
         "flap": flap.Flap,
         "follow": follow.Follow,
