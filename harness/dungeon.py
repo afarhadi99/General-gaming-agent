@@ -33,7 +33,7 @@ class Dungeon(Skill):
     def fresh(self):
         """A new place: forget the map, keep what we know about ourselves and about how things look."""
         self.ox = self.oy = 0; self.grid = np.zeros((SIDE, SIDE), np.uint8); self.been = np.zeros((SIDE, SIDE), np.uint8); self.box = None; self.things, self.loot, self.tried, self.fails = [], {}, {}, {}; self.pos = None; self.floor = None; self.walls = np.zeros(512); self.kinds = getattr(self, "kinds", [])
-        self.goal = None; self.lost_for = 0; self.stuck = 0; self.last_touch = None; self.path = []; self.dull = {}; self.jam = -99; self.shut = []; self.since = self.n; self.gates = []; self.volley = {}; self.no_fire = {}; self.away = 0; self.shape = None; self.trail = []
+        self.goal = None; self.lost_for = 0; self.stuck = 0; self.last_touch = None; self.path = []; self.dull = {}; self.jam = -99; self.shut = []; self.since = self.n; self.gates = []; self.volley = {}; self.no_fire = {}; self.away = 0; self.shape = None; self.trail = self.walked = []
     def marks(self):
         k = self.eye.k; s = self.size or 10; out = [((o.x) * k, (o.y) * k, (255, 0, 255) if o.kind and o.kind.alive else (255, 200, 0)) for o in self.things]
         c = self.cell(); out += [((i * c + self.ox) * k, (j * c + self.oy) * k, (0, 255, 0)) for i, j in self.path[::3]]
@@ -337,7 +337,7 @@ class Dungeon(Skill):
         """Things that lie still are worth a visit; a visit that changes nothing is not worth repeating."""
         s = self.body(); r = self.rect; seen = set()
         for o in self.things:
-            if o.kind.alive and o.rest < 12 or o.kind.shot or max(o.w, o.h) > 1.7 * s or max(o.w, o.h) < .4 * s: continue
+            if o.kind.alive and o.rest < (12 if o.part else 6) or o.kind.shot or max(o.w, o.h) > 1.7 * s or max(o.w, o.h) < .4 * s: continue
             if o.x - o.w / 2 < r[0] + 2 or o.y - o.h / 2 < r[1] + 2 or o.x + o.w / 2 > r[2] - 2 or o.y + o.h / 2 > r[3] - 2: continue      # cut off by the edge of the view
             q = (round(o.wx / s * 2), round(o.wy / s * 2)); hit = next((z for z in ((q[0] + i, q[1] + j) for i in (0, -1, 1) for j in (0, -1, 1)) if z in self.loot), None)
             if hit is None: hit = q; self.loot[q] = {"n": 0, "gone": 0, "look": o.look, "kind": o.kind, "near": 0}
@@ -386,6 +386,12 @@ class Dungeon(Skill):
         for w in ways: p.hold([d.get(k) for k in WAYS.get(w, ())] + ([self.b.fire or self.b.act] if fire else []), ms // len(ways))
         self.sent = self.sent[-4:] + [(ways[0], fire)]; return p
 
+    def let_go(self, why):
+        """Press and release every key once. A game that was loading when we let go of a key still thinks we hold it."""
+        p = self.prog(); keys = [k for k in (*self.b.dirs.values(), self.b.fire) if k]
+        for k in keys: p.hold(k, 50)
+        p.hold((), 50); p.commit = True; self.why = why; self.walked = []; self.sent = self.sent[-4:] + [((0, 0), True)] * 2; return p
+
     def step(self):
         e, s = self.eye, self.body(); self.n += 1
         gap = self.last_t is not None and e.t - self.last_t > .65; self.last_t = e.t      # somebody else was at the keys: perhaps this is a new game
@@ -400,6 +406,7 @@ class Dungeon(Skill):
         self.calm = self.calm + 1 if e.change < .0008 else 0
         if self.calm >= 3 and self.calm % 3 == 0: self.why = "nothing moves: press on"; p = self.prog().tap(self.b.fire or self.b.act, 100, 100); self.sent = self.sent[-4:] + [((0, 0), True)]; return p
         if self.n - self.since in (1, 4, 7) or self.me_look is None and self.n % 4 == 0: self.why = "maybe a message to dismiss"; self.sent = self.sent[-4:] + [((0, 0), True)]; self.look(); return self.prog().tap(self.b.fire or self.b.act, 100, 100)
+        if self.n - self.since == 9 and self.me_look is not None: self.look(); return self.let_go("new place: let go of every key")
         got = self.look()
         if got is None:                                                        # a title, or a fade to black: learn the floor again, and offer to start
             self.why = "no floor in sight"; self.blind += 1; self.floor = self.rect = None
@@ -461,7 +468,11 @@ class Dungeon(Skill):
             self.tried = self.tried if path else {}; self.why = "nowhere to go"; self.path = []; self.nowhere += 1
             if self.nowhere % 12 == 0: self.refloor = True; self.floor = None if self.nowhere % 24 == 0 else self.floor; self.walls[:] = 0; self.doors[:] = 0      # perhaps we took a wall for the floor
             return self.go([list(WAYS)[self.rng.randrange(8)]])
-        self.nowhere = 0; self.path = path; self.goal = path[-1]; c = self.cell(); step = max(.5, (self.speed or 6 * s) * .05 / c); ways = []; k = 0.0
+        self.nowhere = 0; self.path = path; self.goal = path[-1]; c = self.cell(); self.walked = [q for q in self.walked if q[0] > self.n - 14] + [(self.n, *self.wpos)]
+        if len(self.walked) > 9 and max(np.ptp([q[1] for q in self.walked]), np.ptp([q[2] for q in self.walked])) < 1.2 * s:
+            if self.n - self.jam < 40: self.shut = self.shut + [(path[min(len(path) - 1, 4)], self.n)]
+            self.jam = self.n; return self.let_go("walking on the spot: let go of every key")
+        step = max(.5, (self.speed or 6 * s) * .05 / c); ways = []; k = 0.0
         x, y = self.next_pos()
         F, (i0, j0) = self.free, self.free_at; ok = lambda x, y: 0 <= (i := self.at(x, y)[0] - i0) < F.shape[1] and 0 <= (j := self.at(x, y)[1] - j0) < F.shape[0] and F[j, i] > 0; last = None
         for _ in range(4):
