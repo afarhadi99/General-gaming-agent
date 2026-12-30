@@ -99,4 +99,37 @@ class T(unittest.TestCase):
         p = Program(800, 600, (100, 100)); p.drag((400, 300), (200, 300), 200); held = [(s["x"], s["y"]) for s in p.steps if s["buttons"]]; self.assertEqual((held[0], held[-1]), ((400, 300), (200, 300))); self.assertEqual(p.steps[-1]["buttons"], [])
         p = Program(800, 600, (100, 100)); p.hold("@right", 200); self.assertEqual([s["y"] for s in p.steps], [100] * 4); self.assertGreater(p.steps[-1]["x"], 200)
         p = Program(800, 600); p.tap("@swipe-up"); held = [s for s in p.steps if s["buttons"]]; self.assertLess(held[-1]["y"], held[0]["y"] - 80); p = Program(800, 600); p.tap("@click"); self.assertEqual([s["buttons"] for s in p.steps], [["left"], []])
+    def picture(self, text, size, font=None, w=420, h=80):
+        from PIL import Image, ImageDraw, ImageFont
+        im = Image.new("RGB", (w, h), (20, 24, 40)); f = ImageFont.truetype(font, size) if font else ImageFont.load_default(size); ImageDraw.Draw(im).text((30, 14), text, font=f, fill=(240, 240, 230)); return cv2.imencode(".jpg", np.array(im)[..., ::-1], [1, 75])[1].tobytes()
+    def test_numbers_with_gaps_are_read_whole(self):
+        import reader
+        from PIL import ImageFont
+        fonts = [None]
+        for n in ("DejaVuSans.ttf", "DejaVuSansMono.ttf", "LiberationSerif-Regular.ttf", "LiberationMono-Bold.ttf", "arial.ttf"):      # those this computer has
+            try: ImageFont.truetype(n, 20); fonts.append(n)
+            except OSError: pass
+        for font in fonts:
+            for text, value in {"$ 1 380": 1380, "$ 2 330": 2330, "12,450": 12450, "3.250": 3250, "$1380": 1380, "1 204 500": 1204500, "725": 725, "1.2k": 1200, "3.4M": 3400000}.items():
+                with self.subTest(font=font, text=text): self.assertIn(value, [q.number for q in reader.numbers(reader.read(cv2.imdecode(np.frombuffer(self.picture(text, 24, font), np.uint8), 0)))])
+        self.assertNotIn(3120, [q.number for q in reader.numbers(reader.read(cv2.imdecode(np.frombuffer(self.picture("3      120", 24), np.uint8), 0)))])      # two numbers far apart
+    def watch(self, texts, brief="Score is money earned from kills."):
+        from vision import Eye; from watcher import Watcher
+        e = Eye(); w = Watcher(Brief(brief, "Arrow keys move."), e)
+        for i, x in enumerate(texts): e.see(self.picture(x, 24, None, 640, 400), i * .2); w.look(i * .2, True, True)
+        return w
+    def test_money_with_gaps_is_counted(self):
+        say = [f"$ {v // 1000} {v % 1000:03d}" if v > 999 else f"$ {v}" for v in (0, 280, 640, 980, 1380, 2330, 3410)]; w = self.watch([s for s in say for _ in range(10)])
+        self.assertTrue(w.sure); self.assertGreater(w.points, 2700); self.assertLess(w.points, 3500)
+    def test_a_moment_misread_is_not_a_win(self):
+        w = self.watch(["Score 40"] * 12 + ["Score 1380"] * 10 + ["Score 1"] * 3 + ["Score 1380"] * 10); self.assertEqual(w.points, 1340)
+    def test_coach_is_slow_to_doubt(self):
+        def play(points, last=400):
+            a = Agent(); a.new_game({"description": "Fly your ship and aim at the enemy ships. Score is points.", "controls": "WASD moves, the mouse aims, hold the left button to fire."}); w = a.watcher
+            class Mine: label, starts, v, ups, downs = 3, 0, 1, 5, 0
+            w.mine = Mine(); type(w).doubtful, old = False, type(w).doubtful; who = []; first = a.coach.kind
+            for i in range(last * 5): w.points += points(i * .2, a.coach.now == first); a.coach.watch(i * .2); who.append(a.coach.now == first)
+            type(w).doubtful = old; return who
+        self.assertTrue(all(play(lambda t, own: 10 * (int(t * 5) % 300 == 0))))                                       # a point a minute is slow, but it is something
+        who = play(lambda t, own: 10 * (t < 30 and own), 600); self.assertFalse(all(who)); self.assertTrue(all(who[:170 * 5])); self.assertGreater(sum(who), .75 * len(who))      # the guest earned nothing: a short visit
 if __name__ == "__main__": unittest.main()

@@ -53,7 +53,7 @@ class T(unittest.TestCase):
         """coach.py decides. Where our skill is weak the model starts, both get a turn, and the one who earns more ends up with most of the time."""
         self.start(PORT + 4, bad=0, coach=1, actor=(.05, .1)); play(Agent(), 8); link = next(iter(mp.Pilot.LINKS.values())); self.assertTrue(link.up)
         def game(kind, skill, model, seconds=600, up=True, label=1, sure=False):
-            a = Agent(); a.new_game(VAGUE); a.eye.see(picture(0), 0); a.brief.kind = kind; a.skill = a.choose(); slot = type("M", (), {"label": label, "starts": 0})(); w = a.watcher = type("W", (), {"points": 0, "mine": slot, "sure": sure})(); c = Coach(a); first, late, link.up = c.now, 0, up
+            a = Agent(); a.new_game(VAGUE); a.eye.see(picture(0), 0); a.brief.kind = kind; a.skill = a.choose(); slot = type("M", (), {"label": label, "starts": 0})(); w = a.watcher = type("W", (), {"points": 0, "mine": slot, "sure": sure, "doubtful": False})(); c = Coach(a); first, late, link.up = c.now, 0, up
             for i in range(seconds * 5):
                 t = .2 * (i + 1); c.watch(t); late += (c.now == "model") * (t > seconds / 2); w.points += (model if c.now == "model" else skill) * (i % 10 == 0)
             link.up = True; return first, late / (seconds * 2.5)

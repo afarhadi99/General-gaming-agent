@@ -50,27 +50,72 @@ def classify(pics):
 
 class Word:
     """Marks that stand together: their likely letters, and where they are in the picture."""
-    __slots__ = ("p", "x", "y", "w", "h", "row", "light", "cuts")
+    __slots__ = ("p", "x", "y", "w", "h", "row", "light", "marks")
     def __init__(s, marks, p, row, k):
-        x, y = min(m[0] for m in marks), min(m[1] for m in marks); s.p, s.row, s.light = p, row, marks[0][4]; s.w, s.h = (max(m[0] + m[2] for m in marks) - x) * k, (max(m[1] + m[3] for m in marks) - y) * k; s.x, s.y = x * k + s.w / 2, y * k + s.h / 2
+        x, y = min(m[0] for m in marks), min(m[1] for m in marks); s.p, s.row, s.light = p, row, marks[0][4]; s.w, s.h = (max(m[0] + m[2] for m in marks) - x) * k, (max(m[1] + m[3] for m in marks) - y) * k; s.x, s.y = x * k + s.w / 2, y * k + s.h / 2; s.marks = [m[:4] for m in marks]
     @property
     def text(s): return "".join(CLASSES[i] for i in s.p.argmax(1))
     @property
     def number(s):
         """Its value, if all its marks look like digits. A comma or a dot is too small to be a mark."""
-        d = s.p[:, :10]; return int("".join(str(i) for i in d.argmax(1))) if len(d) <= 9 and float(d.max(1).min()) > .45 else None
+        return s.value()[0]
+    def value(s):
+        """(its value or None, how many of its marks are plain digits, what a K or M behind them multiplies by). "120 M" without a dot is metres, and marked by a minus. "$1380" and "1.2K" are numbers too."""
+        n = len(s.p)
+        if n > 13: return None, 0, 0
+        d = s.p[:, :10].max(1) > .45; a, b = 0, n; big = 0; tall = sorted(m[3] for m in s.marks)[n // 2]
+        if n > 1 and (not d[0] and CLASSES[s.p[0].argmax()] in "S#" or s.marks[0][3] > 1.14 * tall and CLASSES[s.p[0].argmax()] in "S58#"): a = 1                 # a money sign, which is taller than the digits
+        gaps = [q[0] - p[0] - p[2] for p, q in zip(s.marks, s.marks[1:])]; dot = [i for i, g in enumerate(gaps[a:b - 1], a) if g > .22 * tall and g > 1.6 * max(0, sorted(gaps)[(len(gaps) - 1) // 2]) + 1]
+        if b - a > 1 and not d[-1] and CLASSES[s.p[-1].argmax()] in "KM": big = 1000 if CLASSES[s.p[-1].argmax()] == "K" else 1000000; b -= 1; dot = [i for i in dot if i < b - 1]
+        if b <= a or b - a > 9 or not d[a:b].all(): return None, 0, 0
+        v = int("".join(str(i) for i in s.p[a:b, :10].argmax(1)))
+        if big and dot and b - a <= 3: return round(v * big / 10 ** (b - 1 - dot[-1])), b - a, 0
+        return (v, b - a, -big) if big == 1000000 else (v * (big or 1), b - a, big)
     def like(s, word):
         """How well it matches a word, from 0 to 1. One letter in five may be wrong."""
         if len(word) != len(s.p): return 0.0
         q = s.p[np.arange(len(word)), [CODE[c] for c in word]]; bad = int((q < .25).sum()); return 0.0 if bad > len(word) // 5 else float(np.clip(q, .05, 1).mean())
+
+class Number:
+    """A number on the screen: its value and its place."""
+    __slots__ = ("number", "x", "y", "w", "h", "row", "light")
+    def __init__(s, v, ws): a, b = ws[0], ws[-1]; l = a.x - a.w / 2; s.number, s.row, s.light, s.y, s.h = v, a.row, a.light, a.y, a.h; s.w = b.x + b.w / 2 - l; s.x = l + s.w / 2
+
+def numbers(words):
+    """All numbers among these words. "1 380" is one number: words of exactly three digits belong to a shorter one close before them."""
+    out, rows = [], {}
+    for w in words: rows.setdefault((w.row, w.light), []).append(w)
+    for r in rows.values():
+        r.sort(key=lambda w: w.x); run, v = [], None
+        for w in r + [None]:
+            q, n, big = w.value() if w else (None, 0, 0); gap = w.x - w.w / 2 - run[-1].x - run[-1].w / 2 if w and run else 99
+            if run and big and n <= 2 and not last[1] and last[0] <= 3 and gap < 1.35 * w.h: out.append(Number(round((v + (q if big < 0 else q / big) / 10 ** n) * abs(big)), run + [w])); run = []; continue      # "1." and "2K"
+            big = max(0, big)
+            if run and q is not None and n in (3, 6) and n == len(w.p) and not big and not last[1] and last[0] <= 3 and gap < 1.45 * w.h and .8 < w.h / run[-1].h < 1.25 and v < 10 ** 9: run.append(w); v = v * 10 ** n + q; last = (3, 0); continue
+            if run: out.append(Number(v, run))
+            run, v, last = ([w], q, (n, big)) if q is not None else ([], None, None)
+    return [q for q in out if not any(o.light != q.light and o.h * o.w > 1.5 * q.h * q.w and abs(o.x - q.x) < .5 * o.w + .4 * o.h and abs(o.y - q.y) < .6 * o.h for o in out)]      # a hole or a shadow of another number
+
+def halves(run, found, p, size):
+    """Narrow spaces: "Score 40" may look like one word. Cut where letters turn into digits, or back, and the gap is wider than the others."""
+    if len(run) < 2: return [run] if run else []
+    gap = [found[b][0] - found[a][0] - found[a][2] for a, b in zip(run, run[1:])]; usual = sorted(gap)[(len(gap) - 1) // 2]; best = p[run].argmax(1); out = [[run[0]]]
+    letter = (best >= 10) & (best != JUNK)                    # 0 and 1 may be an O and an I
+    for j, g in enumerate(gap):
+        left, right = letter[:j + 1], letter[j + 1:]; a, b = bool(left[-2:].any()), bool(right[:2].any()); da, db = not letter[max(0, j - 1):j + 1].any(), not letter[j + 1:j + 3].any()
+        wide = g > max(.2 * size, 1.7 * max(usual, 0) + 1); out.append([]) if wide and (a and db or da and b) else None; out[-1].append(run[j + 1])
+    return out
 
 def read(gray, k=1.0):
     """All words in a grey picture, as rows from top to bottom. k: how many screen pixels one pixel of this picture is."""
     found, pics, raw = marks(gray)
     if not found: return []
     p = classify(pics); cut = []; bars = np.array([m[2] < .36 * m[3] for m in found]); p[bars, 1] += .8 * p[bars, JUNK]; p[bars, JUNK] *= .2      # a bare stroke may well be an I or an l
+    M = np.array(found); firm = p[:, :JUNK].max(1) > .7; mid = M[:, :2] + M[:, 2:4] / 2
     for i in [i for i in np.flatnonzero(p[:, JUNK] > .5) if .8 * found[i][3] < found[i][2] < 2.4 * found[i][3]][:40]:                       # two letters that touch: cut where there is least ink
-        x, y, w, h, light = found[i]; d = raw[i]; ink = d.sum(0, dtype=np.float32); a, b = int(.28 * w), max(int(.28 * w) + 1, int(.72 * w)); c = a + int(ink[a:b].argmin())
+        x, y, w, h, light = found[i]; d = raw[i]
+        if int((firm & (M[:, 4] != light) & (mid[:, 0] > x) & (mid[:, 0] < x + w) & (mid[:, 1] > y) & (mid[:, 1] < y + h)).sum()) >= 2: continue      # the shadow around some letters
+        ink = d.sum(0, dtype=np.float32); a, b = int(.28 * w), max(int(.28 * w) + 1, int(.72 * w)); c = a + int(ink[a:b].argmin())
         parts = bright(d)
         if parts:
             for u, v, w2, h2 in parts: cut.append((i, (x + u, y + v, w2, h2, light), picture(d[v:v + h2, u:u + w2])))
@@ -94,7 +139,7 @@ def read(gray, k=1.0):
     for n, r in enumerate(rows):
         r.sort(key=lambda i: found[i][0]); size = sorted(found[i][3] for i in r)[int(len(r) * .7)]; run = []
         def flush():
-            if run: words.append(Word([found[i] for i in run], p[run], n, k))
+            for part in halves(run, found, p, size): words.append(Word([found[i] for i in part], p[part], n, k))
             run.clear()
         for i in r:
             x, y, w, h, _ = found[i]
