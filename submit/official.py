@@ -19,7 +19,7 @@ class Agent(Player):
         t = time.perf_counter(); err = a = None
         try: a = super().step(obs, tools)
         except Exception: err = traceback.format_exc()[-900:]
-        with open(OUT + "/steps.jsonl", "a") as f: f.write(json.dumps(dict(t=round(obs.elapsed_s, 2), ms=round((time.perf_counter() - t) * 1000), skill=self.skill.name, note=self.note[:120], refused=obs.last_action.get("error"), tool=a and a.tool, params=a and a.params, err=err)) + "\\n")
+        with open(OUT + "/steps.jsonl", "a") as f: f.write(json.dumps(dict(t=round(obs.elapsed_s, 2), ms=round((time.perf_counter() - t) * 1000), skill=self.skill.name, note=self.note[:120], points=self.watcher.points, sure=self.watcher.sure, refused=obs.last_action.get("error"), tool=a and a.tool, params=a and a.params, err=err)) + "\\n")
         if self.n % 25 == 0: open(f"{{OUT}}/{{self.n:05d}}.jpg", "wb").write(obs.image)
         if obs.info.get("remaining_s", 9) < 1: open(OUT + "/last.jpg", "wb").write(obs.image)
         self.n += 1

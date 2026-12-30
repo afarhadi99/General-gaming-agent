@@ -38,7 +38,7 @@ def sum_up():
     for n in NAMES:
         ways = arms(n); seeds = [s for s in (10, 11) if ways and all(f"{n} {s} {h}" in done for h in ways)]
         if not seeds: continue
-        get = lambda w: None if w.split()[-1] in ("direct", "guided") and w.split()[-1] not in ways else [done[f"{n} {s} {w}"]["raw"] if w in ways else BASE[f"{n} {s} {w}"] for s in seeds]
+        get = lambda w: None if w.split()[-1] in ("direct", "guided") and w.split()[-1] not in ways else [done[f"{n} {s} {w}"]["raw"] if w in ways else BASE[f"{n} {s} {w}"]["raw"] for s in seeds]
         v = {w: q and sum(q) / len(q) for w, q in ((w, get(w)) for w in who)}; top = max([q for q in v.values() if q is not None] + [1e-9]); rows.append([n, len(seeds), *("-" if v[w] is None else f"{v[w]:g}" for w in who)])
         v["guided"] = v["direct"] if v["guided"] is None else v["guided"]; v["chance guided"] = v["chance direct"] if v["chance guided"] is None else v["chance guided"]           # pointer games: both ways are the same
         for w in who: share[w].append(v[w] / top)
@@ -56,26 +56,26 @@ def samples(how):
         if left() < need + 60: say("no time left for", n); continue
         out = OUT / f"play_{n}"; run([sys.executable, str(HERE / "official.py"), str(data), n, str(MINUTES), str(out), str(copy)], need, {}, OUT / f"{n}.log"); L = [json.loads(l) for l in open(out / "steps.jsonl")] if (out / "steps.jsonl").exists() else []
         if not L: rows.append([n, "did not run"] + [""] * 6); print((out / "run.log").read_text()[-800:] if (out / "run.log").exists() else "no log"); continue
-        c = lambda f: sum(map(f, L)); last = (out / "run.log").read_text().strip().splitlines()[-1:] or [""]
-        try: score = json.loads(last[0]).get("score")
-        except ValueError: score = "?"
+        c = lambda f: sum(map(f, L)); score = f"{L[-1]['points']:g}" + ("" if L[-1]["sure"] else " (unsure)")      # the public runner tells no score, so this is what our agent reads; last.jpg shows the real one
         rows.append([n, f"{L[-1]['t']:.0f} s", score, len(L), c(lambda x: x["ms"] > 130), c(lambda x: bool(x["err"])), c(lambda x: bool(x["refused"])), f"{c(lambda x: f'{how}: ' in x['note']) / len(L):.0%}"]); keep("samples", rows); say("played", *rows[-1])
-    say(f"S. the sample games, Drex {how}"); table(["game", "played", "score", "replies", "late", "errors", "refused", "chosen by Drex"], rows); keep("samples", rows)
+    say(f"S. the sample games, Drex {how}"); table(["game", "played", "points as we read them", "replies", "late", "errors", "refused", "chosen by Drex"], rows); keep("samples", rows)
 
 if __name__ == "__main__":
     def guard(): time.sleep(max(1, g.LONGEST - 20)); say("the time is up"); sum_up(); two.end("STOPPED: the time is up")
     threading.Thread(target=guard, daemon=True).start()
     if not g.right_card(): two.end("nothing else can be tested")
     if not two.pair((("drex", 8101),), g.SERVER): two.end("Drex did not come up: nothing else can be tested")
-    best = "direct"; spare = 2 * (MINUTES * 96 + 90) + 120 if SAMPLES else 60
-    for seed in (10, 11):
-        for n in NAMES:
-            for how in arms(n):
-                if left() > SECONDS + 40 + (spare if seed == 10 else 60): play(n, seed, how)
-                else: say("no time left for", n, seed, how)
-        best = sum_up(); print(flush=True)
-        if seed == 10 and SAMPLES:
-            try: samples(best)
-            except Exception: import traceback; traceback.print_exc()
-            print(flush=True)
+    try:
+        best = "direct"; spare = 2 * (MINUTES * 96 + 90) + 120 if SAMPLES else 60
+        for seed in (10, 11):
+            for n in NAMES:
+                for how in arms(n):
+                    if left() > SECONDS + 40 + (spare if seed == 10 else 60): play(n, seed, how)
+                    else: say("no time left for", n, seed, how)
+            best = sum_up(); print(flush=True)
+            if seed == 10 and SAMPLES:
+                try: samples(best)
+                except Exception: import traceback; traceback.print_exc()
+                print(flush=True)
+    except Exception: import traceback; traceback.print_exc(); two.end("STOPPED by a mistake in this program")
     two.end("done")
