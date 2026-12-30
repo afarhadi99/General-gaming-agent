@@ -7,6 +7,8 @@ as the real one, and it can be made to fail. Its commands are random, so scores 
 import base64, json, random, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+PROGRAMS = ["```python\nn = 1 if first else n + 1\nif n % 10 < 5: return 'hold ArrowLeft'\nreturn 'hold ArrowRight+Space'\n```", "```\na = moving()\nif not a: return ''\nreturn f'click {a[0].x} {a[0].y}'\n```", "```\nimport os\nreturn 'tap Space'\n```", "```\nif t > 2: return find('red')[50].x\nreturn 'tap Space'\n```", "none", "keep"]
+
 class Pretend:
     def __init__(self, bad=.1, ready=0.0, coach=10.0, actor=(.25, .5), turns=.3, seed=0): self.bad, self.ready, self.coach, self.actor, self.turns = bad, time.time() + ready, coach, actor, turns; self.rng = random.Random(seed); self.seen, self.faults, self.errors, self.lock = {"act": 0, "coach": 0}, {}, [], threading.Lock()
     def line(self):
@@ -17,13 +19,13 @@ class Pretend:
         with self.lock:
             text = json.dumps(body["messages"][0]); kind = "coach" if "You coach" in text else "act"; self.seen[kind] += 1; pics = [p for p in body["messages"][1]["content"] if p["type"] == "image_url"]
             if not pics or any(not base64.b64decode(p["image_url"]["url"].split(",", 1)[1]).startswith(b"\xff\xd8") for p in pics) or not body.get("max_tokens") or not body.get("model"): self.errors.append(f"bad {kind} question")
-            wait = self.rng.uniform(*self.actor) if kind == "act" else self.coach * self.rng.uniform(.7, 1.3); fault = self.rng.choice(["error", "junk", "empty", "slow", "cut"]) if self.rng.random() < self.bad else None; line = self.line(); turns = self.rng.random() < self.turns
+            wait = self.rng.uniform(*self.actor) if kind == "act" else self.coach * self.rng.uniform(.7, 1.3); fault = self.rng.choice(["error", "junk", "empty", "slow", "cut"]) if self.rng.random() < self.bad else None; line = self.line(); code = self.rng.choice(PROGRAMS); turns = self.rng.random() < self.turns
             if fault: self.faults[fault] = self.faults.get(fault, 0) + 1
         time.sleep(wait * (6 if fault == "slow" else 1))
         if fault == "error": return 500, ""
         if fault in ("junk", "empty"): return 200, "I am sorry, I cannot see a game here." if fault == "junk" else ""
         if kind == "act": return 200, line
-        notes = f"SCREEN: a pretend screen\nSCORE: {self.seen['act']}\nLEARNED: nothing real\nPLAN: keep trying\nMODE: {'turns' if turns else 'live'}\nACT: {line}"; return 200, "<think>let me see" if fault == "cut" else "<think>hm</think>" + notes
+        notes = f"SCREEN: a pretend screen\nSCORE: {self.seen['act']}\nLEARNED: nothing real\nPLAN: keep trying\nMODE: {'turns' if turns else 'live'}\nACT: {line}\nCODE: {code}"; return 200, "<think>let me see" if fault == "cut" else "<think>hm</think>" + notes
 
 def serve(port, pretend):
     class H(BaseHTTPRequestHandler):

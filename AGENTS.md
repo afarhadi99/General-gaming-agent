@@ -167,6 +167,7 @@ Things that catch people out:
 | `watcher.py` | Which number is the score, and what a menu or a "game over" page says |
 | `coach.py` | Gives another skill a turn when the one in charge scores nothing, and keeps the best |
 | `whoami.py` | Finds the thing that answers to our keys, for games no skill knows |
+| `autopilot.py` | Runs small programs the model writes for fast games. They are never handed to Python: a strict little interpreter reads them. `python tests/test_autopilot.py` checks that nothing gets out |
 | `params.json` | Numbers worth tuning. `python lab/sweep.py <name> 10-13 "key=value" "key=value"` compares settings |
 
 Only the maintainer runs `loop.py round`, after merging.

@@ -12,14 +12,14 @@ THIRD_PARTY_NOTICES.md). The code is our own."""
 import base64, json, os, queue, re, threading, time, urllib.request
 from pathlib import Path
 import cv2, numpy as np
-import skills
+import autopilot, skills
 
 # Who plays is decided in coach.py. LEAD: kinds of game where the model starts. TRIAL: our own skill starts, and if we can read the score the
 # model gets an equal turn, after which points decide. In every other kind the model is a guest, asked in only when our skill earns nothing.
 LEAD = {"unknown", "wander", "aim", "defense"}
 TRIAL = {"race", "platform", "launch", "lanes", "dungeon", "fight", "shooter"}
 ACT_OLD, TURN_OLD = 1.6, 40.0                      # an answer about a picture older than this many game seconds is thrown away
-COACH_EVERY, COACH_GAP, SETTLE = 15.0, 6.0, .8     # seconds between two visits of the coach, at least, and how long to let a move play out
+COACH_EVERY, COACH_GAP, SETTLE, COACH_FLY, RENEW, BROKEN = 15.0, 6.0, .8, 8.0, 75.0, 3     # seconds between two visits of the coach, at least, and how long to let a move play out
 LONGEST, TAIL = 1500, 1600                         # ms: the longest program that is played to its end, and how long an open hold lasts
 
 def address():
@@ -163,7 +163,10 @@ SCORE: the score, money or level it shows, or ?
 LEARNED: the rules found so far, and what the last commands did
 PLAN: what to do for the next half minute, with places and keys
 MODE: live or turns
-ACT: one line of commands to play now"""
+ACT: one line of commands to play now
+CODE: none, keep, or a program
+
+{autopilot.GUIDE}"""
 
 class Pilot:
     """Plays from the model's answers."""
@@ -173,6 +176,7 @@ class Pilot:
         if w and w["url"] not in self.LINKS: self.LINKS[w["url"]] = Link(w)
         self.link = self.LINKS[w["url"]] if w else None
         self.notes, self.mode, self.log, self.old, self.scores = {}, "live", [], [], []; self.coached = self.until = self.must = self.moved = -99.0; self.move = None; self.box, self.boxed = None, 0; self.ran = None; self.alive = -9.0; self.big = 0.0; self.why = ""; self.mistakes = 0
+        self.auto, self.auto_on, self.auto_t, self.auto_sent, self.broken, self.said = None, False, -99.0, ("", -9.0), 0, ""
         self.waiting = 0.0
 
     # ---- every reply --------------------------------------------------------------------------------------------------------------------
@@ -184,6 +188,9 @@ class Pilot:
         if not self.old or t - self.old[-1][0] > .9: self.old = [q for q in self.old if q[0] > t - 9] + [(t, jpeg)]
         if self.boxed < 40 and t * 5 % 5 < 1: self.boxed += 1; b = playfield(e.full); self.box = b if self.boxed == 1 else None if b is None or self.box is None else (min(b[0], self.box[0]), min(b[1], self.box[1]), max(b[0] + b[2], self.box[0] + self.box[2]) - min(b[0], self.box[0]), max(b[1] + b[3], self.box[1] + self.box[3]) - min(b[1], self.box[1]))
         self.moved = t if e.news > .0004 else self.moved; self.listen(t); self.call_coach(jpeg, t); wait = self.mode == "turns" and t - self.coached < TURN_OLD + 10
+        if self.auto_on and not self.move:
+            got = self.fly(t)
+            if got is not None: return True, got[0]
         if self.move:                                                      # a new program: play it from its start
             ops, self.move = self.move, None; p = self.a.prog(); box = self.view(); must = compile(ops, p, lambda x, y: (box[0] + min(999, max(0, x)) * box[2] / 1000, box[1] + min(999, max(0, y)) * box[3] / 1000), self.a.brief.avoid)
             if p.steps: self.until, self.must = t + .2 + p.ms / 1000, t + .2 + must / 1000; p.free = True; self.note(ops, t); self.waiting = 0.0; self.alive = t; return True, p
@@ -202,11 +209,39 @@ class Pilot:
             f = {m[1].upper(): m[2].strip()[:500] for m in re.finditer(r"(?im)^\W*(SCREEN|SCORE|LEARNED|PLAN|MODE|ACT)\W*:\s*(.*)$", got[1])}
             if not f: self.mistakes += 1; return
             self.notes = {**self.notes, **{k: v for k, v in f.items() if v}}; ops = understand(f.get("ACT", "")); self.mode = "turns" if f.get("MODE", "").lower().startswith("turn") and ops else "live"
+            self.take_code(got[1], t) if self.mode == "live" else setattr(self, "auto_on", False)
             if f.get("SCORE", "?") != "?": self.scores = self.scores[-5:] + [f"{got[0][2]:.0f}s: {f['SCORE'][:20]}"]
             if self.mode == "turns" and t - got[0][2] < TURN_OLD: self.move = ops; self.until = self.must = -99.0; self.why = f"coach's move: {f['ACT'][:50]}"
     def note(self, ops, t):
         if self.ran: self.log = self.log[-7:] + [self.ran]
         self.ran = [t, "; ".join(" ".join([o[0], *([o[1]] if isinstance(o[1], str) else o[1]), *(f"{v:g}" for v in o[2])]) for o in ops)[:120], 0.0]
+
+    # ---- the coach's small programs (autopilot.py) -----------------------------------------------------------------------------------------
+    def take_code(self, text, t):
+        """The coach's CODE: a new program is checked and tried on the picture before us. After a few broken ones we stop taking any."""
+        m = re.search(r"(?im)^\W*CODE\W*?:", text)
+        if not m: return
+        rest = text[m.end():].strip(); word = re.sub(r"[^a-z]", "", rest[:12].lower())
+        if self.auto and (word.startswith("keep") or rest.strip("` \n") == self.auto.text): self.auto_on, self.auto_t = True, t; return
+        if not rest or word.startswith("none") or self.broken >= BROKEN: self.auto_on = False; return
+        fence = re.search(r"(?s)```[a-z]*\n(.*?)(?:```|$)", rest); code = (fence[1] if fence else rest).strip("\n")
+        try: new = autopilot.Autopilot(code, self.a.eye, self.view()); new.call(t); new.calls, new.env, new.start = 0, {}, None; new.text = code.strip("` \n"); self.auto, self.auto_on, self.auto_t, self.auto_sent, self.said = new, True, t, ("", -9.0), "accepted"
+        except autopilot.Wrong as e: self.crash(e)
+    def crash(self, e): self.broken += 1; self.said = f"your program was dropped: {e}"; self.auto, self.auto_on = None, False
+    def fly(self, t):
+        """One call of the program. (what to play,) or None when it hands back to the actor."""
+        e = self.a.eye
+        if t - self.auto_t > RENEW or e.change > .5 or t - self.moved > 2.5: self.auto_on = False; self.said = "your program was paused: " + ("you did not renew it" if t - self.auto_t > RENEW else "the picture changed completely" if e.change > .5 else "nothing moved any more"); return None
+        try: line = self.auto.call(t)
+        except autopilot.Wrong as err: self.crash(err); return None
+        if line.strip().lower() == "done": self.auto_on = False; self.said = "your program said done"; return None
+        self.alive = t; self.until = self.must = t; self.why = f"program: {line[:50] or 'as before'}"; old, when = self.auto_sent
+        if not line.strip() or line == old and line.startswith("hold") and ";" not in line and t - when < 1.0: return (None,)      # the same hold is still running
+        ops = understand(line); p = self.a.prog(); box = self.view()
+        if not ops: self.crash(autopilot.Wrong(f"not a line of commands: {line[:40]}")); return None
+        compile(ops, p, lambda x, y: (box[0] + min(999, max(0, x)) * box[2] / 1000, box[1] + min(999, max(0, y)) * box[3] / 1000), self.a.brief.avoid)
+        if not p.steps: return (None,)
+        self.auto_sent = (line, t); p.free = True; self.note(ops, t); return (p,)
 
     # ---- questions ------------------------------------------------------------------------------------------------------------------------
     def brief(self, t):
@@ -225,12 +260,12 @@ class Pilot:
     def call_coach(self, jpeg, t):
         """Regularly, soon after the picture changed completely, and in turns as soon as the last move has played out."""
         since = t - self.coached; self.big = max(self.big, self.a.eye.change)
-        due = t > self.until + SETTLE and (t - self.moved > .5 or since > 6) and not self.move if self.mode == "turns" else since > COACH_EVERY or since > COACH_GAP and (self.big > .5 or self.stuck())
+        every = COACH_FLY if self.auto_on else COACH_EVERY; due = t > self.until + SETTLE and (t - self.moved > .5 or since > 6) and not self.move if self.mode == "turns" else since > every or since > COACH_GAP and (self.big > .5 or self.stuck())
         if not due or not self.link.free("coach"): return
         self.coached = t; self.big = 0.0; e = self.a.eye; seen = self.old[:1] + self.old[-3:-2] + [(t, jpeg)]; seen = [q for i, q in enumerate(seen) if i == len(seen) - 1 or q[0] < t - .5 and q not in seen[:i]]; box, k = self.view(), 1000
         things = [f"{o.w * k / box[2]:.0f}x{o.h * k / box[3]:.0f} at {(o.x - box[0]) * k / box[2]:.0f},{(o.y - box[1]) * k / box[3]:.0f}" + (f" moving {o.vx * k / box[2]:.0f},{o.vy * k / box[3]:.0f} a second" if o.age and abs(o.vx) + abs(o.vy) > 9 else "") for o in e.track()[:9]]
-        text = "\n".join(q for q in (self.brief(t), "Your last notes:\n" + "\n".join(f"{k}: {v}" for k, v in self.notes.items()) if self.notes else "", "Scores you read: " + ", ".join(self.scores) if self.scores else "", self.past(), "Things found by a simple program (width x height at x,y): " + "; ".join(things) if things else "", f"Pictures from {', '.join(f'{t - q[0]:.0f} s ago' for q in seen[:-1]) + ' and ' if len(seen) > 1 else ''}now."))
-        crop = self.box; make = lambda: dict(messages=[{"role": "system", "content": COACH}, {"role": "user", "content": [show(q[1], crop) for q in seen] + [{"type": "text", "text": text}]}], temperature=.6, top_p=.95, max_tokens=2600, chat_template_kwargs={"enable_thinking": True})
+        text = "\n".join(q for q in (self.brief(t), "Your last notes:\n" + "\n".join(f"{k}: {v}" for k, v in self.notes.items()) if self.notes else "", "Scores you read: " + ", ".join(self.scores) if self.scores else "", self.past(), "Your program: " + (("running" if self.auto_on else self.said) + "\n" + self.auto.text if self.auto else self.said or "none"), "Things found by a simple program (width x height at x,y): " + "; ".join(things) if things else "", f"Pictures from {', '.join(f'{t - q[0]:.0f} s ago' for q in seen[:-1]) + ' and ' if len(seen) > 1 else ''}now."))
+        crop = self.box; make = lambda: dict(messages=[{"role": "system", "content": COACH}, {"role": "user", "content": [show(q[1], crop) for q in seen] + [{"type": "text", "text": text}]}], temperature=.6, top_p=.95, max_tokens=3200, chat_template_kwargs={"enable_thinking": True})
         self.link.ask("coach", (self.game, "coach", t), make)
     def stuck(self): return len(self.log) > 3 and all(q[2] < .0005 for q in self.log[-4:])
 

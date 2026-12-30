@@ -40,7 +40,7 @@ class T(unittest.TestCase):
         a, _ = play(Agent(), 20, pace=0); os.environ["MODEL_URL"] = "http://127.0.0.1:9"; b, ms = play(Agent(), 20, pace=0); self.assertEqual([q[:2] for q in a], [q[:2] for q in b])
     def test_plays_and_never_waits(self):
         self.start(PORT, bad=.2, coach=2.5, actor=(.06, .13)); a = Agent(); out, ms = play(a, 100); by = [n for _, _, n in out]
-        self.assertGreater(sum(map(led, by)), 100); self.assertGreater(self.pretend.seen["act"], 30); self.assertGreater(self.pretend.seen["coach"], 3); self.assertEqual(self.pretend.errors, [])
+        self.assertGreater(sum(map(led, by)), 100); self.assertGreater(self.pretend.seen["act"], 15); self.assertTrue(any("program:" in n for n in by)); self.assertGreater(self.pretend.seen["coach"], 3); self.assertEqual(self.pretend.errors, [])
         self.assertLess(sorted(ms)[int(len(ms) * .98)], 110); keep = 0
         for tool, params, _ in out:
             for s in (params or {}).get("steps", ()): self.assertTrue(0 <= s.get("x", 0) < 640 and 0 <= s.get("y", 0) < 480 and s["duration_ms"] % 50 == 0)
@@ -60,6 +60,17 @@ class T(unittest.TestCase):
         first, share = game("aim", 1, 5); self.assertEqual(first, "model"); self.assertGreater(share, .8); self.assertLess(game("aim", 5, 1)[1], .2)
         first, share = game("shooter", 1, 5); self.assertEqual(first, "shooter"); self.assertGreater(share, .8); self.assertLess(game("shooter", 5, 1)[1], .2); self.assertEqual(game("shooter", 5, 9, label=0)[1], 0); self.assertEqual(game("maze", 1, 9), ("maze", 0)); first, share = game("maze", 0, 1); self.assertEqual(first, "maze"); self.assertGreater(share, .8)
         self.assertEqual(game("aim", 5, 0, 200, up=False)[1], 1)          # no model yet: its filler plays, and nobody is judged by that
+    def test_programs_of_the_coach(self):
+        """Good ones play between the answers, one that breaks is dropped for good, and after three of those no more are taken."""
+        good, late, evil = "CODE: ```\nreturn 'hold ArrowLeft' if t % 2 < 1 else 'hold ArrowRight'\n```", "CODE:\n```python\nif t > 1: return nothing\nreturn 'tap Space'\n```", "CODE: ```\nimport os\n```"
+        os.environ["MODEL_URL"] = "http://127.0.0.1:9"; a = Agent(); play(a, 2, pace=0); p = a.pilot; e = a.eye; t = 2.0
+        def go(n):
+            nonlocal t; out = []
+            for _ in range(n): t += .2; e.see(picture(int(t * 5)), t); p.moved = t; out.append(p.fly(t) if p.auto_on else None)
+            return out
+        p.take_code(good, t); self.assertTrue(p.auto_on); keys = {k for q in go(20) if q and q[0] for s in q[0].steps for k in s["keys"]}; self.assertEqual(keys, {"ArrowLeft", "ArrowRight"}); p.take_code("CODE: none", t); self.assertFalse(p.auto_on); p.take_code("CODE: keep", t); self.assertTrue(p.auto_on)
+        p.take_code(late, t); self.assertTrue(p.auto_on); go(12); self.assertFalse(p.auto_on); self.assertIsNone(p.auto); self.assertIn("nothing is not known", p.said); p.take_code("CODE: keep", t); self.assertFalse(p.auto_on)
+        p.take_code(evil, t); self.assertIn("Import does not exist", p.said); p.take_code(evil, t); p.take_code(good, t); self.assertFalse(p.auto_on); self.assertEqual(p.broken, 3)
     def test_nothing_is_carried_into_the_next_game(self):
         self.start(PORT + 3, bad=0, coach=1, actor=(.05, .1), turns=1); a = Agent(); play(a, 30); self.assertTrue(a.pilot.notes); first = a.pilot; play(a, 1); self.assertIsNot(a.pilot, first); self.assertEqual((a.pilot.notes, a.pilot.mode, a.pilot.log), ({}, "live", [])); self.assertIs(a.pilot.link, first.link)
 
