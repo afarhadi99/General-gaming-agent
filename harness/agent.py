@@ -80,7 +80,7 @@ class Agent:
         then held together with a direction."""
         b = self.brief; dry = t - max(self.watcher.changed, self.play_since)
         if t - self.play_since < 4 or t - self.tried_at < 2.5 or dry < (6 if isinstance(self.skill, skills.Wander) else 25) or getattr(self.skill, "in_game", False) or b.types: return None
-        if not isinstance(self.skill, skills.Wander) and not self.watcher.sure: return None                              # a proven skill is left alone while we cannot tell how it does
+        if not self.adrift(t): return None                                                                             # a skill that sees what it plays with knows its keys
         point = {"click": "@click", "hold": "@click", "right-click": "@right-click"}; ctl = [k for k in dict.fromkeys([b.act, b.fire, b.jump, *b.other, *(point[g] for g in sorted(b.point) if g in point)]) if k and k not in self.hands_off and not (k in b.start and k not in b.both and k not in (b.fire, b.jump))]
         k = next((k for k in ctl if t - self.used.get(k, -99) > 60), None)
         if k is None: return None
