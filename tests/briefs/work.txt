@@ -74,7 +74,7 @@ Robots pour into a closed arena. Survive as many waves as possible and rescue th
 ? aim / unknown dogfight
 Glowing shapes swarm over a grid and you must shoot them down before they touch you. The score is points for shapes destroyed.
 > Arrow keys move the craft. I, J, K and L fire up, left, down and right. Esc pauses.
-= move:arrows use:i,j,k,l avoid:Escape maybe:fire
+= move:arrows aim:up=i,left=j,down=k,right=l avoid:Escape
 
 @ brick wall
 ? paddle
@@ -287,7 +287,7 @@ Hidden bombs lie under some squares. Open all the others. Numbers tell how many 
 = point:click,right-click again:r
 
 @ hover mines cart
-? unknown / platform dig
+? runner / unknown
 Ride a mine cart along broken rails and hop over the gaps. Score is the distance in metres.
 > Space makes the cart hop. Press Enter to start.
 = start:Enter jump:Space
@@ -452,7 +452,7 @@ A steel ball has to find its way out of a dark maze. The score is the number of 
 ? dig
 Tunnel through the ground for emeralds and bags of gold while monsters follow your tunnels. A falling bag squashes whoever is below. Score is points.
 > Arrow keys to dig in a direction. F1 shows help. Enter begins.
-= start:Enter move:arrows maybe:fire
+= start:Enter move:arrows avoid:F1 maybe:fire
 
 @ drill down
 ? dig / unknown
@@ -557,10 +557,10 @@ Keep a clumsy bird in the air and steer it through the openings between green pi
 = jump:click|Space point:click again:click use:Space
 
 @ hold helicopter
-? unknown / flap
+? flap / unknown
 A helicopter flies through a tunnel. Don't touch the ceiling, the floor or the blocks. The score is the distance flown.
 > Hold the mouse button to go up and release to go down. Click to start.
-= start:click point:hold maybe:move
+= start:click jump:click point:hold maybe:move
 
 @ stay on ribbon
 ? follow
