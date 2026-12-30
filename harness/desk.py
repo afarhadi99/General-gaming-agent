@@ -89,6 +89,10 @@ class Desk(Skill):
         if self.names and not todo and not self.rounds and self.miss < (6 if self.good and self.good[0] == "name" else 3) and not self.keys: self.why = f"{why}: waiting for the button"; return None      # the button may come after some fireworks
         todo.sort(key=lambda q: -len(q[1])); todo += [("key", k, None) for k in self.keys]
         if self.rounds or not todo: todo += [("spot", (round(x / 20), round(y / 20)), (x, y)) for x, y in self.eye.buttons()] + [("key", "Enter", None), ("key", "Space", None)]
+        if self.good and self.good[0] == "spot" and not self.rounds and all(q[:2] != self.good for q in todo):
+            self.late = getattr(self, "late", 0) + 1
+            if self.late < 5: self.why = f"{why}: waiting for the button"; return None      # the one that led on the last time will come
+        self.late = 0
         if self.good: todo.sort(key=lambda q: q[:2] != self.good)
         mark = lambda q: q[:2] + ((round(q[2][0] / 20), round(q[2][1] / 20)) if q[2] else (),)      # the same words may be on a second button, in a question that opened
         q = next((q for q in todo if mark(q) not in self.tried), None)

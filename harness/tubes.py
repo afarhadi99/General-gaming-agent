@@ -87,6 +87,7 @@ class Tubes(Desk):
             hs = sorted(q[3] for q in best[1]); low = [h for h in hs if h > .12 * full]
             if not low: return None
             u = float(np.median([h for h in low if h < 1.35 * low[len(low) // 8]])); self.cap = max(2, round(full / (u * 1.02))); self.unit = full / self.cap
+        rows = [r for r in ([t for t in r if t[2] - t[1] > .75 * self.unit and t[2] - self.cap * self.unit > -.1 * self.unit] for r in rows) if r]      # a coloured badge is no tube
         out = []; pitch = min([b[0] - a[0] for r in rows for r_ in [sorted(r)] for a, b in zip(r_, r_[1:])] or [0])
         for r in rows:
             r = sorted(r); y1 = float(np.median([t[2] for t in r])); y0 = y1 - self.cap * self.unit; xs = [t[0] for t in r]
@@ -99,8 +100,30 @@ class Tubes(Desk):
                     for k in range(1, round((b - a) / pitch)):
                         if self.wall(a + k * pitch, wide, y0, y1) > .3 * ref: xs.append(a + k * pitch)
             out += [(x, y0, y1) for x in sorted(xs)]
+        out += self.bare(out, wide, pitch)
         self.wide = wide; free = [f[int(y1 - .7 * self.unit):int(y1 - .3 * self.unit), int(x):int(x + .25 * wide)].reshape(-1, 3) for x, y0, y1 in out if not any(abs(q[0] - x) < .3 * wide and y0 - 5 < q[1] < y1 for q in best[1])]
         self.air = np.median(np.concatenate(free), 0) if free else None; return out
+    def runs(self, x, w):
+        """Stretches of the picture, from top to bottom, where two upright walls stand at a tube's width around x: (top, bottom)."""
+        f = self.eye.full; W = f.shape[1]; m = None
+        for side in (-1, 1):
+            c = x + side * w / 2; q = f[:, int(max(0, c - .16 * w)):int(min(W, c + .16 * w + 2))].astype(np.int16)
+            if q.shape[1] < 3: return []
+            e = np.abs(np.diff(q, axis=1)).max(2).max(1); m = e if m is None else np.minimum(m, e)
+        on = np.convolve(m > 28, np.ones(5) / 5, "same") > .5; d = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0])); return [(int(a), int(b)) for a, b in zip(d[::2], d[1::2])]
+    def bare(self, known, wide, pitch):
+        """Rows of empty tubes only, above or below the others: the same walls, of the same height."""
+        if not known: return []
+        x, y0, y1 = known[0]; own = [r for r in self.runs(x, wide) if min(r[1], y1) - max(r[0], y0) > .5 * (y1 - y0)]
+        if not own: return []
+        a, b = own[0]; step = (pitch or 1.2 * wide) / 2; out = []; xs = [k[0] for k in known]; mid = (min(xs) + max(xs)) / 2
+        for i in range(-16, 17):
+            c = mid + i * step
+            if not wide / 2 < c < self.eye.W - wide / 2: continue
+            for r in self.runs(c, wide):
+                top = r[0] - a + y0
+                if abs((r[1] - r[0]) / (b - a) - 1) < .08 and all(abs(c - k[0]) > .7 * wide or abs(top - k[1]) > .7 * (y1 - y0) for k in known + out): out.append((c, top, top + y1 - y0))
+        return out
     def wall(self, x, w, y0, y1):
         """How clearly two upright walls stand at a tube's width around x."""
         g = self.eye.full; H, W = g.shape[:2]; a, b = int(max(0, y0 + .1 * (y1 - y0))), int(y1 - .15 * (y1 - y0)); out = []
@@ -128,7 +151,7 @@ class Tubes(Desk):
         for t in out:
             r = []; gone = False
             for c, even in t:
-                if np.abs(c - air).max() < 22: gone = True; continue
+                if np.abs(c - air).max() < 22 or max(np.ptp(c), np.ptp(air)) < 30 and np.abs(c - air).max() < 45: gone = True; continue      # a shine on an empty tube
                 if gone or even > 24: return None
                 k = next((k for k, o in enumerate(self.colours) if np.abs(o - c).max() < 26), None)
                 if k is None: k = len(self.colours); self.colours.append(c)
@@ -157,7 +180,7 @@ class Tubes(Desk):
         self.clean = 0
         if self.sent:
             was, moves, hope, ways = self.sent; self.sent = None; move = moves[0]
-            if s in ways: self.many = 1; self.path = []; self.plan = None; self.led()      # it does one pour at a time
+            if s != hope and len(moves) > 1: self.many = 1; self.turn = 0; self.path = []; self.plan = None; self.led()      # it does one pour at a time
             elif s == was:
                 self.bad += 1; self.path = []; self.plan = None
                 if self.bad > 1: [self.shut.__setitem__(k, sum(len(set(q)) == 1 for q in s)) for k in (move if self.bad > 2 else move[:1])]      # it will not pour: locked, perhaps

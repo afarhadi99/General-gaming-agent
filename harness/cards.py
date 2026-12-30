@@ -64,7 +64,7 @@ class Table:
         return best[1] if best and best[0] >= 2 else None
     def look(self, f):
         """Every white stretch of a card's width: (x, top, bottom, [(y of the card, rank, suit, sure)])."""
-        w = self.size(f) or self.w; self.detail = {}
+        w = self.size(f) or self.w; self.detail = {}; self.blank = []
         if not w: return []
         if self.w is None or abs(w - self.w) > .04 * self.w: self.w = w
         w = self.w; m = cv2.morphologyEx(self.white(f), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); n, _, st, _ = cv2.connectedComponentsWithStats(m, connectivity=4); out = []
@@ -73,13 +73,21 @@ class Table:
             if a > 1.08 * w: x = x + a - w                                      # a fan: only the card on the right is free
             cards = self.corners(f, int(x), int(y), int(h))
             if cards: out.append((float(x), float(y), float(y + h), cards))
+            elif h > 1.2 * w: self.blank.append((float(x), float(y), float(y + h)))      # a card we cannot read
         return out
     def corners(self, f, x, y, h):
         z = 2 if self.w < 100 else 1; w = self.w * z; q = f[y:y + h, x:x + int(.7 * self.w)]      # small print is read better from a larger copy
         if z > 1: q = cv2.resize(q, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC)
-        q = q.astype(np.int16); dark = 255 - q.min(2); m = (dark > 90).astype(np.uint8); long, high = max(9, int(.32 * w)), max(8, int(.22 * w)); m[cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, long), np.uint8)) | cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((high, 1), np.uint8)) > 0] = 0; n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); marks = []
+        q = q.astype(np.int16); dark = 255 - q.min(2); m = (dark > 90).astype(np.uint8); long, high = max(9, int(.32 * w)), max(8, int(.22 * w)); line = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((high, 1), np.uint8)); line[:, :int(.115 * w)] = 0; m[cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((1, long), np.uint8)) | line > 0] = 0      # the frame around a picture
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); marks = []
         for i in range(1, n):
             a, b, c, d, area = (int(v) for v in st[i])
+            if 0 < a < .13 * w and d > .2 * w and d > 1.5 * c and d < .4 * w:   # the rank and the sign under it touch: cut where there is least ink
+                ink = (lab[b:b + d, a:a + c] == i).sum(1); r = int(.4 * d) + int(ink[int(.4 * d):int(.75 * d)].argmin()); low = lab[b + r:b + d, a:a + c]; low[low == i] = n + i
+                for i2, b2, d2 in ((i, b, r), (n + i, b + r, d - r)):
+                    xs = np.flatnonzero((lab[b2:b2 + d2, a:a + c] == i2).any(0)); ys = np.flatnonzero((lab[b2:b2 + d2, a:a + c] == i2).any(1))
+                    if len(xs): marks.append((a + int(xs[0]), b2 + int(ys[0]), int(xs[-1] - xs[0]) + 1, int(ys[-1] - ys[0]) + 1, i2))
+                continue
             if a < 1 or not .06 * w <= d <= .32 * w or c > .34 * w or a + c >= q.shape[1] - 1 or area < 8: continue
             marks.append((a, b, c, d, i))
         left = [k for k in marks if k[0] < .13 * w and (dark[max(0, k[1] - 1):k[1] + k[3] + 1, max(0, k[0] - max(2, int(.02 * w))):k[0]] < 75).mean() > .6]                              # what stands right at the edge, on white
@@ -243,6 +251,12 @@ class Patience(Desk):
             if abs(self.grid[i] - x) > .3 * w or places[i]: return None
             ys = [y for y, _ in look]; step = float(np.median(np.diff(ys))) if len(ys) > 1 else .35 * w; first = self.ytab if ys[0] - self.ytab > .6 * step else ys[0]; last = max(ys[-1], y1 - high if y1 < self.eye.H - 4 else 0) if y1 - high - ys[-1] > .6 * step else ys[-1]; n = round((last - first) / step) + 1 if step > .1 * w else len(ys); at = {round((y - first) / step): d for y, d in look}
             places[i] = [at.get(k) for k in range(n)]; self.ys[i] = [first + k * (last - first) / max(1, n - 1) - self.off for k in range(n)]
+        for x, y0, y1 in self.eyes.blank:
+            if y0 < self.ytab - .3 * w:
+                if (x > mid) == self.left: free.append((x, None))
+            else:
+                i = min(range(len(self.grid)), key=lambda i: abs(self.grid[i] - x))
+                if abs(self.grid[i] - x) < .3 * w and not places[i]: places[i] = [None]; self.ys[i] = [y0]
         spots = self.cell_spots()
         for x, d in free: cells[min(range(len(spots)), key=lambda i: abs(spots[i][0] - x - w / 2))] = d
         left = [r * 4 + s for r in range(1, 14) for s in range(4) if r > home[s]]; where = [(i, k, d) for i, p in enumerate(places) for k, d in enumerate(p)] + [(-1, i, d) for i, d in cells.items()]
@@ -328,8 +342,8 @@ class Patience(Desk):
         if not self.path:
             if self.plan is None or self.plan.first != s: self.plan = patience.Open(s, self.R); self.plan.first = s; self.turns = 0
             self.turns += 1
-            if not self.plan.work(220) and self.turns < 130: self.why = f"planning, {self.plan.done} positions"; return None
-            self.path = self.plan.path or (patience.walk(self.plan.best[1]) if self.plan.best and self.turns else []); self.plan = None
+            if not self.plan.work(220) and self.turns < 80: self.why = f"planning, {self.plan.done} positions"; return None
+            self.path = self.plan.path or []; self.plan = None
             if not self.path: self.finish(s); return None
         m = self.path.pop(0); self.hope = patience.play(s, m); return self.send(s, m, None, f"{len(self.path)} more")
     def with_deck(self, s, beside):
