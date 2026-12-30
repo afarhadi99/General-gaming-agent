@@ -241,22 +241,25 @@ class Side(Skill):
         """Remember the colours of strange things beside us. If we die, they are dangerous; if we are well for a while, they are not."""
         w, h = self.size; F, S, B = self.share(self.free), self.share(self.solid), self.share(self.body); odd = (F < .004) & (S < .004) & (B < .008); D, A = self.share(self.harm), self.share(self.safe)
         self.danger = (D > .012) & (D > 3 * F) & (D > 3 * S) & (D > 1.5 * B) & (D * self.harm.total > 1.5 * A * self.safe.total)
+        self.known_colour = (F > .01) | (S > .01) | (A > .02) & ~self.danger if self.free.total > 4 and self.solid.total > 3 else None
         if self.lost: return
         c = self.code[max(0, int(sy - .5 * h)):max(0, int(sy + 1.5 * h)), max(0, int(sx - .6 * w)):max(0, int(sx + 1.6 * w))].ravel(); c = c[odd[c]]
         if len(c) > .06 * w * h: self.near.append((self.eye.t, c))
         old = [n for n in self.near if n[0] < self.eye.t - 4]
         if old: self.safe.add(np.concatenate([n[1] for n in old])); self.near = self.near[len(old):]
-    danger = None
+    danger = known_colour = None
 
     def stranger(self):
         """What we took for ourselves does not do what we press."""
-        self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.jumps, self.log, self.doubt, self.far, self.flops, self.sizes = [], [], 0., 0., 0, []; self.fresh()
+        self.idle_push = 0.; self.misses = 0; self.size = self.phys = None; self.usual = 0.; self.body, self.solid, self.free = Colours(), Colours(), Colours(); self.jumps, self.log, self.doubt, self.far, self.flops, self.sizes = [], [], 0., 0., 0, []; self.fresh()
     usual = got = 0.; doubt = far = 0.; odd = flops = 0
 
     # ---- who are we ----
     PUSH = [(1, 0), (1, 0), (1, 0), (1, 1), (1, 1), (0, 0), (0, 0), (-1, 0), (-1, 0), (-1, 0), (-1, 1), (-1, 1), (0, 0), (0, 0)]
     def find(self):
         e = self.eye; H, W = e.gray.shape; k = len(self.pushes)
+        if self.size and not self.proved and k == 0: self.misses += 1
+        if self.size and not self.proved and self.misses > 3: self.stranger()
         if self.size:                                                       # we know what we look like
             q = self.spot(None)
             if q and k > 1: self.me = (*q, 0., 0., True); self.begin(); return self.play()
@@ -265,17 +268,17 @@ class Side(Skill):
         for b in self.things(.012 * W, .15 * W):
             cut = slice(int(b[1]), int(b[1] + b[3])), slice(int(b[0]), int(b[0] + b[2]))
             if (self.scene[cut] > 0).sum() > .5 * (self.moving[cut] > 0).sum(): continue      # it slides with the scenery further away
-            x, y = b[0] + b[2] / 2 + self.ox, b[1] + b[3] / 2 + self.oy; near = [t for t in self.tracks if abs(t[0] - x) < .16 * W and abs(t[1] - y) < .25 * H and .4 < (t[2] + 4) / (b[2] + 4) < 2.5 and .4 < (t[3] + 4) / (b[3] + 4) < 2.5]; t = min(near, key=lambda t: abs(t[0] - x) + abs(t[1] - y), default=None); s, up = (0., 0.) if t is None else (t[4] * .9, t[5])
+            x, y = b[0] + b[2] / 2 + self.ox, b[1] + b[3] / 2 + self.oy; near = [t for t in self.tracks if abs(t[0] - x) < .16 * W and abs(t[1] - y) < .25 * H and .4 < (t[2] + 4) / (b[2] + 4) < 2.5 and .4 < (t[3] + 4) / (b[3] + 4) < 2.5]; t = min(near, key=lambda t: abs(t[0] - x) + abs(t[1] - y) - .06 * W * max(0., t[4]) + .04 * W * t[8], default=None); s, up = (0., 0.) if t is None else (t[4] * .9, t[5])
             if t is not None:
                 dx, dy = x - t[0], y - t[1]; s = max(-1., s - max(0., abs(np.log((t[2] + 4) / (b[2] + 4))) - .25) - max(0., abs(np.log((t[3] + 4) / (b[3] + 4))) - .25)); s += (1 if dx * push[0] > 1.5 else -1 if dx * push[0] < -1.5 else -.3) if push[0] else (.2 if abs(dx) < 1.5 else -.1)
-                if push[1] and dy < -max(.02 * H, .3 * b[3]) and .7 < (t[3] + 2) / (b[3] + 2) < 1.4: up = 1.
+                if (push[1] or k > 2 and self.pushes[k - 3][1]) and dy < -max(.02 * H, .3 * b[3]) and .7 < (t[3] + 2) / (b[3] + 2) < 1.4: up = 1.
             sx, sy = b[0] + b[2] / 2, b[1] + b[3] / 2
-            if .08 * H < sy < .97 * H: now.append((x, y, b[2], b[3], s, up, b, 0 if t is None else t[7] + 1))
-        self.tracks = now + [(*t[:7], t[7]) for t in self.tracks if not any(abs(t[0] - n[0]) + abs(t[1] - n[1]) < 25 for n in now)][:20]; good = sorted((t for t in now if t[4] > 1.4 and t[5] > 0), key=lambda t: -t[4])
+            if .08 * H < sy < .97 * H: now.append((x, y, b[2], b[3], s, up, b, 0 if t is None else t[7] + 1, 0))
+        self.tracks = now + [(*t[:8], t[8] + 1) for t in self.tracks if t[8] < 3 and not any(abs(t[0] - n[0]) + abs(t[1] - n[1]) < 25 for n in now)][:20]; good = sorted((t for t in now if t[4] > 1.4 and t[5] > 0 and t[7] > 2), key=lambda t: -t[4])
         for t in good if k > 3 else ():
             b = t[6]; self.size = (max(6., b[2]), max(6., b[3])); self.learn_me(b); me, other = self.body.of(self.code), self.free.of(self.code); area = float((me > other + 4e-3 * self.body.total).sum())
             if area < 12 * b[2] * b[3]: self.me = (b[0], b[1], 0., 0., False); self.begin(); self.why = "found myself"; return self.play()
-            self.size = None; self.body, self.free = Colours(), Colours(); self.tracks = [(*q[:4], -2., 0., *q[6:]) if q is t else q for q in self.tracks]      # half the picture has these colours: a piece of scenery
+            self.size = None; self.body, self.free = Colours(), Colours(); self.tracks = [(*q[:4], -2., 0., *q[6:]) if q[:4] == t[:4] else q for q in self.tracks]      # half the picture has these colours: a piece of scenery
         if k >= (1 if self.proved else 2) * len(self.PUSH): self.mode = "roam"; self.roams = 0; self.marker = None; return self.roam()
         d, j = self.PUSH[k % len(self.PUSH)]; self.pushes.append((d, j)); self.why = f"which one am I? {len(now)} things move"
         return self.prog().hold([{1: self.R, -1: self.L}.get(d), self.jump if j else None], 200)
@@ -291,7 +294,9 @@ class Side(Skill):
         w, h = (int(v) for v in self.size); c = self.code; me = self.body.of(c); other = self.solid.of(c) + self.free.of(c); mine = me / (me + .5 * other + 2e-3 * max(1e-3, self.body.total)); q = mine + .35 * (self.moving > 0) if stir else mine
         s = box(q, w, h); H, W = s.shape; X, Y = np.arange(W) - w / 2, (np.arange(H) - h / 2)[:, None]; low = .3
         if guess is not None: s = s - near * np.maximum(0, np.abs(X - guess[0]) / w - .15) - near * np.maximum(0, np.abs(Y - guess[1]) / h - .15); low = .16
-        else: s[:int(.1 * H)] = 0
+        else:
+            s[:int(.1 * H)] = 0
+            if self.other and self.eye.t - self.other[2] < 3: x, y = self.other[0] - self.ox, self.other[1] - self.oy; s[max(0, int(y - h)):max(0, int(y + 2 * h)), max(0, int(x - w)):max(0, int(x + 2 * w))] = 0      # that one did not obey
         j, i = np.unravel_index(s.argmax(), s.shape); self.got = float(box(q, w, h)[j, i]) if stir else 0.
         if s[j, i] < low: return None
         # settle the edges: rows and columns that really hold us
@@ -305,11 +310,12 @@ class Side(Skill):
         if self.path:                                                       # where the model expects us
             x, y, vx, vy, gr = self.expect; self.said = x; w, h = self.size; q = self.spot((x - self.ox, y - self.oy)); good = self.got if q else 0.
             if good < .55 * self.usual:                                     # poor: are we somewhere else?
-                far = self.spot(None); q = far if far and self.got > max(.7 * self.usual, 1.4 * good) else q if good > .35 * self.usual else None; good = self.got if far and q is far else good
+                far = self.spot(None); far = far if far and (self.lost > 3 or abs(far[0] - x + self.ox) + abs(far[1] - y + self.oy) < 5 * w) else None      # nobody jumps across the screen: that is someone who looks like us
+                q = far if far and self.got > max(.7 * self.usual, 1.4 * good) else q if good > .35 * self.usual else None; good = self.got if far and q is far else good
             q = self.regain(q); w, h = self.size; x, y, vx, vy, gr = self.expect
             if q: self.usual = .95 * self.usual + .05 * good if self.usual else good
             if q is None:
-                self.lost += 1; self.me = (x, y, vx, vy, gr); far = self.spot(None) if self.lost > 1 else None
+                self.lost += 1; self.me = (x, y, vx, vy, gr); far = self.spot(None) if self.lost > 3 else None
                 if far: self.doubt += 1.5; self.me = (far[0] + self.ox, far[1] + self.oy, 0., 0., False); self.lost = 0; self.life += 1; self.leap = self.plan = None
                 if self.lost > 6: self.died("gone"); self.fresh(); return self.find()
             else:
@@ -317,6 +323,14 @@ class Side(Skill):
                 self.measure(X, Y, mx, my); self.err = ((X - x) / w, (Y - y) / h); self.me = (X, Y, .7 * (vx + 1.0 * (X - x) / T) + .3 * mx if abs(X - x) > 1 else vx, self.upward(Y, y, ly, vy, T), self.me_stands); self.log = (self.log + [(X, self.me[2], self.sent, self.me_stands, self.life, self.blocked > 0 or abs(X - lx) < .05 * w and abs(x - lx) > .3 * w)])[-50:]
         else: self.me = (self.me[0] + self.ox, self.me[1] + self.oy, 0., 0., True)
         self.far = max(self.far, abs(self.me[0] - self.path[0][0])) if self.path else self.far
+        if len(self.path) > 2 and not self.lost:                            # do we go where we push?
+            d = self.sent[0][0]; go = (self.me[0] - self.path[-1][0]) * d; steady = d and all(k[0] == d for k in self.sent) and self.path[-1][2][0] == d
+            if steady and not self.proved: self.idle_push = self.idle_push + (1 if go < .12 * w else -1.5)
+            if not self.proved and self.idle_push > 7: self.stranger(); return self.find()      # it hardly ever goes where we push
+            if steady: self.wrong = self.wrong + 1 if go < -.08 * w else 0. if go > .3 * w else self.wrong
+            if self.wrong >= 3:
+                self.wrong = 0.; self.other = (self.me[0], self.me[1], e.t); far = self.spot(None)
+                if far: self.me = (far[0] + self.ox, far[1] + self.oy, 0., 0., False); self.path = []; self.life += 1; self.leap = self.plan = None; self.near = []
         if self.doubt > (12 if self.proved else 7):                                                  # it does not do what we press: a map between levels, or never us
             self.doubt = 0.; self.flops = 0; self.odd += 1; self.quits = getattr(self, "quits", []) + [("doubt", self.eye.t)]
             if self.proved and self.odd % 8 or self.far > 25 * w and self.odd % 4: self.fresh(); self.mode = "roam"; self.roams = 0; return self.roam()
@@ -382,7 +396,7 @@ class Side(Skill):
                 self.size = (max(6., W), max(6., H)); self.sizes = []; d = h - H
                 if q: q = q[0], q[1] + d; x, y, *v = self.expect; self.expect = (x, y + d, *v); self.path = [(a, b + d, k) for a, b, k in self.path]
         return q
-    idle = 0; sizes = []
+    idle = 0; sizes = []; wrong = idle_push = 0.; other = None; misses = 0
     def upward(self, Y, y, ly, vy, T):
         """Our vertical speed now, from two places and the curve of our jumps."""
         g, j, h = self.phys["g"], self.phys["jump"], self.size[1]
@@ -477,6 +491,9 @@ class Side(Skill):
             if any(b[0] < q[0] - self.ox + q[2] and b[0] + b[2] > q[0] - self.ox and b[1] < q[1] - self.oy + q[3] and b[1] + b[3] > q[1] - self.oy for q in now[:len(bad)]): continue
             if b[0] < sx + 1.1 * w and b[0] + b[2] > sx - .1 * w and b[1] < sy + 1.1 * h and b[1] + b[3] > sy - .1 * h: continue
             if min(b[2], b[3]) < .3 * min(w, h): continue
+            if self.known_colour is not None:                               # an edge of the ground in front of far hills changes too, but it has the colours of ground and hills
+                cut = slice(int(b[1]), int(b[1] + b[3])), slice(int(b[0]), int(b[0] + b[2])); on = self.lively[cut] > 0
+                if self.known_colour[self.code[cut][on]].mean() > .7: continue
             x, y = b[0] + self.ox, b[1] + self.oy; near = [f for f in self.foes if abs(f[0] + f[4] * T - x) < 1.2 * w and abs(f[1] - y) < 1.2 * h]; f = min(near, key=lambda f: abs(f[0] + f[4] * T - x) + abs(f[1] - y), default=None)
             slid = -self.drift[0]                                            # how far the view moved. What keeps pace with a part of it is scenery
             if f and abs(slid) > 5 and .3 < (x - f[0]) / slid < 1.1: self.scenery += 1; continue
