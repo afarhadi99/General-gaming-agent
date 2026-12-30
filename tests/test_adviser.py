@@ -18,6 +18,16 @@ class T(unittest.TestCase):
         self.assertEqual(corrected(old, F(skill="hacking"))[0].kind, "maze"); self.assertEqual(corrected(old, F(skill="mines"))[0].kind, "maze"); self.assertEqual(corrected(old, F(skill="none"))[0].kind, "unknown"); self.assertEqual(corrected(old, {})[0].kind, "maze")      # mines needs a mouse
     def test_the_old_brief_is_not_touched(self):
         old = Brief("Shoot the rocks.", "Space fires, arrow keys turn. P pauses."); was = repr(sorted((k, str(v)) for k, v in old.__dict__.items())); corrected(old, F(skill="none", fire="Space", leave="Space p", good="red", move="left=ArrowRight")); self.assertEqual(was, repr(sorted((k, str(v)) for k, v in old.__dict__.items())))
+    def test_at_once_it_may_only_add(self):
+        """What we found ourselves stays: the kind, the keys to move, the start. What we missed is filled in."""
+        old = Brief("Eat the dots in the maze and avoid the ghosts.", "Arrow keys steer. Press Enter to start. The Q key gives a hint."); f = F(skill="crawl", second="snake", move="left=ArrowRight right=ArrowLeft", start="q", fire="q", good="red"); b, new = corrected(old, f, False)
+        self.assertTrue(new); self.assertEqual((b.kind, b.dirs, b.first[0], b.start[0], b.fire, b.second), ("maze", old.dirs, ("key", "Enter"), "Enter", "q", "snake")); self.assertEqual(corrected(old, f, True)[0].kind, "crawl")
+    def test_our_skill_gets_its_chance_first(self):
+        """A wrong or a right answer may replace our skill only when a score is in sight and nothing was won for a while."""
+        def kind(points, label, seconds):
+            self.start(self.port, bad=0, coach=99, actor=(.02, .04), form="SKILL: snake\nSECOND: none", page="PAGE: game"); self.port += 1; a = Agent(); info = dict(t.VAGUE, description="Eat the dots in the maze and avoid the ghosts.", controls="Arrow keys steer."); play(a, .4, info)
+            real = a.watcher; a.watcher = type("W", (), {"points": points, "sure": points > 0, "doubtful": False, "mine": type("M", (), dict(label=label, starts=0, v=0, seen=0.0))() if label is not None else None, "said": frozenset(), "page": None, "look": lambda s, *k: None, "message": lambda s: None, "ways": lambda s, *k: [], "b": None})(); play_on(a, seconds, info); self.server.shutdown(); self.server.server_close(); self.server = None; mp.Pilot.LINKS.clear(); return a.brief.kind
+        self.port = 18471; self.assertEqual([kind(0, 1, 15), kind(0, 1, 60), kind(7, 1, 60), kind(0, None, 60)], ["maze", "snake", "maze", "maze"])
     def test_the_form_may_be_untidy(self): self.assertEqual(form("Sure!\n**SKILL:** maze.\n- second: none\nMOVE : left=a"), {"SKILL": "maze", "SECOND": "none", "MOVE": "left=a"})
     def test_the_answer_changes_the_game(self):
         """Ours first, then the model's reading. Not once our skill has scored, and not when the next game has begun."""

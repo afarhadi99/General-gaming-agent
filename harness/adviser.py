@@ -2,7 +2,8 @@
 
   the brief   once a game, words only: which of our skills fits, what each control does, how to start, what is good and what hurts. A model
               reads a brief better than our patterns do, but it can also make things up. So a key counts only if the brief names it, a skill only
-              if it can work with these controls, and nothing is changed once our own choice has scored.
+              if it can work with these controls. At once it may only add controls we missed. Our choice of skill, and controls we did
+              find, give way only if our reading found no kind of game, or if a score is in sight and still nothing was won after DOUBT seconds.
   the page    when the whole picture changed, or nothing we press does anything: is this a menu, an end page, or the game? What gets us on?"""
 import copy, re
 import brief as reading
@@ -37,14 +38,15 @@ PAGER = f"""You see one picture of a browser game that a program is playing. Dec
 Answer in exactly two lines:
 PAGE: game (being played, also if it waits for our move), menu, end (game over or level done), story (text to click through), paused, or loading
 PRESS: one line of commands that leads on to playing, or none if this is the game"""
+DOUBT = 45.0
 GAP, CALM, TRIES = 5.0, 20.0, 5                     # seconds between two questions about the page, when it was only the game after all, and presses on one page
 
 def form(text):
     """The filled-in lines of a form."""
     return {m[1].upper(): m[2].strip(" `*.\t\r") for m in re.finditer(r"(?m)^\W*([A-Za-z]+)\W*?:[ \t]*(.*)$", text)}
 
-def corrected(old, f):
-    """(a new Brief with what the model read, whether it differs). Whatever is missing or not in the brief stays as we had it."""
+def corrected(old, f, full=True):
+    """(a new Brief with what the model read, whether it differs). Unless full, only what we had not found ourselves is taken. Whatever is missing or not in the brief stays as we had it."""
     b = copy.deepcopy(old)
     named = {k for k in old._keys(old.text)} | {k for k in old.dirs.values()} | {k for k in old.start + old.other + old.avoid} | ({"Space", "Enter"} if re.search(r"\b(?:any|a) key\b", old.text.lower()) else set())
     def control(word):
@@ -52,32 +54,36 @@ def corrected(old, f):
         w = (f.get(word) or "none").split(",")[0].split(" or ")[0].strip(); k = key(w.split()[0]) if w else None
         return "@click" if re.match(r"(?:left[- ])?(?:click|mouse)", w, re.I) and old.mouse else k if k in named else None
     ways = {d.lower(): key(k) for d, k in re.findall(r"\b(left|right|up|down)\s*=\s*([^\s,]+)", f.get("MOVE", ""), re.I)}; ways = {d: k for d, k in ways.items() if k in named}
-    if ways and not (set(old.dirs) == set(ways) and all(v[0] == "@" for v in old.dirs.values())): b.dirs = {**{d: k for d, k in old.dirs.items() if d not in ways and k not in ways.values()}, **ways} if not {"left", "right"} <= set(ways) and not {"up", "down"} <= set(ways) else ways
+    if ways and (full or not old.dirs) and not (set(old.dirs) == set(ways) and all(v[0] == "@" for v in old.dirs.values())): b.dirs = {**{d: k for d, k in old.dirs.items() if d not in ways and k not in ways.values()}, **ways} if not {"left", "right"} <= set(ways) and not {"up", "down"} <= set(ways) else ways
     off = [k for k in (key(w) for w in re.split(r"[\s,]+", f.get("LEAVE", "")) if w) if k in named and k not in b.dirs.values()]
     for word, field in (("JUMP", "jump"), ("FIRE", "fire")):
         c = control(word)
-        if c and c not in off and (c != "@click" or getattr(b, field) is None): setattr(b, field, c)
+        if c and c not in off and (getattr(b, field) is None or full and c != "@click"): setattr(b, field, c)
     b.avoid = list(dict.fromkeys(b.avoid + [k for k in off if k not in (b.jump, b.fire)])); start, again = control("START"), control("AGAIN")
     for c, field in ((start, "first"), (again, "again")):
         if c and c not in b.avoid:
-            m = ("click", None) if c == "@click" else ("key", c); setattr(b, field, [m] + [q for q in getattr(b, field) if q != m])
+            m = ("click", None) if c == "@click" else ("key", c); setattr(b, field, [m] + [q for q in getattr(b, field) if q != m] if full or not getattr(b, field) else getattr(b, field) + [m] * (m not in getattr(b, field)))
             if c == "@click": b.click_start = True
-            else: b.start = [c] + [k for k in b.start if k != c] if field == "first" else b.start + [c] * (c not in b.start)
-    b.again = [m for m in b.again if m not in b.first]; b.act = b.fire or b.jump or b.act
+            else: b.start = [c] + [k for k in b.start if k != c] if field == "first" and (full or not b.start) else b.start + [c] * (c not in b.start)
+    b.again = [m for m in b.again if m not in b.first]; b.act = b.fire or b.jump or b.act if full or not old.act else old.act
     for word, field in (("GOOD", "likes"), ("BAD", "shuns")): setattr(b, field, list(dict.fromkeys(getattr(b, field) + [c for c in re.findall(rf"\b({reading.COLORS})\b", f.get(word, "").lower()) if c in old.text.lower()])))
     fits = lambda k: k in ABOUT and reading.FITS.get(k, lambda q: True)(b); pick = [k for k in (re.sub(r"[^a-z]", "", (f.get(w) or "").lower()) for w in ("SKILL", "SECOND"))]
-    b.kind = pick[0] if fits(pick[0]) else "unknown" if pick[0] == "none" else old.kind; b.second = pick[1] if fits(pick[1]) and pick[1] != b.kind else None
+    if full: b.kind = pick[0] if fits(pick[0]) else "unknown" if pick[0] == "none" else old.kind
+    b.second = pick[1] if fits(pick[1]) and pick[1] != b.kind else None
     same = all(getattr(b, k) == getattr(old, k) for k in ("kind", "dirs", "jump", "fire", "first", "again", "avoid", "start", "likes", "shuns", "act", "click_start"))
     return b, not same
 
 class Adviser:
-    def __init__(self, a): self.a = a; self.link = a.pilot.link; self.game = object(); self.read = False; self.asked, self.gap, self.tries, self.told = -99.0, GAP, [], ""; self.alive = -9.0; self.cut = None; self.seen = None; self.moved = -9.0
+    def __init__(self, a): self.a = a; self.link = a.pilot.link; self.game = object(); self.read = False; self.asked, self.gap, self.tries, self.told = -99.0, GAP, [], ""; self.alive = -9.0; self.cut = None; self.seen = None; self.moved = -9.0; self.form = None
     def step(self, t):
         """Called for every picture. Returns a program that gets us past a page, or None."""
         a = self.a
         if self.link is None: return None
         got = self.link.answer("read"); p = None
         if got and got[0][0] is self.game and got[1]: p = self.learn(form(got[1])) if got[0][1] == "brief" else self.turn(form(got[1]), got[0][2], t)
+        if self.form and t - self.since > DOUBT:                             # our skill has had its chance
+            f, self.form = self.form, None
+            if a.watcher.mine is not None and a.watcher.mine.label >= 1 and not a.watcher.points and a.coach.now == a.coach.kind: self.accept(f, True)
         if a.eye.change > .5: self.cut = t; self.tries = []
         if a.eye.news > .0004: self.moved = t                               # looked at here, because a player that keeps pressing in vain believes that all is well
         if self.link.free("read"):
@@ -92,9 +98,11 @@ class Adviser:
         self.asked = t; make = lambda: dict(messages=[{"role": "system", "content": system}, {"role": "user", "content": [*([show(jpeg, None)] if jpeg else []), {"type": "text", "text": text}]}], temperature=0, max_tokens=tokens, chat_template_kwargs={"enable_thinking": False}); self.link.ask("read", (self.game, what, t), make)
     def learn(self, f):
         """The brief as the model reads it. A skill that has scored stays, with the controls it knows."""
-        a = self.a; old = a.brief
+        a = self.a
         if self.scoring() or not f: return
-        b, new = corrected(old, f)
+        self.since = max(a.play_since, a.eye.t - DOUBT / 2); full = a.brief.kind == "unknown"; self.accept(f, full); self.form = None if full else f
+    def accept(self, f, full):
+        a = self.a; old = a.brief; b, new = corrected(old, f, full)
         if not new: self.told = "the model agrees with our reading"; a.second_choice(b.second); return
         self.told = f"the model reads {b.kind}, we read {old.kind}"; a.adopt(b)
     def turn(self, f, asked, t):
