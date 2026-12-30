@@ -18,8 +18,8 @@ LOOK = .2                                                       # seconds betwee
 SMALL, HIT_COST = .5, 60.0                                     # a bullet is under half our size. One hit costs as much as this many kills
 
 class Thing:
-    __slots__ = ("s", "a", "w", "d", "area", "col", "vs", "va", "age", "kind", "seen", "born", "still", "resp", "sure", "near", "us", "ua", "cs", "ca", "ends")
-    def __init__(o, s, a, w, d, area, col): o.s, o.a, o.w, o.d, o.area, o.col = s, a, w, d, area, col; o.vs = o.va = o.us = o.ua = o.cs = o.ca = 0.0; o.age, o.kind, o.seen, o.born, o.still, o.resp, o.sure, o.near, o.ends = 0, "", 0, (s, a), 0, (0, 0), False, False, (True, True)
+    __slots__ = ("s", "a", "w", "d", "area", "col", "vs", "va", "age", "kind", "seen", "born", "still", "resp", "sure", "near", "us", "ua", "cs", "ca", "ends", "alone")
+    def __init__(o, s, a, w, d, area, col): o.s, o.a, o.w, o.d, o.area, o.col = s, a, w, d, area, col; o.vs = o.va = o.us = o.ua = o.cs = o.ca = 0.0; o.age, o.kind, o.seen, o.born, o.still, o.resp, o.sure, o.near, o.ends, o.alone = 0, "", 0, (s, a), 0, (0, 0), False, False, (True, True), False
 
 def hue(c):
     """A rough name for a colour: grey, or one of six hues."""
@@ -98,7 +98,7 @@ class Gunship(Skill):
         old = [*self.things, *self.ghosts]; L, D = self.frame(); me = self.me; size = max(me.w, me.d) if me else .03 * L
         small = lambda o: max(o.w, o.d) < SMALL * size
         if old and new:
-            go = [dt if self.look_w or small(o) else 0 for o in old]; free = [self.form is None and o.kind == "foe" and o.age > 1 for o in old]; P = np.array([(o.s + (o.us + o.cs * dt) * t, o.a + (o.ua + o.ca * dt) * t, o.w, o.d) if f else (o.s + o.vs * t, o.a + o.va * t, o.w, o.d) for o, t, f in zip(old, go, free)]); Q = np.array([(o.s, o.a, o.w, o.d) for o in new])
+            go = [dt if self.look_w or small(o) else 0 for o in old]; free = [(self.form is None or o.alone) and o.kind == "foe" and o.age > 1 for o in old]; P = np.array([(o.s + (o.us + o.cs * dt) * t, o.a + (o.ua + o.ca * dt) * t, o.w, o.d) if f else (o.s + o.vs * t, o.a + o.va * t, o.w, o.d) for o, t, f in zip(old, go, free)]); Q = np.array([(o.s, o.a, o.w, o.d) for o in new])
             C0 = np.array([o.col for o in old]); C1 = np.array([o.col for o in new])
             ds, da = Q[:, None, 0] - P[None, :, 0], Q[:, None, 1] - P[None, :, 1]; dist = np.abs(ds) + np.abs(da)
             fresh = np.array([o.age == 0 for o in old]); v = np.array([abs(o.vs) + abs(o.va) for o in old])
@@ -244,6 +244,12 @@ class Gunship(Skill):
             if s > best[0]: best = (s, m, n)
         if best[1] is None or best[2] < .65 * min(len(now), len(old)): return None
         return best[1] / dt
+    def ranks(self, foes):
+        """The targets without those that have left the formation and come down on their own."""
+        out = [o for o in foes if o.age and abs(o.ua) > 1.5 * self.form["speed"] + 25] if self.form else []
+        if 2 * len(out) > len(foes): out = []                       # all of them came down a step
+        for o in out: o.alone = True
+        return [o for o in foes if not o.alone]
     def formation(self, foes, dt):
         """Speed along, the two edges where it turns, and how much closer it comes at each turn."""
         L, D = self.frame(); s = self.shift(foes, dt); f = self.form
@@ -292,7 +298,7 @@ class Gunship(Skill):
         bent = (np.abs(g("cs")) + np.abs(g("ca")) > 40) & (g("age") > 2) & (g("kind") != "theirs"); bend = .25 * np.minimum(T, 1.2) ** 2; cs, ca = (np.where(bent, g(k), 0) for k in ("cs", "ca"))
         S, A = (g(p) + np.where(bent, g(u) + .1 * c, g(v)) * T + c * bend for p, u, v, c in (("s", "us", "vs", cs), ("a", "ua", "va", ca))); cs, ca = cs * bend, ca * bend
         if self.form is not None:
-            m = np.array([o.kind == "foe" and o.still < 8 for o in os])
+            m = np.array([o.kind == "foe" and o.still < 8 and not o.alone for o in os])
             if m.any(): ds, da = self.march(T[m].ravel()); S[m] = g("s")[m] + ds.reshape(-1, T.shape[1]); A[m] = g("a")[m] + da.reshape(-1, T.shape[1]); cs[m] = ca[m] = 0
         return S, A, np.abs(cs), np.abs(ca)
 
@@ -373,7 +379,7 @@ class Gunship(Skill):
         if me is None: me = Thing(self.me.s + self.moved_by(self.ran), self.me.a, self.me.w, self.me.d, 1, self.me.col); me.kind = "me"; self.me = me
         near = lambda o: abs(o.s - me.s) < .4 * (me.w + o.w) and abs(o.a - me.a) < .4 * (me.d + o.d)
         things = [o for o in self.things if o is not me and not (self.miss and near(o))]; foes = [o for o in things if o.kind == "foe" and o.a > me.a + .3 * me.d]
-        moving = [o for o in foes if o.still < 8]; f = self.formation(moving, dt); blocks = [o for o in foes if o.still >= 8]
+        moving = [o for o in foes if o.still < 8]; f = self.formation(self.ranks(moving), dt); blocks = [o for o in foes if o.still >= 8]
         behind = [o for o in things if o.kind in ("foe", "new") and o.still < 8]; threats = [o for o in things if o.kind == "theirs" and o.still < 8] + [o for o in self.ghosts if o.kind == "theirs"] + behind
         threats = [o for o in threats if o.a > me.a - me.d - 40 or self.free][:120]
         plan = self.decide(me, moving, threats, blocks); self.running, self.plan = self.plan, plan
