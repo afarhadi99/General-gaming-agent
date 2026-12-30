@@ -157,10 +157,28 @@ class T(unittest.TestCase):
     def test_coach_is_slow_to_doubt(self):
         def play(points, last=400):
             a = Agent(); a.new_game({"description": "Fly your ship and aim at the enemy ships. Score is points.", "controls": "WASD moves, the mouse aims, hold the left button to fire."}); w = a.watcher
-            class Mine: label, starts, v, ups, downs = 3, 0, 1, 5, 0
+            class Mine: seen = 1e9; label, starts, v, ups, downs = 3, 0, 1, 5, 0
             w.mine = Mine(); type(w).doubtful, old = False, type(w).doubtful; who = []; first = a.coach.kind
             for i in range(last * 5): w.points += points(i * .2, a.coach.now == first); a.coach.watch(i * .2); who.append(a.coach.now == first)
             type(w).doubtful = old; return who
         self.assertTrue(all(play(lambda t, own: 10 * (int(t * 5) % 300 == 0))))                                       # a point a minute is slow, but it is something
         who = play(lambda t, own: 10 * (t < 30 and own), 600); self.assertFalse(all(who)); self.assertTrue(all(who[:170 * 5])); self.assertGreater(sum(who), .75 * len(who))      # the guest earned nothing: a short visit
+
+    def test_a_number_that_is_gone_is_no_score(self):
+        """A skill was taken out after 75 seconds because a stray number, long gone, was taken for a score that never rose."""
+        from types import SimpleNamespace as N
+        from coach import Coach
+        def knows(seen, timed=False, ups=0):
+            c = Coach.__new__(Coach); m = N(seen=seen, label=2.2, ups=ups); c.others = ["wander"]
+            c.a = N(eye=N(t=100.0), pilot=N(link=None), watcher=N(mine=m, timed=timed, sure=ups > 0, doubtful=False)); return c.known()
+        self.assertTrue(knows(99)); self.assertFalse(knows(60)); self.assertFalse(knows(99, timed=True)); self.assertTrue(knows(99, timed=True, ups=2))
+
+    def test_the_marble_map_has_an_edge(self):
+        """The way out was looked for beyond the end of the map."""
+        import ballmaze
+        r = np.random.default_rng(1)
+        for i in range(400):
+            K = r.choice([0, 1, 2], (128, 128), p=[.5, .35, .15]).astype(int); me = tuple(int(v) for v in r.integers(1, 127, 2)); K[me[1], me[0]] = 1
+            ballmaze.plan(K, me, ((1, 1), (-1, 1), (1, -1), (-1, -1))[i % 4], int(r.integers(8, 60)))
+
 if __name__ == "__main__": unittest.main()

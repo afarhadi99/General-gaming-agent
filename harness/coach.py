@@ -56,7 +56,9 @@ class Coach:
         if s.last is not None and s.last > s.until and s.stale > s.patience(s.STALE): s.change()
     def known(s):
         """Is there a score we trust? With a model in the game, a number that keeps rising will do, also without a word beside it."""
-        w = s.a.watcher; return w.mine is not None and (w.mine.label >= 1 or bool(s.a.pilot.link) and w.sure) and bool(s.others) and not w.doubtful
+        w = s.a.watcher
+        if w.mine is None or s.a.eye.t - w.mine.seen > 4 or w.timed and not w.sure: return False      # it must still stand there. And where time is the score, silence says nothing: often it is not shown at all
+        return (w.mine.label >= 1 or bool(s.a.pilot.link) and w.sure) and bool(s.others) and not w.doubtful
     def patience(s, base):
         """How long the one in charge may go on without what we hope for."""
         return s.TURN if s.now != s.kind else base * (s.PROVEN if s.kind != "wander" and s.watched > 0 else 1)
@@ -76,7 +78,7 @@ class Coach:
         better one stays. The one with the model starts, and stays if neither earns anything."""
         if not s.duel or s.kind != "wander" or s.now not in ("wander", "plain"): return False
         w = s.a.watcher
-        if not w.sure or w.doubtful: return False                                            # a number that keeps rising will do here, also without a word beside it
+        if not w.sure or w.doubtful or s.a.eye.t - w.mine.seen > 4: return False                                            # a number that keeps rising will do here, also without a word beside it
         if s.now == "wander" and not s.a.deciders.up: s.turn = 0.0; return False            # the model is not there: both would be the same player
         if s.turn < s.DUEL: return True                                                     # nobody is doubted before the turn is over
         g = s.games.setdefault(s.now, [])

@@ -27,7 +27,7 @@ def plan(K, me, toward, size=0, link=2.5, room=1.5, post=8, rim=20):
     for w, k, s in zip(walls, known, toward):                                    # mazes are often as wide as they are high, and the next is seldom smaller
         if not k[s > 0]: w[s > 0] = max(w[1] + 2, w[0] + size) if s > 0 else min(w[0] - 2, w[1] - size)
         goal.append(w[s > 0] - s)
-    goal = tuple(goal); x0, y0, x1, y1 = walls[0][0] - 2, walls[1][0] - 2, walls[0][1] + 2, walls[1][1] + 2
+    goal = tuple(goal); x0, y0, x1, y1 = max(1, walls[0][0] - 2), max(1, walls[1][0] - 2), min(K.shape[1] - 2, walls[0][1] + 2), min(K.shape[0] - 2, walls[1][1] + 2)      # never off our map
     cost = {me: 0.0}; back = {}; heap = [(0.0, me)]; edge = hit = None
     def price(x, y):
         if K[y, x] == 1: return 1
@@ -43,7 +43,7 @@ def plan(K, me, toward, size=0, link=2.5, room=1.5, post=8, rim=20):
         if edge is None and new and q != me: edge = q                            # the nearest place next to something we have not seen
         for a, b in SIDES:
             z = (x + a, y + b)
-            if K[z[1], z[0]] == 2 or not (x0 <= z[0] <= x1 and y0 <= z[1] <= y1): continue
+            if not (x0 <= z[0] <= x1 and y0 <= z[1] <= y1) or K[z[1], z[0]] == 2: continue
             d = c + price(*z)
             if d < cost.get(z, 1e9): cost[z] = d; back[z] = q; heapq.heappush(heap, (d, z))
     hit = hit or edge

@@ -23,7 +23,7 @@ class Commander(Skill):
     def clean(self):
         """Forget the battle, keep nothing: the next one has another map."""
         n = 2 * MID; self.sig = np.zeros((n, n, 3), np.float32); self.seen = np.zeros((n, n), bool); self.open = np.zeros((n, n), bool); self.busy = np.full((n, n), -99.0, np.float32); self.stamp = self.busy.copy()
-        self.cam = np.zeros(2); self.size = None; self.org = None; self.hud = (0, None); self.me = None; self.tpl = None; self.lost = self.strange = 0
+        self.cam = np.zeros(2); self.size = None; self.org = None; self.hud = (0, None); self.me = None; self.tpl = self.big = None; self.twins, self.watch = [], 0.0; self.lost = self.strange = 0
         self.ground, self.solid = [], []; self.foes, self.marks = [], []; self.stage, self.wait, self.tested = "scroll", 0.0, []
         self.rate = None; self.edge = {}; self.pushed = None; self.slid = np.zeros(2); self.job = None; self.stats = {}; self.spots, self.kinds = {}, []; self.trail = []; self.goal = None; self.dry = 0; self.ordered = -9.0; self.rest = -9.0; self.nudge = 0; self.probe = -9.0; self.born = self.eye.t; self.friends, self.aliens, self.gifts = [], [], []; self.testing = None; self.dull = []; self.home = None; self.hold, self.free = {}, {}
 
@@ -40,17 +40,41 @@ class Commander(Skill):
         if e.prev is not None and (self.pushed or e.change > .25):
             a, b = np.float32(e.prev[top:end]), np.float32(e.gray[top:end]); (dx, dy), r = cv2.phaseCorrelate(a, b, cv2.createHanningWindow((w, end - top), cv2.CV_32F))
             if r > .08 and abs(dx) + abs(dy) > .7: self.shift = np.array([-dx, -dy]); self.cam += self.shift; self.slid += self.shift
+    def crop(self, p, T=None):
+        """The picture in full sharpness around a place in the small picture. With T: how much like T it looks there, from -1 to 1."""
+        e = self.eye; r = max(4, int(.36 * self.size * e.k)) if T is None else T.shape[0] // 2; pad = 0 if T is None else int(e.k) + 3; x, y = int((p[0] + .5) * e.k), int((p[1] + .5) * e.k); g = e.full; h, w = g.shape[:2]; a = r + pad
+        if T is None: return g[y - r:y + r + 1, x - r:x + r + 1].copy() if r <= x < w - r and r <= y < h - r else None
+        q = g[max(0, y - a):y + a + 1, max(0, x - a):x + a + 1]; return float(cv2.matchTemplate(q, T, cv2.TM_CCOEFF_NORMED).max()) if min(q.shape[:2]) > 2 * r else -1.0
+    def alike(self, x0, y0, x1, y1, need, most=4):
+        """Places in this part of the small picture that look like our unit, best first: (score, x, y)."""
+        r = self.tpl.shape[0] // 2; g = self.eye.img; h, w = g.shape[:2]; x0, y0, x1, y1 = int(max(0, x0)), int(max(self.hud[0], y0)), int(min(w, x1)), int(min(self.hud[1] or h, y1)); out = []
+        if x1 - x0 < 2 * r + 2 or y1 - y0 < 2 * r + 2: return out
+        m = cv2.matchTemplate(g[y0:y1, x0:x1], self.tpl, cv2.TM_CCOEFF_NORMED)
+        for _ in range(most):
+            _, v, _, (px, py) = cv2.minMaxLoc(m)
+            if v < need: break
+            out.append((v, x0 + px + r, y0 + py + r)); m[max(0, py - r):py + r + 1, max(0, px - r):px + r + 1] = -1
+        return out
     def track(self):
-        e = self.eye; r = self.tpl.shape[0] // 2; g = e.img; h, w = g.shape[:2]; end = self.hud[1] or h
-        def find(x0, y0, x1, y1, need):
-            x0, y0, x1, y1 = int(max(0, x0)), int(max(self.hud[0], y0)), int(min(w, x1)), int(min(end, y1))
-            if x1 - x0 < 2 * r + 2 or y1 - y0 < 2 * r + 2: return False
-            m = cv2.matchTemplate(g[y0:y1, x0:x1], self.tpl, cv2.TM_CCOEFF_NORMED); _, v, _, (px, py) = cv2.minMaxLoc(m)
-            if v < need: return False
-            self.me = np.array([x0 + px + r + .5, y0 + py + r + .5]) + self.cam; return True
-        x, y = self.me - self.cam; s = 1.6 * self.size + r
-        if find(x - s, y - s, x + s, y + s, .55) or find(0, 0, w, h, .7): self.lost = 0; self.alive = e.t
-        else: self.lost += 1
+        """Find our unit again. Others may look nearly the same in the small picture, so the sharp one decides between them, and those that only look like it are remembered."""
+        e = self.eye; h, w = e.img.shape[:2]; x, y = self.me - self.cam; r = self.tpl.shape[0] // 2; s = 1.6 * self.size + r
+        def pick(found, sure):
+            best = None
+            for v, a, b in found:
+                own = self.crop((a, b), self.big) if self.big is not None else v
+                if self.twins and own < max(self.crop((a, b), T) for T in self.twins): continue             # that is somebody else
+                if own >= sure and (best is None or own > best[0]): best = (own, a, b)
+            return best
+        q = pick(self.alike(x - s, y - s, x + s, y + s, .55), -1) or pick(self.alike(0, 0, w, h, .7), .8 if self.twins else -1)
+        if not q: self.lost += 1; return
+        self.me = np.array([q[1] + .5, q[2] + .5]) + self.cam; self.lost = 0; self.alive = e.t
+        if self.big is not None and q[0] > .85 and e.t > self.watch:                                 # who else is there that could be taken for us?
+            self.watch = e.t + 1
+            for v, a, b in self.alike(0, 0, w, h, .6, 5):
+                if abs(a - q[1]) + abs(b - q[2]) < 1.2 * self.size: continue
+                own = self.crop((a, b), self.big)
+                if .35 < own < .88 and not any(self.crop((a, b), T) > .88 for T in self.twins):
+                    T = self.crop((a, b)); self.twins = (self.twins + [T])[-4:] if T is not None and T.shape == self.big.shape else self.twins
     def survey(self):
         """Read the colour of every cell in the picture, and find the things that stand on open ground."""
         e = self.eye; s = self.size; h, w = e.gray.shape; top, end = self.hud[0], self.hud[1] or h
@@ -164,7 +188,7 @@ class Commander(Skill):
             if self.before is not None:
                 hit = self.who_moved(self.before, self.target)
                 if hit is not None:
-                    self.me = hit + self.cam; self.org = self.me.copy(); r = int(round(.36 * self.size)); x, y = int(hit[0]), int(hit[1]); self.tpl = e.img[y - r:y + r + 1, x - r:x + r + 1].copy(); self.stage, self.born = "play", t; self.why = "found my unit"; self.trail = [(self.cell(self.start_at + self.cam), t)]; return self.park(self.prog())
+                    self.me = hit + self.cam; self.org = self.me.copy(); r = int(round(.36 * self.size)); x, y = int(hit[0]), int(hit[1]); self.tpl = e.img[y - r:y + r + 1, x - r:x + r + 1].copy(); self.big = self.crop((x, y)); self.twins, self.watch = [], t; self.stage, self.born = "play", t; self.why = "found my unit"; self.trail = [(self.cell(self.start_at + self.cam), t)]; return self.park(self.prog())
                 self.before = None
             i = len(self.tested); self.tested.append(i); ways = [NEAR4[j] for j in (2, 0, 1, 3)]; safe = [d for d in ways if d != self.side]; far = i // 4 % 3      # not towards the enemy, unless nothing else works
             if len(safe) == 3 and i < 9: ways, far = safe, i // 3
