@@ -383,6 +383,7 @@ class Roam(Skill):
             r = o.big / self.size; bad = 1 / (1 + np.exp(-(r - self.limit) / .035)); bad = max(bad, .8) if o.b.edge and r > .4 or o.age < 1 and r > .5 else bad
             return bad, (1 - bad) ** 3 * min(1, .3 + r)
         a, b = (.25, 2.5) if moving and o.toward > .5 and o.hunt + self.hunt > .08 or moving and o.b.parts is not None else (1.0, .5) if moving and self.catch else (.15, 1.5) if moving and (self.wary or self.risky) else (.4, 1.2) if moving else (.1, 1.0) if self.wary else (.6, .25); g, h = self.pool[bool(moving)]; g, h = g * min(1, 3 / (g + h + 1e-6)), h * min(1, 3 / (g + h + 1e-6)); a, b = a + .5 * g, b + .7 * h; sure = k.good / (k.good + k.far + .01) if moving else 1; good, bad = k.good * sure + a, 2.0 * k.bad + b; share = bad / (good + bad)
+        if not moving and not k.dud and not k.bad and not self.wary and not o.rim and o.born > self.found + 10 and o.age > 1: return 0.0, .8      # it turned up during play: somebody left it for us
         if not moving: return share if k.bad or self.wary or h > g + 1 else 0.0, (0 if self.sizes and not k.good or self.wary and not k.good else .3 if self.words["good"] and not k.good else 1) * (1 - share) * (.5 + .5 * min(1, k.good)) * max(0, 1 - 1.0 * min(1, k.dud / (.5 + k.good))) * (o.touch < 3)
         return share, max(0, 1 - 1.6 * share)
 
@@ -469,18 +470,18 @@ class Roam(Skill):
             if o.age < 6 and np.hypot(*(o.p - self.pos)) < .8 * me and o.born > self.found + 1 and not self.sizes: continue      # sparks of our own
             bad, good = self.worth(o)
             if not self.sizes and (self.catch or not self.risky) and good > .2 and bad < .5: bad = 0          # worth a try, and trying is how we learn
-            if bad > .12: bads += [(*(q), *(o.u if o.hunt + self.hunt > .08 and o.age > 2 else o.v), o.r, bad, float(o.hunt + self.hunt > .08), o.age, o.n, 1 if o.b.parts is None else len(o.b.parts), *o.long) for q in (o.b.parts if o.b.parts is not None else [o.p])]
+            if bad > .12: bads += [(*(q), *(o.u if o.hunt + self.hunt > .08 and o.age > 2 else o.v), o.r, bad, float(o.hunt + self.hunt > .08), o.age, o.n, 1 if o.b.parts is None else len(o.b.parts), *o.long, 0) for q in (o.b.parts if o.b.parts is not None else [o.p])]
             f = getattr(o, "front", None)
             if bad > .12 and f is not None and f[1] is not None:
                 for i, z in enumerate(bads):
-                    if z[8] == o.n: bads[i] = (*z[:2], 0.0, 0.0, *z[4:10], 0.0, 0.0)
-                bads.append((*(f[0] + f[1] * .05), *f[1], .6 * o.b.r + .3 * me, bad, 0.0, o.age, o.n, 1, *f[1]))
+                    if z[8] == o.n: bads[i] = (*z[:2], 0.0, 0.0, *z[4:10], 0.0, 0.0, 0)
+                bads.append((*(f[0] + f[1] * .05), *f[1], .6 * o.b.r + .3 * me, bad, 0.0, o.age, o.n, 1, *f[1], 1))
             if good > .05 and o.b.parts is None and o.age > 0: goods.append((*o.p, *o.v, o.r, good))
         if goods and not line and not (self.glides() and np.hypot(*lag) > .5):      # and for each thing worth having: steer for where it will be, slowing down in time
             g = np.array(goods); g = g[np.argsort(np.hypot(*(g[:, :2] - start).T) / (g[:, 5] + .1))[:9]]; extra, first_way = self.pursue(start, lag, g, W, t); path = np.concatenate([path, extra], 1); A = np.concatenate([A, first_way])
         m = path.shape[1]; cost = np.zeros(m); self.risk = 0.0
         if bads:
-            b = np.array(bads); d0 = np.hypot(*(b[:, :2] - self.pos).T); b = b[np.argsort(d0)[:16 if few else 44]]; b = b[np.argsort(b[:, 8], kind='stable')]; new = np.flatnonzero(np.r_[True, np.diff(b[:, 8]) > 0]); v = b[:, 2:4].copy(); q = b[:, :2].copy(); hunts = b[:, 6] > .3; sp = np.hypot(*v.T); sp[hunts] = np.maximum(sp[hunts], np.clip(self.fast, .8 * self.speed() / SEE, 1.3 * self.speed() / SEE)); w = 1.0; grow = .012 * self.W + .10 * sp * (1 + (b[:, 7] < 3)); worst = np.zeros((m, len(b)))
+            b = np.array(bads); d0 = np.hypot(*(b[:, :2] - self.pos).T); b = b[np.argsort(d0)[:16 if few else 44]]; b = b[np.argsort(b[:, 8], kind='stable')]; new = np.flatnonzero(np.r_[True, np.diff(b[:, 8]) > 0]); v = b[:, 2:4].copy(); calm = np.clip(1 - np.hypot(*(v - b[:, 10:12]).T) / (.05 * self.W), 0, 1)[:, None] * (b[:, 6:7] < .3); v = v + calm * (b[:, 10:12] - v); q = b[:, :2].copy(); hunts = b[:, 6] > .3; sp = np.hypot(*v.T); sp[hunts] = np.maximum(sp[hunts], np.clip(self.fast, .8 * self.speed() / SEE, 1.3 * self.speed() / SEE)); w = 1.0; grow = .012 * self.W + .10 * sp * (1 + (b[:, 7] < 3) + 2.5 * b[:, 12]);  worst = np.zeros((m, len(b)))
             for f in (0, .5, 1.0):                                           # until our answer lands
                 if hunts.any(): u = self.pos + lag * f - q[hunts]; v[hunts] += .28 * w * (u / np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-6) * sp[hunts][:, None] - v[hunts])
                 q = q + v * DT * (f > 0)
