@@ -107,11 +107,11 @@ def numbers(words, loose=False):
 def halves(run, found, p, size):
     """Narrow spaces: "Score 40" may look like one word. Cut where letters turn into digits, or back, and the gap is wider than the others."""
     if len(run) < 2: return [run] if run else []
-    gap = [found[b][0] - found[a][0] - found[a][2] for a, b in zip(run, run[1:])]; usual = sorted(gap)[(len(gap) - 1) // 2]; best = p[run].argmax(1); out = [[run[0]]]
+    gap = [found[b][0] - found[a][0] - found[a][2] for a, b in zip(run, run[1:])]; usual = sorted(gap)[(len(gap) - 1) // 2] if len(gap) > 1 else .18 * size; best = p[run].argmax(1); out = [[run[0]]]
     letter = (best >= 10) & (best != JUNK)                    # 0 and 1 may be an O and an I
     for j, g in enumerate(gap):
         left, right = letter[:j + 1], letter[j + 1:]; a, b = bool(left[-2:].any()), bool(right[:2].any()); da, db = not letter[max(0, j - 1):j + 1].any(), not letter[j + 1:j + 3].any()
-        wide = g > max(.2 * size, 1.7 * max(usual, 0) + 1); out.append([]) if wide and (a and db or da and b) else None; out[-1].append(run[j + 1])
+        wide = g > max(.2 * size, 1.5 * max(usual, 0) + .5); out.append([]) if wide and (a and db or da and b) else None; out[-1].append(run[j + 1])
     return out
 
 def read(gray, k=1.0, most=350):
