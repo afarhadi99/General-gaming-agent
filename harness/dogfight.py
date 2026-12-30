@@ -98,15 +98,18 @@ class Dogfight(Skill):
         if np.hypot(*shift) > .004 * self.W and self.scrolls >= 3:            # what keeps its place on the glass while the view moves is a label or a bar, not a thing
             now = self.coarse(); self.rounds += 1; self.glass = now if self.glass is None else self.glass + max(.03, 1 / self.rounds) * (now - self.glass)
         self.was_at = [(b.sx, b.sy) for b in blobs]
-        lo, hi = self.cam, self.cam + (self.W, self.H); self.seen_lo = np.minimum(self.seen_lo, lo); self.seen_hi = hi.copy() if self.seen_hi is None else np.maximum(self.seen_hi, hi)
+        lo, hi = self.cam, self.cam + (self.W, self.H); self.seen_lo = np.minimum(self.seen_lo + .002 * (lo - self.seen_lo), lo); self.seen_hi = hi.copy() if self.seen_hi is None else np.maximum(self.seen_hi + .002 * (hi - self.seen_hi), hi)      # slowly forgotten, as our reckoning drifts
         if self.scrolls >= 3 and self.pos is not None and self.seen_me > t - .5:
             for a in (0, 1):                                              # we are near the rim and the view has stopped following: the world ends there
                 lim = (self.W, self.H)[a]; r = (self.pos[a] - self.cam[a]) / lim
                 if abs(self.pan[a]) < .012 * self.W:
-                    if r < .3: self.ends[a] = float(lo[a])
-                    if r > .7: self.ends[a + 2] = float(hi[a])
-            more = .2 * self.W; m = .02 * self.W; e = self.ends
+                    if r < .3: self.wall(a, float(lo[a]), t)
+                    if r > .7: self.wall(a + 2, float(hi[a]), t)
+            more = .2 * self.W; m = .02 * self.W; e = [None if q is None or t - q[1] > 60 or (self.pos[i % 2] - q[0]) * (1 if i < 2 else -1) < -.02 * self.W else q for i, q in enumerate(self.ends)]; self.ends = e; e = [q and q[0] for q in e]      # old ones, and those we are beyond, are wrong
             self.box = np.array([(e[a] + m if e[a] is not None else self.seen_lo[a] - more) for a in (0, 1)] + [(e[a + 2] - m if e[a + 2] is not None else self.seen_hi[a] + more) for a in (0, 1)])
+    def wall(self, i, at, t):
+        far = self.ends[(i + 2) % 4]; self.ends[i] = (at, t)
+        if far is not None and (far[0] - at) * (1 if i < 2 else -1) < .98 * (self.W, self.H)[i % 2]: self.ends[(i + 2) % 4] = None; self.seen_lo, self.seen_hi = self.cam.copy(), self.cam + (self.W, self.H)      # a world smaller than the view: the other one is out of date
     def coarse(self): return (cv2.resize(self.mask * 255, (100, round(100 * self.H / self.W)), interpolation=cv2.INTER_AREA) > 8).astype(np.float32)
     def on_glass(self, b, now):
         if self.rounds < 8: return False
@@ -200,7 +203,8 @@ class Dogfight(Skill):
             ui.add(i); uj.add(j); o = old[i]; b = big[j]; o.flash = b.kind is not o.kind; o.odd = getattr(o, "odd", 0) + 1 if o.flash else 0
             if o.odd >= 3: o.kind, o.odd = b.kind, 0
             o.saw(b, t); new.append(o)
-        self.gone = [o for i, o in enumerate(old) if i not in ui]
+        self.gone = [o for i, o in enumerate(old) if i not in ui]; there = [i for i, o in enumerate(old) if o.seen > t - 1.5 * dt and o.age > 2]
+        if len(there) >= 6 and sum(i in ui for i in there) < .25 * len(there): self.ends, self.seen_lo, self.seen_hi, self.ghost = [None] * 4, self.cam.copy(), self.cam + (self.W, self.H), None      # everything changed at once: another scene
         for j, b in enumerate(big):
             if j not in uj: new.append(Thing(b, t))
         for o in self.gone:                                                # hidden behind something, or blinking: keep it for a moment
@@ -292,8 +296,8 @@ class Dogfight(Skill):
             o = next(o for o in self.things if o.id == self.id)
             for i, (p, lim) in enumerate(((o.x, self.W), (o.y, self.H))):
                 r = p - self.cam[i]
-                if push[i] < 0 and r < .18 * lim and self.pos[i] - p < .003 * self.W: self.box[i] = p; stuck = True
-                if push[i] > 0 and r > .82 * lim and p - self.pos[i] < .003 * self.W: self.box[i + 2] = p; stuck = True
+                if push[i] < 0 and r < .18 * lim and self.pos[i] - p < .003 * self.W: self.box[i] = p; stuck = True; self.wall(i, p - .02 * self.W, t) if self.scrolls >= 3 else None
+                if push[i] > 0 and r > .82 * lim and p - self.pos[i] < .003 * self.W: self.box[i + 2] = p; stuck = True; self.wall(i + 2, p + .02 * self.W, t) if self.scrolls >= 3 else None
                 self.box[i] = min(self.box[i], p); self.box[i + 2] = max(self.box[i + 2], p)
         for o in self.things:
             if o.seen < t or o.age < 1 or stuck and o.id == self.id: continue
