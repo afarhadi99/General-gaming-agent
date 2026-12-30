@@ -62,3 +62,108 @@ def alike(t, name):
         more = max(0, cv2.connectedComponents(t, connectivity=8)[0] - 1 - sum(c in "ij" for c in word) - len(word.replace(" ", "")))      # letters can run together, but not fall apart
         x = np.concatenate([flat(a, len(w)) for a, w in zip(parts, ws)]); best = max(best, max(float(np.corrcoef(x, q)[0, 1]) for q in drawn(word)) - max(0.0, off - .12) - .12 * more)
     return round(best, 3)
+
+# -- reading letters: the same idea for single letters and digits in a font we have never seen
+UPPER, LOWER, DIGIT = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "0123456789"
+SIGNS = "+-×÷=/*?"
+@functools.lru_cache(1)
+def letters():
+    """Every letter, digit and sign in the fonts that come with OpenCV and Pillow: (characters, shapes, width / height)."""
+    draw = []
+    for f, thick in [(f, t) for f in FONTS for t in (3, 6)]:
+        def hershey(c, f=f, thick=thick): im = np.zeros((130, 130), np.uint8); cv2.putText(im, c, (20, 95), f, 2.6, 255, thick, cv2.LINE_AA); return im
+        draw.append((hershey, UPPER + LOWER + DIGIT + "+=/*?"))
+    if hasattr(cv2, "FontFace"):                                                # newer versions of OpenCV carry real fonts
+        try:
+            for face, weight in (("sans", 400), ("sans", 700), ("italic", 500)):
+                font = cv2.FontFace(face)
+                def real(c, font=font, weight=weight): im = np.zeros((130, 130, 3), np.uint8); cv2.putText(im, c, (20, 95), (255, 255, 255), font, 72, weight); return im[:, :, 0]
+                real("A"); draw.append((real, UPPER + LOWER + DIGIT + "+=/*?"))
+        except (cv2.error, TypeError): pass
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+        font = ImageFont.load_default(72)
+        for bold in (0, 3):
+            def aileron(c, bold=bold): im = Image.new("L", (130, 130)); ImageDraw.Draw(im).text((20, 20), c, 255, font, stroke_width=bold); return np.array(im)
+            draw.append((aileron, UPPER + LOWER + DIGIT + "+=/*?"))
+    except (ImportError, TypeError, OSError): pass
+    for t in (8, 14):                                                           # signs that some fonts lack
+        def sign(c, t=t):
+            im = np.zeros((130, 130), np.uint8)
+            if c == "-": cv2.rectangle(im, (30, 60), (90, 60 + t), 255, -1)
+            if c == "×": cv2.line(im, (35, 40), (85, 90), 255, t); cv2.line(im, (85, 40), (35, 90), 255, t)
+            if c == "÷": cv2.rectangle(im, (30, 62), (92, 62 + t - 4), 255, -1); cv2.circle(im, (61, 42), t - 1, 255, -1); cv2.circle(im, (61, 86), t - 1, 255, -1)
+            return im
+        draw.append((sign, "-×÷"))
+    cs, vs, ws = [], [], []
+    for f, chars in draw:
+        for c in chars:
+            im = f(c); r, k = np.where((im > 100).any(1))[0], np.where((im > 100).any(0))[0]
+            if len(r) and len(k): g = im[r[0]:r[-1] + 1, k[0]:k[-1] + 1]; cs.append(c); vs.append(shape(g)); ws.append(g.shape[1] / g.shape[0])
+    return np.array(cs), np.array(vs), np.array(ws)
+def shape(g):
+    """One mark, stretched to a common size and softened, ready to compare."""
+    v = np.zeros((30, 22), np.float32); v[3:27, 3:19] = cv2.resize(g.astype(np.float32), (16, 24), interpolation=cv2.INTER_AREA if g.shape[0] > 24 else cv2.INTER_LINEAR); v = cv2.GaussianBlur(v, (0, 0), 1.3).ravel(); v -= v.mean(); return v / (np.linalg.norm(v) + 1e-6)
+
+class Letters:
+    """Reads marks one at a time. What the page itself showed us (a keyboard on the screen, a letter we typed) counts more than our own fonts."""
+    def __init__(self): self.known = {}; self.memo = {}
+    def learn(self, c, g):
+        """This mark on the page is certainly a c."""
+        q = self.known.setdefault(c, []); v = shape(g)
+        if all(float(v @ o[0]) < .97 for o in q) and len(q) < 6: q.append((v, g.shape[1] / g.shape[0])); self.memo.clear()
+    def scores(self, g, chars):
+        """How much a mark looks like each of `chars`: about 1 for the same letter."""
+        key = (g.tobytes(), g.shape, chars)
+        if key in self.memo: return self.memo[key]
+        if len(self.memo) > 3000: self.memo.clear()
+        cs, vs, ws = letters(); q = shape(g); w = g.shape[1] / g.shape[0]; s = vs @ q - .28 * np.maximum(0, np.abs(np.log(w / ws)) - .12); out = {}
+        for c in chars:
+            m = s[cs == c]; b = float(m.max()) if len(m) else -1.0
+            for v, r in self.known.get(c, ()): b = max(b, float(v @ q) + .06 - .5 * max(0.0, abs(np.log(w / r)) - .06))
+            out[c] = b
+        self.memo[key] = out; return out
+    def read(self, g, chars):
+        s = self.scores(g, chars); c = max(s, key=s.get); return c, s[c]
+
+def marks(gray, least=7, most=90, contrast=45):
+    """Everything on the picture that could be a letter, dark or light: rows of words, each word a list of (x, y, w, h, look). Dots
+    belong to the letter under or over them."""
+    H, W = gray.shape; out = []; g = gray.astype(np.int16)
+    k = cv2.getStructuringElement(cv2.MORPH_RECT, (2 * (least + 10) + 1, 2 * (least + 10) + 1))
+    for sign in (1, -1):
+        hat = cv2.subtract(gray, cv2.morphologyEx(gray, cv2.MORPH_OPEN, k)) if sign > 0 else cv2.subtract(cv2.morphologyEx(gray, cv2.MORPH_CLOSE, k), gray)
+        m = (hat > contrast).astype(np.uint8); n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); items = []
+        for i in range(1, min(n, 1500)):
+            x, y, w, h, a = st[i]
+            if a >= 3 and h <= most and w <= 1.6 * most and x > 0 and y > 0 and x + w < W and y + h < H: items.append([int(x), int(y), int(w), int(h), int(a)])
+        out += [(sign, hat, r) for r in rows(items, least)]
+    return out
+def rows(items, least=7):
+    """Puts marks into lines and words."""
+    big = sorted((q for q in items if q[3] >= least and q[2] < 2.2 * q[3] + 4 and q[4] > .1 * q[2] * q[3]), key=lambda q: q[0]); lines = []
+    for q in big:
+        best = None
+        for l in lines:
+            p = l[-1]; gap = q[0] - p[0] - p[2]; h = max(z[3] for z in l[-3:]); over = min(p[1] + p[3], q[1] + q[3]) - max(p[1], q[1])
+            if -.2 * h < gap < 1.6 * h and over > .4 * min(p[3], q[3]) and max(q[3], h) < 2.3 * min(q[3], h) and (best is None or gap < best[0]): best = (gap, l)
+        if best: best[1].append(q)
+        else: lines.append([q])
+    small = [q for q in items if q not in big] if len(big) < 400 else []
+    for l in lines:
+        h = max(q[3] for q in l); x0, x1, y0, y1 = l[0][0], l[-1][0] + l[-1][2], min(q[1] for q in l), max(q[1] + q[3] for q in l)
+        for q in small:                                                         # dots of i and j, bars of minus and equals
+            if x0 - 1.2 * h < q[0] < x1 + 1.2 * h and y0 - .5 * h < q[1] and q[1] + q[3] < y1 + .15 * h and q[2] < 1.2 * h: l.append(list(q))
+        l.sort(key=lambda q: q[0]); i = 0
+        while i < len(l) - 1:                                                   # parts that stand above each other are one letter
+            a, b = l[i], l[i + 1]; over = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+            if over > .5 * min(a[2], b[2]): x, y = min(a[0], b[0]), min(a[1], b[1]); l[i:i + 2] = [[x, y, max(a[0] + a[2], b[0] + b[2]) - x, max(a[1] + a[3], b[1] + b[3]) - y, a[4] + b[4]]]
+            else: i += 1
+    return lines
+def words(line, wide=.42):
+    """Cuts one line at the gaps between words."""
+    h = float(np.median(sorted(q[3] for q in line)[len(line) // 3:])); out = [[line[0]]]
+    for a, b in zip(line, line[1:]):
+        if b[0] - a[0] - a[2] > wide * h: out.append([b])
+        else: out[-1].append(b)
+    return out
