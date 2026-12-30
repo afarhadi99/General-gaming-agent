@@ -398,25 +398,28 @@ class Dogfight(Skill):
         for o in self.things:
             if o.age >= 1 and self.display(o, t): continue
             still = o.range < .012 * self.W or o.age > 4 and np.ptp([q[1] for q in o.pts]) + np.ptp([q[2] for q in o.pts]) < .004 * self.W
-            if getattr(o.kind, 'good', False) and o.kind.hits < 3 * o.kind.passes + 4: continue
+            if self.prized(o): continue
             if o.id == self.id or o.kind in self.look or o.age < 1 or still and (not (self.box[0] <= o.x <= self.box[2] and self.box[1] <= o.y <= self.box[3]) or o.kind.hits < 2 and (o.born < getattr(self, 'first', t) + 5 or o.kind.passes >= 1)): continue                 # lives and scores along the rim, and what was there from the start, are not targets
             o.foe = o.kind.foe * (.4 if still and o.kind.hits < 2 else .6 if still else 1)
             if o.kind.passes >= 2 and o.foe < .35: continue
             out.append(o)
         return out
+    def prized(self, o):
+        """Of a kind we took before without harm, and of the same measures: colours alone can mislead."""
+        return getattr(o.kind, 'good', False) and o.kind.hits < 3 * o.kind.passes + 4 and any(abs(o.w - w) < .25 * w and abs(o.h - h) < .25 * h for w, h in o.kind.forms)
     def gifts(self, t):
         """Things there to be taken: they turned up during play and keep still, or were left behind by something we shot and let our shots fly through.
         Touch one. If it is gone and we are not, that kind is good to have; if it costs us our ship, never again."""
-        out = []; m = self.size or .04 * self.W; when, kind, one = getattr(self, 'touched', (-9, None, 0))
+        out = []; m = self.size or .04 * self.W; when, kind, one, form = getattr(self, 'touched', (-9, None, 0, None))
         if kind and .3 < t - when < 1.2 and t - self.seen_me > .3: kind.bad = True
-        elif kind and .5 < t - when < 1.2 and not any(o.id == one for o in self.things) and not getattr(kind, 'bad', False): kind.good = True
+        elif kind and .5 < t - when < 1.2 and not any(o.id == one for o in self.things) and not getattr(kind, 'bad', False): kind.good, kind.forms, self.touched = True, (getattr(kind, 'forms', []) + [form])[-6:], (-9, None, 0, None)
         for o in self.things:
             if o.id == self.id or o.kind.small or getattr(o.kind, 'bad', False) or getattr(o, 'again', 0) >= 3: continue
             if not hasattr(o, 'left'): o.left = o.born > self.first + 2 and self.on_screen(o.x, o.y, .08)      # it did not come in from outside
-            good = getattr(o.kind, 'good', False) and o.kind.hits < 3 * o.kind.passes + 4; left = (good or (o.left or o.kind.passes >= 3) and o.kind.passes >= max(1, 3 * o.kind.hits)) and o.age >= (2 if good else 4) and np.hypot(o.vx, o.vy) < .2 * self.W and .2 * m * m < o.w * o.h < 6 * m * m
+            good = self.prized(o); left = (good or (o.left or o.kind.passes >= 3) and o.kind.passes >= max(1, 3 * o.kind.hits)) and o.age >= (2 if good else 4) and np.hypot(o.vx, o.vy) < .2 * self.W and .2 * m * m < o.w * o.h < 6 * m * m
             still = o.kind.hits < 2 and o.range < .012 * self.W and o.age >= 3 and o.born > self.first + 5 and .05 * m * m < o.area < 1.5 * m * m
             if not (left or still) or getattr(o, 'dud', 0) > 2 or not (self.box[0] < o.x < self.box[2] and self.box[1] < o.y < self.box[3]): continue
-            if abs(o.x - self.pos[0]) < .5 * m + .5 * o.w * left and abs(o.y - self.pos[1]) < .5 * m + .5 * o.h * left: o.dud = getattr(o, 'dud', 0) + 1; self.touched = (t, o.kind, o.id)
+            if abs(o.x - self.pos[0]) < .5 * m + .5 * o.w * left and abs(o.y - self.pos[1]) < .5 * m + .5 * o.h * left: o.dud = getattr(o, 'dud', 0) + 1; self.touched = (t, o.kind, o.id, (o.w, o.h))
             if (left or o.age >= 8) and sum(q is not o and abs(q.y - o.y) < .4 * o.h and abs(q.h - o.h) < .4 * o.h and abs(q.x - o.x) < 4 * o.h for q in self.things) < 2: out.append(o)      # three in a row are letters
         out.sort(key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]))
         for o in out[:1]:
@@ -461,7 +464,7 @@ class Dogfight(Skill):
         cost += .6 * np.hypot(*(u - .5).T)
         if chase: cost += 1.2 * (np.clip(2 * np.abs(u - .5), 0, 1.2) ** 5).sum(1)      # hunters win in corners
         real = [o for o in foes if o.foe > .3]
-        for o in gifts[:3]: x, y = o.at(q); cost += (8 if getattr(o.kind, 'good', False) else 4) * np.minimum(.4, np.hypot(P[..., 0] - x[:, None], P[..., 1] - y[:, None]) / self.W).mean(0)
+        for o in gifts[:3]: x, y = o.at(q); cost += (8 if self.prized(o) else 4) * np.minimum(.4, np.hypot(P[..., 0] - x[:, None], P[..., 1] - y[:, None]) / self.W).mean(0)
         if real: g = np.min([np.abs(np.hypot(end[:, 0] - o.at(.8)[0], end[:, 1] - o.at(.8)[1]) - .3 * self.W) for o in real], 0) / self.W; cost += 2 * g
         cost += .05 * (A == 0) - .04 * (WAYS[A] == np.array(self.push)).all(1); return int(A[cost.argmin()])
     def shoot(self, foes, way, t):
