@@ -329,11 +329,12 @@ class Gunship(Skill):
         if not foes: return np.zeros((len(T), len(side)))
         L, D = self.frame(); sv = self.shot_v or .5 * D; tip = me.a + me.d / 2; foes = sorted(foes, key=lambda o: o.a)
         ours = sorted([o for o in [*self.things, *self.ghosts] if o.kind == "ours"], key=lambda o: -o.a); dead = set()
+        fa, fd, fw, fva = (np.array([getattr(o, k) for o in foes]) for k in ("a", "d", "w", "va"))
         for r in ours:                                                # shots on their way will remove some targets: don't aim at those again
-            for q, o in enumerate(foes):
-                if q in dead or o.a < r.a - o.d / 2: continue
-                tt = max(0.0, (o.a - r.a) / (sv - min(0, o.va) if o.va < 0 else sv)); S = self.places([o], [tt])[0]
-                if abs(S[0, 0] - (r.s + r.vs * tt)) < o.w / 2 + .5: dead.add(q); break
+            tt = np.maximum(0, (fa - r.a) / (sv - np.minimum(0, fva))); S = self.places(foes, tt[:, None])[0][:, 0]
+            hit = np.flatnonzero((fa >= r.a - fd / 2) & (np.abs(S - (r.s + r.vs * tt)) < fw / 2 + .5))
+            q = next((int(q) for q in hit if int(q) not in dead), None)
+            if q is not None: dead.add(q)
         live = [o for q, o in enumerate(foes) if q not in dead]
         if not live: return np.zeros((len(T), len(side)))
         everything = sorted(live + blocks, key=lambda o: o.a); a = np.array([o.a - o.d / 2 for o in everything]); va = np.array([o.va for o in everything]); w = np.array([o.w for o in everything])
