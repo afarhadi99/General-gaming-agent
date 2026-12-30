@@ -1017,3 +1017,423 @@ A square slides from left to right in time with loud music. There are spikes, bl
 A man in a spacesuit runs along a corridor in a broken station. He cannot jump, but gravity can be switched, and then he runs on the ceiling. Metres run are points; he is lost when he falls out of the picture.
 > G to flip gravity. Press G on the title too. P pauses, V turns the music off.
 = jump:g start:g avoid:p,v
+
+@ tilt marble wooden box
+? roll
+A steel marble lies in a wooden box with walls and holes. Tip the box to bring the marble to the hole marked with a flag, without letting it fall in the others. Score counts boxes solved.
+> Tip with the arrow keys. Backspace puts the marble back at the beginning; Enter goes to the next box.
+= move:arrows again:Backspace start:Enter
+
+@ eggs from the henhouse
+? catch
+Hens on a perch keep laying, and you hold the basket. Each egg caught is a point, a broken egg costs a heart, and you have three hearts.
+> Slide the basket with the mouse, or with the arrow keys left and right if you prefer. Click to start.
+= move:mouse-lr|lr point:move start:click
+
+@ cell eats cells
+? unknown / dogfight
+You're a small blob in a dish with many other blobs. Swallow whoever is smaller and stay away from whoever is bigger. Your mass is your score.
+> The blob follows the mouse pointer. Space splits it in two, W throws out some mass. Type a nickname and press Enter to join.
+= move:mouse point:move use:Space,w start:Enter
+
+@ astronaut gravity corridor
+? runner
+An astronaut runs non stop through a space station with holes in the floor and in the ceiling. You can turn gravity over so that they run on the other side. Score is the seconds you last.
+> Click or press G to flip. The run starts when the page has loaded and starts anew after each fall.
+= jump:click,g point:click
+
+@ galactic wave line-up
+? shooter
+Rows of jellyfish from space come lower and lower, and only your cannon at the bottom can stop them. The ones in the back row are worth 30, in the middle 20, in front 10. If they land you have lost.
+> The left and right arrows (A and D work too) shift the cannon, and the up arrow fires. Press F to fire up the machine.
+= move:lr|ad fire:Up start:f
+
+@ archer in the arena
+? dogfight
+You stand on an open field and skeletons walk in from every direction, some of them shooting back. Stay alive and bring down as many as you can; the score is your kill count.
+> WASD to move, aim with the mouse, left mouse button looses an arrow. Hold the right button to raise the shield. Click Play to begin.
+= move:wasd fire:click point:move,click,right-click start:click
+
+@ planets in a glass box
+? unknown
+Planets of different size are dropped in a glass box. If two of the same touch they melt into the next bigger one, and that gives points. When the heap comes over the rim it is finished.
+> The mouse decides where, the click lets the planet fall. Click after the end for a new box.
+= move:mouse-lr use:click point:move,click again:click
+
+@ claw in arcade
+? drop
+A claw travels over a heap of soft toys. Let it go down when it hangs above one, and hope the grip holds. Toys are worth 5 to 50 points, ten tries.
+> Click anywhere to lower the claw. It does the rest by itself.
+= use:click point:click
+
+@ merging animals
+? slide
+4x4 field with animals. Move them all to one side; two ants give a mouse, two mice give a cat, and so on up to the whale. The number at the top adds up what each marriage of animals is worth.
+> Swipe, or use the cursor keys. Restart button (click) top right.
+= move:arrows|swipe point:swipe again:click
+
+@ sheep herding dog
+? unknown
+You are the dog and there are twenty sheep. They run away from you, so go behind them and drive the whole herd in the pen before dark. One point for every sheep in the pen.
+> The dog runs to where the pointer is. Click = bark, which makes the sheep jump. Space begins the day.
+= move:mouse use:click point:move,click start:Space
+
+@ train switch operator
+? unknown
+Trains come out of the tunnel without stopping and each must reach the station in its colour. You only control the switches of the track. A right arrival gives +1, a wrong one -1, and it lasts 90 seconds.
+> Tap a switch to change it. Tap the station master to begin.
+= point:click start:click
+
+@ volleyball blobs
+? unknown
+Two jelly creatures play volleyball on the beach, you on the left and the computer on the right. If the ball touches the sand on the other side you get a point. The first with 15 wins.
+> A and D to slide about, W to leap. Player two, if there is one: J, L and I. Press Space to serve the next ball.
+= move:ad jump:w start:Space maybe:j,l,i
+
+@ quiz capitals
+? unknown
+Which country has this capital? Four answers, one is right. The quicker you answer the more points, up to 1000 for each of the 20 questions.
+> Answer with keys 1, 2, 3 or 4, or click on the answer. Space goes on to the next question.
+= use:1,2,3,4 point:click start:Space
+
+@ picross pictures
+? unknown
+Numbers at the side and on top tell how many squares in that line are black. Work out which ones, and a picture appears. There are no mines to fear, but a wrong square costs 1 of your 5 lives; score is pictures completed.
+> Left click blackens a square, right click marks it as empty; you can drag over several. Next picture: click the frame.
+= point:click,right-click,drag start:click
+
+@ river ferry timetable
+? unknown
+Boats of three colours come down the river and each has to land at the pier of its own colour. You draw the course and the boat follows it. One point for each boat docked, and a collision ends the game.
+> Draw a line from a boat to a pier with the mouse. To restart after a crash, click anywhere.
+= point:draw again:click
+
+@ galloping horse three tracks
+? lanes
+The camera hangs behind a horse that gallops down a road without ever stopping. There are three tracks to choose from, with fences to leap and carts to go around. Score: 1 per metre, 10 per apple.
+> Left/Right switch track, Up leaps. Tap or press any key to start. Second horse: A, D, W.
+= move:lr jump:Up start:click,Space,Enter maybe:a,d,w
+
+@ slicing paper planes
+? targets
+Paper planes are thrown up by a naughty class, and you have to cut them before they drop out of view. Never cut the inkwell. A plane is one point, three planes missed is game over.
+> Hold the mouse button and sweep across the planes. Slice the word START to begin, slice AGAIN to have another go.
+= point:swipe start:swipe again:swipe
+
+@ pinball space table
+? unknown
+A pinball table with a space theme. Hit bumpers, ramps and drop targets with the ball to collect points, three balls per game.
+> Z is the left flipper and / is the right one. Hold and release Space to pull the plunger. The arrow keys nudge the table, F2 is a new game.
+= use:z,/,Space maybe:arrows again:F2
+
+@ minefield hex garden
+? mines
+Somewhere under this lawn there are moles. Open a patch and it tells how many of its neighbours hide a mole; open a mole and you have lost. Score is the count of patches safely opened.
+> Left mouse button opens, right mouse button puts a flag. Click the smiley for a new lawn.
+= point:click,right-click again:click
+
+@ caterpillar and dewdrops
+? snake
+A caterpillar crawls over a leaf and gets one segment longer for each dewdrop it drinks. It must not bite itself or crawl off the leaf. The length minus three is the score.
+> Steer: arrow keys. The caterpillar sets out on your first arrow press. P holds the game.
+= move:arrows start:Left,Right,Up,Down avoid:p
+
+@ volcano miner
+? dig
+Dig tunnels under a volcano to find opals and rubies. If you take the earth from below a boulder it drops, and it drops on you too if you are slow. Opals 10, rubies 50.
+> W A S D to dig and walk. Press Enter to go down the shaft, and Q if you are stuck and want to give up the level.
+= move:wasd start:Enter maybe:q
+
+@ sokoban warehouse penguin
+? board
+A penguin has to shove ice crates onto the blue marks of a storehouse. Crates can be pushed, never pulled, and only one at a time. One point per finished storehouse.
+> Arrow keys walk and push. Z takes back a step, R rebuilds the room, N goes on to the next room when all marks are covered.
+= move:arrows avoid:z again:r start:n
+
+@ pilot hold line steady heart
+? follow
+Trace the path with your finger: a white track comes from the top and you keep the ball on it by turning left or right. Off the track the ball falls. One point per bend.
+> Left arrow and right arrow. Press either one to set off.
+= move:lr start:Left,Right
+
+@ firefighter ladder rooms
+? platform
+You are a firefighter in a burning tower block. Run along the floors, leap the holes and pick up the cats waiting on the balconies; every cat is worth 100 points, and the flames cost you a life.
+> Left/Right: walk. Up: jump. Down: climb down a ladder. Enter: start. Esc: pause.
+= move:lr jump:Up use:Down start:Enter avoid:Escape
+
+@ witch on broom shooter
+? gunner
+A witch flies over a pumpkin field from left to right while ghosts, crows and scarecrows come toward her. She can go anywhere on the screen. Ghost 50, crow 80, scarecrow 200, and there is a boss after every field.
+> Fly: arrows. Magic bolt: Z (keep it down for rapid fire). Lightning that clears the screen: X. Enter starts, M mutes.
+= move:arrows fire:z use:x start:Enter avoid:m
+
+@ catching ghosts photo hidden object
+? unknown
+An old attic full of junk, and somewhere in it are the twelve things from the list. Find them all. Each thing gives 100 points and quick finds in a row give more; clicking wildly costs time.
+> Click on the things you find. Hint: the lamp, or H. Mouse wheel to zoom.
+= point:click maybe:h,scroll
+
+@ hot-air balloon
+? flap
+Keep the hot-air balloon between the hills and the storm clouds. Burning gas makes it rise, otherwise it sinks. Every row of clouds passed counts one.
+> Hold the mouse button to burn gas, let go to sink. The first press starts the flight.
+= jump:click point:hold start:click
+
+@ parachute supply crate catcher
+? catch
+Aeroplanes throw out parcels over the desert and you drive the lorry beneath. Parcels that land on the lorry are 25 points, those that hit the sand are lost, and a bomb wrecks you.
+> Steer the lorry with Left and Right. Down brakes hard. Return key starts, return key replays.
+= move:lr use:Down start:Enter
+
+@ hexagon merge
+? slide
+Numbers live on a board of hexagons. When you push, every tile glides as far as it can and two equal ones become one with the double value, which is also added to your score.
+> Push in six directions with Q, W, E, A, S and D. N deals a new board.
+= use:q,w,e,a,s,d again:n
+
+@ zero-g warship arena
+? dogfight
+Free flight in open space with a lot of pirates about, and all of them have guns. Shoot them down and collect the scrap they leave. Scrap is your score.
+> The ship moves with the arrow keys or WASD and points at the mouse cursor. Hold the mouse button for continuous fire. Q drops a mine. Enter to launch.
+= move:arrows|wasd fire:click point:move,hold use:q start:Enter
+
+@ ice cream tower defence bugs
+? towers
+Ants march along the garden path to your picnic blanket. Put sprayers, fans and magnifying glasses next to the path to stop them. Your score goes up with each ant stopped, and ten ants on the blanket means defeat.
+> Click a weapon in the bar below, then a free spot on the grass. Click a placed weapon to improve it. The button "Send wave" calls the next ants.
+= point:click start:click
+
+@ goblins and barrels
+? towers
+Goblins come along the valley and want to steal your barrels. Build archers' towers, cannons and tar pits at the side of the road with the gold you earn. Points for each goblin, and a bonus for each barrel you still have after wave 20.
+> Keys 1-4 choose a building and a mouse click puts it on the map. Right click sells. Space = next wave. P = pause.
+= use:1,2,3,4 point:click,right-click start:Space avoid:p
+
+@ asylum floors top view
+? dungeon / dogfight
+Top-down shooter in an abandoned hospital. Each floor has a dozen rooms full of zombies; find the lift to get to the next one. The score adds 10 per zombie and 250 per floor.
+> W/A/S/D walks, the mouse turns your torch and gun, click shoots, R reloads, F opens doors. Press Space to enter the building and again after death.
+= move:wasd fire:click point:move,click use:r,f start:Space
+
+@ swordsman side street
+? fight / platform
+A lone samurai walks the road to the capital and bandits get in the way. Cut them down before they cut you. You are paid in honour: one per bandit, five per captain.
+> Left, Right = walk. X = sword. Z = parry. Up = leap. Hit X to start.
+= move:lr fire:x use:z jump:Up start:x
+
+@ tightrope walking bike
+? unknown
+Balance a unicycle on a wire between two towers. The rider leans further and further to one side, and you must push against it. The score is the distance in metres until the fall.
+> Left and Right lean the rider. That is all! Any key to try again.
+= move:lr again:Space,Enter
+
+@ water pump idle
+? clicker
+Pump water out of the well. Each pump gives one drop, drops buy buckets, donkeys and windmills, and these pump without you. How many drops you've got in total is the score.
+> Space bar = pump. Buy with the keys 1 to 5 or with the mouse.
+= use:Space,1,2,3,4,5 point:click
+
+@ memory of flags
+? board
+Twenty cards lie face down and every flag is there twice. Turn over two at a time; equal ones stay open. The score starts at 1000 and each wrong pair takes 20 away.
+> Turn cards by tapping them. Tap the deck to shuffle and play once more.
+= point:click again:click
+
+@ reversi with shells
+? board
+Black shells against white shells on eight times eight squares. Close in a row of the other colour between two of yours and the whole row turns over to you. Your score is the number of shells of your colour when the board is full.
+> You are black and begin; click a marked square. Double click on the title for a rematch. Sound on/off: S.
+= point:click again:click avoid:s
+
+@ four-square pieces in a well
+? falling
+Pieces made of four squares come down the well one after another. Pack them so that a whole row is filled, and the row goes away. 1 row = 40, 2 = 100, 3 = 300, 4 = 1200.
+> J and L shift the piece, K turns it, I lets it fall at once. Start is Enter. Esc is break.
+= move:left=j,right=l use:k,i start:Enter avoid:Escape
+
+@ hammer moles of the office
+? targets
+Printers pop out of the office walls and you smash them with a hammer before they vanish again. There is a minute on the clock. Each printer is a point, hitting a colleague takes three away.
+> Smash with a mouse click. Press Enter when you are ready, or R later for another minute.
+= fire:click point:click start:Enter again:r
+
+@ moon buggy race
+? race
+Drive a buggy round a dusty circuit on the moon against three robots. The score is the number of laps finished before the two minutes are up.
+> Left/Right steer, Up accelerates, Down brakes. Space to start, R to put everything back on the grid.
+= move:lr gas:Up use:Down start:Space again:r
+
+@ lander with fuel
+? unknown
+Set the capsule down softly on one of the flat pads between the craters. The narrower the pad and the more fuel you save, the more points. Coming in too fast or crooked destroys the capsule.
+> Left/Right rotate the capsule, hold Up for the engine. Enter: new flight.
+= move:lr gas:Up again:Enter
+
+@ first person corridors
+? unknown
+You look through the eyes of a space marine in a base overrun by aliens. Shoot them, look for the coloured keycards and get out. 100 points per alien, 500 per secret room.
+> WASD to walk, mouse to look, left button to shoot, E for doors, 1-3 for weapons. Click on the picture to capture the mouse, Esc sets it free.
+= move:wasd fire:click point:move,click use:e,1,2,3 start:click avoid:Escape
+
+@ dance arrows
+? rhythm
+A robot dances and you tell it how. Arrows climb up the screen in four columns, and when one lies on its grey outline you hit the same arrow. Perfect is 300, good is 100, a miss breaks the chain.
+> Left, Down, Up, Right for the four columns. Enter picks the song and Escape opens options. - and + set the speed of the arrows.
+= use:Left,Down,Up,Right start:Enter avoid:Escape maybe:-,+
+
+@ magnet ball rolling 3D
+? roll
+Roll a glass ball over a floating labyrinth of planks up to the glowing exit. Fall off, and you begin at the last checkpoint. Quicker gives more: 5000 minus ten per second.
+> WASD roll the ball, mouse drag turns the camera. Backspace = restart level.
+= move:wasd again:Backspace maybe:drag
+
+@ island hopping tycoon trains
+? unknown
+You run a railway. Connect the towns with track, buy engines and carry coal, wood and passengers where they are wanted. The company value at the end of year ten is the score.
+> Left click lays track or places a station, drag for a longer piece. Right click removes. Mouse wheel zooms, 1 2 3 set the speed of time, Space pauses.
+= point:click,drag,right-click maybe:scroll,1,2,3 avoid:Space
+
+@ lawyer card solitaire
+? unknown
+The classic patience: seven columns, a stock and four foundations to be built from ace to king by suit. You get ten points for every card that reaches a foundation.
+> Drag cards between the columns, click the stock to turn over a new card, double click sends a card home. Undo with Ctrl+Z. The Deal button starts a new game.
+= point:drag,click again:click avoid:Control,z
+
+@ swapping masks
+? match
+Swap two neighbouring masks so that three or more alike stand in a line; they vanish and others drop from the top. Longer lines and chain reactions bring more points. 30 swaps in all.
+> Click one mask and then the one beside it, or drag it over. H gives a hint.
+= point:click,drag maybe:h
+
+@ rooftop chimney climber
+? platform
+Little chimney sweep wants to get all brushes back. They lie on roofs, ledges and moving lifts. Collect a brush for 5 points and reach the door for 50; falling in the street costs a life.
+> A = left, D = right, Space = jump (press twice for a double jump). R tries the level from the beginning. Click a level on the map to play it.
+= move:ad jump:Space again:r start:click
+
+@ mirror laser beam
+? unknown
+A red beam leaves the lamp and has to end in the crystal. Turn the mirrors standing on the floor until it does. There are 60 rooms and your score is how many you lit.
+> Click a mirror to turn it a quarter. Click the arrow for the following room. M: music.
+= point:click start:click avoid:m
+
+@ skateboard street
+? lanes
+You are looking over the shoulder of a skateboarder who rushes down an endless street of three lanes. Hop over the barriers, dodge buses, and pick up coins. Distance and coins make up the score.
+> A/D: change lane. W: ollie. S: crouch. Space: start / try again.
+= move:ad jump:w use:s start:Space
+
+@ breakout with crates
+? paddle
+Knock down a wall of bottles with a bouncing ball. The bat at the bottom keeps the ball from getting lost. Green bottles 1 point, brown ones 3, golden ones 7, and you have five balls.
+> N and M move the bat to the left and to the right. Space releases the ball. When all balls are gone, Y plays again.
+= move:left=n,right=m start:Space again:y
+
+@ asteroid belt vector
+? shooter
+Your triangular ship floats among drifting rocks, which break in two when hit. Clear the belt and a new one comes. Big rocks 20 points, medium 50, little 100.
+> Left and Right turn the ship, Up is thrust, Space fires, Shift jumps through hyperspace to a random place. Press 1 to start.
+= move:lr gas:Up fire:Space maybe:Shift start:1
+
+@ curling stones
+? launch
+Slide your stones over the ice so that they stop near the middle of the rings. Each end pays one point for every stone that lies closer than the best stone of the computer.
+> Hold the left mouse button on the stone, pull back to set direction and strength, and let go. Click the Next End button to continue.
+= point:drag start:click
+
+@ lantern hedge maze
+? maze
+Walk through the corridors of a hedge maze and gather all the lanterns. Four gardeners are after you, and they're not in the mood to talk. A lantern is 10 points, a whole maze 500.
+> Controls are the arrow keys. Enter lets you in. Pause with P, sound with S.
+= move:arrows start:Enter avoid:p,s
+
+@ bubble cannon under ceiling
+? match
+Coloured balloons hang below the ceiling, and you shoot more of them from the floor. When three or more of a colour meet they burst, along with everything hanging from them. 10 points a balloon, and the ceiling sinks slowly.
+> Aim by moving the mouse and shoot with a click. Right click swaps the balloon for the next one. Space bar: new game.
+= fire:click point:move,click,right-click again:Space
+
+@ mines desert sweeper
+? mines
+A desert strip of 16 x 16 fields with 40 buried shells. Uncover all fields that hold no shell. The digit in a field is the quantity of shells touching it. Result: percentage of the desert cleared.
+> Move the cursor with the arrow keys, D digs, F flags. Or mouse: left digs, right flags. N = new desert.
+= move:arrows use:d,f point:click,right-click again:n
+
+@ canoe down rapids
+? unknown
+Paddle a canoe down a wild river, seen from above. The stream carries you along; keep clear of rocks and go between the coloured poles. A gate passed is 20 points, a gate missed is minus 5.
+> Z paddles on the left and X paddles on the right; alternating them goes straight ahead. Enter starts the descent, Escape goes back to the menu.
+= use:z,x start:Enter avoid:Escape
+
+@ robot battery one tile
+? crawl
+A cleaning robot moves through a dark cave one square per key press, and each step uses a bit of its battery. Find charging cells, avoid the slimes (they only move when you do) and take the stairs. The score is the number of floors.
+> hjkl or the arrow keys move the robot. Space stays put. Press r after the battery is empty.
+= move:arrows use:Space again:r maybe:h,j,k,l
+
+@ go stones five in a row
+? board
+Two players put stones on a 15 by 15 board, you black and the machine white. Get five of yours in an unbroken line, whichever direction. A win is one point, and the machine grows stronger after each.
+> Click on a crossing to put a stone. "Again" button for another game (click). U: take back.
+= point:click again:click avoid:u
+
+@ hot dog stand upgrade
+? clicker
+Bake cookies? No, here it is hot dogs. Every click on the big sausage makes one, and with hot dogs you hire cooks, vans and factories that make more on their own. The score is the total number of hot dogs ever made.
+> Click the sausage, click the shop entries on the right to buy. S saves.
+= point:click maybe:s
+
+@ peg solitaire on a cross
+? unknown
+Jump one peg over another into an empty hole and the jumped peg is taken off. You go on until no jump is left. The score is the number of pegs removed.
+> Drag a peg to the hole where it should land. R sets the pegs up again, U takes the last jump back.
+= point:drag again:r avoid:u
+
+@ sushi conveyor cook
+? unknown
+Customers sit down at the bar and ask for a certain roll. Put rice, seaweed and fish on the mat in the right quantities, roll it, and serve before they lose patience. Your score is the money earned today.
+> Everything is done with the mouse: click on the ingredients, then on the mat to roll. Click the empty plates to clear them away.
+= point:click
+
+@ stacking pancakes
+? drop
+A pancake swings to and fro over the plate. Drop it so that it covers the one below; whatever sticks out is cut off. One point per pancake on the pile, and it is over when you miss the pile completely.
+> One button: Space. It drops the pancake and, once you've lost, serves you a new plate.
+= use:Space start:Space
+
+@ elevator operator
+? unknown
+You work the lift of a ten-floor hotel. Guests wait with a number over their heads, bring each to that floor before they turn red. A tip of 1 to 5 coins per guest is your score.
+> Up and Down move the lift, Space opens the doors. Press Enter to begin your shift.
+= move:ud use:Space start:Enter
+
+@ rally top-down
+? race
+Top view rally through forest and snow. Reach each checkpoint before the timer is at zero, and every one adds time and 1000 points. Trees are hard.
+> Accelerate: X. Brake: Z. Steering: left and right cursor keys. Handbrake: Space. Press X to begin the stage, and Backspace puts you back at the start line.
+= gas:x use:z,Space move:lr start:x again:Backspace
+
+@ drum machine four pads
+? rhythm
+Circles slide down four strings toward a white bar in time with a rock song. Strike the right pad exactly when a circle covers the bar; the score rises with accuracy and combo.
+> D, F, J, K are the four pads. Select the song with a click. Escape leaves the song.
+= use:d,f,j,k start:click avoid:Escape
+
+@ basketball street hoop
+? launch
+Throw the ball through the hoop, which moves a little after each basket. A basket is 2 points, a clean one without the ring 3. One miss and the count goes back to nil.
+> Swipe from the ball towards the hoop; the longer the swipe, the harder the throw.
+= point:swipe
+
+@ dwarf digs for beer
+? dig
+A dwarf looks for gold deep below the inn. The ground is soft and can be dug in four directions, stones above an empty hole come down. Bring gold up to the inn to turn it into points.
+> Dig with the arrows. Space puts down a ladder, B a stick of dynamite. New shift: N.
+= move:arrows use:Space,b again:n
+
+@ bridge builder
+? unknown
+Build a bridge that holds when the lorry drives over it. You have a budget for beams and cables, and the money you don't spend is your score.
+> Drag from joint to joint to add a beam, right click deletes one. Space lets the lorry go. Ctrl+Z to undo, R to clear everything.
+= point:drag,right-click use:Space avoid:Control,z again:r

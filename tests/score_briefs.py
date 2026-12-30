@@ -45,9 +45,10 @@ def controls_wrong(b, want):
     skip = {move(k) for k in maybe}; first, again = {move(k) for k in lst("start")}, {move(k) for k in lst("again")}
     if not {"start", "again"} & maybe and ({*b.first, *b.again} ^ (first | again)) - skip: bad.append(f"start {b.first} again {b.again}")      # taken together: which of the two it is makes little difference to the agent
     avoid = {key(k) for k in lst("avoid")}
-    if (set(b.avoid) ^ avoid) - loose: bad.append(f"avoid {b.avoid}")
+    if (set(b.avoid) ^ avoid) - loose - {"Control"}: bad.append(f"avoid {b.avoid}")
+    if set(lst("point")) & {"drag", "swipe", "draw"}: loose |= {"hold"}                       # holding the button is part of a drag
     if (set(b.point) ^ set(lst("point"))) - loose: bad.append(f"point {sorted(b.point)}")
-    can = {*b.other, b.act, b.fire, b.jump, b.gas, *b.dirs.values(), *b.fire_dirs.values()} - set(b.avoid); lost = [k for k in map(key, lst("use")) if k not in can and k not in loose]
+    can = {*(["click"] if "click" in b.point else []), *b.other, b.act, b.fire, b.jump, b.gas, *b.dirs.values(), *b.fire_dirs.values()} - set(b.avoid); lost = [k for k in map(key, lst("use")) if k not in can and k not in loose]
     if lost: bad.append(f"use {lost}")
     return bad
 

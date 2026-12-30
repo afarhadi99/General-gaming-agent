@@ -7,13 +7,13 @@ WASD = {"left": "a", "right": "d", "up": "w", "down": "s"}
 WAYS = ("left", "right", "up", "down")
 START = r"start|begin|new game|play again|restart|retry|replay|try again|after a (?:game|loss|crash)|choose a hero|continue|skip|in the menu"
 ROLES = {   # what a control is for, from the words around it. One control can have several
-    "avoid": r"\bpaus(?:e|es|ed|ing)\b|\b(?:stops?|freezes?) (?:the )?(?:time|game|clock)\b|\bfor a break\b|\btak(?:e|es|ing) (?:\w+ ){0,3}back\b|\b(?:un)?mut(?:e|es|ing)\b|\bsounds?\b|\bmusic\b|\bvolume\b|full ?-?screen|\bquits?\b|\bgives? up\b|\bundo(?:es)?\b|\bexits? (?:to|the game)\b|\bhelp\b|\b(?:goes|go|returns?|gets?|back) (?:back )?(?:to )?(?:the |a )?(?:main )?(?:menu|title|song list|level list|map screen)\b|\bleaves? the (?:game|puzzle|level|room|match|table)\b|^\W*esc(?:ape)?(?: or)?\W+(?:the |main |opens? |shows? )*menu\b|\bback to the (?:menu|title|song list|list)\b|\bscreenshots?\b|\bsettings\b|\boptions\b|\b(?:shows?|opens?|closes?|toggles?) (?:the |a |your )?(?:menu|map|inventory|journal|log|music|sound)\b|\bsaves?(?: (?:the|your) game)?$",
-    "again": r"\brestart(?:s|ing)?\b|\brespawns?\b|\bagain\b.*\b(?:after|when|once(?! more))\b|\b(?:play|start|try|tries|run|begin|go|fly|race) (?:it |the \w+ )?again\b|\bretry\b|\breplay\b|\bresets?\b|\bstart(?:s)? over\b|\b(?:new|another|fresh) (?:game|round|puzzle|word|run|board|field|flight|try|attempt|go|hand|match|deal|grid|picture|race|ball)\b|\bnew level\b|\bonce more after\b|\bback (?:to|at) (?:the )?(?:start|beginning|last checkpoint|checkpoint)\b|\bputs? the \w+ back\b|\bthe level again\b|\bplays? once more\b|\bafter (?:a|an|the|you|your|each|every|losing|dying|it|that)\b",
-    "start": r"\bstarts?\b(?! (?:over|again))|\bbegins?\b|\bto play\b|\bplay button\b|\bplay\b(?= *$)|\bplays the game\b|\bnew game\b|\bget going\b|\b(?:on|at) the title\b|\btitle screen\b|\bto (?:join|enter)\b|\b(?:inserts?|puts?)(?: in)? (?:a |the |another )?coins?\b",
-    "confirm": r"\bconfirms?\b|\bcontinues?\b|\badvances? (?:the )?(?:text|dialog\w*|story|screen)|\bskips?\b|\bdismiss\w*|\bin the menus?\b|\bproceeds?\b|\bmenu (?:items?|choices?|options?)\b|\bchoose a (?:hero|character|class|level|mode)\b|\bon other screens\b|\b(?:pick|choose|select|open|enter)s? (?:a|an|the|your|one) (?:\w+ )?(?:level|song|stage|track|map|mode|difficulty|puzzle)\b|\b(?:goes|go|moves|lead|leads) on\b|\b(?:for|to|starts?|begins?|goes to|loads?|opens?) (?:the |a )?next (?:level|puzzle|round|hole|castle|stage|board|screen|song|picture)\b",
+    "avoid": r"\bpaus(?:e|es|ed|ing)\b|\b(?:stops?|freezes?) (?:the )?(?:time|game|clock)\b|\b(?:for a|is|=|:) ?break\b|\bholds? the game\b|\btak(?:e|es|ing) (?:\w+ ){0,4}back\b|\b(?:sets?|gives?) (?:it|the mouse) free\b|\b(?:un)?mut(?:e|es|ing)\b|\bsounds?\b|\bmusic\b|\bvolume\b|full ?-?screen|\bquits?\b|\bgives? up\b|\bundo(?:es)?\b|\bexits? (?:to|the game)\b|\bhelp\b|\b(?:goes|go|returns?|gets?|back) (?:back )?(?:to )?(?:the |a )?(?:main )?(?:menu|title|song list|level list|map screen)\b|\bleaves? the (?:game|puzzle|level|room|match|table|song|map)\b|^\W*esc(?:ape)?(?: or)?\W+(?:the |main |opens? |shows? )*menu\b|\bback to the (?:menu|title|song list|list)\b|\bscreenshots?\b|\bsettings\b|\boptions\b|\b(?:shows?|opens?|closes?|toggles?) (?:the |a |your )?(?:menu|map|inventory|journal|log|music|sound)\b|\bsaves?(?: (?:the|your) game)?$",
+    "again": r"\brestart(?:s|ing)?\b|\brespawns?\b|\bagain\b.*\b(?:after|when|once(?! more))\b|\b(?:play|start|try|tries|run|begin|go|fly|race)s? (?:it |the \w+ )?again\b|\bup again\b|\bAGAIN\b|\brematch\b|\brebuilds?\b|\bfrom the (?:beginning|start)\b|\bat the beginning\b|\beverything (?:back|away)\b|\bclears? everything\b|\bretry\b|\breplay\b|\bresets?\b|\bstart(?:s)? over\b|\bnew (?!card|tile|piece|tower|unit|seed|bubble|ball|fruit|block|line|object|weapon|direction|square|place|spot|position|path|life|cell|column|pile|one|turn|colour|item|row)\w+|\banother (?:go|try|minute|chance|turn)\b|\b(?:new|another|fresh) (?:game|round|puzzle|word|run|board|field|flight|try|attempt|go|hand|match|deal|grid|picture|race|ball)\b|\bnew level\b|\bonce more after\b|\bback (?:to|at) (?:the )?(?:start|beginning|last checkpoint|checkpoint)\b|\bputs? the \w+ back\b|\bthe level again\b|\bplays? once more\b|\bafter (?:a|an|the|you|your|each|every|losing|dying|it|that)\b",
+    "start": r"\bstarts?\b(?! (?:over|again))|\bbegins?\b|\bto play\b|\bplay button\b|\bplay\b(?= *$)|\bplays the game\b|\bnew game\b|\bget going\b|\bsets? (?:off|out)\b|\blets? you in\b|\b(?:fires?|powers?|warms?) up the\b|\bto launch\W*$|\bcapture the mouse\b|\bthe first (?:press|click|tap)\b|\bwhen you are ready\b|\b(?:on|at) the title\b|\btitle screen\b|\bto (?:join|enter)\b|\b(?:inserts?|puts?)(?: in)? (?:a |the |another )?coins?\b",
+    "confirm": r"\bconfirms?\b|\bcontinues?\b|\badvances? (?:the )?(?:text|dialog\w*|story|screen)|\bskips?\b|\bdismiss\w*|\bin the menus?\b|\bproceeds?\b|\bmenu (?:items?|choices?|options?)\b|\bchoose a (?:hero|character|class|level|mode)\b|\bon other screens\b|\b(?:pick|choose|select|open|enter)s? (?:a|an|the|your|one) (?:\w+ )?(?:level|song|stage|track|map|mode|difficulty|puzzle)\b|\b(?:goes|go|moves|lead|leads) on\b|\b(?:for|to|starts?|begins?|goes to|loads?|opens?) (?:the |a )?next (?:level|puzzle|round|hole|castle|stage|board|screen|song|picture)\b|\b(?:next|following) (?:level|puzzle|room|hole|castle|stage|board|box|picture|area|chapter|page|maze|planet|floor|track|map)\b",
     "skip": r"\bskips?\b|\bnext (?:level|puzzle|round|hole)\b",
-    "jump": r"\bjumps?\b|\bflaps?\b|\bhops?\b|\bleaps?\b|\bflips? gravity\b|\b(?:switch|turn|revers|invert)\w* gravity\b", "fire": r"\bfires?\b|\bshoots?\b|\battacks?\b|\bstrikes?\b|\bpunch(?:es)?\b|\bslash(?:es)?\b|\bstabs?\b|\bkicks?\b|\bshooting\b|\b(?:launch|releas|drop)\w* (?:a |your |the )?(?:torpedo\w*|missiles?|rockets?)\b|\bfor (?:a |the |your )?(?:torpedo\w*|missiles?|rockets?|laser|guns?|cannon|punch|kick)\b|\bswings? (?:the|your|a) (?:sword|axe|blade|club)\b",
-    "aim": r"\baims?\b|\bpoints? (?:the|your)\b", "move": r"(?<!\ba )(?<!\byour )\bmov(?:e|es|ing)\b|\bsteers?\b|\bslides?\b|(?<!\bin )(?<!\byour )\bturns?\b|\bfl(?:y|ies)\b|\baccelerates?\b|\brotates?\b|\bducks?\b|\bwalks?\b|\bruns?\b|\bdrives?\b|\bswims?\b|\bscrolls?\b|\bthrusts?\b"}
+    "jump": r"\bjumps?\b|\bflaps?\b|\bhops?\b|\bleaps?\b|\bflips? gravity\b|\b(?:switch|turn|revers|invert)\w* gravity\b", "fire": r"\bfires?\b|\bshoots?\b|\battacks?\b|\bstrikes?\b|\bpunch(?:es)?\b|\bslash(?:es)?\b|\bstabs?\b|\bkicks?\b|\bshooting\b|[=:]\s*(?:the |your )?(?:sword|gun|laser|punch|kick|weapon|blade|sabre|axe)\b|\b(?:launch|releas|drop)\w* (?:a |your |the )?(?:torpedo\w*|missiles?|rockets?)\b|\bfor (?:a |the |your )?(?:torpedo\w*|missiles?|rockets?|laser|guns?|cannon|punch|kick)\b|\bswings? (?:the|your|a) (?:sword|axe|blade|club)\b",
+    "aim": r"\baims?\b|\bpoints? (?:the|your)\b", "move": r"(?<!\ba )(?<!\byour )\bmov(?:e|es|ing)\b|(?<![-+] )\bshifts?\b (?:the|it|your|a|left|right|sideways)\b|\bchanges? lanes?\b|\bsteers?\b|\bslides?\b|(?<!\bin )(?<!\byour )\bturns?\b|\bfl(?:y|ies)\b|\baccelerates?\b|\brotates?\b|\bducks?\b|\bwalks?\b|\bruns?\b|\bdrives?\b|\bswims?\b|\bscrolls?\b|\bthrusts?\b"}
 COLORS = "red|orange|yellow|green|blue|purple|pink|white|black|cyan|grey|gray|brown|gold"
 NAMED = r"(?:space(?:bar)?|enter|return|esc(?:ape)?|shift|ctrl|control|tab|backspace|wasd|arrow keys?|arrows|(?:left|right|up|down) arrows?)\b"
 ONE_KEY = rf"(?:(?i:{NAMED})|(?-i:['\"]?[A-Z]['\"]?|[0-9])(?![a-z0-9]))"
@@ -53,6 +53,7 @@ class Brief:
         s = re.sub(r"\bI(?=, ?J\b| and J\b)", "'I'", s); s = re.sub(r"\b(?:mouse only|mouse)\s*:\s*move it\b", "move the mouse", s, flags=re.I)
         s = re.sub(r"\b(aim|move|steer|turn|look)(?:ing)?\s*(?::|=|-)\s*(?:with |by )?(?:the )?mouse\b(?! button)", r"\1 with the mouse", s, flags=re.I); s = re.sub(r"\bmouse\s*(?::|=|-)\s*(aim|move|steer|turn|look)\b", r"\1 with the mouse", s, flags=re.I)
         s = re.sub(r"(?<![A-Za-z'])([A-Z])\s*(?::|=|-|for|is|goes)\s*(left|right|up|down)\b(?! (?:punch|kick|hand|paddle|flipper|mouse))", r"\1 moves \2", s)
+        s = re.sub(r"\bdone (?:with|by) (?:the |your )?mouse\b", "done by pointing", s, flags=re.I); s = re.sub(r"\barrow keys\W+(left and right|up and down)\b", r"\1 arrows", s, flags=re.I); s = re.sub(r"\bmouse\s*:\s*left (\w+), right (\w+)", r"left click \1, right click \2", s, flags=re.I)
         way = r"(?:left|right|up|down)"; many = rf"{way}(?:(?:\s*/\s*|, | and | or |, and ){way})*"
         def bare(m):
             ws = re.findall(way, m[0].lower()); before = s[:m.start()].rstrip(); after = s[m.end():]
@@ -64,7 +65,7 @@ class Brief:
         s = re.sub(rf"\b{many}\b(?! arrows?)", bare, s, flags=re.I)
         s = re.sub(r"(^|[.;!?]\s+|, )(?:The |the )?(?:button )?[\"']?([A-Z]\w+(?: [A-Z]\w+)?)[\"']? (?:button )(?=[a-z])", r"\1Click the \2 button and it ", s); s = re.sub(r"(^|[.;!?]\s+)The button [\"']?(\w+)[\"']? ", r"\1Click the \2 button and it ", s)
         s = re.sub(r"\b(?:[Pp]ress|[Hh]it) (?:the )?[\"']?(?!Space|Enter|Return|Shift|Esc|Ctrl|Control|Tab|Backspace|WASD|Up|Down|Left|Right|Any)([A-Z][a-z]+(?: [A-Z][a-z]+)?|[A-Z]{3,}(?: [A-Z]{3,})?)\b", r"Click \1", s)
-        s = re.sub(r"\b(pick|choose|select)(s?) ([^,.;]{0,30}?)\b(?:with|by) (?:the |your )?mouse\b", r"click to \1 \3", s, flags=re.I); s = re.sub(r"^(pick|choose|select)\b(?=[^.;]*\bclick)", r"\1", s, flags=re.I)
+        s = re.sub(r"\b(pick|choose|select|buy|place)(s?) ([^,.;]{0,30}?)\b(?:with|by) (?:the |your )?mouse\b", r"click to \1 \3", s, flags=re.I); s = re.sub(r"^(pick|choose|select)\b(?=[^.;]*\bclick)", r"\1", s, flags=re.I)
         return re.sub(r"\bpull(s?) (?:the |your )?(\w+)(?: \w+)? back\b", r"pull\1 back the \2", s, flags=re.I)
 
     def has(self, pattern): return bool(re.search(pattern, self.text.lower()))
@@ -81,7 +82,7 @@ class Brief:
         cut = [0]
         for m in re.finditer(rf",\s*|\s+(?:and|then|while|but|or)\s+|:\s+|\s*[()]\s*", s):
             rest = s[m.end():]; before = s[cut[-1]:m.start()]
-            if "," not in m[0] and ":" not in m[0] and not re.match(rf"(?:also |then |you )?(?:(?:press|hold|tap|click|use|drag|swipe|release|scroll|draw|type|move the mouse|left[- ]click|right[- ]click|right mouse|left mouse|double|the mouse)\b|(?:shoot|fire|aim|attack|jump|dash|move|steer|rotate|drop)\b[^,.;]{{0,14}}\b(?:with|using)\b|{ONE_KEY})", rest, re.I): continue
+            if "," not in m[0] and ":" not in m[0] and not re.match(rf"(?:also |then |you )?(?:(?:press|hold|tap|click|use|drag|swipe|release|scroll|draw|type|move the mouse|left[- ]click|right[- ]click|right mouse|left mouse|double|the mouse|the (?:up|down|left|right) arrow)\b|(?:shoot|fire|aim|attack|jump|dash|move|steer|rotate|drop)\b[^,.;]{{0,14}}\b(?:with|using)\b|{ONE_KEY})", rest, re.I): continue
             if re.search(r"\b(left|right|up|down)\W*$", before, re.I) and re.match(r"(left|right|up|down)\b", rest, re.I): continue
             cut.append(m.end())
         bits = [s[a:b].strip(" ,:()") for a, b in zip(cut, cut[1:] + [len(s)])]; out, wait = [], ""
@@ -105,9 +106,10 @@ class Brief:
         rest = re.sub(r"\bright[- ]?(?:mouse )?(?:click\w*|button)\b", "", low)
         if re.search(r"\bscroll(?:s|ing)? to\b|\bmouse ?wheel\b|\bscroll ?wheel\b|\bthe wheel\b", low): out.append(("scroll", None))
         if out and out[0][0] in ("drag", "swipe"): return out
+        if not keys and re.search(r"\bthe first press\b", low) and re.search(r"\bmouse|\bclick|\btap", self.controls.lower()): return out + [("click", None)]
         if re.search(r"\bhold(?:s|ing)? (?:down )?(?:the )?(?:left )?(?:mouse|button|click)|\bclick and hold\b|\bpress and hold\b|^\W*hold(?:ing)? (?:to|longer|it|for)\b", rest) and not keys and re.search(r"\bclick|\btap|\bmouse|\btouch|\bfinger", self.controls.lower()): out.append(("hold", None))
         elif re.search(r"\b(?:double[- ])?click(?:s|ing)?\b|\b(?:left|mouse) (?:mouse )?button\b", rest) or re.search(r"\btap(?:s|ping)?\b", rest) and (not keys or re.search(r"\b(?:or|and|click|,) tap\b|\btap (?:or|to|anywhere)\b", rest)): out.append(("click", None))
-        if re.search(r"\bmouse (?:moves|aims|steers|controls|turns|to (?:aim|move|steer))|\bmov(?:e|es|ing) (?:the |your )?(?:mouse|pointer|cursor)|\b(?:follows?|with|using|use) (?:the |your )?(?:mouse|cursor|pointer)(?! button)(?! held)|^the mouse\W*$", rest): out.append(("move", None))
+        if re.search(r"\bmouse (?:moves|aims|steers|controls|turns|decides|sets|chooses|looks|to (?:aim|move|steer|look|turn|point))|\bwhere the (?:mouse|pointer|cursor) (?:is|points|goes)|\b(?:points?|aims?|faces?|looks?|flies|runs?|moves?|turns?|goes|swims?) (?:at|towards?|to|under) (?:the |your )?(?:mouse(?: cursor| pointer)?|cursor|pointer)\b|\bmov(?:e|es|ing) (?:the |your )?(?:mouse|pointer|cursor)(?! (?:with|using|by) (?:the )?(?:arrow|wasd|key))|\b(?:follows?|with|using|use) (?:the |your )?(?:mouse|cursor|pointer)(?! button)(?! held)|^the mouse\W*$", rest): out.append(("move", None))
         return out
 
     def _read(self):
@@ -115,12 +117,18 @@ class Brief:
         for s in re.split(r"(?<=[.;!?])\s+|[;\n]", self.said):
             for c in self._pieces(s.strip().rstrip(".;!?")):
                 low = c.lower(); roles = {r for r, p in ROLES.items() if re.search(p, low)}; keys = self._keys(c); held = "hold" if re.search(r"\bhold", low) else "tap"
-                again = bool(re.search(ROLES["again"], low))
+                again = bool(re.search(ROLES["again"], c) or "again" in roles)
                 if "avoid" in roles and not re.search(r"\bmov|\bsteer|\bdrive|\bfl(?:y|ies)\b|\bwalk", low): roles -= {"move"}                      # "M turns the music off"
                 if "avoid" in roles and re.search(r"\bback to\b|\bmenu\b|\bgoes back\b|\bleaves\b|\btakes?\b", low): roles -= {"start", "confirm"}
                 if re.search(r"\b(?:tower|turret|unit|weapon|building|item|monkey|defender)s?\b", low) and not re.search(r"\bcontinue|\bnext\b", low): roles -= {"confirm"}      # "Click a tower in the menu" is play
                 chooses = "confirm" in roles and bool(re.search(r"\b(?:pick|choose|select|open|enter)s? (?:a|an|the|your|one) (?:\w+ )?(?:level|song|stage|track|map|mode|difficulty|puzzle)\b", low))
+                chooses = chooses or "confirm" in roles and bool(re.search(r"^\W*(?:then )?(?:click|tap|press)\b[^,;]*\b(?:to (?:continue|go on|proceed|advance)|(?:for|to) (?:the )?(?:next|following) \w+)\W*$|^next \w+", low))
                 if again and not re.search(r"\bcontinue|\bconfirm|\bskip|\bnext\b", low): roles -= {"confirm"}
+                if "avoid" in roles and re.search(r"\bundo|\bback\b", low): roles -= {"jump", "fire"}
+                if "start" in roles and re.search(r"\b(?:fires?|powers?) up the\b", low): roles -= {"fire"}
+                play = re.search(r"\b(?:us(?:e|es)|potions?|submits?|checks?|opens?|drops?|places?|swaps?|picks?|holds?|turns?|shoots?|reloads?|sends?|calls?|serves?|throws?|bombs?|uncovers?|digs?|rotates?|releases?|talks?|acts?|interacts?|choose|chooses|selects?|lowers?)\b", low)
+                if not roles and keys == ["Enter"] and not play: roles.add("start")                        # what Enter, Escape and R are for when nobody says it in words we know
+                if not roles and keys == ["Escape"]: roles.add("avoid")
                 if again and re.search(r"\b(?:starts?|begins?)\b(?! (?:over|again))|\bto play\b(?! again)", low): roles.add("start")
                 elif again and not re.search(r"\bstarts? a new\b|\bnew game\b(?!.*\b(?:after|when)\b)", low): roles.discard("start")
                 moves = sorted([(m.start(), ("key", k)) for k in keys for m in [re.search(re.escape(k.lower()), low)] if m] + [(99, ("key", k)) for k in keys if k.lower() not in low], key=lambda q: q[0]); ptr = self._pointer(c)
@@ -157,9 +165,11 @@ class Brief:
 
     def _keys(self, c):
         """Keys named in a clause, in order."""
-        out = []; press = re.search(r"\b(?:press|keys?|hit|choose|select|use|tap|type|digit)\b", c, re.I) or re.match(r"\W*[0-9]\b", c)
+        out = []; press = re.search(r"\b(?:press|keys?|hit|choose|select|use|tap|type|digit)\b", c, re.I) or re.match(r"\W*[0-9]\b", c) or re.search(r"\b[0-9]\s?(?:-|–|to)\s?[0-9]\b", c)
         for m in re.finditer(r"\bspace(?:[ -]?bar)?\b(?! (?:ship|station|pirate|invader))|\benter\b(?! (?:the|a|an)\b)|\breturn key\b|\bescape\b(?! (?:the|a|from)\b)|\besc\b|\bshift\b|\bctrl\b|\bcontrol key\b|\bbackspace\b|\btab\b|\bWASD\b|\bW/A/S/D\b|\b(left|right|up|down)(?:(?: and | or |/)(left|right|up|down))? arrows?\b|\barrow keys?\b|\barrows\b|\bF[0-9]{1,2}\b|\b[A-Z]\b|\b[0-9]\b", c, re.I):
             w = m[0]; l = w.lower()
+            if w == "shift" and not re.search(r"(?:^|\b(?:hold|press|hit|or|and|with|tap|use|while)|[,/+])\s*$", c[:m.start()]) and not re.match(r" keys?\b", c[m.end():]): continue      # "begin your shift"
+            if len(w) == 1 and w.islower() and w not in "ai" and re.search(r"\b(?:press|hit|key|hold)\s+$", c[:m.start()], re.I): out.append(w); continue
             if l.startswith("space"): out.append("Space")
             elif re.fullmatch(r"f[0-9]+", l): out.append(w.upper())
             elif l in ("return key",): out.append("Enter")
@@ -170,16 +180,17 @@ class Brief:
             elif m[1]: out += [ARROWS[x.lower()] for x in (m[1], m[2]) if x]
             elif "arrow" in l: out += list(ARROWS.values())
             elif w.isdigit():
-                if press and not re.search(r"\b(?:reaches|to|of|at|for|every|than|after|below|above|hits|or more)\s*$", c[:m.start()], re.I): out.append(l)
+                if press and out and out[-1].isdigit() and int(w) > int(out[-1]) and re.search(r"[0-9]\s*(?:to|-|–)\s*$", c[:m.start()]): out += [str(i) for i in range(int(out[-1]) + 1, int(w) + 1)]
+                elif press and not re.search(r"\b(?:reaches|to|of|at|for|every|than|after|below|above|hits|or more)\s*$", c[:m.start()], re.I): out.append(l)
                 elif press and out and out[-1].isdigit() and re.search(r"[0-9]\s*(?:to|-)\s*$", c[:m.start()]): out += [str(i) for i in range(int(out[-1]) + 1, int(w) + 1)]
-            elif w.isupper() and (w != "I" or c[m.start() - 1:m.start()] == "'") and not (w == "A" and re.match(r" [a-z]+", c[m.end():]) and not re.match(r" (?!bus\b|glass\b|class\b|press\b|cross\b|boss\b)[a-z]+s\b| (?:moves|turns|rotates|jumps|fires|shoots|steers|goes|attacks|walks|strafes|to|or|key|is|and)\b", c[m.end():])) and c[m.start() - 1:m.start()] not in ("'",) [w == "I":] + tuple("abcdefghijklmnopqrstuvwxyz-") or w.isupper() and re.match(r"['\"]", c[m.end():]) and re.search(r"['\"]$", c[:m.start()]): out.append(l)
+            elif w.isupper() and (w != "I" or c[m.start() - 1:m.start()] == "'" or re.match(r" [a-z]+s\b", c[m.end():])) and not (w == "A" and re.match(r" [a-z]+", c[m.end():]) and not re.match(r" (?!bus\b|glass\b|class\b|press\b|cross\b|boss\b)[a-z]+s\b| (?:moves|turns|rotates|jumps|fires|shoots|steers|goes|attacks|walks|strafes|to|or|key|is|and)\b", c[m.end():])) and c[m.start() - 1:m.start()] not in ("'",) [w == "I":] + tuple("abcdefghijklmnopqrstuvwxyz-") or w.isupper() and re.match(r"['\"]", c[m.end():]) and re.search(r"['\"]$", c[:m.start()]): out.append(l)
         return list(dict.fromkeys(out))
 
     def _clause(self, c):
         low = c.lower(); keys = self._keys(c); mouse = self._pointer(c) and not keys
         if "arrow" in self.said.lower() and not mouse or not mouse and re.search(r"(?:^\s*|\b(?:press|hold|use|tap|with) (?:the )?)(?:left|right|up|down)\b(?! mouse)", low):      # "Up arrow accelerates, down brakes, left and right steer"
             for d in re.findall(r"\b(up|down|left|right)\b(?! (?:paddle|hand|side|mouse|button|click|edge|half))", low): self.dirs.setdefault(d, ARROWS[d])
-        if re.search(r"\bup\b(?: \w+){0,2} (?:accelerat|is (?:the )?gas|gas|throttle|speeds? up)", low) and self.dirs.get("up"): self.gas = self.dirs["up"]
+        if re.search(r"\bup\b(?: \w+){0,2} (?:accelerat|is (?:the )?gas|gas|throttle|speeds? up|(?:is )?(?:the )?thrust|(?:for |is |starts |burns |fires )?(?:the )?engine)", low) and self.dirs.get("up"): self.gas = self.dirs["up"]
         if not keys: return
         arrows = [k for k in keys if k in ARROWS.values()]; pieces = self._pieces(c); wasd = {"w", "a", "s", "d"} <= set(keys)
         shooting = next((q for q in pieces if re.search(r"\b(?:shoots?|fires?|aims?|attacks?)\b", q, re.I) and not re.search(ROLES["move"], q, re.I) and len(set(self._keys(q)) & set(ARROWS.values())) == 4), None)
@@ -188,11 +199,11 @@ class Brief:
         elif len(arrows) == 4 and next((q for q in pieces if re.search(r"\b(?:shoots?|fires?|aims?)\b", q, re.I) and not re.search(ROLES["move"], q, re.I) and wasd and "w" in self._keys(q)), None): self.fire_dirs = dict(WASD)
         ijkl = {"i", "j", "k", "l"}
         if ijkl <= set(keys) and self.dirs and re.search(ROLES["fire"], low): self.fire_dirs = dict(up="i", left="j", down="k", right="l"); keys = [k for k in keys if k not in ijkl]
-        if re.search(r"\bmoves?\b|\bsteers?\b|\bslides?\b|\bturns?\b|\bfl(?:y|ies)\b|\baccelerates?\b|\brotates?\b|\bducks?\b|\bwalks?\b|\bdrives?\b|\bstrafes?\b|\bswims?\b|\bgo(?:es)?\b|\bruns?\b", low) or arrows:
+        if re.search(ROLES["move"], low) or re.search(r"\bmoves?\b|\bsteers?\b|\bslides?\b|\bturns?\b|\bfl(?:y|ies)\b|\baccelerates?\b|\brotates?\b|\bducks?\b|\bwalks?\b|\bdrives?\b|\bstrafes?\b|\bswims?\b|\bgo(?:es)?\b|\bruns?\b", low) or arrows:
             for d, k in ARROWS.items():
                 if k in arrows: self.dirs[d] = k
             if wasd and not self.dirs: self.dirs = dict(WASD)
-            for m in () if wasd else re.finditer(r"\b([A-Z])\b[^,.;]*?\b(up|down|left|right)\b(?! (?:paddle|hand|side|mouse|button)| and (?:up|down|left|right))", c):      # "Q moves your left paddle up and A moves it down"
+            for m in () if wasd or "WASD" in self.said else re.finditer(r"\b([A-Z])\b(?:(?!\b(?:give|pick|speed|set|pull|take|blow|wake|end)s? )[^,.;])*?\b(up|down|left|right)\b(?! (?:paddle|hand|side|mouse|button)| and (?:up|down|left|right))", c):      # "Q moves your left paddle up and A moves it down"
                 if not self.dirs or self.dirs.get(m[2]) not in ARROWS.values(): self.dirs[m[2]] = m[1].lower()
             for q in pieces:                                                                   # "A and D move", "Z and X steer left and right"
                 two = self._keys(q)
@@ -202,9 +213,13 @@ class Brief:
         if re.search(START, low) and not self.first and not self.again: self.start += [k for k in extra or keys if k not in arrows]
         self.other += [k for k in extra if k not in self.other]
         for role in ("fire", "jump"):
-            mine = [k for q in pieces if re.search(ROLES[role], q, re.I) and not re.search(r"\bauto", q, re.I) for k in self._keys(q) if k in extra]
+            lone = [k for q in pieces if role == "fire" and re.search(r"\b(?:fires?|shoots?|attacks?)\b(?! up)", q, re.I) and not re.search(ROLES["move"] + r"|\bengine|\bjetpack|\bthrust", q, re.I) for k in [[z for z in self._keys(q)]] if len(k) == 1 and "Arrow" in k[0]]
+            if lone and not self.fire: self.fire = lone[0][0]; self.dirs = {w: k for w, k in self.dirs.items() if k != self.fire}      # "the up arrow fires"
+            mine = [k for q in pieces if not re.search(r"\bundo|\bback\b|\b(?:fires?|powers?) up\b", q, re.I) and re.search(ROLES[role], q, re.I) and not re.search(r"\bauto", q, re.I) for k in self._keys(q) if k in extra]
             if mine and (not getattr(self, role) or "Space" in mine): setattr(self, role, "Space" if "Space" in mine else mine[0])
 
     @property
     def axis(self):
         d = set(self.dirs); return "x" if d == {"left", "right"} else "y" if d == {"up", "down"} else "xy"
+
+Brief("Collect gems and shoot foes.", "Click Start. Arrow keys or WASD move, Space jumps, X fires, move the mouse to aim, P pauses, R restarts.")      # the first brief takes ten times as long as the rest: do that while loading, not during a game

@@ -14,15 +14,15 @@ RULES = {   # first match wins; `family` below turns it into a skill
     "push": r"\b(?:push|move|shove)\w*\b[^.]*\b(?:box(?:es)?|crates?|barrels?|blocks?|boulders?|stones?)\b[^.]*\b(?:goals?|targets?|spots?|mark(?:s|ed)?|storage|places?|holes?|squares?)\b",
     "lights": r"\b(?:lights?|lamps?|bulbs?|lanterns?)\b[^.]*\b(?:out|off|dark)\b|\b(?:toggles?|switch(?:es)?|flips?|inverts?)\b[^.]*\bneighbou?rs?\b",
     "pairs": r"\b(?:cards?|tiles?|pictures?)\b.*\bpairs?\b|\bpairs?\b.*\b(?:cards?|tiles?|pictures?)\b|\bmatching (?:cards?|pictures?)\b",
-    "flip": r"\b(?:flip|outflank|turn(?:s|ed)? over|trap|captur|enclos|sandwich)\w*\b[^.]*\b(?:dis[ck]s?|pieces?|stones?|counters?)\b|\b(?:dis[ck]s?|pieces?|stones?|counters?)\b[^.]*\b(?:flip|outflank|turn(?:s|ed)? over|enclos|sandwich)\w*\b|\bmore dis[ck]s\b",
-    "line": r"\bnoughts and crosses\b|\btic[- ]?tac[- ]?toe\b|\b(?:three|four|five|3|4|5)(?: \w+){0,4} in a (?:row|line)\b|\b(?:line|row) of (?:three|four|five|3|4|5)\b",
+    "flip": r"\b(?:flip|outflank|turn(?:s|ed)? over|trap|captur|enclos|sandwich)\w*\b[^.]*\b(?:dis[ck]s?|pieces?|stones?|counters?)\b|\b(?:dis[ck]s?|pieces?|stones?|counters?)\b[^.]*\b(?:flip|outflank|turn(?:s|ed)? over|enclos|sandwich)\w*\b|\bmore dis[ck]s\b|\bturns? over to you\b|\bbetween two of yours\b",
+    "line": r"\bnoughts and crosses\b|\btic[- ]?tac[- ]?toe\b|\b(?:three|four|five|3|4|5)(?: \w+){0,4} in a (?:row|line)\b|\b(?:line|row) of (?:three|four|five|3|4|5)\b|\b(?:three|four|five|3|4|5)(?: \w+){0,4} in an (?:unbroken |uninterrupted )?(?:row|line)\b",
     "order": r"\b(?:numbers?|numbered)\b[^.]*\b(?:order|sorted|sequence)\b"}
 def family(b):
     low = b.text.lower(); steer = {"left", "right", "up", "down"} <= set(b.dirs); click = "click" in b.point
     for k, p in RULES.items():
         if not re.search(p, low): continue
         if k == "push" and steer and not b.jump and not b.fire or k in ("lights", "pairs") and click: return k
-        if k in ("flip", "line") and click and re.search(r"\bcomputer\b|\bopponent\b|\bagainst\b|\bai\b|\bother player\b", low) and not re.search(r"\bswap\b|\bgems?\b", low): return k
+        if k in ("flip", "line") and click and re.search(r"\bcomputer\b|\bopponent\b|\bagainst\b|\bai\b|\bother player\b|\b(?:the|a) machine\b|\bagainst (?:white|black)\b", low) and not re.search(r"\bswap\b|\bgems?\b|\bchess\b|\bcheckmate|\bking\b|\bbishops?\b", low): return k
         if k == "order" and (click or steer) and re.search(r"\b(?:slid\w*|empty|gap|blank|free)\b", low) and "merg" not in low: return k
     return None
 def pick(a): return {"push": Push, "lights": Lights, "pairs": Pairs, "flip": Flip, "line": Line, "order": Order}[family(a.brief) or "pairs"](a)
@@ -333,7 +333,7 @@ class Line(Duel):
     name = "line"
     WORK = 1800
     def __init__(self, a):
-        super().__init__(a); low = self.b.text.lower(); m = re.search(r"\b(three|four|five|3|4|5)(?: \w+){0,4} in a (?:row|line)\b|\b(?:line|row) of (three|four|five|3|4|5)\b", low); w = m and (m[1] or m[2]); self.k = {"three": 3, "four": 4, "five": 5}.get(w) or int(w or 3)
+        super().__init__(a); low = self.b.text.lower(); m = re.search(r"\b(three|four|five|3|4|5)(?: \w+){0,4} in an? (?:unbroken |uninterrupted )?(?:row|line)\b|\b(?:line|row) of (three|four|five|3|4|5)\b", low); w = m and (m[1] or m[2]); self.k = {"three": 3, "four": 4, "five": 5}.get(w) or int(w or 3)
         self.aim = 0; self.fall = bool(re.search(r"\bcolumns?\b|\bfalls?\b|\bdrops?\b", low))
     def landed(self, c, came):
         if c in came and not self.fall: return c
