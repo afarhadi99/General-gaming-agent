@@ -46,7 +46,7 @@ if __name__ == "__main__":
     (out / "agent.py").write_text(WRAP.format(out=str(out))); (out / "launch.py").write_text(LAUNCH)
     with open(out / "run.log", "w") as log:
         subprocess.run([sys.executable, str(out / "launch.py"), str(data), "--game", game, "--agent", str(out / "agent.py"), "--minutes", minutes], cwd=data, stdout=log, stderr=log,
-                       env={**os.environ, "GGA_HEADLESS": "1", "PYTHONPATH": str(data)})
+                       env={**os.environ, "GGA_HEADLESS": os.environ.get("GGA_HEADLESS", "1"), "PYTHONPATH": str(data)})
     steps = [json.loads(l) for l in open(out / "steps.jsonl")] if (out / "steps.jsonl").exists() else []
     ms = sorted(s["ms"] for s in steps) or [0]
     print(f"{game}: {len(steps)} replies up to {steps[-1]['t'] if steps else 0} s of play | median {statistics.median(ms):.0f} ms, 95% under {ms[int(len(ms) * .95)]} ms, slowest {ms[-1]} ms"
