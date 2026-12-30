@@ -38,14 +38,22 @@ def right_card():
         if "6000" not in card: say("this is not an RTX Pro 6000: stopping at once"); return False
     return True
 
+def server_log():
+    """The server's own log, also copied to the output."""
+    f = Path(os.environ.get("MODEL_HOME", "/tmp/sgl-intel")) / "server.log"
+    try: text = f.read_text(errors="replace"); (OUT / "server.log").write_text(text[-3_000_000:]); return text
+    except OSError as e: return f"no server.log: {e}"
+
 def a_server():
     global server
     if not right_card(): return False
-    (SRC / "model.json").unlink(missing_ok=True); log = OUT / "model.log"; server = subprocess.Popen([sys.executable, str(HERE / "model_server.py"), str(SRC)], stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True); t = time.time()
+    (SRC / "model.json").unlink(missing_ok=True); log = OUT / "model.log"; server = subprocess.Popen([sys.executable, str(HERE / "model_server.py"), str(SRC)], stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True); t = time.time(); shown = 0
     while not (SRC / "model.json").exists():
-        if server.poll() is not None or time.time() - t > SERVER: say("A. THE SERVER DID NOT START. Its log:"); print(log.read_text()[-5000:]); keep("server", None); return False
-        time.sleep(1)
-    keep("server", round(time.time() - t)); say(f"A. the server answers after {time.time() - t:.0f} s"); print("  " + "\n  ".join(log.read_text().strip().splitlines()[-6:]), flush=True); return True
+        if server.poll() is not None or time.time() - t > SERVER: say("A. THE SERVER DID NOT START. What our starter says:"); print(log.read_text()[-5000:]); print("The last 80 lines of the server itself:\n" + "\n".join(server_log().splitlines()[-80:]), flush=True); keep("server", None); return False
+        new = log.read_text().splitlines()
+        for l in new[shown:]: print("   ", l[:300], flush=True)
+        shown = len(new); time.sleep(1)
+    server_log(); keep("server", round(time.time() - t)); say(f"A. the server answers after {time.time() - t:.0f} s"); print("  " + "\n  ".join(log.read_text().strip().splitlines()[-6:]), flush=True); return True
 
 def questions():
     """The questions the player really asks, taken from the player itself while it looks at a few pictures."""
@@ -137,7 +145,7 @@ def games(m):
 
 server = chooser = None
 def end(why, code=0):
-    say(why); keep("minutes", round((time.time() - START) / 60, 1))
+    say(why); server_log(); keep("minutes", round((time.time() - START) / 60, 1))
     if server and server.poll() is None:
         try: os.killpg(server.pid, signal.SIGTERM); server.wait(20)
         except (OSError, subprocess.TimeoutExpired): os.killpg(server.pid, signal.SIGKILL)

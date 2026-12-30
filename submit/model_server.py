@@ -7,7 +7,8 @@ model.json in the player's folder, where harness/model_player.py finds it. Every
   dfranzen/albucino-qwen3-8-flash-next-drafter           a small helper model that makes it two to three times as fast (optional)
   the output of ozertuu/gga-0-414-sglang-cache-builder   the same server already unpacked, which saves several minutes (optional)
 The server's settings are the ones these authors worked out and published. The code is ours."""
-import json, os, re, shutil, subprocess, sys, time, urllib.request, zipfile
+import json, os, re, shutil, subprocess, sys, threading, time, urllib.error, urllib.request, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 INPUT, HOME = Path(os.environ.get("KAGGLE_INPUT", "/kaggle/input")), Path(os.environ.get("MODEL_HOME", "/tmp/sgl-intel"))      # the unpacked server only works in this folder
 PORT, NAME, START = int(os.environ.get("MODEL_PORT", 8001)), "flashnext", time.time()
@@ -34,6 +35,30 @@ def models():
         elif "mtp_routed_experts" in q.get("config_groups", {}): small = small or c.parent
     assert big, "the model (W4A16 AutoRound) is not attached"; return big, small
 
+def read_ahead(folders, piece=32 * 2 ** 20):
+    """Reads the weights once with several threads, in the background. Kaggle's input folder is slow for one reader; what was read stays in memory, and the server finds it there."""
+    t = time.time(); files = [f for d in folders if d for f in sorted(Path(d).rglob("*.safetensors"))]; parts = [(f, k) for f in files for k in range(0, f.stat().st_size, piece)]; done = [0]
+    def one(part):
+        with open(part[0], "rb", buffering=0) as f: f.seek(part[1]); n = f.readinto(bytearray(piece))
+        done[0] += n or 0
+    def tell():
+        while pool_on[0]:
+            time.sleep(60)
+            if pool_on[0]: say(f"read ahead {done[0] / 1e9:.0f} GB so far")
+    pool_on = [True]; threading.Thread(target=tell, daemon=True).start()
+    try:
+        with ThreadPoolExecutor(8) as pool: list(pool.map(one, parts))
+        say(f"read ahead {done[0] / 1e9:.1f} GB in {time.time() - t:.0f} s")
+    except Exception as e: say("reading ahead failed:", type(e).__name__, e)
+    pool_on[0] = False
+
+def last_line(f):
+    """The newest line of the server's log, in short."""
+    try:
+        with open(f, "rb") as q: q.seek(max(0, f.stat().st_size - 4000)); text = q.read().decode(errors="replace")
+        return next((l.strip()[-220:] for l in reversed(re.split(r"[\r\n]", text)) if l.strip()), "nothing yet")
+    except OSError: return "no log yet"
+
 def install():
     """The server with its own Python. Unpacks a ready-made copy if one is attached, else installs it from the attached parts."""
     HOME.mkdir(parents=True, exist_ok=True); venv = HOME / "venv"; py = venv / "bin/python"
@@ -59,7 +84,7 @@ def tools(py):
     if not (cu / "lib/libcuda.so").exists():
         d = next((p for q in ("/usr/local/nvidia/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/lib64", "/usr/local/nvidia/lib") for p in sorted(Path(q).glob("libcuda.so*"))), None); assert d, "no GPU driver: is the accelerator set to RTX Pro 6000?"
         (cu / "lib/libcuda.so").unlink(missing_ok=True); (cu / "lib/libcuda.so").symlink_to(d.resolve())
-    cache = HOME / "cache"; env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}; cxx = next((c for c in ("g++-14", "g++-13", "g++-12", "g++-11", "g++") if shutil.which(c)), "g++")
+    cache = HOME / "cache"; env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}; cxx = next((c for c in ("g++-15", "g++-14", "g++-13", "g++-12", "g++-11", "g++") if shutil.which(c)), "g++")
     env.update({k: "1" for k in ("PYTHONNOUSERSITE", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_DATASETS_OFFLINE", "SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN", "SGLANG_ENABLE_SM120_LOWM_BF16_GEMM")})
     env.update({k: "0" for k in ("SGLANG_SM120_ONLINE_MXFP8", "SGLANG_SM120_LOWM_FP8_WEIGHT", "SGLANG_SM120_LM_HEAD_FP8", "NUMPY_MADVISE_HUGEPAGE")}); env.update({k: "8" for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "MAX_JOBS", "CMAKE_BUILD_PARALLEL_LEVEL", "FLASHINFER_NINJA_JOBS", "TORCHINDUCTOR_COMPILE_THREADS")})
     for k, sub in dict(HF_HOME="huggingface", TORCH_HOME="torch", CUDA_CACHE_PATH="cuda", TORCHINDUCTOR_CACHE_DIR="torchinductor", TRITON_CACHE_DIR="triton", FLASHINFER_WORKSPACE_BASE="flashinfer", SGLANG_CACHE_DIR="sglang", SGLANG_JIT_CACHE_DIR="sglang/jit").items(): (cache / sub).mkdir(parents=True, exist_ok=True); env[k] = str(cache / sub)
@@ -91,14 +116,20 @@ def warm(url):
     with urllib.request.urlopen(urllib.request.Request(url + "/v1/chat/completions", json.dumps(q).encode(), {"Content-Type": "application/json"}), timeout=180) as r: return bool(json.loads(r.read())["choices"][0]["message"])
 
 def main(player):
-    big, small = models(); say("model", big, "| helper", small); py = install(); env = tools(py); cmd = command(big, helper(small, big) if small else None); url = f"http://127.0.0.1:{PORT}"; told = player / "model.json"
+    big, small = models(); say("model", big, "| helper", small); threading.Thread(target=read_ahead, args=([big, small],), daemon=True).start(); py = install(); env = tools(py); cmd = command(big, helper(small, big) if small else None); url = f"http://127.0.0.1:{PORT}"; told = player / "model.json"
     for attempt in range(3):
-        told.unlink(missing_ok=True); say("starting the server, attempt", attempt + 1); p = subprocess.Popen(cmd, env=env, stdout=open(HOME / "server.log", "ab"), stderr=subprocess.STDOUT); up = False
+        told.unlink(missing_ok=True); say("starting the server, attempt", attempt + 1); p = subprocess.Popen(cmd, env=env, stdout=open(HOME / "server.log", "ab"), stderr=subprocess.STDOUT); up = False; told_at, knocks = time.time(), 0
         while p.poll() is None:
             if not up:
                 try:
-                    with urllib.request.urlopen(url + "/v1/models", timeout=3) as r: up = r.status == 200 and warm(url)
+                    with urllib.request.urlopen(url + "/v1/models", timeout=3) as r: there = r.status == 200
+                    if there:
+                        knocks += 1
+                        try: up = warm(url)
+                        except Exception as e:                              # it is there and does not answer: that must be seen
+                            if knocks < 4 or knocks % 30 == 0: say(f"the server is there, but question {knocks} failed: {type(e).__name__} {e}", e.read()[:300] if isinstance(e, urllib.error.HTTPError) else "")
                 except Exception: pass
+                if time.time() - told_at > 60: told_at = time.time(); say("still waiting. The server's log says:", last_line(HOME / "server.log"))
                 if up: told.with_suffix(".new").write_text(json.dumps({"url": url, "name": NAME})); told.with_suffix(".new").replace(told); say("the model answers")
             time.sleep(2)
         say(f"the server stopped with code {p.returncode}. Its last words:\n" + (HOME / "server.log").read_text(errors="replace")[-3000:]); time.sleep(5)
