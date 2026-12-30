@@ -12,13 +12,13 @@ THIRD_PARTY_NOTICES.md). The code is our own."""
 import base64, json, os, queue, re, threading, time, urllib.request
 from pathlib import Path
 import cv2, numpy as np
+import skills
 
-# How well each kind of skill plays decides who starts. SURE: the skill keeps the game unless it earns nothing. All others share it with the model.
+# Who plays is decided in coach.py. In these kinds of game our own skill starts, and the model is one of the guests. In all others the model starts.
 SURE = {"board", "command", "crawl", "dig", "dogfight", "drop", "falling", "flap", "follow", "maze", "match", "mines", "paddle", "roll", "runner", "slide", "snake", "towers"}
 ACT_OLD, TURN_OLD = 1.6, 40.0                      # an answer about a picture older than this many game seconds is thrown away
 COACH_EVERY, COACH_GAP, SETTLE = 15.0, 6.0, .8     # seconds between two visits of the coach, at least, and how long to let a move play out
 LONGEST, TAIL = 1500, 1600                         # ms: the longest program that is played to its end, and how long an open hold lasts
-DRY, TURN = 60.0, 45.0                             # seconds without a point before a SURE skill is doubted, and how long each may play when both are on trial
 
 def address():
     """Where the model is, or None."""
@@ -46,7 +46,7 @@ class Link:
             time.sleep(wait)
     def free(self, kind): return self.up and self.busy[kind] is None
     def ask(self, kind, tag, make):
-        """make() builds the question on the worker's thread, because pictures take a few milliseconds to prepare."""
+        """make() prepares the pictures on the worker's thread, because that takes a few milliseconds. The words are ready by then."""
         if not self.free(kind): return False
         self.busy[kind] = tag; self.done[kind] = None; self.jobs[kind].put((tag, make)); return True
     def answer(self, kind):
@@ -164,39 +164,20 @@ MODE: live or turns
 ACT: one line of commands to play now"""
 
 class Pilot:
-    """Plays from the model's answers, and decides when the model plays and when the skill does."""
+    """Plays from the model's answers."""
     LINKS = {}                                                     # one connection for all games: threads must not pile up
     def __init__(self, a):
         w = address(); self.a = a; self.game = object()
         if w and w["url"] not in self.LINKS: self.LINKS[w["url"]] = Link(w)
         self.link = self.LINKS[w["url"]] if w else None
         self.notes, self.mode, self.log, self.old, self.scores = {}, "live", [], [], []; self.coached = self.until = self.must = self.moved = -99.0; self.move = None; self.box, self.boxed = None, 0; self.ran = None; self.alive = -9.0; self.big = 0.0; self.why = ""; self.mistakes = 0
-        self.who, self.since, self.time, self.won, self.seen, self.quiet = None, 0.0, {"skill": 0.0, "model": 0.0}, {"skill": 0.0, "model": 0.0}, 0, 0.0; self.last = None; self.waiting = 0.0
-
-    # ---- who plays ----------------------------------------------------------------------------------------------------------------------
-    def points(self):
-        """Points won so far, if the score can be read off the screen. None if it cannot."""
-        b = getattr(self.a, "board", None); return None if b is None or getattr(b, "mine", None) is None or getattr(b.mine, "label", 0) < 1 else b.points
-    def rate(self, w): return self.won[w] / max(10.0, self.time[w])
-    def leads(self, t):
-        """Is it the model's turn? A sure skill keeps the game while it earns. Otherwise both play in turn, and the better one gets most of the time."""
-        dt = 0.0 if self.last is None else min(.6, t - self.last); self.last = t; got = self.points(); sure = self.a.brief.kind in SURE; self.who = self.who or ("skill" if sure else "model")
-        self.time[self.who] += dt
-        if got is None: self.who = "skill" if sure else "model"; return self.who == "model"        # no score to go by
-        gain = max(0, got - self.seen); self.seen = got; self.won[self.who] += gain; self.quiet = 0.0 if gain else self.quiet + dt; self.since += dt; other = "model" if self.who == "skill" else "skill"
-        tried = min(self.time.values()) > .8 * TURN
-        if sure and self.who == "skill" and not tried: change = self.quiet > DRY
-        elif not tried: change = self.since > TURN
-        else: change = self.rate(other) > 1.1 * self.rate(self.who) or self.quiet > 2 * DRY and self.since > TURN
-        if change and self.since > 20: self.who = other; self.since = self.quiet = 0.0; self.until = self.must = -99.0; self.move = None
-        return self.who == "model"
+        self.waiting = 0.0
 
     # ---- every reply --------------------------------------------------------------------------------------------------------------------
     def step(self, jpeg, t):
-        """(True, program or None) when the model has the game, (False, None) when the skill should play."""
-        if self.link is None: return False, None
-        lead = self.leads(t); e = self.a.eye
-        if not self.link.up or not lead: self.ran = None; return False, None
+        """(True, program or None), or (False, None) when there is nothing from the model to play."""
+        e = self.a.eye
+        if self.link is None or not self.link.up: self.ran = None; return False, None
         if self.ran: self.ran[2] = max(self.ran[2], e.change)
         if not self.old or t - self.old[-1][0] > .9: self.old = [q for q in self.old if q[0] > t - 9] + [(t, jpeg)]
         if self.boxed < 40 and t * 5 % 5 < 1: self.boxed += 1; b = playfield(e.full); self.box = b if self.boxed == 1 else None if b is None or self.box is None else (min(b[0], self.box[0]), min(b[1], self.box[1]), max(b[0] + b[2], self.box[0] + self.box[2]) - min(b[0], self.box[0]), max(b[1] + b[3], self.box[1] + self.box[3]) - min(b[1], self.box[1]))
@@ -205,7 +186,7 @@ class Pilot:
             ops, self.move = self.move, None; p = self.a.prog(); box = self.view(); must = compile(ops, p, lambda x, y: (box[0] + min(999, max(0, x)) * box[2] / 1000, box[1] + min(999, max(0, y)) * box[3] / 1000), self.a.brief.avoid)
             if p.steps: self.until, self.must = t + .2 + p.ms / 1000, t + .2 + must / 1000; p.free = True; self.note(ops, t); self.waiting = 0.0; self.alive = t; return True, p
         if wait: self.alive = t; self.why = "waiting for the coach's move"; return True, None        # nothing else may touch the game
-        if self.link.free("act") and t > self.must - .5: self.link.ask("act", (self.game, "act", t), lambda: self.actor_question(jpeg, t))
+        if self.link.free("act") and t > self.must - .5: self.link.ask("act", (self.game, "act", t), self.actor_question(jpeg, t))
         if t < self.until - .2: self.why = "playing on"; return True, None
         self.waiting += e.dt; return self.waiting < .5, None                # no answer yet: the skill fills in
     def view(self): return self.box or (0, 0, self.a.eye.W, self.a.eye.H)
@@ -213,7 +194,7 @@ class Pilot:
         got = self.link.answer("act")
         if got and got[0][0] is self.game and self.mode == "live":
             ops = understand(got[1]); self.mistakes += not ops
-            if ops and t - got[0][2] < ACT_OLD and t > self.must - .25: self.move = ops; self.why = f"model: {got[1].splitlines()[0][:60]}"
+            if ops and t - got[0][2] < ACT_OLD and t > self.must - .25: self.move = ops; self.why = got[1].splitlines()[0][:60]
         got = self.link.answer("coach")
         if got and got[0][0] is self.game and got[1]:
             f = {m[1].upper(): m[2].strip()[:500] for m in re.finditer(r"(?im)^\W*(SCREEN|SCORE|LEARNED|PLAN|MODE|ACT)\W*:\s*(.*)$", got[1])}
@@ -227,13 +208,18 @@ class Pilot:
 
     # ---- questions ------------------------------------------------------------------------------------------------------------------------
     def brief(self, t):
-        b = self.a.brief; keys = ", ".join(f"{d} is {k}" for d, k in b.dirs.items()); return f"Brief: {b.text}" + (f"\nKeys we found in it: {keys}" if keys else "") + f"\nPlayed {t:.0f} s, {max(0, self.a.length - t):.0f} s left."
+        b = self.a.brief; keys = ", ".join(f"{d} is {k}" for d, k in b.dirs.items()); return f"Brief: {b.text}" + (f"\nKeys we found in it: {keys}" if keys else "") + f"\nPlayed {t:.0f} s, {max(0, self.a.length - t):.0f} s left." + self.page()
+    def page(self):
+        """What our own reader makes of the screen: the score, a game over, and the keys and buttons a page names."""
+        w = self.a.watcher; box = self.view(); out = f"\nThe score on the screen reads {w.mine.v}." if w.sure and w.mine.v is not None else ""; said = sorted({k[0] for k in w.said}) if w.page and w.page.t > self.a.eye.t - 1.5 else []
+        ways = [f"press {v}" if k == "key" else f"click {(v[0] - box[0]) * 1000 / box[2]:.0f} {(v[1] - box[1]) * 1000 / box[3]:.0f}" for k, v in w.ways()[:4]] if said else []
+        return out + (f"\nThe page seems to say: {', '.join(said)[:80].lower()}" if said else "") + (f". It offers: {'; '.join(ways)}" if ways else "")
     def past(self):
         rows = [f"  {q[0]:.0f}s: {q[1]} -> {'nothing changed' if q[2] < .0005 else f'{100 * q[2]:.1f}% of the picture changed'}" for q in self.log[-6:]]; return "Last commands:\n" + "\n".join(rows) if rows else "No commands yet."
     def actor_question(self, jpeg, t):
         notes = "\n".join(f"{k}: {self.notes[k]}" for k in ("SCREEN", "LEARNED", "PLAN") if k in self.notes)
         text = "\n".join(q for q in (self.brief(t), "Notes from your coach:\n" + notes if notes else "", self.past(), "The picture is now. Your commands:") if q)
-        return dict(messages=[{"role": "system", "content": ACTOR}, {"role": "user", "content": [show(jpeg, self.box), {"type": "text", "text": text}]}], temperature=0, max_tokens=60, stop=["\n"], chat_template_kwargs={"enable_thinking": False})
+        box = self.box; return lambda: dict(messages=[{"role": "system", "content": ACTOR}, {"role": "user", "content": [show(jpeg, box), {"type": "text", "text": text}]}], temperature=0, max_tokens=60, stop=["\n"], chat_template_kwargs={"enable_thinking": False})
     def call_coach(self, jpeg, t):
         """Regularly, soon after the picture changed completely, and in turns as soon as the last move has played out."""
         since = t - self.coached; self.big = max(self.big, self.a.eye.change)
@@ -242,6 +228,24 @@ class Pilot:
         self.coached = t; self.big = 0.0; e = self.a.eye; seen = self.old[:1] + self.old[-3:-2] + [(t, jpeg)]; seen = [q for i, q in enumerate(seen) if i == len(seen) - 1 or q[0] < t - .5 and q not in seen[:i]]; box, k = self.view(), 1000
         things = [f"{o.w * k / box[2]:.0f}x{o.h * k / box[3]:.0f} at {(o.x - box[0]) * k / box[2]:.0f},{(o.y - box[1]) * k / box[3]:.0f}" + (f" moving {o.vx * k / box[2]:.0f},{o.vy * k / box[3]:.0f} a second" if o.age and abs(o.vx) + abs(o.vy) > 9 else "") for o in e.track()[:9]]
         text = "\n".join(q for q in (self.brief(t), "Your last notes:\n" + "\n".join(f"{k}: {v}" for k, v in self.notes.items()) if self.notes else "", "Scores you read: " + ", ".join(self.scores) if self.scores else "", self.past(), "Things found by a simple program (width x height at x,y): " + "; ".join(things) if things else "", f"Pictures from {', '.join(f'{t - q[0]:.0f} s ago' for q in seen[:-1]) + ' and ' if len(seen) > 1 else ''}now."))
-        make = lambda: dict(messages=[{"role": "system", "content": COACH}, {"role": "user", "content": [show(q[1], self.box) for q in seen] + [{"type": "text", "text": text}]}], temperature=.6, top_p=.95, max_tokens=2600, chat_template_kwargs={"enable_thinking": True})
+        crop = self.box; make = lambda: dict(messages=[{"role": "system", "content": COACH}, {"role": "user", "content": [show(q[1], crop) for q in seen] + [{"type": "text", "text": text}]}], temperature=.6, top_p=.95, max_tokens=2600, chat_template_kwargs={"enable_thinking": True})
         self.link.ask("coach", (self.game, "coach", t), make)
     def stuck(self): return len(self.log) > 3 and all(q[2] < .0005 for q in self.log[-4:])
+
+class Model(skills.Skill):
+    """The model as one of the skills. While it has nothing to say, the skill for this kind of game fills in."""
+    name = "model"
+    def __init__(self, a): super().__init__(a); self.pilot = a.pilot; self.filler = skills.route().get(a.brief.kind, skills.Wander)(a)
+    def step(self):
+        mine, p = self.pilot.step(self.a.jpeg, self.eye.t)
+        if mine: self.why = self.pilot.why; return p
+        p = self.filler.step(); self.why = f"filling in with {self.filler.name}, {getattr(self.filler, 'why', '')}"; return p
+    @property
+    def stays(self): return self.pilot.link.up
+    @property
+    def alive(self): return max(self.pilot.alive, getattr(self.filler, "alive", -9.0))
+    @property
+    def lost_long(self): return not self.stays and getattr(self.filler, "lost_long", False)
+    def __getattr__(self, k):                                               # anything else the agent asks a skill about
+        if k in ("filler", "pilot") or k.startswith("__"): raise AttributeError(k)
+        return getattr(self.filler, k)

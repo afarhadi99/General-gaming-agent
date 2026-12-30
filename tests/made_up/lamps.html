@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Lamps Out', play: ['Play', 400, 330], back: '#111',
+start(G) { G.level = 1; opt.deal(G); }, flip(G, i) { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = i % 3 + a, q = (i / 3 | 0) + b; if (p >= 0 && p < 3 && q >= 0 && q < 3) G.on[p + 3 * q] ^= 1; } },
+deal(G) { G.on = Array(9).fill(0); for (let i = 0; i < 1 + G.level / 2; i++) opt.flip(G, R() * 9 | 0); if (!G.on.includes(1)) opt.flip(G, 4); G.won = 0; },
+click(G) { if (G.won) { if (over(400, 540)) { G.level++; opt.deal(G); } return; } const p = Math.floor((mouse.x - 220) / 120), q = Math.floor((mouse.y - 100) / 120); if (p >= 0 && p < 3 && q >= 0 && q < 3) opt.flip(G, p + 3 * q); if (!G.on.includes(1)) { G.won = 1; add(1); } if (over(690, 560, 160, 44)) opt.deal(G); },
+step(G) { for (let i = 0; i < 9; i++) box(225 + 120 * (i % 3), 105 + 120 * (i / 3 | 0), 110, 110, G.on[i] ? '#fc3' : '#345'); button('Reset', 690, 560, 160, 44); if (G.won) button('Next', 400, 540); }, hud(G) { text('Level ' + G.level, 16, 34); }
+};
+</script><script src=lib.js></script>

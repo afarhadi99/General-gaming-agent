@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Coin Garden', play: ['Play', 400, 330], retry: ['Try again', 400, 370], back: '#242', lost: 'Caught!',
+start(G) { G.x = 400; G.y = 300; G.coins = [[200, 200], [600, 400], [500, 100]]; G.foes = [[50, 50, 1.6], [750, 550, 1.2]]; },
+step(G) { G.x = Math.max(16, Math.min(784, G.x + ((keys.d ? 1 : 0) - (keys.a ? 1 : 0)) * 4)); G.y = Math.max(60, Math.min(584, G.y + ((keys.s ? 1 : 0) - (keys.w ? 1 : 0)) * 4));
+  for (const k of G.coins) { disc(k[0], k[1], 11, '#fd2'); if (Math.hypot(k[0] - G.x, k[1] - G.y) < 28) { k[0] = rnd(30, 770); k[1] = rnd(80, 570); add(1); if (G.score % 5 == 0) G.foes.push([rnd(0, 800), 0, 1.4]); } }
+  for (const f of G.foes) { const a = Math.atan2(G.y - f[1], G.x - f[0]) + Math.sin(frame / 40 + f[2]); f[0] += Math.cos(a) * f[2]; f[1] += Math.sin(a) * f[2]; box(f[0] - 13, f[1] - 13, 26, 26, '#e33'); if (Math.hypot(f[0] - G.x, f[1] - G.y) < 26) return end(); } disc(G.x, G.y, 15, '#fff'); },
+hud(G) { text('Coins ' + G.score, 400, 36, 26, '#fff', 'center'); text('Best ' + best, 780, 36, 26, '#aaa', 'right'); }
+};
+</script><script src=lib.js></script>

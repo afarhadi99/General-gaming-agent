@@ -1,0 +1,17 @@
+{
+ "rocks": ["Dodge the falling rocks for as long as you can. Score is points for rocks dodged.", "Press Enter to start. Left and right arrows move. Press R after a crash."],
+ "coins": ["Collect yellow coins and stay away from the red guards. Score is coins collected.", "Click Play. WASD moves. Click Try again after you are caught."],
+ "moles": ["Hit the moles before they hide. Score is hits in one round.", "Click Start. Click a mole to hit it. Click Again for a new round."],
+ "notes": ["Hit each note as it crosses the line at the bottom. Score is points from hits.", "Press Enter to start. D, F, J and K play the four lanes."],
+ "gemshop": ["Earn as many coins as possible.", "Click Begin. Click the big gem for coins, click upgrades in the shop on the right to buy them."],
+ "lamps": ["Turn all the lamps off. A lamp also flips its neighbours. Score is levels finished.", "Click Play. Click a lamp to flip it. Click Next after a level, Reset to start the level over."],
+ "putt": ["Get the ball into each hole. Score is holes finished.", "Click Tee off. Drag back from the ball and release to shoot; a longer drag hits harder."],
+ "road": ["Lead the hen across the busy road again and again. Score is crossings.", "Space starts, and starts again after a loss. Each press of an arrow key hops one step."],
+ "keys": ["Fetch the key, then leave through the door. Score is rooms finished.", "Press K to start. A and D move, K jumps."],
+ "basket": ["Drive the cart along the road and catch the apples. Three misses end the game. Score is points.", "Press Space to start and to play again. Left and right arrows drive."],
+ "lander": ["Land gently on the green pad. Score is points from landings.", "Press Enter to start and to retry. Up arrow fires the engine, left and right push sideways."],
+ "wings": ["Fly through the night and shoot the moths. Score is points from kills.", "Press Space to start. Arrow keys move, hold Space to shoot."],
+ "cart": ["Race your cart along the track below the trees. Every apple that lands in it earns points, three lost apples end the game. Score is points.", "Press Space to start and to play again. Left and right arrows drive."],
+ "horde": ["Survive the horde. You shoot by yourself. Score is the number of kills in one run.", "Click the button to start. WASD moves."],
+ "tale": ["Lead the bee from flower to flower before the hive runs out of nectar. Score is flowers visited.", "Click to start. Move the mouse to steer the bee."]
+}

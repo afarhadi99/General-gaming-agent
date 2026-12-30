@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Gem Shop', play: ['Begin', 400, 330], back: '#214',
+start(G) { G.coins = 0; G.per = 1; G.auto = 0; G.a = 10; G.b = 25; }, gain(G, n) { G.coins += n; add(n); },
+click(G) { if (Math.hypot(mouse.x - 250, mouse.y - 320) < 90) opt.gain(G, G.per); if (over(620, 220, 280, 60) && G.coins >= G.a) { G.coins -= G.a; G.per++; G.a = Math.ceil(G.a * 1.5); } if (over(620, 320, 280, 60) && G.coins >= G.b) { G.coins -= G.b; G.auto++; G.b = Math.ceil(G.b * 1.4); } },
+step(G) { if (frame % 60 == 0) opt.gain(G, G.auto); disc(250, 320, 90 + 3 * Math.sin(frame / 20), '#3cf'); button('Hammer ' + G.a, 620, 220, 280, 60); button('Helper ' + G.b, 620, 320, 280, 60); },
+hud(G) { text(G.coins + ' coins', 250, 120, 32, '#fd4', 'center'); text('Total earned ' + G.score, 16, 584, 18); }
+};
+</script><script src=lib.js></script>

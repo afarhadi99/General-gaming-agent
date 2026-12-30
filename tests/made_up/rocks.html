@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'ROCK RAIN', hint: 'Press Enter', go: ['enter'], again: ['r'], more: 'Press R to try again', font: 'monospace',
+start(G) { G.x = 400; G.rocks = []; },
+step(G) { G.x = Math.max(20, Math.min(780, G.x + ((keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0)) * 6)); if (R() < .03 + G.t * .0006) G.rocks.push([rnd(20, 780), -20, rnd(3, 5), rnd(12, 26)]);
+  for (const r of G.rocks) { r[1] += r[2]; disc(r[0], r[1], r[3], '#a86'); if (Math.hypot(r[0] - G.x, r[1] - 560) < r[3] + 14) return end(); } const n = G.rocks.length; G.rocks = G.rocks.filter(r => r[1] < 620); add(10 * (n - G.rocks.length)); box(G.x - 16, 544, 32, 32, '#4cf'); }
+};
+</script><script src=lib.js></script>

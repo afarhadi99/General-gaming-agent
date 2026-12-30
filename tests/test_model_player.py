@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ROOT / "tests
 import cv2, numpy as np
 import model_player as mp
 from agent import Agent
+from coach import Coach
 from program import Program
 from protocol import Observation
 from stand_in_model import Pretend, serve
@@ -21,6 +22,8 @@ def play(a, seconds, info=VAGUE, start=0, pace=.05):
         t = .2 * (i + 1); o = Observation(picture(start + i), t, {**info, "remaining_s": 600 - t}); s = time.perf_counter(); r = a.step(o, []); ms.append((time.perf_counter() - s) * 1000); out.append((r.tool, r.params, a.note)); time.sleep(max(0, pace - ms[-1] / 1000))
     return out, ms
 
+def led(note): return note.startswith("model: ") and "filling in" not in note
+
 class T(unittest.TestCase):
     def setUp(self): os.environ.pop("MODEL_URL", None); mp.Pilot.LINKS.clear(); self.server = None
     def tearDown(self):
@@ -34,27 +37,29 @@ class T(unittest.TestCase):
         for junk in ("I would click there", "click five", "hold m", "", "click 5"): self.assertFalse(c(junk), junk)
     def test_without_a_model_nothing_changes(self):
         """No address, or an address where nobody answers: the same replies as ever."""
-        a, _ = play(Agent(), 20, pace=0); os.environ["MODEL_URL"] = "http://127.0.0.1:9"; b, ms = play(Agent(), 20, pace=0); self.assertEqual(a, b)
+        a, _ = play(Agent(), 20, pace=0); os.environ["MODEL_URL"] = "http://127.0.0.1:9"; b, ms = play(Agent(), 20, pace=0); self.assertEqual([q[:2] for q in a], [q[:2] for q in b])
     def test_plays_and_never_waits(self):
         self.start(PORT, bad=.2, coach=2.5, actor=(.06, .13)); a = Agent(); out, ms = play(a, 100); by = [n for _, _, n in out]
-        self.assertGreater(sum("model" in n or "coach" in n or "playing on" in n for n in by), 100); self.assertGreater(self.pretend.seen["act"], 30); self.assertGreater(self.pretend.seen["coach"], 3); self.assertEqual(self.pretend.errors, [])
+        self.assertGreater(sum(map(led, by)), 100); self.assertGreater(self.pretend.seen["act"], 30); self.assertGreater(self.pretend.seen["coach"], 3); self.assertEqual(self.pretend.errors, [])
         self.assertLess(sorted(ms)[int(len(ms) * .98)], 110); keep = 0
         for tool, params, _ in out:
             for s in (params or {}).get("steps", ()): self.assertTrue(0 <= s.get("x", 0) < 640 and 0 <= s.get("y", 0) < 480 and s["duration_ms"] % 50 == 0)
     def test_a_server_that_comes_late_and_dies(self):
-        self.start(PORT + 1, bad=0, ready=2.0, coach=1, actor=(.05, .1), turns=0); a = Agent(); out, _ = play(a, 12); self.assertFalse(any("model" in n for _, _, n in out[:20])); out, _ = play(a, 60); self.assertTrue(any("model" in n for _, _, n in out))
-        self.server.shutdown(); self.server.server_close(); self.server = None; out, ms = play(a, 40); self.assertFalse(any("model" in n for _, _, n in out[-40:])); self.assertLess(sorted(ms)[int(len(ms) * .98)], 110)
+        self.start(PORT + 1, bad=0, ready=2.0, coach=1, actor=(.05, .1), turns=0); a = Agent(); out, _ = play(a, 12); self.assertFalse(any(led(n) for _, _, n in out[:20])); out, _ = play(a, 60); self.assertTrue(any(led(n) for _, _, n in out))
+        self.server.shutdown(); self.server.server_close(); self.server = None; out, ms = play(a, 40); self.assertFalse(any(led(n) for _, _, n in out[-40:])); self.assertLess(sorted(ms)[int(len(ms) * .98)], 110)
     def test_sure_skills_keep_their_game(self):
-        self.start(PORT + 2, bad=0, coach=1, actor=(.05, .1)); out, _ = play(Agent(), 25, dict(VAGUE, description="Eat the dots in the maze and avoid the ghosts.", controls="Arrow keys steer.")); self.assertFalse(any("model" in n or "coach" in n for _, _, n in out)); self.assertEqual(self.pretend.seen["act"], 0)
+        self.start(PORT + 2, bad=0, coach=1, actor=(.05, .1)); out, _ = play(Agent(), 25, dict(VAGUE, description="Eat the dots in the maze and avoid the ghosts.", controls="Arrow keys steer.")); self.assertFalse(any(n.startswith("model") for _, _, n in out)); self.assertEqual(self.pretend.seen["act"], 0)
     def test_who_plays(self):
-        """With a score to go by, the one who earns more ends up with the game. A sure skill is only doubted when it earns nothing."""
-        def game(kind, skill, model, seconds=600):
-            a = Agent(); a.step(Observation(picture(0), .2, VAGUE), []); a.brief.kind = kind; board = type("B", (), {"points": 0, "mine": type("M", (), {"label": 1})})(); a.board = board; p = mp.Pilot(a); late = 0
+        """coach.py decides. Where our skill is weak the model starts, both get a turn, and the one who earns more ends up with most of the time."""
+        self.start(PORT + 4, bad=0, coach=1, actor=(.05, .1)); play(Agent(), 8); link = next(iter(mp.Pilot.LINKS.values())); self.assertTrue(link.up)
+        def game(kind, skill, model, seconds=600, up=True):
+            a = Agent(); a.new_game(VAGUE); a.eye.see(picture(0), 0); a.brief.kind = kind; a.skill = a.choose(); slot = type("M", (), {"label": 1, "starts": 0})(); w = a.watcher = type("W", (), {"points": 0, "mine": slot})(); c = Coach(a); first, late, link.up = c.now, 0, up
             for i in range(seconds * 5):
-                t = .2 * (i + 1); who = "model" if p.leads(t) else "skill"; late += (who == "model") * (t > seconds / 2)
-                if i % 10 == 0: board.points += skill if who == "skill" else model
-            return late / (seconds * 2.5)
-        self.assertGreater(game("unknown", 1, 5), .9); self.assertLess(game("unknown", 5, 1), .1); self.assertEqual(game("maze", 1, 9), 0); self.assertGreater(game("maze", 0, 1), .9); self.assertTrue(.2 < game("unknown", 0, 0) < .8)
+                t = .2 * (i + 1); c.watch(t); late += (c.now == "model") * (t > seconds / 2); w.points += (model if c.now == "model" else skill) * (i % 10 == 0)
+            link.up = True; return first, late / (seconds * 2.5)
+        first, share = game("shooter", 1, 5); self.assertEqual(first, "model"); self.assertGreater(share, .8)
+        self.assertLess(game("shooter", 5, 1)[1], .2); self.assertEqual(game("maze", 1, 9), ("maze", 0)); first, share = game("maze", 0, 1); self.assertEqual(first, "maze"); self.assertGreater(share, .8)
+        self.assertEqual(game("shooter", 5, 0, 200, up=False)[1], 1)          # no model yet: its filler plays, and nobody is judged by that
     def test_nothing_is_carried_into_the_next_game(self):
         self.start(PORT + 3, bad=0, coach=1, actor=(.05, .1), turns=1); a = Agent(); play(a, 30); self.assertTrue(a.pilot.notes); first = a.pilot; play(a, 1); self.assertIsNot(a.pilot, first); self.assertEqual((a.pilot.notes, a.pilot.mode, a.pilot.log), ({}, "live", [])); self.assertIs(a.pilot.link, first.link)
 
