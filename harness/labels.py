@@ -158,7 +158,7 @@ def rows(items, least=7):
         best = None
         for l in lines:
             p = l[-1]; gap = q[0] - p[0] - p[2]; h = max(z[3] for z in l[-3:]); over = min(p[1] + p[3], q[1] + q[3]) - max(p[1], q[1])
-            if (-.2 * h < gap or flat(q) and flat(p) and abs(q[0] - p[0]) < .2 * q[2] + 2) and gap < 1.6 * h and (max(z[1] for z in l[-3:]) < q[1] + q[3] / 2 < max(z[1] + z[3] for z in l[-3:]) if flat(q) else over > (.4 if not flat(p) else 0) * min(p[3], q[3]) and max(q[3], h) < 2.3 * min(q[3], h)) and (best is None or gap < best[0]): best = (gap, l)
+            if (-.2 * h < gap or flat(q) and flat(p) and abs(q[0] - p[0]) < .2 * q[2] + 2) and gap < 1.6 * h and (min(z[1] for z in l[-3:]) < q[1] + q[3] / 2 < max(z[1] + z[3] for z in l[-3:]) if flat(q) else over > (.4 if not flat(p) else 0) * min(p[3], q[3]) and max(q[3], h) < 2.3 * min(q[3], h)) and (best is None or gap < best[0]): best = (gap, l)
         if best: best[1].append(q)
         else: lines.append([q])
     small = [q for q in items if q[3] < least or q[2] < 1.6 * q[3] and q[3] < 14] if len(big) < 400 else []

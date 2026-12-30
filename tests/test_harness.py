@@ -21,8 +21,11 @@ MADE_UP = {
     "fishing": ("Lower the hook past the junk and bring up the biggest fish. Score is the money from your catch.", "Click to cast the line. Hold the left button to reel in and release to let it sink. Click Sell to go on.", "unknown drop", dict(dirs={}, point={"click", "hold"}, start=[], mouse=True)),
     "golf": ("Get the ball into each hole in as few shots as you can. Score is holes finished.", "Click Start. Drag back from the ball and release to shoot; a longer drag hits harder. R restarts the hole.", "launch", dict(first=[C], again=K("r"), point={"drag"}, click_start=True, act=None)),
     "stacking": ("Place each sliding slab on top of the pile; whatever hangs over is cut off. Score is the height of the pile.", "Press Space to place the slab, and to start again after a miss.", "drop", dict(act="Space", again=K("Space"), first=[], dirs={}, point=set())),
-    "cards": ("Move every card to the four piles in order. Score is cards on the piles.", "Drag a card onto another, double-click sends it to a pile, click the deck to deal. U undoes a move, N deals a new game.", "unknown", dict(first=K("n"), avoid=["u"], point={"click", "drag"}, dirs={})),
-    "words": ("Find the hidden word in six guesses. Score is words solved.", "Type letters on the keyboard, Enter submits a guess and Backspace deletes. Click New word to go on.", "unknown", dict(types=True, dirs={}, again=[C], first=[])),
+    "cards": ("Move every card to the four piles in order. Score is cards on the piles.", "Drag a card onto another, double-click sends it to a pile, click the deck to deal. U undoes a move, N deals a new game.", "cards", dict(first=K("n"), avoid=["u"], point={"click", "drag"}, dirs={})),
+    "water": ("Pour the coloured water until each flask holds one colour only. Score is levels finished.", "Click a flask, then the flask to pour into. Click Next level to go on.", "tubes", dict(point={"click"}, dirs={})),
+    "sums": ("Answer as many multiplication questions as you can in one minute. Score is right answers.", "Type the answer and press Enter.", "quiz", dict(types=True, dirs={})),
+    "word rain": ("Type the falling words before they land. Score is points.", "Press Enter to start. Type the words on the keyboard.", "words", dict(types=True, dirs={})),
+    "words": ("Find the hidden word in six guesses. Score is words solved.", "Type letters on the keyboard, Enter submits a guess and Backspace deletes. Click New word to go on.", "words", dict(types=True, dirs={}, again=[C], first=[])),
     "merge": ("Matching fruit merge into bigger ones. The game ends when the box overflows. Score is points.", "Move the mouse to choose a place, click to drop a fruit. Click Retry after a loss.", "unknown drop", dict(dirs={}, again=[C], first=[], point={"move", "click"}, clicks_act=True)),
     "clicker": ("Earn as many coins as possible.", "Click the big gem for coins, click upgrades in the shop on the right to buy them. S saves the game, M mutes the sound.", "clicker", dict(avoid=["s", "m"], point={"click"}, act=None, first=[], dirs={})),
     "stealth": ("Sneak past the guards, take the paintings and leave by the exit without being seen. Score is rooms finished.", "Press any key to begin. WASD moves, hold Shift to creep, E picks things up, M shows the map.", "maze dungeon unknown", dict(first=K("Space", "Enter"), avoid=["m"], dirs=dict(left="a", right="d", up="w", down="s"), other=["Shift", "e"])),
@@ -99,4 +102,32 @@ class T(unittest.TestCase):
         p = Program(800, 600, (100, 100)); p.drag((400, 300), (200, 300), 200); held = [(s["x"], s["y"]) for s in p.steps if s["buttons"]]; self.assertEqual((held[0], held[-1]), ((400, 300), (200, 300))); self.assertEqual(p.steps[-1]["buttons"], [])
         p = Program(800, 600, (100, 100)); p.hold("@right", 200); self.assertEqual([s["y"] for s in p.steps], [100] * 4); self.assertGreater(p.steps[-1]["x"], 200)
         p = Program(800, 600); p.tap("@swipe-up"); held = [s for s in p.steps if s["buttons"]]; self.assertLess(held[-1]["y"], held[0]["y"] - 80); p = Program(800, 600); p.tap("@click"); self.assertEqual([s["buttons"] for s in p.steps], [["left"], []])
+class Thinking(unittest.TestCase):
+    """The searches and readers for cards, tubes, sums and words, without a browser."""
+    def test_sums(self):
+        from quiz import solve
+        for q, a in {"12+7": "19", "312-45=?": "267", "3*?=12": "4", "?+4=9": "5", "1+2*3": "7", "12": None, "7/2": "3.5"}.items(): self.assertEqual(solve(q), a, q)
+    def test_tubes_can_be_sorted(self):
+        from tubes import Pours, pour, solved
+        s = ((0, 1, 2, 0), (1, 2, 0, 1), (2, 0, 1, 2), (), ()); q = Pours(s, 4)
+        while not q.work(200): pass
+        for m in q.path: s = pour(s, *m, 4, False)
+        self.assertTrue(solved(s, 4))
+    def test_open_solitaire_can_be_won(self):
+        import patience, random
+        d = [r * 4 + s for r in range(1, 14) for s in range(4)]; random.Random(1).shuffle(d); s = (tuple((0, tuple(d[i::8])) for i in range(8)), (None,) * 4, (0,) * 4); q = patience.Open(s, patience.Rules(king=False)); R = q.R
+        while not q.work(200): self.assertLess(q.done, 20000)
+        for m in q.path: self.assertIn(m, patience.moves(s, R)); s = patience.play(s, m)
+        self.assertEqual(sum(s[2]), 52)
+    def test_words(self):
+        import wordbook
+        g = wordbook.Guesser(5); word = "plant"
+        for _ in range(6):
+            w = g.next()
+            if w == word: break
+            code = int(wordbook.answers(np.array([[ord(c) - 97 for c in w]], np.uint8), np.array([[ord(c) - 97 for c in word]], np.uint8))[0, 0]); g.tell(w, [code // 3 ** i % 3 for i in range(5)])
+        self.assertEqual(w, word); self.assertEqual(wordbook.letter([None, "e", "e"], {"e"})[0] in "sbftw", True)
+    def test_letters_are_read(self):
+        import labels
+        im = np.full((90, 760), 255, np.uint8); cv2.putText(im, "372-45=?", (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.6, 0, 3, cv2.LINE_AA); sign, hat, l = max(labels.marks(im), key=lambda m: len(m[2])); self.assertEqual(labels.Letters().read([hat[y:y + h, x:x + w] for x, y, w, h, _ in l], "0123456789+-=?")[0], "372-45=?")
 if __name__ == "__main__": unittest.main()
