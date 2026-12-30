@@ -307,29 +307,6 @@ class Runner(Skill):
                 p.hold((), wait).hold(self.b.jump or self.b.fire or "Space", 200); p.commit = True; return p
         return p.hold((), 200)
 
-class Shooter(Skill):
-    """Ship on a line, targets above: line up with the lowest target, keep firing, step out from under anything falling."""
-    name = "shooter"
-    def __init__(self, a): super().__init__(a); self.me, self.push = Me(), 0
-    def step(self):
-        e, b = self.eye, self.b; e.track(); me = self.me.update(e, (self.push, 0), "x"); self.speed = getattr(self, "speed", .3 * e.W); fire = b.fire or "Space"; L, R = b.dirs.get("left"), b.dirs.get("right")
-        low = [o for o in e.tracks if o.y > .6 * e.H and o.w < .2 * e.W]
-        if me is None and low and not self.me.score: me = max(low, key=lambda o: o.y)
-        d = 0
-        if me is None: self.why = "finding my ship"; d = 1 if int(self.eye.t / .4) % 2 else -1
-        else:
-            if self.push and me.age: self.speed = .7 * self.speed + .3 * max(30, abs(me.vx))
-            x = me.x + self.push * self.speed * .2; danger = [o for o in e.tracks if o is not me and o.vy > .05 * e.H and o.y < me.y and o.area < me.area * 1.5 and abs(o.x + o.vx * .3 - x) < me.w * .8 + o.w and (me.y - o.y) / max(1, o.vy) < 1.1]
-            if danger: o = min(danger, key=lambda o: me.y - o.y); d = 1 if o.x <= x else -1; d = -d if not .08 * e.W < x + d * me.w < .92 * e.W else d; self.why = "dodging"
-            else:
-                foes = [o for o in e.tracks if o is not me and o.bottom < me.top - .05 * e.H and .3 * me.w < o.w < 4 * me.w and o.h > .3 * me.h]
-                if foes:
-                    o = min(foes, key=lambda o: abs(o.x + o.vx * .6 - x) - .3 * o.y); tx = o.x + o.vx * (.2 + (me.y - o.y) / (1.0 * e.H)); self.why = f"aiming at {len(foes)} targets"
-                    d = 0 if abs(tx - x) < .35 * me.w else (1 if tx > x else -1)
-                else: self.why = "no targets"; d = 1 if int(e.t) % 4 < 2 else -1
-        self.push = d; k = R if d > 0 else L if d < 0 else None
-        return self.prog().hold([k, fire], 100).hold(k, 50).hold([k, fire], 50)
-
 class Aim(Skill):
     """Mouse shooter: point at the nearest threat, lead it, hold fire, and back away from the crowd."""
     name = "aim"
@@ -350,38 +327,6 @@ class Aim(Skill):
         if self.push[0]: keys.append(d.get("right" if self.push[0] > 0 else "left"))
         if self.push[1]: keys.append(d.get("down" if self.push[1] > 0 else "up"))
         return p.hold(keys, 300, at, "left")
-
-class Drop(Skill):
-    """Something swings or slides and we choose the moment: press when it will be over the middle. If we can steer it, steer, press, wait."""
-    name = "drop"
-    def __init__(self, a): super().__init__(a); self.last = -9; self.xs = []; self.n = 0
-    def press(self, p): return p.tap(self.b.start[0] if self.b.start else self.b.act or "Space", 100, 50) if not self.b.click_start and self.b.dirs or not self.b.mouse and self.b.act else p.click(self.eye.W / 2, self.eye.H * .55)
-    def step(self):
-        e, t = self.eye, self.eye.t; p = self.prog()
-        if self.b.dirs:                                                        # steerable: try different places, then let it finish
-            if t < self.last + .4: return p.hold((), 200)
-            if e.change > .004 and t - self.last < 4: self.why = "waiting for it to finish"; return p.hold((), 200)
-            self.n += 1; self.last = t; way = self.b.dirs.get("right" if self.n % 3 else "left"); self.why = f"attempt {self.n}"
-            p.hold(way, self.rng.choice([150, 300, 450, 700, 1000])); self.press(p); p.commit = True; return p
-        up = [b for b in e.movers(20) if b.y < .6 * e.H and .06 * e.W < b.w < .5 * e.W]
-        if up and e.change < .5: o = max(up, key=lambda b: b.area); self.xs = [q for q in self.xs if q[0] > t - 3] + [(t, o.x)]
-        fit = self.swing(t); self.why = "watching the swing"; self.seen_swing = t if fit else getattr(self, "seen_swing", t); self.lost = t - self.seen_swing > 5
-        if fit and t - self.last > .8:
-            c, x_at, amp = fit; best = min(range(4), key=lambda i: abs(x_at(t + .25 + .05 * i) - c)); miss = abs(x_at(t + .25 + .05 * best) - c); self.why = f"swing of {amp:.0f}px, off by {miss:.0f}"
-            if miss < max(4, .12 * amp): self.last = t; self.xs = []; p.hold((), 50 * best); self.press(p); p.commit = True; return p
-        elif t - self.last > 7: self.last = t; self.xs = []; return self.press(p)
-        return p.hold((), 200)
-    def swing(self, t):
-        """Fit x = c + a sin(wt) + b cos(wt) to the last few seconds. Nothing to go on yet, or a bad fit, gives None."""
-        import numpy as np
-        if len(self.xs) < 7: return None
-        T = np.array([q[0] - t for q in self.xs]); X = np.array([q[1] for q in self.xs]); best = None
-        for w in np.arange(1.2, 13, .2):
-            M = np.stack([np.ones_like(T), np.sin(w * T), np.cos(w * T)], 1); s, *_ = np.linalg.lstsq(M, X, rcond=None); r = float(np.abs(M @ s - X).mean())
-            if best is None or r < best[0] - 1e-6: best = (r, w, s)
-        r, w, s = best; amp = float(np.hypot(s[1], s[2]))
-        if amp < .02 * self.eye.W or amp > .6 * self.eye.W or r > .25 * amp: return None
-        return float(s[0]), (lambda q: float(s[0] + s[1] * np.sin(w * (q - t)) + s[2] * np.cos(w * (q - t)))), amp
 
 class Self:
     """Keeps hold of our own character: the moving thing whose moves match our keys. It stays where it was while it stands still."""
@@ -480,7 +425,7 @@ class Platform(Skill):
 
 def route():
     """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
-    import ballmaze, commander, crawl, dig, dogfight, dungeon, fight, flap, follow, maze, mines, paddle, platform_plan, puzzles, tiles, towers
+    import ballmaze, chase, commander, crawl, dig, dogfight, dungeon, fight, flap, follow, match, maze, mines, paddle, platform_plan, puzzles, shooter, snake, stack, tiles, timing, towers
     return {
         "aim": Aim,
         "command": commander.Commander,
@@ -488,21 +433,22 @@ def route():
         "defense": puzzles.Poke,
         "dig": dig.Dig,
         "dogfight": dogfight.Dogfight,
-        "drop": Drop,
+        "drop": timing.pick,
         "dungeon": dungeon.Dungeon,
-        "falling": puzzles.Falling,
+        "falling": stack.Falling,
         "fight": fight.Arena,
         "flap": flap.Flap,
         "follow": follow.Follow,
-        "maze": maze.Maze,
+        "maze": chase.Chase,
+        "match": match.pieces,
         "mines": mines.Mines,
         "paddle": paddle.Rally,
         "platform": platform_plan.Planner,
         "race": Race,
         "roll": ballmaze.Roll,
         "runner": Runner,
-        "shooter": Shooter,
+        "shooter": shooter.Gunship,
         "slide": tiles.Tiles,
-        "snake": puzzles.Snake,
+        "snake": snake.Snake,
         "towers": towers.Towers,
     }

@@ -16,13 +16,14 @@ ROLES = {   # what a control is for, from the words around it. One control can h
 KINDS = {   # first match wins; words a brief would use, never a title
     "crawl": r"^(?=.*(?:arrows?\b|wasd)).*(?:\bturn-based\b|\broguelikes?\b|\bone (?:grid )?(?:step|tile|square|cell) (?:per|for each|with each) (?:key ?)?press)",
     "towers": r"^(?!.*\b(?:gather|harvest|mine|workers?|barracks|villagers?|colony)\b)(?=.*\b(?:build|plac|put|buy|set)\w*\b[^.;]*\b(?:towers?|turrets?|cannons?)\b)(?=.*\b(?:paths?|roads?|routes?|waves?|enem\w+|creeps?|monsters?)\b)|\btower defen[cs]e\b",
+    "match": r"\b(?:same|matching) (?:colou?r|kind|type)|\bmatch(?:es|ing)? (?:three|3|colou?r)|\b(?:three|3) (?:or more|in a row|of a kind)\b|\bswap\b.*\b(?:gems?|jewels?|cand(?:y|ies)|tiles?|neighbou?rs?)\b",
     "follow": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|jump\w*|mouse)\b).*\b(?:stay|keep|remain|follow|stick)\w*(?: \w+){0,7} (?:line|path|trail|ribbon|lane|strip|road|track|rope|beam|route)\b",
     "command": r"\bbuild\b.*\bright[- ]click(?:s|ing)? (?:to )?(?:moves?|sends?|orders?)\b",      # one unit sent about with the mouse, and things to build
     "roll": r"\b(?:ball|marble)\b.*\b(?:maze|labyrinth)\b|\b(?:maze|labyrinth)\b.*\b(?:ball|marble)\b",
     "slide": r"\bslide\b.*\btiles?\b|\btiles?\b.*\bmerge|\b(?:slide|swipe)\b.*\b(?:merg|combin)\w+", "falling": r"falling pieces|full rows|clear (?:lines|rows)|stack the falling",
     "mines": r"\bmines?\b|mine(?:field|sweeper)|\b(?:reveal|uncover)\w*\b.*\bbombs?\b", "race": r"\bdrive\b|\brace\b|\blap\b|\bcar\b|\btrack\b|\broad\b",
     "flap": r"\bflap\b|between (?:the )?pipes", "runner": r"\brun\b.*\bavoid\b|endless|obstacles",
-    "paddle": r"paddle|table tennis|\bball in play\b|\b(?:ball|racket|bat)\b.*\bbricks?\b|\bbricks?\b.*\bball\b", "drop": r"swinging|\bdrops?\b.*\b(?:block|claw|it)\b|\bclaw\b|\b(?:sliding|moving) (?:block|slab|floor|layer)",
+    "paddle": r"paddle|table tennis|\bball in play\b|\b(?:ball|racket|bat)\b.*\bbricks?\b|\bbricks?\b.*\bball\b", "drop": r"swinging|\bdrops?\b.*\b(?:block|claw|it)\b|\bclaws?\b|\bright (?:moment|time)\b|\bstops? (?:the|a) (?:needle|marker|bar|pointer|cursor|arrow)|\bstack\w*\b.*\b(?:slabs?|blocks?|layers?|floors?|crates?)\b|\b(?:sliding|moving) (?:block|slab|floor|layer)",
     "defense": r"\btowers?\b.*\b(?:waves?|enem)|turrets?", "dogfight": r"mouse aims|\b(?:ships?|fly)\b.*\baim\b|\baim\b.*\b(?:ships?|fly)\b", "aim": r"mouse aims|\baim\b", "shooter": r"\bbombs?\b|invaders?|\bshoot\b.*\brows?\b|\b(?:space|star|battle|enemy |alien )?ships?\b",
     "snake": r"\bsnake\b|longer", "platform": r"\bjumps?\b", "fight": r"\bstrikes?\b|\bknight\b|\battack\b|\bfight\b",
     "dungeon": r"\bdungeons?\b", "dig": r"\bdig\b", "maze": r"\bmaze\b|\bdots?\b|\bdungeon\b|\bdig\b|\bexit\b"}

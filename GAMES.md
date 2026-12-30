@@ -43,12 +43,12 @@ None yet. [Add the first one](CONTRIBUTING.md#add-a-game).
 The competition has 32 games. These 4 are published as samples. **The other 28 are secret**, and 16 of those decide the final ranking.
 The competition's own files aren't here: download them from its Data tab after joining, and please don't share them.
 
-| Game | Type | Controls | Goal | Score | Our skill |
-|---|---|---|---|---|---|
-| Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | aim |
-| Blarglike | Dungeon | Arrows move one square at a time, R restarts | Collect nutrients and take the stairs before the battery runs out | Floor number times nutrients | dungeon |
-| Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | poke |
-| Off Line | Arcade | Space starts, arrows steer | Stay on the line, collect blue, avoid orange | Time on the line | follow (1030 against a reference of 781) |
+| Game | Type | Controls | Goal | Score | Our skill | Our score in Kaggle's official runner |
+|---|---|---|---|---|---|---|
+| Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | dogfight | $5,190 of 5,760 (0.90) |
+| Blarglike | Dungeon | Arrows move one square at a time, R restarts | Collect nutrients and take the stairs before the battery runs out | Floor number times nutrients | crawl | 6,426 of 902 (1.00) |
+| Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | command | 464 s of 600 (0.77) |
+| Off Line | Arcade | Space starts, arrows steer | Stay on the line, collect blue, avoid orange | Time on the line | follow | 3,437 of 781 (1.00) |
 
 ## Held out
 
@@ -65,7 +65,7 @@ The agent was never tuned on these. They show how well it copes with a game it h
 
 ## Waiting to be tested
 
-44 games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to
+43 games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to
 [games/waiting.csv](games/waiting.csv). A game leaves this list by itself once it is added.
 
 | Game | Type | Controls | What it is |
@@ -112,7 +112,6 @@ The agent was never tuned on these. They show how well it copes with a game it h
 | [Fermi Estimation Game](https://www.tradermath.org/market-games/fermi-estimation-game/) | Trivia | Not checked yet | Estimate quantities |
 | [Drift Boss](https://www.coolmathgames.com/0-drift-boss) | Racing | Not checked yet | Drift round corners without falling off |
 | [PolyTrack](https://www.kodub.com/apps/polytrack) | Racing | Not checked yet | Low-poly racing with loops and jumps |
-| [Hextris](https://github.com/Hextris/hextris) | Puzzle | Left and right arrows | Turn a hexagon to catch falling blocks |
 | [Celeste Classic](https://celesteclassic.github.io/) | Platformer | Arrows move, X and C act | Pixel platformer with hard levels |
 
 ## Suggested, but can't be tested here

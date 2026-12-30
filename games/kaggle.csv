@@ -1,5 +1,5 @@
-game,type,controls,goal,score,skill
-Asteroid Capitalist,Shooter,"WASD or arrows fly, the mouse aims, hold left button to fire",Shoot rival ships and stay alive,Money earned from kills,aim
-Blarglike,Dungeon,"Arrows move one square at a time, R restarts",Collect nutrients and take the stairs before the battery runs out,Floor number times nutrients,dungeon
-Cavebots,Strategy,"Left-click digs, right-click moves the Core, Q W E R build, arrows scroll","Dig, build and hold off attacks",Seconds the Core survives,poke
-Off Line,Arcade,"Space starts, arrows steer","Stay on the line, collect blue, avoid orange",Time on the line,follow (1030 against a reference of 781)
+game,type,controls,goal,score,skill,official runner
+Asteroid Capitalist,Shooter,"WASD or arrows fly, the mouse aims, hold left button to fire",Shoot rival ships and stay alive,Money earned from kills,dogfight,"$5,190 of 5,760 (0.90)"
+Blarglike,Dungeon,"Arrows move one square at a time, R restarts",Collect nutrients and take the stairs before the battery runs out,Floor number times nutrients,crawl,"6,426 of 902 (1.00)"
+Cavebots,Strategy,"Left-click digs, right-click moves the Core, Q W E R build, arrows scroll","Dig, build and hold off attacks",Seconds the Core survives,command,464 s of 600 (0.77)
+Off Line,Arcade,"Space starts, arrows steer","Stay on the line, collect blue, avoid orange",Time on the line,follow,"3,437 of 781 (1.00)"
