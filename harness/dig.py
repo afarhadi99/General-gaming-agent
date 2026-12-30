@@ -10,18 +10,18 @@ from tileboard import Board
 VEC = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
 EMPTY, SOIL, WALL, HEAVY, DROP, LOOT, LOOTDROP, DOOR, FOE = range(9)      # what a tile is to the planner; DROP and LOOTDROP are falling now
 FALLING = (DROP, LOOTDROP)
-ROUND = (WALL, HEAVY, LOOT)                                                 # loose things roll off these
+ROUND = (WALL, HEAVY, LOOT)                                                 # loose things roll off these, until we see that they don't
 
 class World:
     """What happens next. A state is (tiles, places that may move, us, things collected). One step: we move, loose things fall one tile."""
-    def __init__(self, n): self.n = n; self.d = {None: 0, "left": -1, "right": 1, "up": -n, "down": n}; self.ring = (-n, 1, n, -1)
+    def __init__(self, n, round=ROUND): self.n = n; self.round = round; self.d = {None: 0, "left": -1, "right": 1, "up": -n, "down": n}; self.ring = (-n, 1, n, -1)
     def loose(self, w):
         """Heavy things that are not at rest."""
         n, out = self.n, set()
         for p, k in enumerate(w):
             if HEAVY <= k <= LOOTDROP and p + n < len(w):
                 u = w[p + n]
-                if k in (DROP, LOOTDROP) or u == EMPTY or u in ROUND and (w[p - 1] == EMPTY == w[p + n - 1] or w[p + 1] == EMPTY == w[p + n + 1]): out.add(p)
+                if k in (DROP, LOOTDROP) or u == EMPTY or u in self.round and (w[p - 1] == EMPTY == w[p + n - 1] or w[p + 1] == EMPTY == w[p + n + 1]): out.add(p)
         return frozenset(out)
     def fly(self, w, foe, me):
         """Something alive follows the wall: it turns to its own side if it can, else goes on, else turns the other way on the spot."""
@@ -49,7 +49,7 @@ class World:
                     w[p] = EMPTY; w[u] = f; done.add(u); new.add(u); new.update((p - n, p - 1, p + 1, p - n - 1, p - n + 1))
                     if foes and any(q[0] == u for q in foes): boom = u
                 else: w[p] = f; new.add(p)
-            elif w[u] in ROUND:
+            elif w[u] in self.round:
                 for a in (-1, 1):
                     if w[p + a] == EMPTY == w[u + a] and me != p + a and me != u + a: w[p] = EMPTY; w[p + a] = f; done.add(p + a); new.add(p + a); new.update((p - n, p - 1, p + 1, p - n - 1, p - n + 1)); break
                 else:
@@ -67,11 +67,47 @@ class World:
             foes = tuple(out)
         return w, frozenset(new), me, got, foes
 
+class Pulse:
+    """When does the world take its steps? Tile worlds move at a fixed beat, which we work out from where our keys took us.
+    Time is counted in 60ths of a second; keys can change every 3 of them, and a picture comes every 12."""
+    KEY, LOOK = 3, 12
+    def __init__(self):
+        self.ideas = [(n, f, late) for n in (6, 9, 8, 7, 10, 12, 5, 4, 3, 11, 14, 15, 16, 18, 20, 24, 30) for f in range(n) for late in ((0, 2) if n < 12 else (0,))]      # steps every n, the first at f, seen `late` afterwards
+        self.score = [0.0] * len(self.ideas); self.best = 0; self.line = {}; self.taps = False; self.held = 0      # taps: every step needs a new key press
+    def steps(self, a, b, idea=None):
+        """The times of the steps after a, up to b."""
+        n, f, _ = idea or self.ideas[self.best]; return range(a + 1 + (f - a - 1) % n, b + 1, n)
+    def way(self, tick): return self.line.get((tick - 1) // self.KEY)
+    def seen(self, now, idea=None):
+        """The ways we were going in the steps that this picture shows for the first time."""
+        idea = idea or self.ideas[self.best]; return tuple(self.way(q) for q in self.steps(now - self.LOOK - idea[2], now - idea[2], idea))
+    def coming(self, now):
+        """The ways of the steps already decided but not seen yet."""
+        return [self.way(q) for q in self.steps(now - self.ideas[self.best][2], now + self.LOOK)]
+    def learn(self, now, walk, arrived):
+        """walk(ways) says where those steps would have taken us, and whether that is certain."""
+        ends = {}; right = []
+        for i in self.ideas:
+            w = self.seen(now, i)
+            if w not in ends: ends[w] = walk(w)      # (where, whether we would have pushed something)
+            right.append(ends[w])
+        if len(set(ends.values())) < 2 or arrived not in [w for w, _ in ends.values()]: return
+        self.score = [.97 * s + (r[0] == arrived) * (1 if r[1] else .6) for s, r in zip(self.score, right)]; k = max(range(len(right)), key=lambda i: self.score[i])
+        if self.score[k] > self.score[self.best] + .1: self.best = k
+    def send(self, now, plan):
+        """Writes the plan into the four key slots of the next decision; returns the way for each."""
+        a = now + self.LOOK; q = list(self.steps(a, a + 60)); out = []; done = q[0] - self.ideas[self.best][0]; slow = self.ideas[self.best][0] > 8
+        for s in range(a // self.KEY, a // self.KEY + self.LOOK // self.KEY):
+            i = next((i for i, x in enumerate(q) if x > s * self.KEY), 0); last = q[i - 1] if i else done
+            out.append(None if self.taps and s % 2 else self.line.get(s - 1) if slow and last > s * self.KEY - self.KEY and q[i] > (s + 2) * self.KEY else plan[i] if i < len(plan) else None); self.line[s] = out[-1]      # slow steps: hold the key a little longer than needed
+        for s in [s for s in self.line if s < now // self.KEY - 20]: del self.line[s]
+        return out
+
 class Dig(skills.Skill):
     name = "dig"
     THINK, DEEP = 260, 60                                                      # states looked at for one decision; the longest plan
-    def __init__(self, a): super().__init__(a); self.board = Board(); self.age = 0; self.stat = {}; self.thing = []; self.mine = set(); self.flips = {}; self.seen = {}; self.rate = 2; self.rates = []; self.lag = [1.0, .5]; self.new_level(); self.old = None; self.me = None; self.sides = {}; self.heave = 4.0; self.level = self.odd = self.first = 0; self.shapes = {}
-    def new_level(self): self.me = None; self.ban = {}; self.bans = {}; self.blink = {}; self.doors = {}; self.sent = []; self.stay = 0; self.since = self.eye.t; self.lost = 0; self.votes = {}; self.C = None; self.plan = []; self.fresh = None; self.way = []; self.near = None; self.foes = {}
+    def __init__(self, a): super().__init__(a); self.board = Board(); self.age = 0; self.stat = {}; self.thing = []; self.mine = set(); self.flips = {}; self.seen = {}; self.pulse = Pulse(); self.rolls = [[1, 0], [1, 0]]; self.new_level(); self.old = None; self.me = None; self.sides = {}; self.heave = 4.0; self.level = self.odd = self.first = 0; self.shapes = {}
+    def new_level(self): self.me = None; self.ban = {}; self.bans = {}; self.blink = {}; self.doors = {}; self.stay = 0; self.since = self.eye.t; self.lost = 0; self.votes = {}; self.C = None; self.poised = []; self.trail = []; self.brave = 0; self.plan = []; self.fresh = None; self.way = []; self.near = None; self.foes = {}
     def marks(self):
         k = 1
         if not self.board.grid or not self.me: return []
@@ -135,7 +171,7 @@ class Dig(skills.Skill):
             s = self.of(k)
             if self.voids[k]: kind[k] = EMPTY; continue
             if s["alive"] > 1 and s["alive"] > .5 * s["fell"]: kind[k] = FOE; continue
-            shut = s["no"] > 1.5 * s["in"] + (1 if s["fell"] else 0)
+            shut = s["no"] > 1.5 * s["in"] + 1
             if s["in"] > 0 and not shut: kind[k] = LOOT if c <= .06 * m * n and k != common else SOIL
             elif s["fell"] > s["hung"] / 3: kind[k] = HEAVY if shut or c > .06 * m * n or s["push"] else LOOT
             elif shut: kind[k] = WALL
@@ -149,21 +185,16 @@ class Dig(skills.Skill):
         return C
 
     # ---- where we are ------------------------------------------------------------------------------------------------------------
-    def expected(self):
-        """The way we were told to go in the steps this picture shows for the first time, for every idea of how late the picture is."""
-        return None
     def locate(self, now, old, T):
         m, n = now.shape; count = np.bincount(now.ravel(), minlength=len(self.thing)); self.moved = None
         if self.me:
-            x, y = self.me; runs = self.ran; guess = {}
-            for q, late in runs: guess.setdefault(q, late)
-            near = []
+            x, y = self.me; guess = self.guess; near = []; ways = {VEC[d] for d in (self.pulse.way(q) for q in range(self.tick - 14, self.tick + 1)) if d}
             for j in range(max(0, y - 3), min(m, y + 4)):
                 for i in range(max(0, x - 3), min(n, x + 4)):
                     d = abs(i - x) + abs(j - y); k = int(now[j, i])
                     if d > 4 or self.voids[k]: continue
-                    if k in self.mine and count[k] <= 2: near.append((0, min((abs(i - q[0]) + abs(j - q[1]) for q in guess), default=d), i, j))
-                    elif count[k] <= 2 and k not in self.known and (old is None or now[j, i] != old[j, i]) and (i, j) in guess: near.append((1, d, i, j))
+                    if k in self.mine and count[k] <= 2: near.append((0, min(abs(i - q[0]) + abs(j - q[1]) for q in guess[-1:]), i, j))
+                    elif count[k] <= 2 and k not in self.known and (old is None or now[j, i] != old[j, i]) and (i == x or ((i > x) - (i < x), 0) in ways) and (j == y or (0, (j > y) - (j < y)) in ways): near.append((1, abs(i - guess[-1][0]) + abs(j - guess[-1][1]), i, j))
             if near:
                 _, _, i, j = min(near); self.moved = (i - x, j - y); self.me = (i, j); self.mine.add(int(now[j, i])); self.lost = 0; return
             self.lost += 1
@@ -171,7 +202,7 @@ class Dig(skills.Skill):
             return
         k = [k for k in self.mine if k < len(count) and count[k] == 1]
         if k: y, x = np.argwhere(now == k[0])[0]; self.me = (int(x), int(y)); self.lost = 0; self.votes = {}; self.stay = 0; return
-        way = self.sent[-2 * self.rate] if len(self.sent) >= 2 * self.rate else None      # what this picture shows was chosen two pictures ago
+        way = self.pulse.way(self.tick - 5)
         if old is None or not way: return
         v = VEC[way]; votes = {q: s for q, s in self.votes.items() if not self.voids[now[q[1], q[0]]]}
         for y, x in np.argwhere(now != old):                                   # something rare moved the way we pushed and left nothing behind
@@ -188,13 +219,13 @@ class Dig(skills.Skill):
     def step(self):
         p, b, t, B = self.prog(), self.b, self.eye.t, self.board; self.age += 1; self.way = []; self.why = ""
         if B.grid is None or (self.me is None and not self.mine and self.age % 40 == 0): B.find(self.eye.full); self.thing = []; self.stat = {}; self.old = None; self.shapes = {}; self.flips = {}; self.seen = {}
-        seen = len(B.looks); now = B.read(self.eye.full).copy(); old = self.old
+        seen = len(B.looks); now = B.read(self.eye.full).copy(); old = self.old; self.tick = round(t * 60)
         if old is not None and self.odd == 0 and (now != old).mean() > .25: self.first = seen
-        self.learn_looks(); self.voids = np.array([B.flat(k) < 6 or self.of(self.thing[k])["empty"] > 2 for k in range(len(self.thing))]); self.known = {k for k in range(len(self.thing)) if any(self.of(self.thing[k])[q] for q in ("in", "no", "fell", "hung"))}
+        self.learn_looks(); self.voids = np.array([B.flat(k) < 6 or self.of(self.thing[k])["empty"] > 2 for k in range(len(self.thing))]); self.known = {k for k in range(len(self.thing)) if any(self.of(self.thing[k])[q] for q in ("in", "no", "fell", "hung", "alive"))}
         # a whole new board, or only a flash?
         if old is not None and (now != old).mean() > .25:
             self.odd += 1; self.why = "everything changed"
-            if self.odd < 3: self.sent = self.sent[2:]; return None
+            if self.odd < 3: return None
             self.new_level(); self.level += 1; old = None
             for k in range(self.first, len(self.thing)):
                 if k in self.shapes: self.repainted(k, self.first)
@@ -202,25 +233,17 @@ class Dig(skills.Skill):
         return self.play(p, now, old, T, th)
 
     def play(self, p, now, old, T, th):
-        t, b, n = self.eye.t, self.b, now.shape[1]; was = self.me; late = self.lag.index(max(self.lag))
-        # self.sent: the moves of this and the coming steps, oldest first. The last `rate` are still on their way
-        r = self.rate; shown = {}; runs = []
-        if was and old is not None:
-            for L in (0, 1):
-                mv = self.sent[-2 * r - L:len(self.sent) - r - L] if len(self.sent) >= 2 * r + L else []
-                q = was; runs += [(q, L)]
-                for d in mv:
-                    if d: q = (q[0] + VEC[d][0], q[1] + VEC[d][1])
-                    runs.append((q, L))
-                shown[L] = mv
-        self.ran = runs or [(was, 0)]; before = self.me; self.locate(now, old, T)
+        t, b, n = self.eye.t, self.b, now.shape[1]; before, beat = self.me, self.pulse; self.ran = beat.seen(self.tick); self.rate = max(1, len(self.ran))
+        if before: self.guess = [before]; self.walk(before, self.ran, self.guess)
+        self.locate(now, old, T)
+        if before and self.me and self.lost == 0 and self.stay < 3 and self.C is not None: beat.learn(self.tick, lambda ways: self.walk(before, ways), self.me)
         if self.me is None:
             if old is not None: self.watch(now, old, T, th[old])
-            if self.mine and (t - getattr(self, "gone", -99) < 6 or self.blink and t - self.since < 4): self.dir = None; self.why = "waiting to come back"; self.sent = []; return None
+            if self.mine and (t - getattr(self, "gone", -99) < 6 or self.blink and t - self.since < 4): self.dir = None; self.why = "waiting to come back"; return None
             ways = [d for d in ("right", "up", "left", "down") if b.dirs.get(d)] or [None]; self.dir = ways[(self.age // 2 + self.age // 14) % len(ways)]
-            self.why = "finding out which tile is me"; self.sent = (self.sent + [self.dir] * r)[-12:]; return p.hold(b.dirs.get(self.dir), 200)
+            self.why = "finding out which tile is me"; return self.press(p, [self.dir] * 9)
         x, y = self.me
-        if before and old is not None: self.judge(now, old, T, th[old], before, shown, late)
+        if before and old is not None and self.lost == 0: self.judge(now, old, T, th[old], before)
         if old is not None: self.watch(now, old, T, th[old])
         C = self.classes(now, T); C[y, x] = EMPTY; foes = self.track(C, T); self.C = C
         for q in list(self.ban):
@@ -237,17 +260,36 @@ class Dig(skills.Skill):
         # things that arrived here since the last picture are still falling
         if old is not None:
             O = th[old]; f = (T != O) & np.isin(C, (HEAVY, LOOT)) & self.voids[old]; C[f] += 1
-        W = World(n); w = bytearray(C.tobytes()); me = y * n + x; act = W.loose(w)
-        for d in self.sent[len(self.sent) - r - late:] if len(self.sent) >= r + late else []:      # what is already on its way
+        W = World(n, tuple(k for k in ROUND if self.rolls[k == WALL][0] * 3 >= self.rolls[k == WALL][1])); w = bytearray(C.tobytes()); me = y * n + x; act = W.loose(w)
+        if self.ran:                                                           # do things really roll off a heap, or off a wall?
+            for q, k in self.poised: self.rolls[w[q + n] == WALL][int(T.flat[q] == k)] += 1
+            self.poised = [(q, int(T.flat[q])) for q in range(n, len(w) - n) if w[q] in (HEAVY, LOOT) and w[q + n] in ROUND and (w[q - 1] == EMPTY == w[q + n - 1] or w[q + 1] == EMPTY == w[q + n + 1]) and abs(q % n - x) + abs(q // n - y) > 3 and (q, int(T.flat[q])) not in self.poised][:20]
+        for d in beat.coming(self.tick):                                        # what is already on its way
             k = W.step(w, act, me, d, foes)
             if k[2] is None: break
             w, act, me, _, foes = k
+        self.trail = (self.trail + [(x, y)])[-20:]
+        if len(self.trail) == 20 and t > self.brave + 4 and len(set(self.trail)) < 5 and self.stay < 6: self.brave = t      # going round in circles: be less careful for a while
         self.plan = self.think(W, w, act, me, foes)
-        mv = (self.plan + [None] * r)[:r]; self.sent = (self.sent + mv)[-12:]; self.dir = next((d for d in reversed(mv) if d), None)
         q = (me % n, me // n)
         for d in self.plan: q = (q[0] + VEC[d][0], q[1] + VEC[d][1]) if d else q; self.way.append(q)
-        for d in mv: p.hold(b.dirs.get(d) if d else (), 200 // r)
+        if not self.plan and self.stay > 8:                                    # nothing to do: poke around, but never into death
+            ways = [d for d in VEC if b.dirs.get(d) and W.step(w, act, me, d, foes)[2] is not None]
+            if ways: d = ways[int(t) % len(ways)]; self.why = "nothing to do: trying " + d; return self.press(p, [d] * 9)
+        return self.press(p, self.plan)
+    def press(self, p, plan):
+        out = self.pulse.send(self.tick, plan); self.dir = next((d for d in reversed(out) if d), None)
+        for d in out: p.hold(self.b.dirs.get(d) if d else (), 50)
         return p
+    def walk(self, c, ways, path=None):
+        """Where these steps lead from c in the world of the last picture, and whether that is certain: a push may or may not work."""
+        sure = True
+        for d in ways:
+            if not d: continue
+            q = (c[0] + VEC[d][0], c[1] + VEC[d][1]); k = WALL if self.C is None or not (0 <= q[0] < self.C.shape[1] and 0 <= q[1] < self.C.shape[0]) else self.C[q[1], q[0]]
+            if k in (HEAVY, DROP): sure = False
+            if k != WALL and (path is not None or k not in (HEAVY, DROP)): c = q; path is not None and path.append(q)
+        return c, sure
 
     def track(self, C, T):
         """Which way things that are alive are heading: every idea that explains the last picture is kept. Returns the ideas near us, for the planner."""
@@ -271,15 +313,12 @@ class Dig(skills.Skill):
             else: self.wild.append(p)
         self.foes = {p: self.foes[p] for p in F}; return tuple(out[:12])
 
-    def judge(self, now, old, T, O, before, shown, late):
+    def judge(self, now, old, T, O, before):
         """What did our last steps teach us?"""
+        beat = self.pulse; hold = {beat.way(q) for q in range(self.tick - 16, self.tick + 1)}
         x, y = self.me; dx, dy = x - before[0], y - before[1]; m, n = now.shape; far = abs(dx) + abs(dy)
-        for L, mv in shown.items():
-            q = before
-            for d in mv: q = (q[0] + VEC[d][0], q[1] + VEC[d][1]) if d else q
-            self.lag[L] = .95 * self.lag[L] + (.05 if q == self.me and far else 0)
         if far:
-            tried, self.stay = self.stay, 0; sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0); path = []
+            beat.held = max(0, beat.held - (1 if hold <= {next(iter(hold))} else 0)); tried, self.stay = self.stay, 0; sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0); path = []
             if dx == 0 or dy == 0: path = [(before[0] + sx * i, before[1] + sy * i) for i in range(1, far + 1)]
             elif far == 2: path = [q for q in ((before[0] + sx, before[1]), (before[0], before[1] + sy), self.me) if q == self.me or self.voids[now[q[1], q[0]]]][-2:]
             for q in path:
@@ -291,11 +330,16 @@ class Dig(skills.Skill):
             k = int(now[before[1], before[0]])
             if self.moved and not self.voids[k] and k not in self.known and k not in self.mine: self.of(self.thing[k])["empty"] += 1
             return
-        mv = shown.get(late) or []; self.stay += 1
-        if len(mv) == self.rate and mv[0] and len(set(mv)) == 1 and shown.get(1 - late, mv)[-1:] == mv[-1:] and shown.get(1 - late, mv)[:1] == mv[:1]:
+        mv = self.ran; self.stay += 1
+        if mv and mv[0] and (hold == {mv[0]} or beat.taps and hold == {mv[0], None}):
             v = VEC[mv[0]]; q = (x + v[0], y + v[1])
-            if not (0 <= q[0] < n and 0 <= q[1] < m) or self.voids[now[q[1], q[0]]]: return
-            k = int(T[q[1], q[0]]); s = self.of(k); C = self.C; h = self.bans[q] = self.bans.get(q, 0) + 1
+            if not (0 <= q[0] < n and 0 <= q[1] < m): return
+            k = int(T[q[1], q[0]]); s = self.of(k); C = self.C
+            if self.voids[now[q[1], q[0]]] or s["in"] > 5 and s["in"] > 3 * s["no"]:      # nothing is in the way: does every step need a new press?
+                beat.held += 1
+                if beat.held > 3: beat.taps = not beat.taps; beat.held = 0; beat.score = [0.0] * len(beat.ideas); beat.best = beat.ideas.index((6, 1, 0))
+                if self.voids[now[q[1], q[0]]]: return
+            h = self.bans[q] = self.bans.get(q, 0) + 1
             pushing = v[0] and C is not None and C[q[1], q[0]] == HEAVY and 0 <= q[0] + v[0] < n and self.voids[now[q[1], q[0] + v[0]]]
             if not pushing and np.count_nonzero(T == k) > 2: s["no"] += 1                  # one of its kind may be a door that opens later
             if h >= (14 if pushing else 2): self.ban[q] = self.eye.t + (3 if pushing else 2) * min(h, 14); self.bans[q] = 0 if pushing else h
@@ -318,7 +362,7 @@ class Dig(skills.Skill):
         return dist
     def think(self, W, w, act, me, foes):
         """Best first through the small copy of the world: the quickest way to something we want that leaves us alive."""
-        n = W.n; self.fear = {}; near = [(p, 0) for p, k in enumerate(w) if k == FOE]; seen = {p for p, _ in near}
+        n, t = W.n, self.eye.t; self.fear = {}; near = [(p, 0) for p, k in enumerate(w) if k == FOE]; seen = {p for p, _ in near}
         for p, d in near:                                                       # open space around something alive
             self.fear[p] = 40 / (1 + d)
             if d < 6:
@@ -345,7 +389,7 @@ class Dig(skills.Skill):
                         if m1 is None: break
                     else: w1, a1, m1, got, z1 = W.step(w1, a1, m1, d, z1); long = (d,) * (wait + 1)
                     if m1 is None or got != 3: continue
-                over = w1[m1 - n]; c = len(long) + fear.get(m1, 0) + (8 if over in FALLING else 3 if over == EMPTY and m1 >= 2 * n and w1[m1 - 2 * n] in FALLING else 0) + (.3 if d is None else 0) + (6 if z1 and any(abs(q[0] % n - m1 % n) + abs(q[0] // n - m1 // n) <= 2 for q in z1) else 0); z = won or (got if got in (1, 2) else 0); i += 1
+                over = w1[m1 - n]; c = len(long) + fear.get(m1, 0) + (.1 if t < self.brave + 2 else 1) * (8 if over in FALLING else 3 if over == EMPTY and m1 >= 2 * n and w1[m1 - 2 * n] in FALLING else 0) + (.3 if d is None else 0) + (6 if z1 and any(abs(q[0] % n - m1 % n) + abs(q[0] // n - m1 // n) <= 2 for q in z1) else 0); z = won or (got if got in (1, 2) else 0); i += 1
                 h1 = 0 if z else H[m1]
                 if h1 >= 1e8: h1 = 500
                 heapq.heappush(heap, (g + c + 1.2 * h1, i, (bytes(w1), a1, m1, z, z1), g + c, after + 1 if won else 0, path + long))
