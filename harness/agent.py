@@ -20,7 +20,7 @@ class Agent:
     def new_game(self, info):
         self.rng = random.Random(0); self.eye = Eye(); self.brief = b = Brief(info.get("description", ""), info.get("controls", ""))
         self.mode, self.tries, self.busy, self.still_since, self.last_restart, self.frozen = "start", 0, 0.0, None, -99.0, False
-        self.cursor, self.sent = None, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
+        self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
         self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.skill = self.choose()
@@ -58,12 +58,16 @@ class Agent:
             if p: self.note = f"start: try {self.tries}"; return p
             self.mode = "play"; self.still_since = self.play_since = t
         self.still_since = max(self.still_since, getattr(self.skill, "alive", -9)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
-        lost = getattr(self.skill, "lost_long", False) and self.brief.start                    # the skill cannot find what it plays with: probably a menu
+        lost = getattr(self.skill, "lost_long", False) and (self.brief.start or self.brief.first)                    # the skill cannot find what it plays with: probably a menu
         if (t - self.still_since > wait or lost) and t - self.last_restart > wait:
             if self.fails >= 2 and not isinstance(self.skill, skills.Wander): self.skill = skills.Wander(self)      # neither this skill nor any restart does anything: explore instead
+            held = getattr(self.skill, "held", None); self.hunting = lost and held is not None and t - self.still_since <= wait
+            if self.hunting:                                                    # one try at a time, then see whether anything obeys us again
+                if held > self.last_restart and self.asked: self.luck[self.asked] = max(0, self.luck.get(self.asked, 0)) + 3; self.hunt = 0
+                else: self.hunt += 1
             self.last_restart, self.mode, self.tries, self.frozen = t, "start", 0, True; self.note = "nothing to play with: restarting" if lost else "screen is frozen: restarting"
             getattr(self.skill, "over", int)(); return self.start_try()
-        if self.menu_again(t): self.mode, self.tries, self.frozen = "start", 0, False; self.last_restart = t; self.note = "back at the menu"; getattr(self.skill, "over", int)(); return self.start_try()
+        if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; getattr(self.skill, "over", int)(); return self.start_try()
         spot = self.menu_button(t)
         if spot: self.note = "a button is still waiting: click it"; p = self.prog().click(*spot).hold((), 400); p.commit = True; return p
         p = self.skill.step(); self.note = f"{self.skill.name}: {getattr(self.skill, 'why', '')}".rstrip(": ")
@@ -110,6 +114,8 @@ class Agent:
             if self.frozen and self.fails: self.queue += [("key", k) for k in b.avoid[:2]] + [("drag", w) for w in ("left", "up") if not b.dirs]      # perhaps it is paused, or wants a swipe
             if self.frozen: self.queue = self.suspects() + self.queue
             self.queue.sort(key=lambda q: -self.luck.get(self.name(q), 0) if abs(self.luck.get(self.name(q), 0)) > 2 else 0)      # what worked before goes first, what failed three times last
+            if self.hunting: self.queue = [q for q in self.queue if q not in b.again or getattr(self.skill, "held", -1) > 0]; known = [q for q in self.queue if self.luck.get(self.name(q), 0) > 2]; q = known[0] if known and self.hunt % 3 < 2 else self.queue[self.hunt % len(self.queue)]; self.queue = [q]; self.asked = self.name(q)
+        elif self.hunting: self.hunting = self.frozen = False; return None
         elif self.tries >= 1:
             if self.menu.shape != e.gray.shape: return self.through(True)
             if self.frozen and e.news > .0002: self.frozen = False; return self.through(True)              # it was frozen and now it moves

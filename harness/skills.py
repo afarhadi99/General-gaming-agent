@@ -43,14 +43,30 @@ class Wander(Skill):
     def __init__(self, a):
         super().__init__(a); b = self.b; self.me, self.counters = Self(a.eye), Counters(); self.plans, self.deeds, self.spots = Luck(self.rng), Luck(self.rng, .8), Luck(self.rng, .35)
         self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
-        self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
+        self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
     def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
     def over(self):
         """The agent says the game just ended: what we were doing did not help."""
         if self.plan: self.plans.tell(self.plan, self.gain - 1.5); self.plan = None
+        known = max(self.a.luck.values(), default=0) > 2; self.patience = (5.0 if known else 7.0) if self.held > self.a.play_since or known and self.a.hunt < 6 else min(14.0 if self.held > 0 else 120.0, 2 * self.patience); self.obeyed = {}      # if starting again gives us nothing to steer, ask less often
         self.gain = 0.0; self.last = None
+    @property
+    def lost_long(self):
+        """We steer and nothing on the screen obeys: the game is probably over, even if its last page still moves."""
+        return not self.pointing and bool(self.b.dirs) and not self.b.types and self.eye.t - max(self.held, self.a.play_since) > self.patience
+    def feel(self):
+        """Find ourselves, and note when we last went the way we pushed. Scenery drifts one way whatever we do, so only something that
+        has lately obeyed in two different directions, twice running each time, is really ours."""
+        used, old = getattr(self.me, "before", (0, 0)), self.me.pos; self.me.update(self.push); me = self.me.pos
+        if me and old and any(used):
+            dx, dy = me[0] - old[0], me[1] - old[1]; n = (dx * dx + dy * dy) ** .5
+            if 2 < n < .15 * self.eye.W:
+                ok = (dx * used[0] + dy * used[1]) / n > .6; ran = self.ran[1] + 1 if ok and self.ran[0] == used else int(ok); self.ran = (used, ran)
+                if ran >= 2: self.obeyed[used] = self.eye.t; self.pace = .8 * self.pace + .2 * n / self.eye.dt
+        times = sorted(self.obeyed.values()); self.held = max(self.held, times[-2]) if len(times) > 1 else self.held
+        return me
     def step(self):
         self.n += 1; self.got = self.counters.look(self.eye); self.gain += self.got
         return self.type() if self.b.types and not self.b.point - {"click"} else self.point() if self.pointing else self.steer() if self.b.dirs else self.press()
@@ -60,7 +76,7 @@ class Wander(Skill):
         t, p, ks = self.eye.t, self.prog(), self.keys
         if t >= self.until or self.plan is None:
             if self.plan: self.plans.tell(self.plan, max(-1, min(1, self.gain)))
-            self.gain = 0.0; self.until = t + 3; self.plan = self.plans.pick([("turns", 50), ("turns", 100)] * (len(ks) > 1) + [(k, ms) for k in ks[:6] for ms in (100, 300, 800)], lambda k: .6 if self.b.mash and k[0] == "turns" else 0)
+            self.gain = 0.0; self.until = t + 3; self.plan = self.plans.pick([("turns", 50), ("turns", 100)] * (len(ks) > 1) + [(k, ms) for k in ks[:6] for ms in (100, 300, 800)] + [(k, 100) for g, k in self.b.first if g == "key" and k not in ks], lambda k: .6 if self.b.mash and k[0] == "turns" else 0)
         k, ms = self.plan; self.why = f"pressing {k} {ms}"
         if k == "turns":
             for i in range(4 if ms == 50 else 2): p.hold(ks[(self.n * 2 + i) % len(ks)], ms).hold((), 50 if ms == 50 else 0)
@@ -78,7 +94,7 @@ class Wander(Skill):
         return "red" if h < 8 or h > 172 else ("orange" if v > 150 else "brown") if h < 20 else "yellow" if h < 34 else "green" if h < 85 else "cyan" if h < 98 else "blue" if h < 128 else "purple" if h < 150 else "pink"
     def steer(self):
         import math
-        e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; self.me.update(self.push); me = self.me.pos; W, H = e.W, e.H
+        e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; me = self.feel(); W, H = e.W, e.H
         shoots = bool(b.fire or b.fire_dirs or b.clicks_act and "click" in b.point | {"hold"} & b.point); ways = [w for w in ("left", "right", "up", "down") if d.get(w)]
         fx, fy = abs(self.flow[0]), abs(self.flow[1])                                          # do things mostly come from one side? then line up with them
         if t >= self.until or self.plan is None:
@@ -112,16 +128,15 @@ class Wander(Skill):
             if plan == "chase": toward(foe, 1.0)
             elif plan == "level": want[1] += dy / size if abs(dy) > .3 * size else 0; want[0] -= .8 * (dx > 0) - .8 * (dx < 0) if r < .15 * W else 0
             elif plan == "under": want[0] += dx / size if abs(dx) > .3 * size else 0; want[1] -= .8 * (dy > 0) - .8 * (dy < 0) if r < .15 * W else 0
-        if foes and me and plan != "chase":
-            for o in foes:
-                ox, oy = o.x + o.vx * .4, o.y + o.vy * .4; r = math.hypot(ox - me[0], oy - me[1])
-                if r < .14 * W: want[0] -= 1.5 * (ox - me[0]) / max(r, 1) * (1 - r / (.14 * W)); want[1] -= 1.5 * (oy - me[1]) / max(r, 1) * (1 - r / (.14 * W))
         if isinstance(plan, tuple): want[0 if plan[1] in ("left", "right") else 1] += .8 if plan[1] in ("right", "down") else -.8
         elif abs(want[0]) + abs(want[1]) < .3 or plan == "sway":                                     # nothing to go by: keep going, and turn now and then or when nothing happens
             if t >= self.turn or e.change < .0005:
                 pick = [w for w in ways if w != getattr(self, "way", None)] or ways
                 self.way = self.rng.choice(pick); self.turn = t + self.p["turn_every_s"] * self.rng.uniform(.5, 1.6)
             v = Explore.VEC[self.way]; want = [want[0] + v[0], want[1] + v[1]]
+        if len(ways) > 1 and self.held < t - 1 and (t - max(self.held, self.a.play_since) > self.patience - 3 or self.a.hunt >= 0 and self.held < self.a.play_since > t - 2):           # do our keys still do anything? Go one way, then the other
+            v = Explore.VEC[ways[self.n // 4 % 2]]; want = [2.0 * v[0], 2.0 * v[1]]
+        elif foes and me and plan != "chase": want = self.dodge(want, foes, me, size)
         keys = []; m = max(abs(want[0]), abs(want[1]), 1e-6); ax = want[0] / m if d.get("left") or d.get("right") else 0; ay = want[1] / m if d.get("up") or d.get("down") else 0; self.push = (round(ax) if abs(ax) > .4 else 0, round(ay) if abs(ay) > .4 else 0)
         if self.push[0]: keys.append(d.get("right" if self.push[0] > 0 else "left"))
         if self.push[1]: keys.append(d.get("down" if self.push[1] > 0 else "up"))
@@ -157,6 +172,17 @@ class Wander(Skill):
         elif not worked: self.dud[key] = self.dud.get(key, 0) + 1
         else: self.dud.pop(key, None)
         self.spots.tell((kind[0], self.sig), good); self.deeds.tell(kind, good)
+    def dodge(self, want, foes, me, size):
+        """Look a second ahead for each way we could go. Keep to the plan unless something would hit us, then take the clearest way."""
+        import numpy as np
+        d = self.b.dirs; xs = [0] + [i for i, w in ((-1, "left"), (1, "right")) if d.get(w)]; ys = [0] + [i for i, w in ((-1, "up"), (1, "down")) if d.get(w)]; ways = np.array([(x, y) for x in xs for y in ys], float)
+        near = sorted(foes, key=lambda o: abs(o.x - me[0]) + abs(o.y - me[1]))[:12]; at = np.array([(o.x, o.y) for o in near]); v = np.array([(o.vx, o.vy) for o in near]); reach = np.array([.5 * max(o.w, o.h) + .9 * size for o in near])
+        T = np.arange(1, 7) * .2; here = np.array(me) + np.array(self.push) * self.pace * .2                # this reply takes effect one step from now
+        mine = here + ways[:, None] * self.pace * (T[None, :, None] - .2); edge = .4 * size; mine = np.clip(mine, edge, [self.eye.W - edge, self.eye.H - edge]); gap = np.linalg.norm(mine[:, :, None] - (at + v * T[:, None, None])[None], axis=3)
+        risk = (np.maximum(0, 1 - gap / reach) * (1.5 - T)[None, :, None]).max(2).sum(1); m = max(abs(want[0]), abs(want[1]), 1e-6); plan = np.array([round(want[0] / m) if len(xs) > 1 else 0, round(want[1] / m) if len(ys) > 1 else 0])
+        i = int(np.abs(ways - plan).sum(1).argmin())
+        if risk[i] < .15: return want
+        return list(ways[int((risk + .05 * np.abs(ways - plan).sum(1)).argmin())])
     def point(self):
         import math
         e, b, p, W, H = self.eye, self.b, self.prog(), self.eye.W, self.eye.H; p.commit = True
@@ -232,6 +258,7 @@ class Paddle(Skill):
         e.track(); L = e.W if ax == "x" else e.H; get = lambda o: (o.x, o.y)[i]; cross = lambda o: (o.x, o.y)[1 - i]; size = lambda o: (o.w, o.h)[i]; thick = lambda o: (o.w, o.h)[1 - i]
         bars = [o for o in e.tracks if size(o) > 2 * thick(o) and .03 * L < size(o) < .4 * L]; keep = e.tracks; e.tracks = bars
         me = self.me.update(e, (self.push, 0) if ax == "x" else (0, self.push), ax); e.tracks = keep
+        self.blind = 0 if me else getattr(self, "blind", 0) + 1; self.lost_long = self.blind > 25       # no paddle for five seconds: a menu, or the end of the game
         if me is None or self.probe < 4:                                   # wiggle to learn which bar is ours and how fast it goes
             self.probe += 1; d = 1 if self.probe % 4 < 2 else -1; self.why = "finding my paddle"; self.push = d
             if me and self.last is not None: self.learn(get(me))
