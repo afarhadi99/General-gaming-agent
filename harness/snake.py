@@ -29,7 +29,7 @@ class Clock:
 class Snake(Skill):
     name = "snake"
     def __init__(self, a):
-        super().__init__(a); self.plain = puzzles.Snake(a); self.grid = None; self.prev = None; self.floor = None; self.samples = []; self.wrap = bool(re.search(r"\bwraps?\b|other side|opposite side|through (?:the )?(?:walls?|edges?)", self.b.text.lower()))
+        super().__init__(a); self.plain = puzzles.Snake(a); self.grid = None; self.prev = None; self.floor = None; self.samples = []; self.boards = []; self.wrap = bool(re.search(r"\bwraps?\b|other side|opposite side|through (?:the )?(?:walls?|edges?)", self.b.text.lower()))
         self.grown = 6; self.taus = []; self.tau = None; self.bad = []; self.fails = 0; self.tries = 0; self.began = None; self.reset(); self.lost_long = False
     def reset(self):
         self.body = None; self.dir = None; self.clock = Clock(self.tau); self.count = 0; self.queue = []; self.sent = []; self.still = 0; self.foods = []; self.was = None; self.eaten = {}; self.debt = 0; self.full = 0; self.stuck = None; self.eat_len = None; self.cluster_age = {}; self.left = []; self.hard = None
@@ -65,19 +65,22 @@ class Snake(Skill):
             n, _, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)))
             for s in st[1:]:
                 if s[4] >= 9 and min(s[2], s[3]) >= 3 and max(s[2], s[3]) < .3 * W: self.samples.append((min(s[2], s[3]), max(s[2], s[3]), box))
+        X, Y, BW, BH = box; k = min(1.0, 480 / BW); self.boards = [b for b in self.boards if b[0] == box][-4:] + [(box, cv2.resize(now[Y:Y + BH, X:X + BW].astype(np.float32), (max(8, int(BW * k)), max(8, int(BH * k))), interpolation=cv2.INTER_AREA))]
         if len(self.samples) < 6: return False
-        self.samples = self.samples[-24:]; boxes = [q[2] for q in self.samples]; X, Y, BW, BH = max(set(boxes), key=boxes.count); thick = float(np.median([q[0] for q in self.samples])); best = None
+        self.samples = self.samples[-24:]; boxes = [q[2] for q in self.samples]; X, Y, BW, BH = max(set(boxes), key=boxes.count); lo, hi = np.percentile([q[0] for q in self.samples], [30, 90]); sizes = []
         for n in range(7, 121):
             size = BW / n; m = BH / size
-            if not .55 < thick / size < 1.7 or size < 4 or abs(m - round(m)) * size > 3.5 or round(m) < 5: continue
-            full_ = [q[1] / size for q in self.samples if q[1] > 1.6 * q[0]]; miss = np.mean([min(abs(z - round(z)), .5) for z in full_]) if full_ else .25
-            fit = miss + .1 * max(0, abs(m - round(m)) * size - 1) + .25 * abs(np.log(thick / size)) + .3 * self.muddle(now, X, Y, size, round(m), n)
-            if best is None or fit < best[0]: best = (fit, size, round(m), n)
+            if not .55 < lo / size or hi / size > 1.8 or size < 4 or abs(m - round(m)) * size > 3.5 or round(m) < 5: continue
+            runs = [q[1] / size for q in self.samples if q[1] > 1.6 * q[0]]; miss = np.mean([min(abs(z - round(z)), .5) for z in runs]) if runs else .25
+            sizes.append((.3 * miss + .1 * max(0, abs(m - round(m)) * size - 1) + .3 * max(0, np.log(lo * .95 / size), np.log(size / hi / 1.05)), size, round(m), n))
+        part = [b[1] for b in self.boards if b[0] == (X, Y, BW, BH)]; best = min(((fit + self.muddle(part, m, n), size, m, n) for fit, size, m, n in sorted(sizes)[:40]), default=None)
         if best is None: return False
         self.grid = (X, Y, best[1], best[2], best[3]); return True
-    def muddle(self, solid, X, Y, s, R, C):
-        """How badly things fit into the cells: 0 when every cell is either full or empty."""
-        f = cv2.resize(solid[Y:Y + int(round(R * s)), X:X + int(round(C * s))].astype(np.float32), (C, R), interpolation=cv2.INTER_AREA); f = f[f > .06]; return float(1 - np.abs(2 * f - 1).mean()) if len(f) else 1.0
+    def muddle(self, boards, R, C):
+        """How badly things fit into the cells, also compared with cells moved by half their size: things that lie in cells make a big difference."""
+        def odd(b, y, x):
+            f = cv2.resize(b[y:len(b) - y, x:b.shape[1] - x], (C - (x > 0), R - (y > 0)), interpolation=cv2.INTER_AREA); f = f[f > .06]; return float(1 - np.abs(2 * f - 1).mean()) if len(f) else 1.0
+        return float(np.mean([2 * odd(b, 0, 0) - odd(b, int(round(len(b) / R / 2)), int(round(b.shape[1] / C / 2))) for b in boards]))
     def read(self):
         """Which cells have something in their middle."""
         X, Y, s, R, C = self.grid; f = cv2.resize(self.solid(self.eye.full[Y:Y + int(round(R * s)), X:X + int(round(C * s))]).astype(np.float32), (C * 4, R * 4), interpolation=cv2.INTER_AREA); return f.reshape(R, 4, C, 4)[:, 1:3, :, 1:3].mean((1, 3)) > .55
