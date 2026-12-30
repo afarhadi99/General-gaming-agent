@@ -44,5 +44,7 @@
  "chase_rich": 0.3,
  "chase_far": 0.25,
  "chase_back": 0.3,
- "chase_hurry": 0.992
+ "chase_hurry": 0.98,
+ "chase_last": 15.0,
+ "chase_shell": 0.2
 }
