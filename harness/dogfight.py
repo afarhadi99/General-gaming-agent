@@ -56,7 +56,7 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
-        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes, self.births, self.in_game = None, [], [], False; self.let_go, self.shot_at, self.back_at, self.obeyed_at, self.page_at, self.touching = -9.0, -9.0, -9.0, 0.0, 0.0, []; self.ghost, self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
+        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes, self.births, self.in_game = None, [], [], False; self.falls = []; self.let_go, self.shot_at, self.back_at, self.obeyed_at, self.page_at, self.touching = -9.0, -9.0, -9.0, 0.0, 0.0, []; self.ghost, self.glass, self.rounds, self.last_hit, self.nudged, self.paused, self.nudges = None, None, 0, None, -99.0, False, 0; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
         self.keys = dict(WASD) if self.b.has(r"\bwasd\b") and self.b.dirs else self.b.dirs      # arrow keys can scroll the page under the game, letters never do
         self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box, self.foe_v = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None, None
     # ---- a view that moves
@@ -141,7 +141,7 @@ class Dogfight(Skill):
         few = img[::5, ::5].reshape(-1, 3).astype(int); q = (few >> 4) @ np.array([256, 16, 1]); few = few[q == np.bincount(q).argmax()]; bg = np.median(few, 0)      # the background: the commonest colour
         m = cv2.bitwise_not(cv2.inRange(img, tuple(np.maximum(bg - 44, 0)), tuple(np.minimum(bg + 44, 255)))) >> 7
         glow = cv2.blur(cv2.max(cv2.max(img[..., 0], img[..., 1]), img[..., 2]) if bg.mean() < 128 else cv2.bitwise_not(cv2.min(cv2.min(img[..., 0], img[..., 1]), img[..., 2])), (1, 2)); faint = (cv2.subtract(glow, cv2.blur(glow, (31, 31))) > 11).astype(np.uint8) & (1 - m)      # thin or dim outlines: only a little brighter than what is around them
-        if 0 < cv2.countNonZero(faint) < .04 * m.size: m = m | faint             # more than that is a pattern on the ground
+        if self.scrolls >= 3 and 0 < cv2.countNonZero(faint) < .04 * m.size: m = m | faint             # more than that is a pattern on the ground
         self.mask = m; n, lab, st, ce = cv2.connectedComponentsWithStats(m, connectivity=8); H, W = m.shape; out, todo = [], []; dull, least = self.dull()
         for i in np.argsort(-st[1:, 4])[:70] + 1:
             x, y, w, h, area = (int(v) for v in st[i])
@@ -277,7 +277,7 @@ class Dogfight(Skill):
             for o in self.things + self.gone:
                 if o.id == self.id or o.age < 2 or o.edge: continue
                 u = float(np.clip(((o.x, o.y) - a) @ d / L, 0, 1)); r = np.hypot(*(a + u * d - (o.x, o.y))); size = min(o.w, o.h)
-                if s.hit and r < .9 * size and (o.flash or o in self.gone): o.kind.hits += 1; o.struck = t; self.last_hit = t
+                if s.hit and r < .9 * size and (o.flash or o in self.gone): o.kind.hits += 1; o.struck = t; self.last_hit = t; self.falls = [q for q in self.falls if q[0] > t - 2] + ([(t, o.x, o.y)] if o in self.gone else [])
                 elif not s.hit and np.hypot((a[0] + u * d[0] - o.x) / o.w, (a[1] + u * d[1] - o.y) / o.h) < .3 and .1 < u < .9 and not o.flash and o.seen == t and np.hypot(*(b - (o.x, o.y))) > .5 * size: o.kind.passes += 1
     # ---- who are we
     def like_me(self, o):
@@ -426,14 +426,15 @@ class Dogfight(Skill):
         Touch one. If it is gone and we are not, that kind is good to have; if it costs us our ship, never again."""
         out = []; m = self.size or .04 * self.W; when, kind, one, form = getattr(self, 'touched', (-9, None, 0, None))
         if kind and .3 < t - when < 1.2 and t - self.seen_me > .3: kind.bad = True
-        elif kind and .5 < t - when < 1.2 and not any(o.id == one for o in self.things) and not getattr(kind, 'bad', False): kind.good, kind.forms, self.touched = True, (getattr(kind, 'forms', []) + [form])[-6:], (-9, None, 0, None)
+        elif kind and .5 < t - when < 1.2 and not any(o.id == one.id for o in self.things) and not getattr(kind, 'bad', False) and getattr(one, 'struck', -9) < when - 1 and kind.hits < 3: kind.good, kind.forms, self.touched = True, (getattr(kind, 'forms', []) + [form])[-6:], (-9, None, 0, None)
         for o in self.things:
             if o.id == self.id or o.kind.small or getattr(o.kind, 'bad', False) or getattr(o, 'again', 0) >= 3: continue
             if not hasattr(o, 'left'): o.left = o.born > self.first + 2 and self.on_screen(o.x, o.y, .08)      # it did not come in from outside
-            good = self.prized(o); left = (good or (o.left or o.kind.passes >= 3) and o.kind.passes >= max(1, 3 * o.kind.hits)) and o.age >= (2 if good else 4) and np.hypot(o.vx, o.vy) < .2 * self.W and .2 * m * m < o.w * o.h < 6 * m * m
+            if not hasattr(o, 'dropped'): o.dropped = any(np.hypot(o.x0 - x, o.y0 - y) < .1 * self.W for _, x, y in self.falls)      # it appeared where something we shot has just died
+            good = self.prized(o); left = (good or (self.scrolls >= 3 or o.dropped) and (o.left or o.kind.passes >= 3) and o.kind.passes >= max(1, 3 * o.kind.hits)) and o.age >= (2 if good else 4) and np.hypot(o.vx, o.vy) < .2 * self.W and .2 * m * m < o.w * o.h < 6 * m * m
             still = o.kind.hits < 2 and o.range < .012 * self.W and o.age >= 3 and o.born > self.first + 5 and .05 * m * m < o.area < 1.5 * m * m
             if not (left or still) or getattr(o, 'dud', 0) > 2 or not (self.box[0] < o.x < self.box[2] and self.box[1] < o.y < self.box[3]): continue
-            if abs(o.x - self.pos[0]) < .5 * m + .5 * o.w * left and abs(o.y - self.pos[1]) < .5 * m + .5 * o.h * left: o.dud = getattr(o, 'dud', 0) + 1; self.touched = (t, o.kind, o.id, (o.w, o.h))
+            if abs(o.x - self.pos[0]) < .5 * m + .5 * o.w * left and abs(o.y - self.pos[1]) < .5 * m + .5 * o.h * left: o.dud = getattr(o, 'dud', 0) + 1; self.touched = (t, o.kind, o, (o.w, o.h))
             if (left or o.age >= 8) and sum(q is not o and abs(q.y - o.y) < .4 * o.h and abs(q.h - o.h) < .4 * o.h and abs(q.x - o.x) < 4 * o.h for q in self.things) < 2: out.append(o)      # three in a row are letters
         out.sort(key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]))
         for o in out[:1]:
