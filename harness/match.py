@@ -289,7 +289,7 @@ class Groups(Pieces):
     """Click a group of touching pieces of one colour. The whole game is planned ahead, and the plan improves while it is played."""
     name = "groups"; TRIES = 60
     def __init__(self, a):
-        super().__init__(a); t = self.b.text.lower(); self.plan = None; self.kinds = None; self.twice = False; self.fails = 0; self.void = set(); self.close = True
+        super().__init__(a); t = self.b.text.lower(); self.plan = None; self.kinds = None; self.twice = False; self.fails = 0; self.void = set(); self.close = True; self.least = 3 if re.search(r"\b(?:three|3) or more\b", t) and not re.search(r"\b(?:two|2) or more\b", t) else 2; self.refill = False
         m = re.search(r"\bn ?[-–] ?([12])\)?", t); k = int(m[1]) if m else 1; self.worth = lambda n: (n - k) ** 2
         m = re.search(r"clear\w* (?:the |all |every)[^.]*?\b(\d{2,5})\b", t); self.bonus = float(m[1]) if m else 200.0; self.games = 0; self.sum = self.top = 0.0; self.refused = None; self.pick = bool(re.search(r"\bbest (?:game|board|round|run)\b|\bone game\b", t))
     def columns(self, g):
@@ -320,15 +320,16 @@ class Groups(Pieces):
                 self.fails += 1; self.twice = self.fails % 2 == 1; self.sent = t
                 return self.click(g, m) if self.fails < 6 else self.drop()
             elif B == after: self.fails = 0; self.hope = None
-            else: self.plan = None; self.hope = None; self.close = self.close and all(B)       # it fell another way than expected
-        if not popplan.groups(B):
+            else:                                                                 # it fell another way than expected, or new pieces came in
+                self.refill = sum(map(len, B)) > sum(map(len, after)); self.close = self.close and all(B); self.plan = self.hope = None
+        if not popplan.groups(B, self.least):
             self.plan = None
             if t < self.sent + 1.4: return None
             return self.again("no group left: start again")
         if self.plan is None or self.plan.states[0] != B:
             if getattr(self, "trying", None): self.good, self.trying, self.doors = self.trying, None, []
-            self.plan = popplan.Plan(B, self.worth, self.bonus, self.close, seed=self.games); self.games += 1; self.sum = 0.0
-            n = sum(map(len, B)); self.until = t + min(6.0, self.a.length / 30) * min(1.0, n / 150)
+            self.plan = popplan.Plan(B, self.worth, self.bonus, self.close, self.games, self.least); self.games += 1; self.sum = 0.0
+            n = sum(map(len, B)); self.until = t + min(6.0, self.a.length / 30) * min(1.0, n / 150) * (not self.refill)
         self.plan.think(self.TRIES)
         if t < self.until or not self.plan.moves: self.why = f"planning: {self.plan.total:.0f} points in {len(self.plan.moves)} moves"; return None
         if self.pick and self.good and not self.sum and self.plan.total < self.top and B != self.refused and t < self.a.length - 40:      # only the best game counts, and this one will not be it
