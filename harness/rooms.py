@@ -315,12 +315,13 @@ class Rooms(Skill):
     def explore(self):
         """Somewhere we have not been: first the nearest edge of what we know, then the odd bits in the walls. Push against those, use them, shoot at them."""
         D, back, (i0, j0) = self.spread(); h, w = D.shape; s, c = self.body(), self.c; a, b = self.cell_at(*self.pos); k = int(2.2 * s / c); self.went[max(0, b - k):b + k + 1, max(0, a - k):a + k + 1] = 1; L = self.land[j0:j0 + h, i0:i0 + w]; I, J, nx, ny = self.box
+        self.tried = [z for z in self.tried if z[2] > self.n - 300]              # a door may have opened since
         if self.target is None:
             open_ = (L > 0) & (L < 4); score = np.full((h, w), 9e5, np.float32); edge = open_ & (cv2.dilate(cv2.morphologyEx((L == 0).astype(np.uint8), cv2.MORPH_OPEN, np.ones((4, 4), np.uint8), borderValue=1), BOX) > 0); score[edge] = D[edge]
             new = cv2.morphologyEx((open_ & (self.went[j0:j0 + h, i0:i0 + w] == 0)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)) > 0; score[new] = D[new] - 200      # ground that we see and have never been near comes first
             wall = (L >= 5) & ~new & (cv2.dilate(open_.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
             if wall.any(): t = self.tint[j0:j0 + h, i0:i0 + w]; n = np.bincount(t[wall], minlength=1400) / wall.sum(); near = cv2.erode(D, BOX); score[wall] = 60 + near[wall] + 400 * n[t[wall]]
-            for (i, j), n in self.tried: r = int(1.5 * s / c) + 1; score[max(0, j - j0 - r):max(0, j - j0 + r + 1), max(0, i - i0 - r):max(0, i - i0 + r + 1)] += 300 * n
+            for (i, j), n, _ in self.tried: r = int(1.5 * s / c) + 1; score[max(0, j - j0 - r):max(0, j - j0 + r + 1), max(0, i - i0 - r):max(0, i - i0 + r + 1)] += 300 * n
             j, i = np.unravel_index(score.argmin(), score.shape)
             if score[j, i] > 5e5: return None
             self.target = [(int(i + i0), int(j + j0)), bool(wall[j, i]), 0, 0, float(D[j, i])]; self.fresh = bool(new[j, i])
@@ -328,7 +329,7 @@ class Rooms(Skill):
         seen = self.land[q[1], q[0]]; gone = self.fresh and self.went[q[1], q[0]] or not self.fresh and not wall and not (self.land[q[1] - 1:q[1] + 2, q[0] - 1:q[0] + 2] == 0).any() or not self.fresh and wall and 0 < seen < 4
         if close: self.target[2] += 1
         if gone or self.target[2] > (11 if wall else 2) or n > 12 + .8 * self.target[4]:
-            old = next((t for t in self.tried if t[0] == q), None); self.tried = [t for t in self.tried if t is not old][-40:] + ([(q, (old[1] if old else 0) + 1)] if not gone else []); self.target = None; return (0, 0) if gone else self.explore() if n else (0, 0)
+            old = next((t for t in self.tried if t[0] == q), None); self.tried = [t for t in self.tried if t is not old][-40:] + ([(q, (old[1] if old else 0) + 1, self.n)] if not gone else []); self.target = None; return (0, 0) if gone else self.explore() if n else (0, 0)
         if close and wall:
             d = (int(np.sign(dx)), 0) if abs(dx) > abs(dy) else (0, int(np.sign(dy)))
             if at in (5, 6) and self.b.fire: self.target[2] += 1; return (-d[0], -d[1])
@@ -389,7 +390,7 @@ class Rooms(Skill):
             if self.trying: room[self.trying] = room.get(self.trying, 0) + 1
             top = max(1.0, max(q for _, q in self.openings().values()))
             def dull(side):
-                d = SIDES[side]; there = (self.at[0] + d[0], self.at[1] + d[1]); return 3 * room.get(side, 0) + (2 + 2 * self.map[there].get("been", 0) if there in self.map else 0) + 1.6 * (1 - self.openings()[side][1] / top) + (abs(x - W / 2 - d[0] * W / 2) + abs(y - H / 2 - d[1] * H / 2)) / (W + H)
+                d = SIDES[side]; there = (self.at[0] + d[0], self.at[1] + d[1]); return 6 * room.get(side, 0) + (1 + .7 * min(6, self.map[there].get("been", 0)) if there in self.map else 0) + 1.6 * (1 - self.openings()[side][1] / top) + (abs(x - W / 2 - d[0] * W / 2) + abs(y - H / 2 - d[1] * H / 2)) / (W + H)
             self.trying = min(SIDES, key=dull); self.goal_n = self.pushing = 0; self.limit = 25 + int(5 * W / max(1, self.speed or 5 * s))
         # most ways out are in the middle of a side; if not, whatever breaks the pattern of the wall
         d = SIDES[self.trying]; mid = self.openings()[self.trying][0] if room.get(self.trying, 0) % 2 else (W / 2 if d[1] else H / 2)
@@ -488,6 +489,6 @@ class Rooms(Skill):
             x, y = self.pos; q = tuple(v // 3 for v in self.cell_at(x, y)) + push
             if self.heading and any(self.heading) and self.trying is None: push = self.heading      # where the way goes on, not the last sidestep
             q = q[:2] + push
-            if any(push) and q not in self.shot_at and (self.b.fire or self.b.fire_dirs): self.shot_at = self.shot_at[-30:] + [q]; self.kick = (15, push if not (push[0] and push[1]) else (push[0], 0)); self.spots = []; return self.go(push)
+            if any(push) and not any(z == q and n > self.n - 100 for z, n in self.shot_at) and (self.b.fire or self.b.fire_dirs): self.shot_at = self.shot_at[-30:] + [(q, self.n)]; self.kick = (15, push if not (push[0] and push[1]) else (push[0], 0)); self.spots = []; return self.go(push)
             self.solid.update({self.cell_at(x + push[0] * r * self.c, y + push[1] * r * self.c): self.n for r in (2, 3)}); self.target = None if self.rng.random() < .3 else self.target; self.kick = (3, self.rng.choice(WAYS[1:])); self.spots = []
         return self.go(push)
