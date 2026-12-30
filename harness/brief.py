@@ -27,7 +27,7 @@ KINDS = {   # first match wins; words a brief would use, never a title
     "paddle": r"paddle|table tennis|\bball in play\b|\b(?:ball|racket|bat)\b.*\bbricks?\b|\bbricks?\b.*\bball\b", "drop": r"swinging|\bdrops?\b.*\b(?:block|claw|it)\b|\bclaws?\b|\bright (?:moment|time)\b|\bstops? (?:the|a) (?:needle|marker|bar|pointer|cursor|arrow)|\bstack\w*\b.*\b(?:slabs?|blocks?|layers?|floors?|crates?)\b|\b(?:sliding|moving) (?:block|slab|floor|layer)",
     "defense": r"\btowers?\b.*\b(?:waves?|enem)|turrets?", "dogfight": r"mouse aims|\b(?:ships?|fly)\b.*\baim\b|\baim\b.*\b(?:ships?|fly)\b", "aim": r"mouse aims|\baim\b", "shooter": r"\bbombs?\b|invaders?|\bshoot\b.*\brows?\b|\b(?:space|star|battle|enemy |alien )?ships?\b",
     "snake": r"\bsnake\b|longer", "platform": r"\bjumps?\b", "fight": r"\bstrikes?\b|\bknight\b|\battack\b|\bfight\b",
-    "dungeon": r"\bdungeons?\b", "dig": r"\bdig\b", "maze": r"\bmaze\b|\bdots?\b|\bdungeon\b|\bdig\b|\bexit\b"}
+    "dungeon": r"\bdungeons?\b|^(?=.*\b(?:shoots?|shooting|fires?|guns?)\b)(?=.*\b(?:monsters?|guards?|enem(?:y|ies)|creatures?|zombies)\b)(?=.*\b(?:rooms?|floors?|doors?|corridors?|exits?|maze)\b)", "dig": r"\bdig\b", "maze": r"\bmaze\b|\bdots?\b|\bdungeon\b|\bdig\b|\bexit\b"}
 STEER = lambda b: bool({"left", "right"} <= set(b.dirs) or {"up", "down"} <= set(b.dirs))
 CLICK = lambda b: b.clicks_act or bool(b.point & {"click", "hold"})
 FITS = {    # a word can mislead ("hold longer", "park the car", "avoid the mines"): the controls must suit the skill as well
