@@ -161,9 +161,9 @@ Things that catch people out:
 | `agent.py` | Menus, restarts, and handing over to a skill |
 | `brief.py` | Turns the brief into keys and a kind of game |
 | `vision.py` | Finds things and movement in the picture |
-| `skills.py`, `puzzles.py`, `maze.py`, `dig.py`, `dungeon.py`, `ballmaze.py`, `flap.py`, `platform_plan.py`, `fight.py` | One class for each kind of game. `route()` in `skills.py` matches them up |
+| `skills.py` and most other files: `chase.py`, `paddle.py`, `match.py`, `board.py`, `side_scroll.py`, ... | One class for each kind of game. `route()` in `skills.py` matches them up |
 | `reader.py`, `letters.json` | Reads words and numbers on the screen in any ordinary font. `lab/train_reader.py` trains it |
-| `board.py` | Which number is the score, and what a menu or a "game over" page says |
+| `watcher.py` | Which number is the score, and what a menu or a "game over" page says |
 | `coach.py` | Gives another skill a turn when the one in charge scores nothing, and keeps the best |
 | `whoami.py` | Finds the thing that answers to our keys, for games no skill knows |
 | `params.json` | Numbers worth tuning. `python lab/sweep.py <name> 10-13 "key=value" "key=value"` compares settings |

@@ -1,0 +1,31 @@
+{
+ "human": 500,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/unicorn-flip/index.html",
+ "title": "Unicorn Flip",
+ "genre": "Runner",
+ "link": "https://js13kgames.com/2026/games/unicorn-flip",
+ "description": "A unicorn flies to the right by itself through an endless row of gates. Flip gravity to fall up or down and pass through the openings. Hitting a gate, the floor or the ceiling costs one of five lives. Stars and passing close to an edge give points. Score is points in the best run.",
+ "controls": "Press Space or click to start, to flip gravity, and to play again after a game over.",
+ "read": "Number(score)||0",
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "human10": 2200,
+ "first": {
+  "v00": [
+   120,
+   120,
+   120
+  ],
+  "v08": [
+   113,
+   123,
+   113
+  ]
+ }
+}

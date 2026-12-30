@@ -1,0 +1,25 @@
+{
+ "human": 2000,
+ "human10": 5000,
+ "repo": "gaborbata/jsame4k",
+ "commit": "037cb794a2dec7710a28ed29bf8e45d1aa00e1bc",
+ "entry": "jsame4k-html5/jsame4k.html",
+ "title": "JSame4k",
+ "genre": "Puzzle",
+ "link": "https://github.com/gaborbata/jsame4k",
+ "description": "Clear the field by removing groups of two or more touching pieces of the same colour. The pieces above drop down, and an empty column is closed up. A group of n pieces is worth (n - 2) squared points, and clearing the whole field is worth 1000 more. The game is over when no group is left. Score is points in the best game.",
+ "controls": "Move the mouse over a group to mark it, and click to remove it. Click New Game in the bar under the field to start again.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "jsame4k-html5/jsame4k.js",
+   "E[2]=n(\"Score: %s\",A);",
+   "E[2]=n(\"Score: %s\",A);globalThis.__s=Math.max(globalThis.__s||0,A);"
+  ]
+ ],
+ "viewport": [
+  640,
+  480
+ ],
+ "group": "added"
+}

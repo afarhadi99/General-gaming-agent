@@ -1,0 +1,31 @@
+{
+ "human": 150,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/rainbow-dash-runner/index.html",
+ "title": "Rainbow Dash Runner",
+ "genre": "Runner",
+ "link": "https://js13kgames.com/2026/games/rainbow-dash-runner",
+ "description": "Run down a rainbow road with three lanes, seen from behind. Red gates stand in one lane and green gates go across the whole road. Hitting a gate costs a life, and the run ends when no lives are left. Stars are worth collecting: every 100 stars give a life and slow the game down. The game speeds up over time. Score is the distance in the best run.",
+ "controls": "The game starts by itself. Left and right arrows change lanes. Up arrow or Space jumps. Click to play again after a game over.",
+ "read": "Math.floor(gameDistance)||0",
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   52,
+   39,
+   34
+  ],
+  "v08": [
+   37,
+   33,
+   43
+  ]
+ },
+ "human10": 1500
+}

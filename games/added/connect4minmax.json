@@ -1,0 +1,25 @@
+{
+ "human": 1,
+ "human10": 8,
+ "repo": "Abhishekvaish/connect-4-min-max",
+ "commit": "456463a96c2e003b2e8da3f23b0940682b64f67c",
+ "entry": "index.html",
+ "title": "Connect 4",
+ "genre": "Board",
+ "link": "https://github.com/Abhishekvaish/connect-4-min-max",
+ "description": "Play against the computer. Take turns dropping a disc into a column; it falls to the lowest free place. The first with four discs in a row, across, down or diagonally, wins. Score is games won.",
+ "controls": "Click a column to drop your disc. Click Restart to begin a new game.",
+ "read": "globalThis.__w||0",
+ "patch": [
+  [
+   "main.js",
+   "await updateGrid(i, j, 1)\n\n\t\t\tlet state = isGameOver()",
+   "await updateGrid(i, j, 1)\n\n\t\t\tlet state = isGameOver(); if (state == 1) globalThis.__w = (globalThis.__w||0) + 1"
+  ]
+ ],
+ "viewport": [
+  960,
+  720
+ ],
+ "group": "added"
+}
