@@ -77,9 +77,9 @@ class Gunship(Skill):
         return out
     def cut(self, new):
         """Targets of a tight row may touch and look like one long bar: cut it by the usual size of one."""
-        d = [o.d for o in self.things if o.kind == "foe"]
-        if len(d) < 4: return new
-        d = sorted(d)[len(d) // 2]; rows = [o for o in new if .75 * d < o.d < 1.35 * d]; key = round(d / 4)
+        seen = [o for o in self.things if o.kind == "foe" and o.still < 8]      # not the writing on the screen
+        if len(seen) < 4: return new
+        d = sorted(o.d for o in seen)[len(seen) // 2]; rows = [o for o in seen if .75 * d < o.d < 1.35 * d and all(o.ends)]; key = round(d / 4)
         if len(rows) > 11 and self.form and self.miss == 0: w = sorted(o.w for o in rows)[len(rows) // 4]; self.unit[key] = min(self.unit.get(key, 1e9), max(w, .7 * d))
         one = min(self.unit.get(key, 1e9), 2 * d); out = []
         for o in new:
