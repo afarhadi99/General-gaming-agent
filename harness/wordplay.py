@@ -85,7 +85,7 @@ class Hang(Desk):
     """Places for letters, empty or filled. After each guess we look which places it fills."""
     name = "guess letters"
     def __init__(self, a): super().__init__(a); self.fresh(); self.none = 0; self.shut = False
-    def fresh(self): self.tried = []; self.said = []; self.sent = None; self.dud = 0; self.long = None; self.usual = None
+    def fresh(self): self.tried = []; self.said = []; self.sent = None; self.dud = 0; self.long = None; self.usual = None; self.band = None; self.was = None
     def places(self):
         """The places of the word in reading order: None if empty, or the letter in it. Only letters we have guessed can be there."""
         f = self.eye.full; H, W = f.shape[:2]; g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY); rows = []
@@ -98,6 +98,7 @@ class Hang(Desk):
         squares = [(int(x - w / 2), int(y - h / 2), int(w), int(h)) for x, y, w, h in Cells.boxes(f) if h < .16 * H and .55 * h < w < 1.6 * h]; best = None
         for kind, list_ in (("box", squares), ("bar", bars)):
             for q in self.even(list_):
+                if self.band and self.said and abs(q[0][1] + q[0][3] / 2 - self.band[0]) > self.band[1]: continue      # a word stays where it is; other rows of letters may be a keyboard
                 v = [self.inside(g, s, kind) for s in q]
                 step = [b[0] + b[2] / 2 - a[0] - a[2] / 2 for a, b in zip(q, q[1:]) if b[0] > a[0]]
                 if any(a == "?" for a in v) or kind == "box" and step and max(step) > 1.5 * min(step): continue      # one of them was overlooked
@@ -134,12 +135,12 @@ class Hang(Desk):
         t = self.eye.t
         if self.calm < 1: return None
         there = {n for n in self.names if self.find(n)}
-        if self.said and self.usual is not None and there - self.usual: self.shut = True; self.why = "the word is over"; return self.onward("the word is over")      # a button that was not there while we guessed
+        if self.said and self.usual is not None and there - self.usual: self.shut = True; self.said = []; self.sent = None; self.why = "the word is over"; return self.onward("the word is over")      # a button that was not there while we guessed
         got = self.places()
         if got and self.said and not self.shut and self.long and len(got[0]) != self.long: got = None      # something else on the page
         if not got or len(got[0]) < 2:
             self.none += 1; self.why = "looking for the word"
-            if self.none > 2: self.shut = True; q = self.onward("the word is gone"); return q
+            if self.none > 2: self.shut = True; self.said = []; self.sent = None; return self.onward("the word is gone")
             return None
         self.none = 0; word, at = got; blank = not any(word)
         if self.sent:
@@ -151,7 +152,7 @@ class Hang(Desk):
             self.dud += 1; self.why = "".join(q or "_" for q in word); self.was = word
             if self.dud > 2: self.fresh(); self.shut = True
             return self.onward("the word is found") if self.dud > 1 else None
-        self.dud = 0; self.was = word; self.long = len(word); self.usual = there if self.usual is None else self.usual; c, n = wordbook.letter(word, set(self.said))
+        self.dud = 0; self.was = word; self.long = len(word); self.band = self.band or (at[0][1] + at[0][3] / 2, .7 * max(at[0][2], at[0][3])); self.usual = there if self.usual is None else self.usual; c, n = wordbook.letter(word, set(self.said))
         if c is None: self.fresh(); return self.onward("no letter left")
         self.said.append(c); self.sent = (c, word, t + .3); self.why = f"{''.join(q or '_' for q in word)}: {c}, {n} words fit"; return self.go(self.prog().tap(c, 50, 50))
 
