@@ -25,7 +25,7 @@ class Kind:
 class Dungeon(Skill):
     name = "dungeon"
     def __init__(self, a):
-        super().__init__(a); self.n = 0; self.sent = [((0, 0), False)] * 3; self.size = None; self.rect = None; self.me_look = None; self.exit_look = None; self.speed = None; self.calm = 0; self.pace = []; self.refloor = False; self.blind = self.nowhere = 0; self.last_t = None; self.taken = 0; self.doors = np.zeros(512); self.lanes = []; self.trust = 0; self.proven = False; self.known = []; self.moved_at = -99; self.boom = -99
+        super().__init__(a); self.n = 0; self.sent = [((0, 0), False)] * 3; self.size = None; self.rect = None; self.me_look = None; self.exit_look = None; self.speed = None; self.calm = 0; self.pace = []; self.refloor = False; self.blind = self.nowhere = 0; self.last_t = None; self.taken = 0; self.doors = np.zeros(512); self.lanes = []; self.trust = 0; self.proven = False; self.known = []; self.moved_at = -99; self.boom = -99; self.duds = self.crowd = 0
         m = re.search(r"\b(Enter|Shift|Space|[A-Z])\b(?: key)?(?: to)?(?: \w+){0,3} (?:potion|bomb|magic|spell|special|nuke)", self.b.controls); k = m and (m[1] if len(m[1]) > 1 else m[1].lower()); self.special = k if k and k != self.b.fire and k not in self.b.dirs.values() else None
         offers = [k for k in self.b.start if k.isdigit()]                        # a choice of heroes: which one plays best cannot be read from the brief, so it is a setting
         if len(offers) > 1: k = offers[min(len(offers) - 1, int(self.p["dungeon_pick"]))]; self.b.start = [k] + [q for q in self.b.start if q != k]
@@ -33,7 +33,7 @@ class Dungeon(Skill):
     def fresh(self):
         """A new place: forget the map, keep what we know about ourselves and about how things look."""
         self.ox = self.oy = 0; self.grid = np.zeros((SIDE, SIDE), np.uint8); self.been = np.zeros((SIDE, SIDE), np.uint8); self.box = None; self.things, self.loot, self.tried, self.fails = [], {}, {}, {}; self.pos = None; self.floor = None; self.walls = np.zeros(512); self.kinds = getattr(self, "kinds", [])
-        self.goal = None; self.lost_for = 0; self.stuck = 0; self.last_touch = None; self.path = []; self.dull = {}; self.jam = -99; self.shut = []; self.since = self.n; self.gates = []; self.volley = {}; self.no_fire = {}; self.away = 0; self.shape = None; self.trail = self.walked = []; self.fixed = -9; self.braced = self.backed = 0; self.post = None; self.hush = -9; self.trust, self.proven = min(1, getattr(self, "trust", 0)), False
+        self.goal = None; self.lost_for = 0; self.stuck = 0; self.last_touch = None; self.path = []; self.dull = {}; self.jam = -99; self.shut = []; self.since = self.n; self.gates = []; self.volley = {}; self.no_fire = {}; self.away = 0; self.shape = None; self.trail = self.walked = []; self.fixed = -9; self.braced = self.backed = 0; self.post = None; self.retreat = (0, (0, 0)); self.hush = -9; self.trust, self.proven = min(1, getattr(self, "trust", 0)), False
     def marks(self):
         k = self.eye.k; s = self.size or 10; out = [((o.x) * k, (o.y) * k, (255, 0, 255) if o.kind and o.live else (255, 200, 0)) for o in self.things]
         c = self.cell(); out += [((i * c + self.ox) * k, (j * c + self.oy) * k, (0, 255, 0)) for i, j in self.path[::3]]
@@ -494,14 +494,18 @@ class Dungeon(Skill):
                 along = ((self.wpos[0] - was[0]) * push[0] + (self.wpos[1] - was[1]) * push[1]) / np.hypot(*push); went = -(self.slid[0] * push[0] + self.slid[1] * push[1]) > .3 * s
                 self.trust = min(10, self.trust + (1 if along > .3 * s else -1.5 if d > .3 * s or went else -.15 if self.proven else -.3))      # and when the view goes along with the keys while we stay behind, it is following somebody else
                 if self.trust < (-5 if self.proven else -1.4): self.me_look = self.pos = None; self.trust = 0; self.why = "that was not me"; return self.go([(0, 0)])
+        for o in self.things:                                                      # however long it has waited: nothing stands between us now
+            if o.kind.alive and not o.live and not o.kind.taken and max(abs(o.x - self.pos[0]), abs(o.y - self.pos[1])) < 3.5 * s and not self.walled(self.pos, (o.x, o.y)): o.live = True
         near = sum(o.live and not o.kind.shot and abs(o.x - self.pos[0]) + abs(o.y - self.pos[1]) < 5 * s for o in self.things)
-        if self.special and near > 5 and self.n - self.boom > 20: self.boom = self.n; self.why = f"{near} around us: use the special key"; self.sent = self.sent[-4:] + [((0, 0), True)]; return self.prog().tap(self.special, 100, 100)
+        if self.n - self.boom == 5: self.duds = self.duds + 1 if near > .6 * self.crowd else 0      # did it help?
+        if self.special and near > 5 and self.n - self.boom > 20 * 2 ** min(self.duds, 4): self.boom, self.crowd = self.n, near; self.why = f"{near} around us: use the special key"; self.sent = self.sent[-4:] + [((0, 0), True)]; return self.prog().tap(self.special, 100, 100)
         if self.trust >= 3 and not self.proven: self.proven = True; self.known = self.known or [m.copy() for m in self.me_look]
         if not self.proven and self.lost_for == 0:                               # a few plain steps before we fire: does it follow?
             self.path = []; self.why = "is that really me?"; open_ = [w for w in WAYS if not (w[0] and w[1]) and self.clear(*self.next_pos(), w, 1.6)] or [w for w in WAYS if not (w[0] and w[1])]
             return self.go([open_[self.n // 2 % len(open_)]])
         if e.t - self.moved_at < 10: self.alive = e.t                          # an empty room is not a frozen screen
-        pressed = sum(o.live and not o.kind.shot and np.hypot(o.x - self.pos[0], o.y - self.pos[1]) < 1.7 * s for o in self.things) > 1
+        if self.retreat[0] and self.stuck < 2: self.retreat = (self.retreat[0] - 1, self.retreat[1]); self.path = []; self.why = "stepping back from the door"; return self.go([self.retreat[1]])
+        self.retreat = (0, (0, 0)); pressed = sum(o.live and not o.kind.shot and np.hypot(o.x - self.pos[0], o.y - self.pos[1]) < 1.7 * s for o in self.things) > 1
         if pressed and self.backed < self.p["dungeon_back"] and self.stuck < 2:       # they are upon us: fall back a few steps, then turn and fire
             step = self.brace(True)
             if step and any(step): self.backed += 1; self.path = []; self.why = "falling back"; return self.go([step])
@@ -536,7 +540,9 @@ class Dungeon(Skill):
             if g["at"] % 8 == 0:
                 for q in self.gates:
                     if abs(q["x"] - g["x"]) + abs(q["y"] - g["y"]) < 4 * s: q["tried"] = self.taken; q["push"] += 1
-            return self.go([(int(np.sign(dx)) if abs(dx) > .2 * s else 0, int(np.sign(dy)) if abs(dy) > .2 * s else 0)])
+            way = (int(np.sign(dx)) if abs(dx) > .2 * s else 0, int(np.sign(dy)) if abs(dy) > .2 * s else 0); gap = max(0, Y - y, y - Y - g["h"]) if g["w"] > g["h"] else max(0, X - x, x - X - g["w"])
+            if any(way) and gap < 1.1 * s and sum((o.part or o.kind.alive) and max(abs(o.x - x), abs(o.y - y)) < 5 * s for o in self.things) > 3: self.retreat = (3, (-way[0], -way[1]))      # a crowd waits behind it: touch it, step back, and let them come
+            return self.go([way])
         if not path or len(path) < 2:
             self.tried = self.tried if path else {}; self.why = "nowhere to go"; self.path = []; self.nowhere += 1
             if self.nowhere % 12 == 0: self.refloor = True; self.floor = None if self.nowhere % 24 == 0 else self.floor; self.walls[:] = 0; self.doors[:] = 0      # perhaps we took a wall for the floor
