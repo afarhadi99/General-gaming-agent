@@ -106,25 +106,28 @@ class Pulse:
 class Dig(skills.Skill):
     name = "dig"
     THINK, DEEP = 260, 60                                                      # states looked at for one decision; the longest plan
-    def __init__(self, a): super().__init__(a); self.board = Board(); self.age = 0; self.stat = {}; self.thing = []; self.mine = set(); self.flips = {}; self.seen = {}; self.pulse = Pulse(); self.rolls = [[1, 0], [1, 0]]; self.new_level(); self.old = None; self.me = None; self.sides = {}; self.heave = 4.0; self.level = self.odd = self.first = 0; self.shapes = {}
-    def new_level(self): self.me = None; self.ban = {}; self.bans = {}; self.blink = {}; self.doors = {}; self.stay = 0; self.since = self.eye.t; self.lost = 0; self.votes = {}; self.C = None; self.poised = []; self.trail = []; self.brave = 0; self.plan = []; self.fresh = None; self.way = []; self.near = None; self.foes = {}
+    def __init__(self, a): super().__init__(a); self.board = Board(); self.age = 0; self.stat = {}; self.thing = []; self.mine = set(); self.flips = {}; self.seen = {}; self.pulse = Pulse(); self.rolls = [[1, 0], [1, 0]]; self.new_level(); self.old = None; self.me = None; self.sides = {}; self.heave = 4.0; self.level = self.odd = self.first = 0; self.count = -1; self.born = {}; self.shapes = {}
+    def new_level(self): self.me = None; self.ban = {}; self.bans = {}; self.blink = {}; self.doors = {}; self.stay = 0; self.since = self.eye.t; self.lost = 0; self.votes = {}; self.C = self.calm = None; self.poised = []; self.trail = []; self.brave = 0; self.plan = []; self.fresh = None; self.way = []; self.foes = {}
     def marks(self):
-        k = 1
         if not self.board.grid or not self.me: return []
         return [(*self.board.at(self.me), (0, 0, 255))] + [(*self.board.at(c), (255, 0, 0)) for c in self.way]
 
     # ---- what the tiles are ------------------------------------------------------------------------------------------------------
-    def of(self, k): return self.stat.setdefault(int(k), {"in": 0, "no": 0, "fell": 0, "hung": 0, "push": 0, "alive": 0, "empty": 0, "kin": 0})
+    def of(self, k): return self.stat.setdefault(int(k), {"in": 0, "no": 0, "fell": 0, "hung": 0, "push": 0, "alive": 0, "empty": 0})
     def learn_looks(self):
         """New looks start as their own thing."""
-        for k in range(len(self.thing), len(self.board.looks)):
-            self.thing.append(k)
+        for k in self.board.fresh:
+            self.count += 1
+            if k < len(self.thing):                                            # the reader forgot an old look and uses its number again
+                self.thing[k] = self.count; self.mine.discard(k); self.shapes.pop(k, None); self.seen.pop(k, None); self.flips = {q: f for q, f in self.flips.items() if k not in q}
+            else: self.thing.append(self.count)
+            self.born[k] = self.count
             if self.board.flat(k) >= 6:
                 self.shapes[k] = self.board.shape(k)
                 if self.level: self.repainted(k, self.first)
     def repainted(self, k, first):
         """On a new level a thing we know may only have other colours: its shape gives it away."""
-        s = self.shapes[k]; q = max((q for q in self.shapes if q < first), key=lambda q: float(self.shapes[q] @ s), default=None)
+        s = self.shapes[k]; q = max((q for q in self.shapes if self.born[q] <= first), key=lambda q: float(self.shapes[q] @ s), default=None)
         if q is None or float(self.shapes[q] @ s) < .88: return
         if q in self.mine: self.mine.add(k)
         else: self.thing[k] = self.thing[q]
@@ -166,7 +169,7 @@ class Dig(skills.Skill):
     def isempty(self, k): return bool(self.voids[k])
     def classes(self, now, T):
         """What every tile is to the planner."""
-        m, n = now.shape; ids, count = np.unique(T, return_counts=True); kind = np.full(len(self.thing) + 1, WALL, np.uint8); self.unknown = set(); common = next((k for k, c in zip(ids, count) if c > .04 * m * n and self.of(k)["in"] > 1.5 * self.of(k)["no"] and not self.of(k)["fell"]), None)
+        m, n = now.shape; ids, count = np.unique(T, return_counts=True); kind = np.full(self.count + 2, WALL, np.uint8); self.unknown = set(); common = next((k for k, c in zip(ids, count) if c > .04 * m * n and self.of(k)["in"] > 1.5 * self.of(k)["no"] and not self.of(k)["fell"]), None)
         for k, c in sorted(zip(ids.tolist(), count.tolist()), key=lambda q: -q[1]):
             s = self.of(k)
             if self.voids[k]: kind[k] = EMPTY; continue
@@ -202,8 +205,10 @@ class Dig(skills.Skill):
             return
         k = [k for k in self.mine if k < len(count) and count[k] == 1]
         if k: y, x = np.argwhere(now == k[0])[0]; self.me = (int(x), int(y)); self.lost = 0; self.votes = {}; self.stay = 0; return
-        way = self.pulse.way(self.tick - 5)
-        if old is None or not way: return
+        way = self.pulse.way(self.tick - 5); solid = ~self.voids[now]
+        if old is None or self.calm is None: self.calm = solid.astype(int); return
+        was, self.calm = self.calm, np.where(solid & ~self.voids[old], self.calm + 1, 0)
+        if not way: return
         v = VEC[way]; votes = {q: s for q, s in self.votes.items() if not self.voids[now[q[1], q[0]]]}
         for y, x in np.argwhere(now != old):                                   # something rare moved the way we pushed and left nothing behind
             y, x = int(y), int(x)
@@ -212,14 +217,15 @@ class Dig(skills.Skill):
                 b = (x - v[0] * far, y - v[1] * far)
                 if 0 <= b[0] < n and 0 <= b[1] < m and now[b[1], b[0]] != old[b[1], b[0]] and self.voids[now[b[1], b[0]]] and not self.voids[old[b[1], b[0]]] and np.count_nonzero(old == old[b[1], b[0]]) <= 2:
                     s = votes[x, y] = self.votes.get(b, []) + [way]
-                    if len(s) >= 3 and len(set(s)) >= 2: self.me = (x, y); self.mine |= {int(now[y, x]), int(old[b[1], b[0]])}; self.votes = {}; self.lost = 0; self.stay = 0; return
+                    if len(s) >= 3 and len(set(s)) >= 2 or v[1] <= 0 and was[b[1], b[0]] > 4:      # it stood still until we pushed, or it did as told again and again
+                        self.me = (x, y); self.mine |= {int(now[y, x]), int(old[b[1], b[0]])}; self.votes = {}; self.lost = 0; self.stay = 0; return
                     break
         self.votes = votes
 
     def step(self):
         p, b, t, B = self.prog(), self.b, self.eye.t, self.board; self.age += 1; self.way = []; self.why = ""
-        if B.grid is None or (self.me is None and not self.mine and self.age % 40 == 0): B.find(self.eye.full); self.thing = []; self.stat = {}; self.old = None; self.shapes = {}; self.flips = {}; self.seen = {}
-        seen = len(B.looks); now = B.read(self.eye.full).copy(); old = self.old; self.tick = round(t * 60)
+        if B.grid is None or (self.me is None and not self.mine and self.age % 40 == 0): B.find(self.eye.full); self.thing = []; self.stat = {}; self.old = None; self.shapes = {}; self.flips = {}; self.seen = {}; self.born = {}
+        seen = self.count; now = B.read(self.eye.full).copy(); old = self.old; self.tick = round(t * 60)
         if old is not None and self.odd == 0 and (now != old).mean() > .25: self.first = seen
         self.learn_looks(); self.voids = np.array([B.flat(k) < 6 or self.of(self.thing[k])["empty"] > 2 for k in range(len(self.thing))]); self.known = {k for k in range(len(self.thing)) if any(self.of(self.thing[k])[q] for q in ("in", "no", "fell", "hung", "alive"))}
         # a whole new board, or only a flash?
@@ -227,8 +233,8 @@ class Dig(skills.Skill):
             self.odd += 1; self.why = "everything changed"
             if self.odd < 3: return None
             self.new_level(); self.level += 1; old = None
-            for k in range(self.first, len(self.thing)):
-                if k in self.shapes: self.repainted(k, self.first)
+            for k in range(len(self.thing)):
+                if k in self.shapes and self.born[k] > self.first: self.repainted(k, self.first)
         self.odd = 0; th = np.array(self.thing); T = th[now]; self.old = now
         return self.play(p, now, old, T, th)
 
@@ -336,8 +342,8 @@ class Dig(skills.Skill):
             if not (0 <= q[0] < n and 0 <= q[1] < m): return
             k = int(T[q[1], q[0]]); s = self.of(k); C = self.C
             if self.voids[now[q[1], q[0]]] or s["in"] > 5 and s["in"] > 3 * s["no"]:      # nothing is in the way: does every step need a new press?
-                beat.held += 1
-                if beat.held > 3: beat.taps = not beat.taps; beat.held = 0; beat.score = [0.0] * len(beat.ideas); beat.best = beat.ideas.index((6, 1, 0))
+                beat.held += self.stay > 3 and (beat.taps or max(beat.score) < 4)
+                if beat.held > 2: beat.taps = not beat.taps; beat.held = 0; beat.score = [0.0] * len(beat.ideas); beat.best = beat.ideas.index((6, 1, 0))
                 if self.voids[now[q[1], q[0]]]: return
             h = self.bans[q] = self.bans.get(q, 0) + 1
             pushing = v[0] and C is not None and C[q[1], q[0]] == HEAVY and 0 <= q[0] + v[0] < n and self.voids[now[q[1], q[0] + v[0]]]
