@@ -28,7 +28,7 @@ class Circuit(Skill):
         self.hist = None; self.w = 2.6; self.top = None; self.fast = None; self.size = None; self.slides = False; self.bar = None; self.new_world()
 
     def new_world(self):
-        self.M = None; self.movers = []; self.me = None; self.cmd = [(0., 0), (0., 0)]; self.stall = 0; self.back = 0; self.miss = 1.; self.shift = (0, 0); self.fresh = 0; self.why = "looking for our car"; self.path = []; self.trail = []
+        self.M = None; self.movers = []; self.me = None; self.cmd = [(0., 0), (0., 0)]; self.stall = 0; self.back = 0; self.miss = 1.; self.shift = (0, 0); self.fresh = 0; self.why = "looking for our car"; self.path = []; self.trail = []; self.born = 0
 
     # ---- the map ----
     def start_map(self, I):
@@ -46,7 +46,7 @@ class Circuit(Skill):
         """Where the window is now, and what moves in it. Returns False after a cut to another picture."""
         e = self.eye; I = e.img; H, W = I.shape[:2]
         if self.M is None or self.hud.shape != (H, W): self.start_map(I); return False
-        x, y = self.at; self.fresh += 1; g = e.gray; ok = (self.hud < .5) & ~self.bar; still = e.diff < 8 if e.prev is not None else np.zeros((H, W), bool)
+        x, y = self.at; self.fresh += 1; self.born += 1; g = e.gray; ok = (self.hud < .5) & ~self.bar; still = e.diff < 8 if e.prev is not None else np.zeros((H, W), bool)
         def off(dx, dy, s=3):
             if min(x + dx, y + dy) < 0 or y + dy + H > self.M.shape[0] or x + dx + W > self.M.shape[1]: return 1.
             m = cv2.cvtColor(self.M[y + dy:y + dy + H, x + dx:x + dx + W][::s, ::s].copy(), cv2.COLOR_BGR2GRAY); k = (self.N[y + dy:y + dy + H, x + dx:x + dx + W][::s, ::s] > 0) & ok[::s, ::s]
@@ -67,7 +67,7 @@ class Circuit(Skill):
                 for step in (2, 1): dx, dy = min((fine(dx + i, dy + j) + .01 * (abs(i) + abs(j)), dx + i, dy + j) for i, j in ((0, 0), (step, 0), (-step, 0), (0, step), (0, -step), (step, step), (-step, -step), (step, -step), (-step, step)))[1:]
                 best = (off(dx, dy), dx, dy)
         self.miss, dx, dy = best; self.shift = (dx, dy)
-        if self.miss > .4: self.start_map(I); self.movers = []; self.me = None; self.trail = []; return False
+        if self.miss > .4: self.start_map(I); self.movers = []; self.me = None; self.trail = []; self.born = 0; return False
         self.poor = self.poor + 1 if self.miss > .06 else 0
         if self.poor > 2 or self.bars(g, still, dx, dy):                                                            # the map does not fit any more: begin a new one round our car
             ox, oy = self.pad - x - dx, self.pad - y - dy; self.start_map(I); self.trail = [(*self.trail[-1][:2], self.trail[-1][2])] if self.trail else []; self.movers = [self.me] if self.me else []
@@ -174,7 +174,7 @@ class Circuit(Skill):
             sx, sy, k = int(o.at[0]), int(o.at[1]), int(1.4 * L) + 1; ya, xa = max(0, sy - k), max(0, sx - k); q0, n0 = codes(self.M[ya:sy + k, xa:sx + k]), self.N[ya:sy + k, xa:sx + k]; yy, xx = np.ogrid[:q0.shape[0], :q0.shape[1]]; r0 = np.hypot(yy + ya - sy, xx + xa - sx); q0 = q0[(r0 > .7 * L) & (r0 < 1.3 * L) & (n0 > 0)]
             if len(q0) > 20:
                 f = np.bincount(q0, minlength=16384).astype(np.float32) / len(q0)
-                if self.hist is None or f[self.lut].sum() < .2: k = int(f.argmax()); self.hist = np.where(self.fat(np.arange(16384) == k), f, 0); self.hist[k] = 1.; self.lut = self.fat(self.hist > .03)
+                if self.hist is None or self.born < 25 and f[self.lut].sum() < .2: k = int(f.argmax()); self.hist = np.where(self.fat(np.arange(16384) == k), f, 0); self.hist[k] = 1.; self.lut = self.fat(self.hist > .03)
         if len(q) > 5 and self.hist is not None and self.fresh % 5 == 0:
             f = np.bincount(q, minlength=16384).astype(np.float32) / len(q)
             if f[self.lut].sum() > .9: self.hist += .04 * (f - self.hist); self.lut = self.fat(self.hist > .03)
@@ -221,9 +221,13 @@ class Circuit(Skill):
         for ax in range(3): m = m | np.roll(m, 1, ax) | np.roll(m, -1, ax)
         return m.ravel()
 
+    def pace(self):
+        """Full speed without the boost."""
+        return max(self.top or 0, 40., self.me.v if not self.boost or not self.top else 0)
+
     def speeds(self):
         """Speed over the next steps for every way to use the pedals: (what to press, speeds)."""
-        gas, brake = self.keys[:2]; v, top = self.me.v, max(self.top or 0, self.me.v, 40.); t = np.arange(1, T + 1) * DT; out = []
+        gas, brake = self.keys[:2]; v, top = self.me.v, self.pace(); t = np.arange(1, T + 1) * DT; out = []
         go = lambda v0, s: np.minimum(max(top, v0 * .98), v0 + .8 * top * s) if gas else np.full(len(s), top)
         out.append((0, go(v, t)))
         for how, cut, rate in ((1, .4, .45), (1, 1.2, .45), (2, .4, 1.5), (2, .9, 1.5)):
@@ -234,9 +238,9 @@ class Circuit(Skill):
         return out
 
     def plan(self, maps):
-        o = self.me; clear, outd, far = maps; x0, y0, c, G = self.grid; L, B = self.size; top = max(self.top or 0, o.v, 40.); (s0, h0), modes = self.cmd[1], self.speeds()
+        o = self.me; clear, outd, far = maps; x0, y0, c, G = self.grid; L, B = self.size; top = max(self.top or 0, o.v, 40.); (s0, h0), modes = self.cmd[1], self.speeds(); top = self.pace(); now = o.v if not self.boost or not self.top else self.fast or 2.2 * top if h0 == 3 else min(o.v, top)
         turn = lambda v: self.w * np.minimum(1, v / (.25 * top)); v0 = modes[0][1][0] if h0 == 0 else o.v; x, y, h = o.x, o.y, o.h
-        for _ in range(4): h += turn(o.v) * s0 * .05; x += np.cos(h) * o.v * .05; y += np.sin(h) * o.v * .05       # until this reply counts, the last one does
+        for _ in range(4): h += turn(now) * s0 * .05; x += np.cos(h) * now * .05; y += np.sin(h) * now * .05       # until this reply counts, the last one does
         A = np.array([(a, b) for a in (0, -1, 1, -.5, .5) for b in (9, 0, -1, 1)], float); n = len(A); A = np.tile(A, (len(modes), 1)); V = np.repeat(np.stack([v for _, v in modes]), n, 0); hows = np.repeat([h_ for h_, _ in modes], n); M = len(A)
         x, y, h = np.full(M, x), np.full(M, y), np.full(M, h); good = far - 2.5 * outd - 1.5 * np.maximum(0, .5 * B + .35 * L - clear); X, Y = np.zeros((M, T)), np.zeros((M, T)); cell = lambda u, u0: np.clip((u - u0) / c, 0, G - 1).astype(int)
         lost = abs(wrap(o.h - self.fwd)) > 1.3
