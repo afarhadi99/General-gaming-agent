@@ -49,7 +49,7 @@ class Pours:
 
 class Tubes(Desk):
     name = "tubes"
-    def __init__(self, a): super().__init__(a); self.unit = None; self.cap = None; self.single = False; self.many = 3; self.fresh(); self.none = 0; self.colours = []
+    def __init__(self, a): super().__init__(a); self.unit = None; self.cap = None; self.single = False; self.many = 3; self.put = False; self.fresh(); self.none = 0; self.colours = []
     def fresh(self): self.spots = None; self.plan = None; self.path = []; self.sent = None; self.shut = {}; self.bad = 0; self.clean = 0; self.odd = 0
     def marks(self): return [(x, y1, (0, 0, 255)) for x, y0, y1 in self.spots or ()]
 
@@ -83,7 +83,8 @@ class Tubes(Desk):
         for t in sorted(tall, key=lambda t: t[2]):
             if rows and abs(rows[-1][-1][2] - t[2]) < .2 * full: rows[-1].append(t)
             else: rows.append([t])
-        if self.unit is None or not .9 < full / (self.unit * self.cap) < 1.1:      # full tubes tell how high a tube is, single pieces how high a piece is
+        if self.unit and .85 < full / (self.unit * self.cap) < 1.15: self.unit = full / self.cap      # another level may be drawn a little larger or smaller
+        else:      # full tubes tell how high a tube is, single pieces how high a piece is
             hs = sorted(q[3] for q in best[1]); low = [h for h in hs if h > .12 * full]
             if not low: return None
             u = float(np.median([h for h in low if h < 1.35 * low[len(low) // 8]])); self.cap = max(2, round(full / (u * 1.02))); self.unit = full / self.cap
@@ -166,6 +167,7 @@ class Tubes(Desk):
         if self.spots is None:
             self.air = None; self.spots = self.tubes()
             if not self.spots or len(self.spots) < 3: self.spots = None; self.none += 1; self.why = "looking for the tubes"; return self.onward("no tubes in sight") if self.none > 2 else None
+            self.tops = [self.top(k) for k in range(len(self.spots))]
         s = self.read()
         if s is None or not self.fair(s):
             self.odd += 1; self.why = "the tubes are not clear"
@@ -178,6 +180,10 @@ class Tubes(Desk):
             if self.clean > 2: self.colours = []; self.spots = None; self.sent = None; self.shut = {}; return self.onward("all sorted")
             return None
         self.clean = 0
+        if self.sent and s != self.sent[2]:
+            k = self.lifted()
+            if k is not None and not self.put: self.put = True; self.path = []; self.plan = None; self.many = 1; self.sent = None; self.why = f"putting {k + 1} down"; x, y0, y1 = self.spots[k]; return self.go(self.prog().click(x, (y0 + 2 * y1) / 3).hold((), 50, (3, 3)))
+        self.put = False
         if self.sent:
             was, moves, hope, ways = self.sent; self.sent = None; move = moves[0]
             if s != hope and len(moves) > 1: self.many = 1; self.turn = 0; self.path = []; self.plan = None; self.led()      # it does one pour at a time
@@ -211,6 +217,14 @@ class Tubes(Desk):
             else: p.click(*at(a)).click(*at(b))
         if not moves: self.path = []; return None
         p.hold((), 50, (3, 3)); self.sent = (s, moves, hope, ways); self.why = f"{', '.join(f'{a + 1} into {b + 1}' for a, b in moves)}, {len(self.path)} more"; return self.go(p)
+    def top(self, k):
+        x, y0, y1 = self.spots[k]; r = [q for q in self.runs(x, self.wide) if min(q[1], y1) - max(q[0], y0) > .5 * (y1 - y0)]; return r[0][0] if r else None
+    def lifted(self):
+        """The tube we hold: it stands higher than at the beginning of the level."""
+        for k, t in enumerate(self.tops):
+            now = self.top(k)
+            if t is not None and now is not None and .02 < (t - now) / (self.unit * self.cap) < .4: return k
+        return None
     def fair(self, s):
         """Every colour fills a whole number of tubes, or we have misread something."""
         n = {}
