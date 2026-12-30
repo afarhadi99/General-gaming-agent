@@ -308,9 +308,10 @@ class Platform(Skill):
 
 def route():
     """Which skill plays which kind of game. One per line, so that two people adding skills rarely collide."""
-    import ballmaze, dig, dungeon, fight, flap, maze, platform_plan, puzzles
+    import ballmaze, crawl, dig, dungeon, fight, flap, maze, platform_plan, puzzles
     return {
         "aim": Aim,
+        "crawl": crawl.Crawl,
         "defense": puzzles.Poke,
         "dig": dig.Dig,
         "drop": Drop,
