@@ -46,12 +46,13 @@ class Wander(Skill):
         self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
         self.steps = b.has(r"\b(?:each|every|per|one|single) (?:key ?)?press|\bhops?\b|\bone (?:step|square|tile|cell|space|lane)\b|\bat a time\b"); self.uphill = b.has(r"\bacross\b|\bclimb|\bto the top\b|\bupwards?\b|\bcross(?:es|ing)?\b"); self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
-        self.did_before, self.idle = None, 0.0; self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads = {}, [], [], [], {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch)\w*\b")
+        self.did_before, self.idle = None, 0.0; self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads = {}, [], [], [], {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch|visit|deliver)\w*\b")
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
     def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
     def game_over(self):
         """The agent says the game just ended: what we were doing did not help."""
-        if self.plan: self.plans.tell(self.plan, self.gain - 1.5); self.plan = None
+        if self.plan and (self.me.pos or not self.b.dirs): self.plans.tell(self.plan, self.gain - 1.5)              # if we never saw ourselves, it was a menu and no fault of the plan
+        self.plan = None
         for k in self.close: self.taste[k] = max(-3, self.taste.get(k, 0) - .6)                                         # what we touched when it ended
         known = max(self.a.luck.values(), default=0) > 2; self.patience = (5.0 if known else 7.0) if self.held > self.a.play_since or known and self.a.hunt < 6 else min(14.0 if self.held > 0 else 120.0, 2 * self.patience); self.obeyed = {}      # if starting again gives us nothing to steer, ask less often
         self.gain = 0.0; self.last = None; self.avatar.forget()
@@ -113,7 +114,7 @@ class Wander(Skill):
     def likes(self, o):
         """Is this worth going to? Its colour and size, by what happened when we touched such a thing before; until then, by the brief."""
         c = self.shade(o); b = self.b; k = self.kind_of(o)
-        return 2.0 if c in b.likes else -2.0 if c in b.shuns else self.taste.get(k, 0) + (.4 if self.hungry and not b.likes and abs(self.taste.get(k, 0)) < .5 else 0)
+        return 2.0 if c in b.likes else -2.0 if c in b.shuns else self.taste.get(k, 0) + (0 if b.likes or abs(self.taste.get(k, 0)) >= .5 else .4 if self.hungry else .31 if not self.shoots and abs(o.vx) + abs(o.vy) < .03 * self.eye.W else 0)          # something new that stands still is worth a touch
     def kind_of(self, o):
         """The number of the first thing we saw that looked like this."""
         c, r = o.color, max(o.w, o.h)
@@ -125,12 +126,12 @@ class Wander(Skill):
         import math
         e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; e.pair(e.things()); me = self.feel(); W, H = e.W, e.H
         shoots = bool(b.fire or b.fire_dirs or b.clicks_act and "click" in b.point | {"hold"} & b.point); ways = [w for w in ("left", "right", "up", "down") if d.get(w)]
-        fx, fy = abs(self.flow[0]), abs(self.flow[1])                                          # do things mostly come from one side? then line up with them
+        self.shoots = shoots; fx, fy = abs(self.flow[0]), abs(self.flow[1])                                          # do things mostly come from one side? then line up with them
         if t >= self.until or self.plan is None:
-            if self.plan: self.plans.tell(self.plan, max(-1, min(1, self.gain)))
-            plans = ["sway", "explore", "flee"] + ["fetch"] * bool(self.hungry or b.likes or max(self.taste.values(), default=0) > .4) + ["level", "under"] * shoots + ["chase"] * (not b.has(r"\bavoid|\bdodge|\bsurvive") or b.fire_dirs != {}) + [("hold", w) for w in ways]
+            if self.plan and (me or self.plan == "sway" or isinstance(self.plan, tuple) or self.gain > .3): self.plans.tell(self.plan, max(-1, min(1, self.gain)))      # the others need to know where we are, or prove nothing
+            plans = ["sway", "explore", "flee"] + ["fetch"] * bool(self.hungry or b.likes or not shoots or max(self.taste.values(), default=0) > .4) + ["level", "under"] * shoots + ["chase"] * (not b.has(r"\bavoid|\bdodge|\bsurvive") or b.fire_dirs != {}) + [("hold", w) for w in ways]
             bored = t - max(getattr(self, "news", 0), self.a.play_since) > 25 and self.n % 2 == 0             # no points and no new picture for long: whatever we do here is not it
-            self.gain = 0.0; self.until = t + 4 + 4 * bored; self.plan = "explore" if bored and "explore" in plans else self.plans.pick(plans, lambda k: {"sway": .3, "fetch": .8, "level": .7 if fx > .2 and fx > fy else .3, "under": .7 if fy > .2 and fy > fx else .2, "explore": .6 if self.roomy else .2}.get(k, 0) if isinstance(k, str) else .5 if k[1] == "up" and self.uphill else -.25 if self.roomy else -.1); self.turn = 0.0
+            self.gain = 0.0; self.until = t + 4 + 4 * bored; self.plan = min(plans, key=lambda k: (self.plans.n.get(k, 0) + 2 * (k != "explore") + (isinstance(k, tuple)), str(k))) if bored else self.plans.pick(plans, lambda k: {"sway": .3, "fetch": .8 if self.hungry or b.likes else .35, "level": .7 if fx > .2 and fx > fy else .3, "under": .7 if fy > .2 and fy > fx else .2, "explore": .6 if self.roomy else .2}.get(k, 0) if isinstance(k, str) else .5 if k[1] == "up" and self.uphill else -.25 if self.roomy else -.1); self.turn = 0.0
         plan = self.plan; near = lambda o: math.hypot(o.x - me[0], o.y - me[1]); things = [o for o in e.tracks if o.area < .05 * W * H and o.age] if me or b.likes else []
         size = self.me.size or .05 * W; others = [o for o in things if o.id != self.avatar.id and (not me or self.known or near(o) > .8 * size)]; foes = [o for o in others if (abs(o.vx) + abs(o.vy) > .03 * W or e.lively(o)) and .3 * size < max(o.w, o.h) < 5 * size and not (me and max(o.w, o.h) < .6 * size and o.vx * (o.x - me[0]) + o.vy * (o.y - me[1]) > 0)]      # small and flying away: our own shot
         value = {id(o): self.likes(o) for o in others} if me else {}
@@ -189,6 +190,9 @@ class Wander(Skill):
         keys = []; m = max(abs(want[0]), abs(want[1]), 1e-6); ax = want[0] / m if d.get("left") or d.get("right") else 0; ay = want[1] / m if d.get("up") or d.get("down") else 0; self.push = (round(ax) if abs(ax) > .4 else 0, round(ay) if abs(ay) > .4 else 0)
         if self.push[0]: keys.append(d.get("right" if self.push[0] > 0 else "left"))
         if self.push[1]: keys.append(d.get("down" if self.push[1] > 0 else "up"))
+        if me and any(self.push) and all(k and k in ("@left", "@right", "@up", "@down") for k in keys):         # the pointer leads us: put it where we want to be, not ever further ahead
+            aim = best[1:] if plan == "fetch" and best and self.push == (round(want[0] / m) if abs(want[0] / m) > .4 else 0, round(want[1] / m) if abs(want[1] / m) > .4 else 0) else (me[0] + self.push[0] * .2 * H, me[1] + self.push[1] * .2 * H)
+            self.why = f"{plan}, leading with the pointer"; return p.hold([b.act] if b.act and b.act != "@click" else (), 200, aim, "left" if b.act == "@click" and self.n % 2 else None)
         if keys and keys[0] and keys[0].startswith("@swipe"): self.why = f"{plan}, swiping"; return p.tap(keys[self.n % len(keys)], 100, 100)
         self.why = f"{plan}, {len(foes)} moving things" + ("" if me else ", where am I?"); at = btn = None; act = b.act
         if len(self.keys) > 1 and self.n % 9 == 0: act = self.keys[(self.n // 9) % len(self.keys)]                         # the other keys may do something as well

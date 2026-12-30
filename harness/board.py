@@ -97,9 +97,9 @@ class Board:
         elif s.mine and s.worth(s.mine) < .5: s.mine = None
     def worth(s, q):
         n = q.ups + q.downs; clock = q.ups > 4 and sum(.65 < v / d < 1.5 and v < 4 for d, v in q.steps) > .55 * len(q.steps)      # one a second, as a rule
-        return q.label + 1.6 * min(1, q.ups / 3) - 4 * q.downs / (n + 1) - 2.5 * (clock and not s.timed) - (1.0 if not n else 0) - (q.h > .09 * s.e.H) * 1.0
+        return q.label + 1.6 * min(1, q.ups / 2) - 4 * q.downs / (n + 1) - 2.5 * (clock and not s.timed) - (1.0 if not n else 0) - (q.h > .09 * s.e.H) * 1.0
     @property
-    def sure(s): return s.mine is not None and (s.mine.ups >= 1 and s.mine.label >= 1 or s.mine.ups >= 4)
+    def sure(s): return s.mine is not None and (s.mine.ups >= 1 and s.mine.label >= 1 or s.mine.ups >= 3)
 
     # -- pages that are not the game
     def message(s):
@@ -110,7 +110,7 @@ class Board:
         said = {(w, round(hit[0].y / 40)) for w in OVER + HALT * (s.e.news < .0003) for hit, _ in p.find(w) if sum(len(q.p) for q in p.line(hit[0])) < 32}      # a long line is an explanation, not an announcement
         for w in ASK:
             for hit, _ in p.find(w):
-                if len(p.line(hit[0])) < 9 and (s.keys(p.line(hit[0])) or w != "HIT" and hit[0] is p.line(hit[0])[0] and any(q for v in GO for q in p.find(v))): said.add((w, round(hit[0].y / 40)))
+                if len(p.line(hit[0])) < 9 and (s.keys(p.line(hit[0])) or w != "HIT" and hit[0] is p.line(hit[0])[0] and (any(q for v in GO for q in p.find(v)) or len(p.line(hit[0])) > 1 and p.line(hit[0])[1].text in ("T0", "ANYWHERE", "ANYWHER", "HERE", "ANY"))): said.add((w, round(hit[0].y / 40)))
         for w in KEYS:
             for hit, _ in p.find(w):
                 if hit[0] is p.line(hit[0])[0] and len(p.line(hit[0])) < 9: said.add((w, round(hit[0].y / 40)))

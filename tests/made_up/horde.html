@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Horde', play: ['Enter the arena', 400, 330], retry: ['Back to camp', 400, 400], lost: 'Overrun', back: '#2b2b1f', font: 'monospace',
+start(G) { G.x = 400; G.y = 300; G.f = []; G.s = []; G.hp = 5; G.next = 5; G.rate = 30; G.pick = 0; },
+click(G) { if (!G.pick) return; for (let i = 0; i < 3; i++) if (over(200 + 200 * i, 300, 170, 220)) { if (i == 0) G.rate = Math.max(8, G.rate - 5); if (i == 1) G.hp++; G.pick = 0; } },
+step(G) { if (G.pick) { text('Choose a gift', 400, 130, 34, '#fd4', 'center'); ['Faster', 'Heart', 'Luck'].forEach((n, i) => { box(115 + 200 * i, 190, 170, 220, '#554'); text(n, 200 + 200 * i, 300, 22, '#fff', 'center'); }); disc(G.x, G.y, 12, '#7f7'); return; }
+  G.x = Math.max(15, Math.min(785, G.x + ((keys.d ? 1 : 0) - (keys.a ? 1 : 0)) * 3.5)); G.y = Math.max(50, Math.min(585, G.y + ((keys.s ? 1 : 0) - (keys.w ? 1 : 0)) * 3.5));
+  if (frame % Math.max(20, 60 - G.t / 2 | 0) == 0) { const a = R() * 7; G.f.push([400 + 500 * Math.cos(a), 300 + 400 * Math.sin(a)]); }
+  if (frame % G.rate == 0 && G.f.length) { const f = G.f.reduce((p, q) => Math.hypot(p[0] - G.x, p[1] - G.y) < Math.hypot(q[0] - G.x, q[1] - G.y) ? p : q), a = Math.atan2(f[1] - G.y, f[0] - G.x); G.s.push([G.x, G.y, Math.cos(a) * 8, Math.sin(a) * 8]); }
+  for (const s of G.s) { s[0] += s[2]; s[1] += s[3]; disc(s[0], s[1], 4, '#ff8'); } for (const f of G.f) { const a = Math.atan2(G.y - f[1], G.x - f[0]); f[0] += Math.cos(a) * 1.6; f[1] += Math.sin(a) * 1.6; box(f[0] - 11, f[1] - 11, 22, 22, '#c55'); for (const s of G.s) if (Math.hypot(s[0] - f[0], s[1] - f[1]) < 16) { f[2] = 1; s[0] = 9999; add(1); if (G.score >= G.next) { G.next *= 2; G.pick = 1; } } if (Math.hypot(f[0] - G.x, f[1] - G.y) < 22) { f[2] = 1; if (--G.hp <= 0) return end(); } }
+  G.f = G.f.filter(f => !f[2]); G.s = G.s.filter(s => s[0] > -20 && s[0] < 820 && s[1] > -20 && s[1] < 620); disc(G.x, G.y, 12, '#7f7'); }, hud(G) { text('Kills ' + G.score, 16, 30); text('HP ' + G.hp, 784, 30, 24, '#fff', 'right'); }
+};
+</script><script src=lib.js></script>

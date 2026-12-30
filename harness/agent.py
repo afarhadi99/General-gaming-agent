@@ -115,7 +115,7 @@ class Agent:
         b, e = self.brief, self.eye
         says = [q for q in self.board.ways() if q[0] == "click" or q[1] not in b.avoid] if self.tries == 0 else []
         if self.tries == 0:
-            self.menu = e.gray.copy(); self.laps = 0; self.how = None; again = [k for g, k in b.again if g == "key" and k in b.start]; keys = [k for k in b.start if k not in again]
+            self.menu = e.gray.copy(); self.laps = self.turned = 0; self.how = None; again = [k for g, k in b.again if g == "key" and k in b.start]; keys = [k for k in b.start if k not in again]
             strokes = [("drag", w) for g, w in b.first + (b.again if self.frozen else []) if g in ("drag", "swipe") and w]
             self.queue = strokes + [("key", k) for k in (again + keys if self.frozen else keys)[:2 + len(again) * self.frozen]]
             if b.click_start or not b.start and not strokes: self.queue += [q for q in says if q[0] == "click"] + [("click", s) for s in e.buttons()[:4]]
@@ -136,7 +136,8 @@ class Agent:
             elif self.frozen and e.news > .0002: self.frozen = False; return self.through(True)              # it was frozen and now it moves
             elif self.how != "click" and float((cv2.absdiff(self.menu, e.gray) > 25).mean()) > .02: return self.through(True)
             elif self.how == "click" and self.patch_changed(self.spot, self.menu) > 14: return self.through(True)      # the button we clicked is gone
-            k = self.name((self.how, self.spot)); self.luck[k] = min(0, self.luck.get(k, 0)) - 1
+            if self.frozen and not self.told and self.turned < 10 and float((cv2.absdiff(self.menu, e.gray) > 25).mean()) > .0008: self.turned += 1; self.menu = e.gray.copy(); self.queue.insert(0, (self.how, self.spot))      # a little of the page changed, as in a story: the same again
+            else: k = self.name((self.how, self.spot)); self.luck[k] = min(0, self.luck.get(k, 0)) - 1
             if not self.queue and b.click_start and not self.told and self.laps < 4: self.laps += 1; self.menu = e.gray.copy(); self.queue = [("click", s) for s in e.buttons()[:4]] or [("click", (e.W / 2, e.H / 2))]
         if not self.queue: return self.through(False)
         self.how, what = self.queue.pop(0); self.spot = what; self.tries += 1; p = self.prog()
