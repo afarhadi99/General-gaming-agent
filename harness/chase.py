@@ -71,7 +71,7 @@ class Chase(Maze):
         if self.tries > 12 and self.tries % 15: return False
         g = find_grid(e.full)
         if g is None: return False
-        im, fg = g.look(e.full); n, lab, st, ce = cv2.connectedComponentsWithStats(fg, connectivity=8); big = np.maximum(st[:, 2], st[:, 3]) > 1.6 * g.p; big[0] = False; wall = big[lab]
+        im, fg = g.look(e.full); n, lab, st, ce = cv2.connectedComponentsWithStats(fg, connectivity=8); big = np.maximum(st[:, 2], st[:, 3]) > 1.6 * g.p; big[0] = False; big[self.no_text(st, g.p)] = False; wall = big[lab]
         g.wall = wall.astype(np.uint8); g.open = g.ways(g.wall); g.score = np.where(g.open, 10, 5)
         loot, size = self.loot_seen(g, im, st, ce, big)
         if loot.sum() < 12: return False
@@ -185,7 +185,7 @@ class Chase(Maze):
 
     def watch(self):
         """Keep the maze and what is left up to date, and find everybody in it. False when the picture no longer fits."""
-        g, e = self.g, self.eye; im, fg = g.look(e.full); solid = cv2.dilate(g.wall, np.ones((3, 3), np.uint8)); n, lab, st, ce = cv2.connectedComponentsWithStats(fg, connectivity=8); size = np.maximum(st[:, 2], st[:, 3]); big = size > 1.6 * g.p; g.wall &= fg; n_in = np.bincount(lab.ravel(), g.wall.ravel(), n); huge = size > 3.2 * g.p; big = huge | (n_in > .6 * st[:, 4]); big[0] = False; big[self.no_text(st, g.p)] = False; wall = big[lab].astype(np.uint8); now = g.ways(wall); r, c = np.array([q for q in self.cells if min(q) >= 0]).T; want = np.zeros(g.loot.shape, bool); want[r, c] = True
+        g, e = self.g, self.eye; im, fg = g.look(e.full); solid = cv2.dilate(g.wall, np.ones((3, 3), np.uint8)); n, lab, st, ce = cv2.connectedComponentsWithStats(fg, connectivity=8); size = np.maximum(st[:, 2], st[:, 3]); big = size > 1.6 * g.p; g.wall &= fg; n_in = np.bincount(lab.ravel(), g.wall.ravel(), n); huge = size > 3.2 * g.p; big = huge | (n_in > .6 * st[:, 4]) & (size > .5 * g.p); big[0] = False; big[self.no_text(st, g.p)] = False; wall = big[lab].astype(np.uint8); now = g.ways(wall); r, c = np.array([q for q in self.cells if min(q) >= 0]).T; want = np.zeros(g.loot.shape, bool); want[r, c] = True
         was = g.open[want]; odd = float((now[want] != was).mean()); self.odd = self.odd + 1 if odd > .2 else 0
         if self.odd >= 5: self.g = None; self.tries = 0; return False
         if odd <= .2:
@@ -217,24 +217,27 @@ class Chase(Maze):
                     if keep.sum() < .16 * g.p * g.p: continue
                     x, y, w, h = xs.min(), ys.min(), xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
             code = (box >> 5).astype(int) @ np.array([64, 8, 1]); v, c = np.unique(code, return_counts=True); lum = [cc * (1.6 if (max(q >> 6, q >> 3 & 7, q & 7) - min(q >> 6, q >> 3 & 7, q & 7)) > 1 else 1) for q, cc in zip(v, c)]; col = np.median(box[code == v[int(np.argmax(lum))]], 0)
+            if self.hot is not None:                                               # our own soft edge is not somebody else
+                q, r_ = col - g.floor, self.hot - g.floor.astype(int); z = float(q @ r_) / max(1.0, float(r_ @ r_))
+                if .1 < z < .92 and np.abs(q - z * r_).max() < 35: continue
             if max(w, h) < .8 * g.p:                                               # a big thing to collect, lying still in its cell
                 j, l = int(round((y + h / 2 - g.cy[0]) / (g.py / g.k))), int(round((x + w / 2 - g.cx[0]) / (g.px / g.k)))
                 if 0 <= j < g.rows and 0 <= l < g.cols and seen[j, l]: continue
             me = me or []; me.append([x + w / 2, y + h / 2, max(w, h) / g.p, col])
-        near = [q for q in found if self.on_grid(q[1], q[2]) is not None and (self.pos is not None or not self.body or q[3] * g.k > .65 * self.body)]; self.mine = near; self.bodies = me or []      # when we come back we come back whole: letters of a message are smaller
+        near = [q for q in found if self.on_grid(q[1], q[2]) is not None and (self.pos is not None or not self.body or q[3] * g.k > .65 * self.body)]; self.mine = near; self.bodies = [q for q in me or [] if self.on_grid(q[0], q[1], 1.0) is not None]      # when we come back we come back whole: letters of a message are smaller
         return True
 
     def no_text(self, st, p):
         """Small things side by side in a long row, all about as tall, are letters: nobody is there."""
-        i = np.flatnonzero((st[:, 3] > .3 * p) & (st[:, 3] < .85 * p) & (st[:, 2] < 6 * p)); i = i[(i > 0)]; i = i[np.argsort(st[i, 0])]; text = set()
-        for a in i:
-            row = [b for b in i if abs(st[b, 1] + st[b, 3] - st[a, 1] - st[a, 3]) < .2 * p and .6 < st[b, 3] / st[a, 3] < 1.7]; run = [row[0]]
-            for b in row[1:]:
-                if st[b, 0] - st[run[-1], 0] - st[run[-1], 2] < .6 * p: run.append(b)
-                elif a in run: break
-                else: run = [b]
-            if a in run and (len(run) >= 5 or len(run) >= 3 and st[run[-1], 0] + st[run[-1], 2] - st[run[0], 0] > 4.5 * p): text.update(int(b) for b in run)
-        return list(text)
+        i = 1 + np.flatnonzero((st[1:, 3] > .3 * p) & (st[1:, 3] < .85 * p) & (st[1:, 2] < 6 * p)); q = sorted((int(st[j, 1] + st[j, 3]), int(st[j, 0]), int(st[j, 2]), int(st[j, 3]), int(j)) for j in i); text = []; k = 0
+        while k < len(q):                                                    # one line of writing at a time: everything that ends at the same height
+            line = [z for z in q[k:k + 60] if z[0] - q[k][0] < .25 * p]; k += len(line); run = []
+            for z in sorted(line, key=lambda z: z[1]) + [(0, 1e9, 0, 1, 0)]:
+                if run and (z[1] - run[-1][1] - run[-1][2] >= .6 * p or not .6 < z[3] / run[0][3] < 1.7):
+                    if len(run) >= 5 or len(run) >= 3 and run[-1][1] + run[-1][2] - run[0][1] > 4.5 * p: text += [u[4] for u in run]
+                    run = []
+                run.append(z)
+        return text
     def dim(self, g, im, solid):
         """Hunters we have eaten may go on as a shadow that is hardly darker or lighter than the floor. Look for one only after a meal."""
         if self.eye.t - self.fed > 15: return None
