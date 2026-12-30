@@ -117,7 +117,7 @@ class Circuit(Skill):
                     e_ = float(wrap(go + (self.w * steer * dt / 2 if o is self.me else 0) - h)); o.odd = o.odd + 1 if abs(e_) > 2 else 0; h += .35 * e_ if abs(e_) < 2 else e_ if o is not self.me or o.odd > 4 else 0      # going backwards for a moment is not turning round
             turn = float(wrap(h - o.h)) / dd if h is not None and o.h is not None else 0.
             if o.age > 2 and v > 15:
-                o.vote = .97 * o.vote + (np.clip(turn * steer, -2, 2) * .5 if abs(steer) == 1 else 0) + (0 if abs(self.shift[0]) + abs(self.shift[1]) <= 3 or abs(vx * dd - self.shift[0]) + abs(vy * dd - self.shift[1]) >= 3 + .15 * moved else .4 if abs(x - ox - W / 2) < .3 * W and abs(y - oy - H / 2) < .3 * H else -.8)      # the camera stays on us; what stays put near the edge of the screen is a number
+                o.vote = .97 * o.vote + (np.clip(turn * steer, -2, 2) * .5 if abs(steer) == 1 else 0) + (0 if abs(self.shift[0]) + abs(self.shift[1]) <= 3 or abs(vx * dd - self.shift[0]) + abs(vy * dd - self.shift[1]) >= 3 + .15 * moved else .4 if abs(x - ox - W / 2) < .3 * W and abs(y - oy - H / 2) < .3 * H else -3)      # the camera stays on us; what stays put near the edge of the screen is a number
             o.gone += moved; o.x, o.y, o.vx, o.vy, o.h, o.t, o.turn = float(x), float(y), vx, vy, h, t, turn; o.v = v if o.age < 2 else .4 * o.v + .6 * v; o.age += 1; o.L += .2 * (L - o.L); o.B += .2 * (B - o.B)
         for k, s in enumerate(seen):
             if k not in used and len(self.movers) < 24: self.movers.append(Mover(float(s[0]), float(s[1]), (s[2], s[3]), t))
@@ -205,7 +205,7 @@ class Circuit(Skill):
         out.append((0, go(v, t)))
         for how, cut, rate in ((1, .4, .45), (1, 1.2, .45), (2, .4, 1.5), (2, .9, 1.5)):
             if gas and v > (.15 if how == 1 else .4) * top: low = np.maximum(0, v - rate * top * t); at = max(0, v - rate * top * cut); out.append((how, np.where(t <= cut, low, go(at, np.maximum(0, t - cut)))))
-        if self.boost and v > .5 * top:
+        if self.boost and v > .5 * top and self.me.age > 8:
             fast = self.fast or 2.2 * top
             for cut in (.4, 1.): out.append((3, np.where(t <= cut, fast, top)))
         return out
@@ -283,7 +283,7 @@ class Car(Skill):
                 self.yes += 1 if side else 1 + any(np.hypot(o.x - o.at[0], o.y - o.at[1]) > 4 * o.L for o in far) if far and not (dx or dy) else 0
             elif e.change > .03: self.no += 1; self.yes = max(0, self.yes - 2)
             if self.yes >= 3: self.now = c; self.no = 0; return c.drive()
-            if ok and c.miss < .03 and abs(dy) > 2 and self.no < 3 and c.me is not None and c.me.L > .035 * e.gray.shape[1] and self.tried < 3 and self.at_home < 8:             # straight up so far: steer along the road and see whether the view turns with us
+            if ok and c.miss < .01 and len(c.movers) < 3 and abs(dy) > 2 and self.no < 3 and c.me is not None and c.me.L > .035 * e.gray.shape[1] and self.tried < 3 and self.at_home < 8:             # straight up so far: steer along the road and see whether the view turns with us
                 q = c.drive(); self.tried += abs(c.cmd[1][0]); return q
             self.down += abs(dy) if ok and not side_ else 0
             if self.down > 2.5 * e.gray.shape[0] or self.at_home > 8: self.no = 99                                       # a road that scrolls by

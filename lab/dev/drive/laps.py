@@ -46,6 +46,7 @@ class Circuit:
             if s.hit < 0 and math.hypot(x - s.x, y - s.y) < v["car"][0] * .75: s.hit = 1.5; s.s *= .2; s.log.append(round(s.t, 1))
         n = len(s.c); w = (s.i + np.arange(-30, 31)) % n; d = np.hypot(s.c[w, 0] - s.x, s.c[w, 1] - s.y); j = int(d.argmin())
         if d[j] < v["hw"] * 1.6: s.prog += (j - 30) * 5; s.i = int(w[j])
+        else: d = np.hypot(s.c[:, 0] - s.x, s.c[:, 1] - s.y); j = int(d.argmin()); s.i = j if d[j] < v["hw"] else s.i      # back on somewhere else: no credit for the way there
         s.dist = max(s.dist, s.prog)
     def at(s, q): i = int(q[0]); a, b = s.c[i], s.c[(i + 3) % len(s.c)]; h = math.atan2(b[1] - a[1], b[0] - a[0]); return a[0] - math.sin(h) * q[2], a[1] + math.cos(h) * q[2], h
     def render(s):
