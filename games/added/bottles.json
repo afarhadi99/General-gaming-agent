@@ -1,0 +1,31 @@
+{
+ "human": 4,
+ "human10": 18,
+ "repo": "shimshonvaltzer/Bottles",
+ "commit": "fa1eca1c763262e449ac78eb4dab05410900ec95",
+ "entry": "index.html",
+ "title": "Bottles",
+ "genre": "Puzzle",
+ "link": "https://github.com/shimshonvaltzer/Bottles",
+ "description": "Sort the coloured liquid so that every bottle holds one colour only. It can be poured only onto the same colour or into an empty bottle, while there is room. Later levels have locked bottles, which open once enough bottles hold a single colour. Score is levels finished.",
+ "controls": "Click a bottle to lift it, then click the bottle to pour into. When a level is finished, click the button to go on to the next level.",
+ "read": "Number((document.querySelector('#stat-level')||{}).textContent)-1||0",
+ "patch": [],
+ "viewport": [
+  960,
+  720
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v08": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

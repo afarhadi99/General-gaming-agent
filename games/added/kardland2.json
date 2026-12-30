@@ -1,0 +1,25 @@
+{
+ "human": 8,
+ "human10": 104,
+ "repo": "EngineersNeedArt/kardland",
+ "commit": "51cdd141e7562e92a02ac46f5f03faabca139bbe",
+ "entry": "freecell.html",
+ "title": "FreeCell, Kardland",
+ "genre": "Cards",
+ "link": "https://github.com/EngineersNeedArt/kardland/blob/main/freecell.html",
+ "description": "FreeCell solitaire. Move every card to the four piles at the top right, each suit from ace to king. Columns are built down in alternating red and black. Each of the four free cells at the top left holds one card, and any card may go to an empty column. Score is the cards on the four piles, plus 52 for every deal finished.",
+ "controls": "Drag a card to another column, a free cell or a pile. Several cards in order can be dragged together if there are enough free cells. Click New Game to deal again.",
+ "read": "(globalThis.__s||0)+table.stacksWithRole('FOUNDATION').reduce((n,p)=>n+p.numberOfCards,0)",
+ "patch": [
+  [
+   "scripts/freecell.js",
+   "function start_new_game (dealNumber) {\n",
+   "function start_new_game (dealNumber) {\n\tif (table.stacksWithRole('FOUNDATION').reduce((n,p)=>n+p.numberOfCards,0) === 52) globalThis.__s = (globalThis.__s||0) + 52;\n"
+  ]
+ ],
+ "viewport": [
+  1100,
+  800
+ ],
+ "group": "added"
+}

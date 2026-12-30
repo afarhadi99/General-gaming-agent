@@ -1,0 +1,19 @@
+{
+ "human": 4,
+ "human10": 18,
+ "repo": "spil-peter-forgacs/water_sort_puzzle",
+ "commit": "fc3c64f76689fb2d374f2013127c56489e202e11",
+ "entry": "index.html",
+ "title": "Water Sort Puzzle",
+ "genre": "Puzzle",
+ "link": "https://github.com/spil-peter-forgacs/water_sort_puzzle",
+ "description": "Sort the coloured water so that every tube holds one colour only. Water can be poured only onto the same colour or into an empty tube, and only while there is room. Score is levels finished.",
+ "controls": "Click a tube to pick it up, then click the tube to pour into. Click Play level to go on to the next level. U undoes a pour.",
+ "read": "(JSON.parse(localStorage.getItem('water-sort-v1')||'{}').unlocked||1)-1",
+ "patch": [],
+ "viewport": [
+  960,
+  720
+ ],
+ "group": "added"
+}

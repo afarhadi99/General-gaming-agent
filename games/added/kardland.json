@@ -1,0 +1,37 @@
+{
+ "human": 12,
+ "human10": 104,
+ "repo": "EngineersNeedArt/kardland",
+ "commit": "51cdd141e7562e92a02ac46f5f03faabca139bbe",
+ "entry": "klondikeeasy.html",
+ "title": "Klondike (easy), Kardland",
+ "genre": "Cards",
+ "link": "https://github.com/EngineersNeedArt/kardland/blob/main/klondikeeasy.html",
+ "description": "Klondike solitaire. Move every card to the four piles at the top right, each suit from ace to king. Columns are built down in alternating red and black, and only a king may go to an empty column. Score is the cards on the four piles, plus 52 for every deal finished.",
+ "controls": "Drag a card, with the cards on it, to another column or pile. Click the deck at the top left to turn over a card, and click it again when it is empty to go through the cards once more. Click New Game to deal again.",
+ "read": "(globalThis.__s||0)+table.stacksWithRole('FOUNDATION').reduce((n,p)=>n+p.numberOfCards,0)",
+ "patch": [
+  [
+   "scripts/klondike.js",
+   "function start_new_game () {\n",
+   "function start_new_game () {\n\tif (table.stacksWithRole('FOUNDATION').reduce((n,p)=>n+p.numberOfCards,0) === 52) globalThis.__s = (globalThis.__s||0) + 52;\n"
+  ]
+ ],
+ "viewport": [
+  1100,
+  800
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v08": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

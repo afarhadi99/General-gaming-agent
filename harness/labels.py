@@ -105,26 +105,31 @@ def shape(g):
     """One mark, stretched to a common size and softened, ready to compare."""
     v = np.zeros((30, 22), np.float32); v[3:27, 3:19] = cv2.resize(g.astype(np.float32), (16, 24), interpolation=cv2.INTER_AREA if g.shape[0] > 24 else cv2.INTER_LINEAR); v = cv2.GaussianBlur(v, (0, 0), 1.3).ravel(); v -= v.mean(); return v / (np.linalg.norm(v) + 1e-6)
 
+ALL = UPPER + LOWER + DIGIT + SIGNS; AT = {c: i for i, c in enumerate(ALL)}
 class Letters:
     """Reads marks one at a time. What the page itself showed us (a keyboard on the screen, a letter we typed) counts more than our own fonts."""
-    def __init__(self): self.known = {}; self.memo = {}
+    def __init__(self):
+        cs, vs, ws = letters(); o = np.argsort([AT[c] for c in cs], kind="stable"); at = np.array([AT[c] for c in cs])[o]; self.vs, self.ws = vs[o], np.log(ws[o]); self.starts = np.searchsorted(at, np.arange(len(ALL))); self.known = {}; self.memo = {}
     def learn(self, c, g):
         """This mark on the page is certainly a c."""
-        q = self.known.setdefault(c, []); v = shape(g)
+        q = self.known.setdefault(AT[c], []); v = shape(g)
         if all(float(v @ o[0]) < .97 for o in q) and len(q) < 6: q.append((v, g.shape[1] / g.shape[0])); self.memo.clear()
-    def scores(self, g, chars):
-        """How much a mark looks like each of `chars`: about 1 for the same letter."""
-        key = (g.tobytes(), g.shape, chars)
-        if key in self.memo: return self.memo[key]
-        if len(self.memo) > 3000: self.memo.clear()
-        cs, vs, ws = letters(); q = shape(g); w = g.shape[1] / g.shape[0]; s = vs @ q - .28 * np.maximum(0, np.abs(np.log(w / ws)) - .12); out = {}
-        for c in chars:
-            m = s[cs == c]; b = float(m.max()) if len(m) else -1.0
-            for v, r in self.known.get(c, ()): b = max(b, float(v @ q) + .06 - .5 * max(0.0, abs(np.log(w / r)) - .06))
-            out[c] = b
-        self.memo[key] = out; return out
-    def read(self, g, chars):
-        s = self.scores(g, chars); c = max(s, key=s.get); return c, s[c]
+    def table(self, looks):
+        """How much each mark looks like every character of ALL: about 1 for the same letter."""
+        keys = [(g.shape, g.tobytes()) for g in looks]; new = [i for i, k in enumerate(keys) if k not in self.memo]
+        if len(self.memo) > 3000: self.memo.clear(); new = range(len(keys))
+        if len(new):
+            Q = np.array([shape(looks[i]) for i in new]); w = np.array([looks[i].shape[1] / looks[i].shape[0] for i in new]); S = Q @ self.vs.T - .28 * np.maximum(0, np.abs(np.log(w)[:, None] - self.ws[None]) - .12); S = np.maximum.reduceat(S, self.starts, axis=1)
+            for c, l in self.known.items():
+                for v, r in l: S[:, c] = np.maximum(S[:, c], Q @ v + .06 - .5 * np.maximum(0, np.abs(np.log(w / r)) - .06))
+            for i, q in zip(new, S): self.memo[keys[i]] = q
+        return np.array([self.memo[k] for k in keys])
+    def read(self, looks, chars):
+        """The most likely of `chars` for every mark, and how sure we are on average."""
+        i = [AT[c] for c in chars]; T = self.table(looks)[:, i]; return "".join(chars[k] for k in T.argmax(1)), float(T.max(1).mean())
+    def says(self, looks, name):
+        """How much a run of marks looks like `name`, in capitals or small letters."""
+        T = self.table(looks); return float(np.mean([max(T[k, AT[c.upper()]], T[k, AT[c.lower()]]) for k, c in enumerate(name)]))
 
 def marks(gray, least=7, most=90, contrast=45):
     """Everything on the picture that could be a letter, dark or light: rows of words, each word a list of (x, y, w, h, look). Dots
@@ -137,11 +142,17 @@ def marks(gray, least=7, most=90, contrast=45):
         for i in range(1, min(n, 1500)):
             x, y, w, h, a = st[i]
             if a >= 3 and h <= most and w <= 1.6 * most and x > 0 and y > 0 and x + w < W and y + h < H: items.append([int(x), int(y), int(w), int(h), int(a)])
-        out += [(sign, hat, r) for r in rows(items, least)]
+        for r in rows(items, least): out.append((sign, hat, finer(hat, r, least)))
     return out
+def finer(hat, line, least):
+    """Letters of a small font run together. Cut the line out again with a threshold that suits its own contrast."""
+    x0, y0, x1, y1 = min(q[0] for q in line), min(q[1] for q in line), max(q[0] + q[2] for q in line), max(q[1] + q[3] for q in line); part = hat[y0:y1, x0:x1]; top = float(np.percentile(part, 97))
+    if top * .42 <= 46 or y1 - y0 > 40: return line
+    n, _, st, _ = cv2.connectedComponentsWithStats((part > .42 * top).astype(np.uint8), connectivity=4 if y1 - y0 < 22 else 8); items = [[int(x) + x0, int(y) + y0, int(w), int(h), int(a)] for x, y, w, h, a in st[1:] if a >= 2]; new = rows(items, max(4, least - 2)); new = max(new, key=len) if new else line
+    return new if len(new) >= len(line) else line
 def rows(items, least=7):
     """Puts marks into lines and words."""
-    big = sorted((q for q in items if q[3] >= least and q[2] < 2.2 * q[3] + 4 and q[4] > .1 * q[2] * q[3]), key=lambda q: q[0]); lines = []
+    big = sorted((q for q in items if q[3] >= least and q[2] < (7 if q[3] < 24 else 2.2) * q[3] + 4 and q[4] > .1 * q[2] * q[3]), key=lambda q: q[0]); lines = []
     for q in big:
         best = None
         for l in lines:
@@ -160,9 +171,9 @@ def rows(items, least=7):
             if over > .5 * min(a[2], b[2]): x, y = min(a[0], b[0]), min(a[1], b[1]); l[i:i + 2] = [[x, y, max(a[0] + a[2], b[0] + b[2]) - x, max(a[1] + a[3], b[1] + b[3]) - y, a[4] + b[4]]]
             else: i += 1
     return lines
-def words(line, wide=.42):
+def words(line, wide=.3):
     """Cuts one line at the gaps between words."""
-    h = float(np.median(sorted(q[3] for q in line)[len(line) // 3:])); out = [[line[0]]]
+    h = float(np.percentile([q[3] for q in line], 85)); out = [[line[0]]]
     for a, b in zip(line, line[1:]):
         if b[0] - a[0] - a[2] > wide * h: out.append([b])
         else: out[-1].append(b)

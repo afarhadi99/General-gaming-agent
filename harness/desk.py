@@ -1,0 +1,89 @@
+"""What thinking games without a grid share: the text on the page, waiting until it stands still, typing, and pressing whatever leads
+to the next game. The brief often names a button ("Click Play Again"); we look for that very text on the page."""
+import re
+import cv2, numpy as np
+import labels
+from skills import Skill
+labels.letters()                                                                # draws the fonts now, not during the first reply
+GO = r"^(?:new|play|try|start|next|continue|again|restart|retry|replay|begin|deal|ok|reset|go)\b"
+
+class Line:
+    """One line of writing: where it is, and its marks grouped into words."""
+    def __init__(self, hat, sign, marks): self.sign = sign; self.marks = marks; self.x0, self.y0, self.x1, self.y1 = min(m[0] for m in marks), min(m[1] for m in marks), max(m[0] + m[2] for m in marks), max(m[1] + m[3] for m in marks); self.looks = [hat[y:y + h, x:x + w] for x, y, w, h, _ in marks]; self.h = float(np.median([m[3] for m in marks]))
+    @property
+    def mid(self): return (self.x0 + self.x1) / 2, (self.y0 + self.y1) / 2
+    def words(self):
+        """(first mark, one past the last) of every word."""
+        out = []; i = 0
+        for w in labels.words(self.marks): out.append((i, i + len(w))); i += len(w)
+        return out
+    def spot(self, i, j): m = self.marks[i:j]; return (m[0][0] + m[-1][0] + m[-1][2]) / 2, (min(q[1] for q in m) + max(q[1] + q[3] for q in m)) / 2
+
+class Desk(Skill):
+    own_start = True; name = "desk"; MOVED = 4e-4
+    def __init__(self, a):
+        super().__init__(a); self.wait = 0.0; self.calm = 0; self.old = None; self.reader = labels.Letters(); self.lines_ = None; self.good = None; self.tried = []; self.trying = None; self.asked = -9.0; self.rounds = 0
+        said = re.findall(r"\b(?:[Cc]lick|[Pp]ress|[Tt]ap|[Hh]it|[Cc]hoose|[Ss]elect|or)(?:ing)? (?:on )?(?:the )?[\"'“]?([A-Z][\w']*(?: [\w']+){0,2})", self.b.text); self.names = []
+        for s in said:                                                          # "Start quiz to", "Start quiz", "Start": the longest that is on the page counts
+            w = s.split(); self.names += [" ".join(w[:n]) for n in range(len(w), 0, -1) if re.match(GO, " ".join(w[:n]).lower()) and " ".join(w[:n]) not in self.names]
+        self.names = [n for n in self.names if n.lower() not in ("new", "play again after", "enter")]; self.keys = [k for k in self.b.start if k not in ("Escape",)]
+    def step(self):
+        e = self.eye; t = e.t; self.a.still_since = self.alive = t; self.lines_ = None
+        if t < self.wait: return None
+        self.calm = self.calm + 1 if self.old is not None and self.old.shape == e.gray.shape and float((cv2.absdiff(self.old, e.gray) > 18).mean()) < self.MOVED else 0; self.old = e.gray; return self.play()
+    def go(self, p, more=0.0): p.commit = True; self.wait = self.eye.t + .2 + p.ms / 1000 + more; self.calm = 0; self.old = None; return p
+
+    # -- the text on the page
+    def lines(self):
+        if self.lines_ is None: g = cv2.cvtColor(self.eye.full, cv2.COLOR_BGR2GRAY); self.lines_ = [Line(hat, sign, m) for sign, hat, l in labels.marks(g) for m in [l] if m]
+        return self.lines_
+    def find(self, name):
+        """Where a name of one or more words is written: (likeness, x, y) or None. It must start and end with a word."""
+        parts = name.split(); n = len(name.replace(" ", "")); best = None
+        for l in self.lines():
+            if len(l.marks) < n: continue
+            w = l.words()
+            for k in range(len(w) - len(parts) + 1):
+                if [b - a for a, b in w[k:k + len(parts)]] != [len(q) for q in parts]: continue
+                i, j = w[k][0], w[k + len(parts) - 1][1]; s = self.reader.says(l.looks[i:j], name.replace(" ", "")) - .02 * (len(w) - len(parts))
+                if s > .84 and (best is None or s > best[0]): best = (s, *l.spot(i, j))
+        return best
+
+    # -- typing
+    def type(self, p, text):
+        """Fast typing: one frame for each letter, and a pause only between two equal ones."""
+        old = None
+        for c in text:
+            if c == old: p.hold((), 50)
+            p.hold(c, 50); old = c
+        return p.hold((), 50)
+    def erase(self, p, n):
+        for _ in range(n): p.tap("Backspace", 50, 50)
+        return p
+    def boxes(self):
+        """Empty boxes one could type into: wider than high, one even colour inside, with an outline or a colour of their own."""
+        im = self.eye.full; H, W = im.shape[:2]; g = cv2.morphologyEx(im, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)).max(2); n, _, st, _ = cv2.connectedComponentsWithStats((g < 10).astype(np.uint8), connectivity=4); out = []
+        for x, y, w, h, a in st[1:]:
+            if .06 * W < w < .8 * W and 16 <= h < .14 * H and w > 1.8 * h and a > .9 * w * h: out.append((float(x + w / 2), float(y + h / 2), int(w), int(h)))
+        return sorted(out, key=lambda b: -b[2] * b[3])
+
+    # -- on to the next game
+    def led(self):
+        """The game goes on: what we pressed last was the right thing."""
+        if self.trying: self.good = self.trying; self.trying = None
+        self.tried = []; self.rounds = 0
+    def onward(self, why):
+        """Press what could start or go on: what worked before, a name from the brief that is on the page, the keys, any button."""
+        t = self.eye.t; self.why = why
+        if t < self.asked + .9: return None
+        self.asked = t; todo = []; p = self.prog()
+        for n in self.names:
+            s = self.find(n)
+            if s: todo.append(("name", n, s[1:]))
+        todo.sort(key=lambda q: -len(q[1])); todo += [("key", k, None) for k in self.keys]
+        if self.rounds or not todo: todo += [("spot", (round(x / 20), round(y / 20)), (x, y)) for x, y in self.eye.buttons()] + [("key", "Enter", None), ("key", "Space", None)]
+        if self.good: todo.sort(key=lambda q: q[:2] != self.good)
+        q = next((q for q in todo if q[:2] not in self.tried), None)
+        if q is None: self.tried = []; self.rounds += 1; return None
+        self.tried.append(q[:2]); self.trying = q[:2]; self.why = f"{why}: {q[0]} {q[1]}"
+        return self.go(p.tap(q[1]) if q[0] == "key" else p.click(*q[2]).hold((), 50, (3, 3)), .3)

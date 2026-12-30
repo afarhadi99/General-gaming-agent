@@ -1,0 +1,37 @@
+{
+ "human": 9,
+ "human10": 90,
+ "repo": "khameer13/Quiz_game-Math-",
+ "commit": "695de2b698468df5d0071c482bfd0e2e05e7a3a2",
+ "entry": "index.html",
+ "title": "Math Quiz",
+ "genre": "Quiz",
+ "link": "https://github.com/khameer13/Quiz_game-Math-",
+ "description": "Answer 15 addition and subtraction questions. A right answer earns 1 point and a wrong one costs 2. Score is points, added up over all quizzes.",
+ "controls": "Click Start quiz. Type the answer as a whole number and press Enter. Click Play again after the last question.",
+ "read": "(globalThis.__s||0)+state.score",
+ "patch": [
+  [
+   "app.js",
+   "state.questions = generateQuestions(TOTAL_QUESTIONS);",
+   "globalThis.__s = (globalThis.__s||0) + state.score; state.questions = generateQuestions(TOTAL_QUESTIONS);"
+  ]
+ ],
+ "viewport": [
+  960,
+  720
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v08": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

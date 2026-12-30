@@ -1,0 +1,31 @@
+{
+ "human": 2500,
+ "human10": 15000,
+ "repo": "oasemmy247/word-rain",
+ "commit": "18b8676656d52daae86d3712a6e3d9206a383548",
+ "entry": "index.html",
+ "title": "Word Rain",
+ "genre": "Typing",
+ "link": "https://github.com/oasemmy247/word-rain",
+ "description": "Type each falling word before it reaches the ground. A word earns 10 points a letter, and up to five times as much after many words without a miss. Three missed words end the game, and words fall faster at every level. Score is points in the best game.",
+ "controls": "Press Enter to pass the opening pages, to start and to play again. Type the letters of a falling word on the keyboard; a finished word disappears by itself. Backspace deletes a letter. Esc pauses.",
+ "read": "Number((document.querySelector('#score')||{}).textContent)||0",
+ "patch": [],
+ "viewport": [
+  960,
+  720
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v08": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

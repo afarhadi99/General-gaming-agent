@@ -1,0 +1,19 @@
+{
+ "human": 3,
+ "human10": 25,
+ "repo": "SamisDone/HangMan",
+ "commit": "081ca68710dd06015b08c8779ea51f4545fbf312",
+ "entry": "index.html",
+ "title": "Hangman Game",
+ "genre": "Word",
+ "link": "https://github.com/SamisDone/HangMan",
+ "description": "Guess the hidden word letter by letter. Every letter that is not in the word costs one of six lives. Score is words guessed.",
+ "controls": "Type a letter on the keyboard, or click it on the screen, to guess it. Click Play Again after a word to get a new one.",
+ "read": "Number((document.querySelector('#wins')||{}).textContent)||0",
+ "patch": [],
+ "viewport": [
+  1200,
+  800
+ ],
+ "group": "added"
+}

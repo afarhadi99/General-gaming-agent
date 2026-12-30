@@ -1,0 +1,25 @@
+{
+ "human": 1,
+ "human10": 8,
+ "repo": "pablesaish/wordle",
+ "commit": "552b466aee97e47ec223d063db48ee616e646fe0",
+ "entry": "index.html",
+ "title": "Mini Wordle",
+ "genre": "Word",
+ "link": "https://github.com/pablesaish/wordle",
+ "description": "Guess the hidden five-letter word in six tries. After each guess a green letter is in the right place, a yellow letter is in the word but in another place, and a grey letter is not in the word. Score is words guessed.",
+ "controls": "Click the box and type a five-letter word, then press Enter or click Submit. Click Play Again after a word to get a new one.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "app.js",
+   "message.textContent = \"You got it!\";",
+   "message.textContent = \"You got it!\"; globalThis.__s = (globalThis.__s||0) + 1;"
+  ]
+ ],
+ "viewport": [
+  960,
+  760
+ ],
+ "group": "added"
+}
