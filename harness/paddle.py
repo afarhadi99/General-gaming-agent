@@ -277,8 +277,14 @@ class Rally(Skill):
         P.append(now); del P[:-12]
         fit = straight(P, 1.7) if pics else None
         if fit is None: return
+        last = t - P[-2][0]; pre = straight(P[:-1], 1.7) if last < .06 else None
+        if pre and pre[0] > 2:                                      # did the last step fall short of a straight line? Then it turned within that step
+            e = now[1] - pre[1] - pre[3] * last, now[2] - pre[2] - pre[4] * last; v = pre[3], pre[4]; lim = 2.5 if self.touching(now, math.hypot(*v) * last) else 4.5; flip = [abs(e[k]) > lim and e[k] * v[k] < 0 for k in (0, 1)]
+            if any(flip) and all(abs(e[k]) < (2 * abs(v[k]) * last + 2 if flip[k] else 2) for k in (0, 1)):
+                if flip[1] and v[1] < 0 and now[2] < 1.2 * abs(v[1]) * last: return      # off our paddle: how we hit it decides where it goes
+                v = [-v[k] if flip[k] else v[k] for k in (0, 1)]; b.update(va=v[0], vd=v[1], s=max(20.0, math.hypot(*v)), sure=1); return
         n, a, d, va, vd = fit; s = math.hypot(va, vd); h = t - P[-n][0]
-        if h < .09 or s < 20: return                               # one short step says too little
+        if h < .09 and (h < .04 or not .88 < s / b["s"] < 1.15 or b["sure"] > 1) or s < 20: return      # one short step says too little
         old = b.get("sharp"); near = 2.0 / h + .02 * s
         if old and n < 5:                                           # just after a bounce: most walls only turn one of the two directions
             f = min(((x * old[0], y * old[1]) for x in (1, -1) for y in (1, -1)), key=lambda f: math.hypot(f[0] - va, f[1] - vd))
@@ -286,6 +292,11 @@ class Rally(Skill):
         if n > 4: b["sharp"] = (va, vd)
         b.update(a=a, d=d, va=va, vd=vd, s=max(20.0, math.hypot(va, vd)), sure=max(b["sure"], 2 if n > 3 else 1))
 
+    def touching(self, p, reach):
+        """Is there a wall or a brick, perhaps just broken, that a ball here can have met within its last step?"""
+        _, a, d = p; m = reach + 4
+        if a < self.lo + m or a > self.hi - m or d > self.far - m: return True
+        return any(q[0] - self.r - m < a < q[1] + self.r + m and q[2] - self.r - m < d < q[3] + self.r + m for q in [*self.taken, *self.bricks])
     def touch(self, b, s, v, dt):
         """A clean bounce off a side wall shows exactly where the wall is."""
         a, va, want = b["a"], v[0], b["a"] + v[0] * dt
