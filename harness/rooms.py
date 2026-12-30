@@ -53,7 +53,7 @@ class Rooms(Skill):
         self.mouse = not self.b.fire_dirs and bool(self.b.point & {"click", "hold", "move"}); self.one = not self.b.fire_dirs and not self.mouse      # one set of keys: we shoot the way we face
         self.taps = not any(how == "hold" and k == self.b.fire and "fire" in roles for how, k, roles, _ in self.b.uses); self.reload, self.use = named(self.b, "reload"), named(self.b, "pick|grab|collect|take|open|interact|enter|use"); self.rounds = self.idle = 0; self.c = 0
         self.pos = None; self.trust = 0; self.lost_for = 0; self.t0 = None; self.found_at = -99.0; self.floor = []; self.at = (0, 0); self.map = {}; self.trying = None; self.last_t = None
-        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.moved_at = -99.0; self.part = self.next_part = 1.0; self.stay = 0; self.batter = None; self.proving = 0; self.hud = None;  self.hint = None; self.centred = 0; self.finder = Finder(); self.new_room()
+        self.other = None; self.other_until = 0.0; self.good_at = None; self.kills = 0; self.moved_at = -99.0; self.rolled = -99; self.gaze = self.was = None; self.slid = (0, 0); self.part = self.next_part = 1.0; self.stay = 0; self.batter = None; self.proving = 0; self.hud = None;  self.hint = None; self.centred = 0; self.finder = Finder(); self.new_room()
     def new_room(self):
         self.bg = None; self.things = []; self.drops = []; self.solid = {}; self.since = self.n; self.quiet = 0; self.goal = None; self.goal_n = self.pushing = 0; self.bumps = 0; self.cells = None; self.trail = []; self.nests = []; self.done = []; self.spots = []; self.kick = (0, (0, 0)); self.shot_at = []; self.learned = False; self.ox = self.oy = 0; self.land = np.zeros((SIDE, SIDE), np.float32); self.tint = np.zeros((SIDE, SIDE), np.int16); self.tried = []; self.target = None; self.dim = 0.0; self.most = 0
     def marks(self):
@@ -71,10 +71,11 @@ class Rooms(Skill):
         """How far the whole picture moved: a view that follows us."""
         e = self.eye
         if e.prev is None or e.change < (.04 if self.dim < .3 else .012): return 0, 0
-        H, W = e.gray.shape; m = max(12, H // 10); a, b = cv2.resize(e.prev, (W // 2, H // 2)), cv2.resize(e.gray, (W // 2, H // 2)); m //= 2; t = a[2 * m:-2 * m, 2 * m:-2 * m]
+        H, W = e.gray.shape; m = max(12, H // 10); A, B = (np.clip(g.astype(np.float32) - cv2.blur(g, (31, 31)), -40, 40) for g in (e.prev, e.gray)); a, b = cv2.resize(A, (W // 2, H // 2), interpolation=cv2.INTER_AREA), cv2.resize(B, (W // 2, H // 2), interpolation=cv2.INTER_AREA)      # without the broad light and shade, which may not move along
+        m //= 2; t = a[2 * m:-2 * m, 2 * m:-2 * m]
         q = cv2.matchTemplate(b[m:-m, m:-m], t, cv2.TM_SQDIFF).astype(np.float32) / t.size; j, i = np.unravel_index(q.argmin(), q.shape); here = q[m, m]
-        if q[j, i] > .5 * here or here < (20 if self.dim < .3 else 6): return 0, 0
-        dx, dy = int(i - m) * 2, int(j - m) * 2; m = 4 * m; q = cv2.matchTemplate(e.gray[m + dy - 2:H - m + dy + 2, m + dx - 2:W - m + dx + 2], e.prev[m:H - m, m:W - m], cv2.TM_SQDIFF); j, i = np.unravel_index(q.argmin(), q.shape); return dx + int(i) - 2, dy + int(j) - 2      # to the pixel, or the map drifts
+        if q[j, i] > .7 * here or here < 5: return 0, 0
+        dx, dy = int(i - m) * 2, int(j - m) * 2; m = 4 * m; q = cv2.matchTemplate(B[m + dy - 2:H - m + dy + 2, m + dx - 2:W - m + dx + 2], A[m:H - m, m:W - m], cv2.TM_SQDIFF); j, i = np.unravel_index(q.argmin(), q.shape); return dx + int(i) - 2, dy + int(j) - 2      # to the pixel, or the map drifts
     def elsewhere(self):
         """Is this another place altogether?"""
         e = self.eye; off = cv2.absdiff(e.img, self.bg).max(2) > 34
@@ -88,6 +89,8 @@ class Rooms(Skill):
         self.age = np.where(same, self.age + 1, 0); ready = self.age >= np.where(self.sure, 7, 2)
         if self.pos is not None: s = self.body(); x, y = self.pos; ready[max(0, int(y - .8 * s)):int(y + .8 * s) + 1, max(0, int(x - .7 * s)):int(x + .7 * s) + 1] = False
         off = cv2.absdiff(img, self.bg).max(2)
+        if any(self.slid) or self.n - self.rolled < 4:                           # the view just moved: things may be a little off, so a pixel only counts if nothing like it was close by
+            self.rolled = self.n if any(self.slid) else self.rolled; k = np.ones((5, 5), np.uint8); off = np.maximum(cv2.subtract(img, cv2.dilate(self.bg, k)), cv2.subtract(cv2.erode(self.bg, k), img)).max(2) + (off > 20) * np.uint8(8)
         if self.dim > .3:                                                         # by lamplight: ground that only got brighter or darker is no news
             I, B = img.max(2).astype(np.float32) + 1, self.bg.max(2).astype(np.float32) + 1; k = I / B; shade = (k > .5) & (k < 2) & (cv2.blur((np.abs(img - k[..., None] * self.bg).max(2) < 12).astype(np.float32), (3, 3)) > .8) | (B < 15) | (I < 15); shade &= off > 8
             if self.pos is not None: s = self.body(); x, y = self.pos; shade[max(0, int(y - .8 * s)):int(y + .8 * s) + 1, max(0, int(x - .7 * s)):int(x + .7 * s) + 1] = False
@@ -121,6 +124,7 @@ class Rooms(Skill):
             if a < max(4, (.012 if self.dim < .3 else .06) * s * s): break
             if w > .5 * W or h > .5 * H or a > 12 * s * s: continue
             if self.pos and abs(ce[i][0] - self.pos[0]) < .55 * s and abs(ce[i][1] - self.pos[1]) < .7 * s: continue
+            if self.mouse and self.a.cursor and max(w, h) < s and abs(ce[i][0] - self.a.cursor[0] / e.k) + abs(ce[i][1] - self.a.cursor[1] / e.k) < s: continue      # the sight we aim with
             now.append(Mover(float(ce[i][0]), float(ce[i][1]), float(w), float(h))); now[-1].live = float((e.diff[y:y + h, x:x + w] > 12).mean()) > .08
         pairs = sorted((np.hypot(o.x + o.vx * e.dt - b.x, o.y + o.vy * e.dt - b.y) + .4 * abs(o.w - b.w), i, j) for i, o in enumerate(self.things) for j, b in enumerate(now)); ui, uj = set(), set()
         ours = [(o.x, o.y) for o in self.things if o.mine]
@@ -163,6 +167,19 @@ class Rooms(Skill):
     def who(self):
         got = self.finder.look(self.eye, self.sent[-2], (0, 0), self.n)            # the scrolling is already taken out of the last picture
         if got: self.pos = got; self.faces = [self.patch(*self.pos)]; self.trust = 2; self.lost_for = 0; self.found_at = self.eye.t; self.size = self.size or self.body(); self.centred = 0
+    def camera(self, put, dx, dy):
+        """The view goes along with our keys: then we are what stays in the middle of it while the ground slides past."""
+        H, W = put.shape; p, q = self.sent[-2:-4:-1]
+        if max(-(dx * p[0] + dy * p[1]), -(dx * q[0] + dy * q[1])) < 3: return
+        if self.gaze is None or self.gaze[0].shape != put.shape: self.gaze = [np.zeros(put.shape, np.float32), 0, 0]
+        self.gaze[0] += put; self.gaze[1] += 1; self.gaze[2] = self.n; m = self.gaze[0]
+        if self.gaze[1] < 3: return
+        y0, x0 = int(.25 * H), int(.5 * W - .25 * H); q = cv2.morphologyEx((m[y0:H - y0, x0:W - x0] > .6 * self.gaze[1]).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); n, _, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(q, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))); best = None
+        for i in range(1, n):
+            x, y, w, h, a = st[i]; far = np.hypot(x + x0 + w / 2 - W / 2, y + y0 + h / 2 - H / 2)
+            if .025 * H < max(w, h) < .2 * H and a > .3 * w * h and (best is None or a - far > best[0]): best = (a - far, x + x0 + w / 2, y + y0 + h / 2, (w * h) ** .5)
+        self.gaze = None if self.gaze[1] > 7 or best else self.gaze
+        if best: self.size = max(8.0, best[3]); self.pos = best[1:3]; self.faces = [self.patch(*self.pos)]; self.trust = 4; self.centred = 3; self.lost_for = 0; self.found_at = self.eye.t
     @property
     def in_game(self): return self.pos is not None and self.trust > 1
     def centre(self, mask):
@@ -179,19 +196,20 @@ class Rooms(Skill):
     def seek(self, wide=False):
         """Where are we now? Look for what we looked like near where we should be."""
         e, s = self.eye, self.body(); H, W = e.gray.shape; push = self.sent[-2]; v = (self.speed or 5 * s) * e.dt; r = self.faces[0].shape[0] // 2
+        if self.was is None or not any(self.slid): self.was = self.pos or (-999, -999)
         if self.pos is None: wide = True; gx, gy = self.hint or (W / 2, H / 2)
         else: gx, gy = self.pos[0] + push[0] * v * .7, self.pos[1] + push[1] * v * .7
         far = int((.9 + .5 * min(self.lost_for, 4)) * s + .5 * v) if not wide else max(H, W); x0, x1, y0, y1 = max(0, int(gx) - far), min(W, int(gx) + far + 1), max(0, int(gy) - far), min(H, int(gy) + far + 1)
         area = cv2.copyMakeBorder(e.img, r, r, r, r, cv2.BORDER_REPLICATE)[y0:y1 + 2 * r, x0:x1 + 2 * r]; best = None
-        if area.shape[0] <= 2 * r + 1 or area.shape[1] <= 2 * r + 1: return None
-        ys, xs = np.mgrid[y0:y1, x0:x1]; near = (.4 * np.hypot(xs - gx, ys - gy) / W if self.hint else 0) if wide else .25 * np.hypot(xs - gx, ys - gy) / far
+        if x1 - x0 < 3 or y1 - y0 < 3 or area.shape[0] <= 2 * r + 1 or area.shape[1] <= 2 * r + 1: return None
+        ys, xs = np.mgrid[y0:y1, x0:x1]; near = (.4 * np.hypot(xs - gx, ys - gy) / W if self.hint else 0) if wide else .25 * np.minimum(np.hypot(xs - gx, ys - gy), np.hypot(xs - self.was[0], ys - self.was[1])) / far
         still = 0 if self.bg is None or wide else .35 * (cv2.blur((cv2.absdiff(e.img, self.bg).max(2) > 30).astype(np.float32), (2 * r + 1, 2 * r + 1))[y0:y1, x0:x1] < .12)      # empty floor is not us
         for f in self.faces:
             q = cv2.matchTemplate(area, f, cv2.TM_CCOEFF_NORMED)[:y1 - y0, :x1 - x0]; far_off = np.sqrt(np.maximum(0, cv2.matchTemplate(area, f, cv2.TM_SQDIFF)[:y1 - y0, :x1 - x0]) / f.size); z = q - near - still - far_off / 100 - (far_off > 62); j, i = np.unravel_index(z.argmax(), z.shape)
             if best is None or z[j, i] > best[0]: best = (float(z[j, i]), float(q[j, i]), float(i + x0), float(j + y0))
         return best
     def find_me(self):
-        if not self.faces: return self.who()
+        if not self.faces: return self.who() if self.gaze is None or self.gaze[1] < 2 or self.gaze[2] < self.n - 15 else None      # the view follows us: camera() will tell
         e, s = self.eye, self.body(); push = self.sent[-2]; got = self.seek(self.pos is None or self.lost_for > 8)
         if got and got[1] > (.55 if self.pos and self.lost_for < 5 else .68):
             was = self.pos; self.pos = got[2:]; self.lost_for = 0; self.hint = None; self.found_at = e.t
@@ -373,7 +391,7 @@ class Rooms(Skill):
         if self.cells is not None and self.cells[0] > self.n - 10: return self.cells[1]
         img = (self.bg if self.bg is not None else self.eye.img).astype(np.float32); H, W = img.shape[:2]; s = self.body(); d = int(1.5 * s); out = {}
         for side, strip in (("left", img[:, :d]), ("right", img[:, -d:]), ("up", img[:d].transpose(1, 0, 2)), ("down", img[-d:].transpose(1, 0, 2))):
-            n = len(strip); q = np.abs(strip - np.median(strip, 0)).max(2).mean(1); k = max(3, int(s)); q = cv2.blur(q.reshape(-1, 1), (1, k)).ravel(); a = int(.15 * n); z = q - .6 * q.max() * np.abs(np.arange(n) / n - .5); i = a + int(z[a:n - a].argmax()); lo = max(0, i - int(1.6 * s)); hot = np.nonzero(q[lo:i + int(1.6 * s)] > .6 * q[i])[0]; m = lo + float(hot.mean())
+            n = len(strip); q = np.abs(strip - np.median(strip, 0)).max(2).mean(1); k = max(3, int(s)); q = cv2.blur(q.reshape(-1, 1), (1, k)).ravel(); a = int(.15 * n); z = q - .6 * q.max() * np.abs(np.arange(n) / n - .5); i = a + int(z[a:n - a].argmax()); lo = max(0, i - int(1.6 * s)); hot = np.nonzero(q[lo:i + int(1.6 * s)] > .6 * q[i])[0]; m = lo + float(hot.mean() if len(hot) else i - lo)
             c = slice(int(n / 2 - .6 * s), int(n / 2 + .6 * s)); out[side] = (n / 2 if abs(m - n / 2) < .8 * s else m, float(q[c].mean() - np.median(q)))
         self.cells = (self.n, out); return out
     def walk(self, goal):
@@ -408,15 +426,17 @@ class Rooms(Skill):
             if t < self.other_until: self.why = "letting somebody else try"; return self.other.step()
             self.other = None; self.good_at = t; self.new_room(); self.pos = None; self.faces = []; self.floor = []
         if t - self.good_at > 75 or t - max(self.found_at, self.t0) > 25: self.other = Wander(self.a); self.other_until = t + 25; return self.other.step()
-        dx, dy = self.slide(); H, W = e.gray.shape
+        dx, dy = self.slid = self.slide(); H, W = e.gray.shape
         if (dx or dy) and self.bg is not None:
             moved = cv2.absdiff(e.gray, cv2.warpAffine(e.prev, np.float32([[1, 0, dx], [0, 1, dy]]), (W, H), borderMode=cv2.BORDER_REPLICATE)) > 20; stayed = e.diff < 8      # what stays put while the view moves is a frame or a counter, not part of the place
             if self.hud is None or self.hud.shape != moved.shape: self.hud = np.zeros(moved.shape, np.float32)
-            ys, xs = np.ogrid[:H, :W]; x, y = self.pos or (W / 2, H / 2); moved &= np.maximum(np.abs(xs - x), np.abs(ys - y)) > 4 * self.body(); self.hud += (moved & stayed) - .5 * (moved & ~stayed); np.clip(self.hud, 0, 6, self.hud)
-            M = np.float32([[1, 0, dx], [0, 1, dy]]); self.bg = cv2.warpAffine(self.bg, M, (W, H)); self.sure = cv2.warpAffine(self.sure.astype(np.uint8), M, (W, H)) > 0; e.prev_img = cv2.warpAffine(e.prev_img, M, (W, H)); self.age = cv2.warpAffine(self.age, M, (W, H)); self.ox += dx; self.oy += dy
+            if self.pos is None or self.trust < 3: k = np.ones((9, 9), np.uint8); self.camera(moved & (e.gray <= cv2.add(cv2.dilate(e.prev, k), 6)) & (e.gray >= cv2.subtract(cv2.erode(e.prev, k), 6)), dx, dy)      # it may lag a little
+            ys, xs = np.ogrid[:H, :W]; x, y = self.pos or (W / 2, H / 2); moved &= np.maximum(np.abs(xs - x), np.abs(ys - y)) > 4 * self.body(); self.hud += (moved & stayed) - 1.0 * (moved & ~stayed); np.clip(self.hud, 0, 6, self.hud)
+            M = np.float32([[1, 0, dx], [0, 1, dy]]); self.bg = cv2.warpAffine(self.bg, M, (W, H)); self.sure = cv2.warpAffine(self.sure.astype(np.uint8), M, (W, H)) > 0; e.prev_img = cv2.warpAffine(e.prev_img, M, (W, H)); e.prev = cv2.warpAffine(e.prev, M, (W, H), borderMode=cv2.BORDER_REPLICATE); e.diff = cv2.absdiff(e.gray, e.prev); self.age = cv2.warpAffine(self.age, M, (W, H)); self.ox += dx; self.oy += dy
+            self.was = self.pos or (-999, -999)                                    # a view that follows us keeps us where we are in the picture
             if self.pos: self.pos = (self.pos[0] + dx, self.pos[1] + dy)
             for o in self.things: o.x += dx; o.y += dy; o.x0 += dx; o.y0 += dy
-            self.drops = [[d[0] + dx, d[1] + dy, d[2]] for d in self.drops]; self.good_at = max(self.good_at, t - 40)
+            self.drops = [[d[0] + dx, d[1] + dy, d[2]] for d in self.drops]; self.nests = [[q[0] + dx, q[1] + dy, *q[2:]] for q in self.nests]; self.done = [(a + dx, b + dy) for a, b in self.done]; self.good_at = max(self.good_at, t - 40)
         elif self.bg is not None and self.n - self.since > 4 and self.elsewhere():      # another room
             if self.trying and e.change > .1: d = SIDES[self.trying]; self.map.setdefault(self.at, {}).update({self.trying: 0}); self.at = (self.at[0] + d[0], self.at[1] + d[1]); self.good_at = t; self.hint = (W - self.pos[0] if d[0] else self.pos[0], H - self.pos[1] if d[1] else self.pos[1]) if self.pos else None; self.trust = min(4, self.trust); self.pos = None; room = self.map.setdefault(self.at, {}); room["been"] = room.get("been", 0) + 1
             elif self.drops or self.dim > .3: self.map = {}; self.at = (0, 0); self.pos = None; self.good_at = t
@@ -424,12 +444,17 @@ class Rooms(Skill):
         if self.bg is None and e.change > .1 and self.n - self.since < 8: self.why = "waiting for the picture to settle"; return self.go((0, 0))
         if self.in_game and self.lost_for == 0 and t - self.moved_at < 12: self.alive = t      # pushing at a door is not a frozen screen
         mask = self.learn_room(); self.find_me(); self.centre(mask); self.follow(mask); self.double() if self.pos else None; self.ground()
+        if self.pos is None and self.n % 10 == 9 and t - self.found_at > 1.5:       # perhaps a message is waiting to be read
+            self.why = "maybe a message to dismiss"; self.sent = self.sent[-5:] + [(0, 0)]; self.shots = self.shots[-5:] + [None]
+            return self.prog().click(e.W * .5, e.H * .4) if self.mouse else self.prog().tap(self.b.fire or self.b.act or "Space", 100, 100)
         if self.pos is None:
             self.why = "who am I?"; probe = ((1, 0), (0, 1), (-1, 0), (0, -1)); return self.go(probe[self.n // 3 % 4])
         if self.trust < 4 and self.lost_for == 0 and self.n - self.since > 0 and self.proving < 14:      # a few plain steps first: does it follow?
             self.proving += 1; open_ = [w for w in WAYS[1:5] if float(self.price(self.pos[0] + w[0] * 1.3 * self.body(), self.pos[1] + w[1] * 1.3 * self.body())) < 5] or WAYS[1:5]; self.why = "is that really me?"; return self.go(open_[self.n // 3 % len(open_)])
         if self.trust >= 4: self.proving = 0
-        foes = self.foes(); shot = self.aim(foes)
+        foes = self.foes()
+        if self.rolled > 0 or self.dim > .3: x, y = self.pos; foes = [o for o in foes if np.hypot(o.x - x, o.y - y) < 9 * self.body() and self.hidden(x, y, o.x, o.y) < 1]      # in a larger place, those out of sight can wait
+        shot = self.aim(foes)
         close = any((o.seen > 0 if self.dim < .3 else o.far > .6 * self.body()) and np.hypot(o.vx, o.vy) > self.body() and np.hypot(o.x + .3 * o.vx - self.pos[0], o.y + .3 * o.vy - self.pos[1]) < 2.2 * self.body() for o in self.dangers())
         if foes or close: self.quiet = 0 if foes else self.quiet; self.trying = self.trying if not foes else None; push = shot if self.one and shot else self.fight(foes); shot = shot if shot or not self.one else None; self.why = f"{len(foes)} foes, {len(self.things)} moving"; self.goal = None; return self.go(push, shot)
         self.quiet += 1; known = int(np.count_nonzero(self.land)) if self.n % 5 == 0 else 0
