@@ -361,24 +361,25 @@ class Rhythm(Round):
     name = "rhythm"
     def __init__(s, a):
         super().__init__(a); b = s.b; order = ("ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"); ks = [k for k in b.other if k not in a.hands_off and k not in ("Escape", "Tab", "Enter")]
-        arrows = [k for k in order if k in b.dirs.values()]; ks = [k for k in ks if k not in arrows]; s.keys = arrows if len(arrows) > len(ks) else ks or arrows; s.scene = Scene(a.eye); s.reset(); s.n = 0; s.v = None; s.line = None; s.votes = None; s.gap = {}
-        s.shift = 0.0; s.thick = []
+        arrows = [k for k in order if k in b.dirs.values()]; ks = [k for k in ks if k not in arrows]; s.keys = arrows if len(arrows) > len(ks) else ks or arrows; s.scene = Scene(a.eye); s.up = False; s.reset(); s.n = 0; s.v = None; s.line = None; s.votes = None; s.up = False; s.ups = 0.0
+        s.shift = 0.0; s.thick = []; s.tries = []; s.tests = {}
+    def turn(s, a): return a[::-1] if s.up else a                                    # notes that rise: look at everything upside down
     def reset(s): s.lanes = None; s.seen = None; s.hist = []; s.sent = []; s.speeds = []; s.last = {}
     def game_over(s): s.hist = []; s.sent = []; s.last = {}
     def columns(s):
         """Lanes: equal strips between the leftmost and the rightmost place where things come down. A note passes every height, a word stays at one."""
-        m = s.scene.mask; H = m.shape[0]; new = m[int(.05 * H):int(.65 * H)] > 0
+        m = s.turn(s.scene.mask); H = m.shape[0]; new = m[int(.05 * H):int(.65 * H)] > 0
         if s.eye.t - s.scene.since > 1: s.seen = new if s.seen is None or s.seen.shape != new.shape else s.seen | new
     def step(s):
         e = s.eye; t = e.t; s.scene.see(); s.n += 1; p = s.prog(); H, W = e.gray.shape; k = e.k; n = len(s.keys); s.why = "watching"
         if s.scene.new or not hasattr(s.scene, "mask"): s.hist = []; return p.hold((), 200)
-        m = s.scene.mask; s.columns()
+        m = s.turn(s.scene.mask); s.columns(); s.heading()
         if s.n % 10 == 5 or s.lanes is None: s.find_lanes(W, n)
         if s.lanes is None: return p.hold((), 200)
         prof = np.array([(m[:, a + (b - a) // 5:b - (b - a) // 5] > 0).mean(1) > .3 for a, b in s.lanes]); s.hist = s.hist[-3:] + [(t, prof)]; s.pace()
         if s.line is None or s.n % 25 == 0: s.find_line(H)
         if not s.v or s.line is None: return p.hold((), 200)
-        plan = []; cut = lambda col: (lambda e: list(zip(e[::2], e[1::2])))(np.flatnonzero(np.diff(np.r_[0, col.astype(int), 0]))); s.thick = (s.thick + [b - a for col in prof for a, b in cut(col) if 2 < b - a < .12 * H and b < .6 * H and a > 2])[-60:]; half = .5 * float(np.median(s.thick)) if s.thick else .01 * H
+        plan = []; cut = lambda col: (lambda e: list(zip(e[::2], e[1::2])))(np.flatnonzero(np.diff(np.r_[0, col.astype(int), 0]))); s.thick = (s.thick + [b - a for col in prof for a, b in cut(col) if 2 < b - a < .12 * H and b < .6 * H and a > 2])[-60:]; half = s.half = .5 * float(np.median(s.thick)) if s.thick else .01 * H; s.learn(prof, cut, H)
         for i, col in enumerate(prof):
             runs = cut(col); older = [(t - q[0], [b for _, b in cut(q[1][i])]) for q in s.hist[:-1]]
             for a, b in reversed(runs):                                            # the one that arrives first goes first
@@ -386,7 +387,7 @@ class Rhythm(Round):
                 if not any(abs(b - s.v * d - z) < .03 * H for d, bs in older for z in bs): continue      # it did not come down the lane: a word such as "perfect"
                 y = b - half; eta = (s.line - y) / s.v + s.shift; long = (b - a) / s.v if b - a >= .12 * H else 0
                 when = t + eta
-                if -.05 < eta - .2 <= .175 and when - s.last.get(i, -9) > .09: plan.append((i, eta - .2, long)); s.last[i] = when
+                if -.05 < eta - .2 <= .175 and when - s.last.get(i, -9) > .09: plan.append((i, eta - .2, long)); s.last[i] = when; s.tries.append((when - s.shift, i, s.shift))
         go = s.awake(bool(plan))
         if go: return go
         slots = [[] for _ in range(4)]
@@ -396,7 +397,7 @@ class Rhythm(Round):
         s.why = f"{len(plan)} notes now, {s.v * k:.0f} px/s, line at {s.line * k:.0f}"; return p
     def find_lanes(s, W, n):
         if s.seen is None or s.n < 8: return
-        c = s.seen.mean(0); on = np.flatnonzero(c > .6 * c.max()) if c.max() > .3 else []
+        c = s.seen.mean(0); on = np.flatnonzero(c > .6 * c.max()) if c.max() > .11 else []
         if len(on) < 6: return
         lo, hi = on[0], on[-1] + 1; w = (hi - lo) / n; s.lanes = [(int(lo + i * w), int(lo + (i + 1) * w)) for i in range(n)]
     def pace(s):
@@ -407,11 +408,29 @@ class Rhythm(Round):
         a, b = a.astype(np.float32), b.astype(np.float32); sc = np.array([2 * (a[:, :H - d] * b[:, d:]).sum() / (a[:, :H - d].sum() + b[:, d:].sum() + 20) for d in range(3, int(.7 * H))]); s.votes = sc if s.votes is None or s.votes.shape != sc.shape else .97 * s.votes + sc; d = int(s.votes.argmax())
         if s.votes[d] > 1.5:
             q = s.votes[max(0, d - 2):d + 3]; s.v = (3 + max(0, d - 2) + float((q * np.arange(len(q))).sum() / q.sum())) / dt
+    def heading(s):
+        """Do the notes fall or rise? The shift of the things in front of the scene from one picture to the next tells."""
+        m = cv2.resize(s.scene.mask, (32, 160), interpolation=cv2.INTER_AREA).astype(np.float32); old, s.old = getattr(s, "old", None), m
+        if old is None or s.scene.new or abs(s.ups) > 12: return
+        sc = lambda a, b: max(2 * float((a[:160 - d] * b[d:]).sum()) / (float(a.sum() + b.sum()) + 1) for d in range(6, 90, 2)); down, up = sc(old, m), sc(m, old)
+        if old.sum() > 4 and m.sum() > 4: s.ups += np.clip(up - down, -.5, .5) * 4
+        if (s.ups > 1.5) != s.up: s.up = not s.up; s.votes = s.v = s.line = s.lanes = s.seen = None; s.hist = []; s.thick = []
     def find_line(s, H):
-        """The line: the strongest long straight edge across the lanes in the lower part of the empty scene."""
-        a, b = s.lanes[0][0], s.lanes[-1][1]; g = cv2.cvtColor(s.scene.bg, cv2.COLOR_BGR2GRAY)[:, a:b].astype(int); lo = int(.5 * H); d = np.abs(g[2:] - g[:-2]); r = (d > 12).mean(1) * np.minimum(60, np.median(d, 1)); r[:lo] = 0; r[int(.97 * H):] = 0; y = int(r.argmax())
-        if r[y] > 4: near = np.flatnonzero(r[max(0, y - 6):y + 7] > .5 * r[y]) + max(0, y - 6); s.line = float(near.mean()) + 1
+        """Where to hit: the row in the lower part of the empty scene where every lane has the same edges, a line across all or a ring in each."""
+        g = s.turn(cv2.cvtColor(s.scene.bg, cv2.COLOR_BGR2GRAY)).astype(int); r = np.zeros(H)
+        d = np.abs(g[2:] - g[:-2]) > 12; each = np.array([d[:, a:b].mean(1) for a, b in s.lanes]); w = max(3, int(.03 * H)) | 1; soft = cv2.blur(each.astype(np.float32), (w, 1)); r[1:-1] = soft.min(0); r[:int(.5 * H)] = 0; r[int(.97 * H):] = 0; y = int(r.argmax())
+        if r[y] > .02: a, b = max(0, y - 2 * w), min(H - 2, y + 2 * w); q = each[:, a:b].min(0) * (np.abs(np.arange(a, b) - y) <= 1.5 * w); s.line = float((q * np.arange(a, b)).sum() / q.sum()) + 1 if q.sum() > 0 else float(y)
         elif s.line is None and s.n > 40: s.line = .82 * H
+    def learn(s, prof, cut, H):
+        """A note that was hit is gone. If most stay, the right moment is a little earlier or later than it looks."""
+        t = s.eye.t; keep = []
+        for when, i, shift in s.tries:
+            if t < when + .1: keep.append((when, i, shift)); continue
+            y = s.line + s.v * (t - when); seen = y < .97 * H and any(abs(b - s.half - y) < .03 * H for _, b in cut(prof[i]))
+            if y < .97 * H: q = s.tests.setdefault(shift, [0.0, 0.0]); q[0] = .9 * q[0] + (not seen); q[1] = .9 * q[1] + 1
+        s.tries = keep; q = s.tests.get(s.shift)
+        if q and q[1] > 5 and q[0] / q[1] < .5:                                          # this does not work: try the others, then stay with the best
+            fresh = [z for z in (0.0, .05, -.05, .1, -.1, .15, -.15, .2) if z not in s.tests or s.tests[z][1] <= 5]; s.shift = fresh[0] if fresh else max(s.tests, key=lambda z: s.tests[z][0] / s.tests[z][1])
 
 class Clicker(Skill):
     """Click the big thing, buy what clicks for us. Without reading a price: dearer things pay better, but only once they can be had, so buy
