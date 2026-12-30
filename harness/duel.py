@@ -126,7 +126,7 @@ class Pushes:
     """The way to push every box onto a goal: best first over pushes, with the figure's own walking filled in afterwards."""
     WAY = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
     def __init__(self, shape, wall, goals, boxes, me):
-        self.shape = shape; R, C = shape; self.floor = {(r, c) for r in range(R) for c in range(C)} - set(wall); self.goals, self.boxes, self.me = goals, frozenset(boxes), me; self.path = None; self.far = {}
+        self.shape = shape; R, C = shape; self.floor = {(r, c) for r in range(R) for c in range(C)} - set(wall); self.goals, self.boxes, self.me = goals, frozenset(boxes), me; self.path = None; self.far = {}; self.load = 0
         for g in goals:                                                          # how many pushes from every cell to this goal, if nothing else stood there
             d = {g: 0}; todo = [g]
             for q in todo:
@@ -141,7 +141,7 @@ class Pushes:
             for w, (dr, dc) in self.WAY.items():
                 a = (q[0] + dr, q[1] + dc)
                 if a in self.floor and a not in boxes and a not in seen: seen[a] = (q, w); todo.append(a)
-        return min(seen), seen
+        self.load += len(todo); return min(seen), seen
     def guess(self, boxes):
         """Each box to a goal of its own, nearest pairs first. None when some box can get to no goal."""
         pairs = sorted((self.far[g][b], b, g) for b in boxes for g in self.goals if b in self.far[g]); left, free = set(boxes), set(self.goals); total = 0
@@ -152,10 +152,11 @@ class Pushes:
         """A square of four walls and boxes can never move again."""
         solid = lambda q: q not in self.floor or q in boxes
         return any(all(solid(q) for q in four) and any(q in boxes and q not in self.goals for q in four) for i in (-1, 1) for j in (-1, 1) for four in [((b[0], b[1]), (b[0] + i, b[1]), (b[0], b[1] + j), (b[0] + i, b[1] + j))])
-    def work(self, nodes):
-        """True when a way is found, or when there is none."""
-        while self.heap and nodes > 0:
-            _, _, g, s, me = heapq.heappop(self.heap); boxes = s[0]; nodes -= 1
+    def work(self, cells):
+        """True when a way is found, or when there is none. Walking is most of the work, so the limit counts cells walked over."""
+        self.load = 0
+        while self.heap and self.load < cells:
+            _, _, g, s, me = heapq.heappop(self.heap); boxes = s[0]
             if boxes <= self.goals: self.trace(s, me); return True
             _, near = self.reach(boxes, me)
             for b in boxes:

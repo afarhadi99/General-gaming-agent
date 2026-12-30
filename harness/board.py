@@ -368,8 +368,20 @@ class Flip(Duel):
 class Push(Table):
     """A figure walks and pushes boxes onto marked places. Walk a step to see who we are, sort the cells by how much floor they show, then plan pushes."""
     name = "push"; LOOSE = True; WHOLE = True; PART = .8; NEAR = 6; WAY = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
-    def __init__(self, a): super().__init__(a); self.looks = []; self.use = []; self.seen_ = None; self.role = {}; self.slow = self.fails = self.starts = self.good_ = self.floor_ = 0; self.eased = False
-    def fresh(self): self.me = self.origin = None; self.test = None; self.asks = 0; self.plan = None; self.map = None; self.over = 0; self.expect = None
+    def __init__(self, a): super().__init__(a); self.old_plans = []; self.plan = None; self.looks = []; self.use = []; self.seen_ = None; self.role = {}; self.slow = self.fails = self.starts = self.good_ = self.floor_ = 0; self.eased = False
+    def fresh(self): self.me = self.origin = None; self.test = None; self.asks = 0; self.drop(); self.map = None; self.over = 0; self.expect = None
+    def drop(self):
+        """Letting go of a big search at once takes long, so it is taken apart a little in every reply."""
+        if getattr(self, "plan", None) is not None: self.old_plans.append(self.plan.seen); self.old_plans.append(self.plan.heap)
+        self.plan = None
+    def step(self):
+        for _ in range(4000):
+            if not self.old_plans: break
+            q = self.old_plans[-1]
+            if not q: self.old_plans.pop()
+            elif isinstance(q, dict): q.popitem()
+            else: q.pop()
+        return super().step()
     def found(self): self.b_.settle(self.eye.full)
     def sort(self, P):
         """The number of every cell's look. A thin ring is a small part of a cell, but clear where it is, so the largest difference counts as well."""
@@ -458,8 +470,8 @@ class Push(Table):
             if len(goals) == len(boxes) - 1 and self.origin not in goals: goals = goals | {self.origin}      # one is missing: it must be under our feet
             if len(goals) < len(boxes): self.over += 1; self.why = f"{len(boxes)} boxes but {len(goals)} goals"; return self.restart() if self.over > 3 else None
             self.pressed_ = 0; self.led(); self.map = (wall, goals); self.plan = duel.Pushes(P.shape[:2], wall, goals, boxes, self.me); self.turns = 0; self.why = "the room is clear: plan"; return None
-        s = self.plan; self.turns += 1; done = s.work(420)
-        if not done and self.turns < 260: self.why = f"planning, {len(s.seen)} positions"; return None
+        s = self.plan; self.turns += 1; done = s.work(32000)
+        if not done and self.turns < 350: self.why = f"planning, {len(s.seen)} positions"; return None
         if not s.path: self.fails += 1; self.why = "no way to solve it from here"; return self.restart()
         self.moves = s.path; self.box = s.boxes; return self.act()
     def restart(self):
