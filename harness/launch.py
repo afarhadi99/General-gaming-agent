@@ -377,6 +377,9 @@ class Launch(Skill):
         if self.still >= 2 and tau > .5 and not self.golf and self.speeds and tau < 6:                       # quiet, but it may be above the top of the picture
             v = float(self.speed(self.m)); g = self.grav()[1]; y = self.at[1] + v * math.sin(self.want) * tau + g * tau * tau / 2
             if y < .02 * e.H: self.why = "it is above the picture"; return False
+        if tau > 1.2 and not self.golf and not self.seen_long and self.carry[-1:] == [0.0]:             # the thing we pulled at has not moved at all: no use waiting
+            c = self.cut_out(*self.at, max(self.r, 4 * e.k), True)
+            if c and float(cv2.matchTemplate(e.gray[c[1] - c[2].shape[0] // 2:c[1] + c[2].shape[0] // 2 + 1, c[0] - c[2].shape[0] // 2:c[0] + c[2].shape[0] // 2 + 1], c[2], cv2.TM_CCOEFF_NORMED)[0, 0]) > .95: return True
         return self.still >= 2 and tau > .5 or tau > (9 if self.golf else 7)
 
     def cut_out(self, x, y, r, from_before=False):
@@ -505,6 +508,8 @@ class Launch(Skill):
         f = self.fit(self.golf); other = self.fit(not self.golf) if self.shots < 4 or f is None else None; self.path = []
         if other and other[0] >= (f[0] if f else 0) + 2 and not self.speeds and not self.told: self.golf = not self.golf; f = other; self.speeds, self.turn, self.flown = [], [], []
         cut = float((top(cv2.absdiff(e.img, self.before)) > 30).mean()) if e.img.shape == self.before.shape else 1; key = (round(self.at[0] / 16), round(self.at[1] / 16)); self.result0 = getattr(self, "result", "") if self.fails == 0 else self.result0; self.result = "nothing moved"
+        stayed = self.carry and self.carry[-1] == 0 and not self.seen_long and not self.golf           # it did not follow the mouse, and no flight was ever seen: probably not the ball
+        if stayed and f and len(f[4]) < 2: f = None
         self.stone = self.stone + 1 if f is None and self.spot and math.hypot(self.spot[0] - self.at[0], self.spot[1] - self.at[1]) < 3 and not any(len(o[1]) for o in self.obs) else 0; self.spot = self.at
         if f is None:
             self.fails += 1
@@ -512,6 +517,7 @@ class Launch(Skill):
                 self.home = self.ball = self.at
                 if getattr(self, "me", None) and all(self.me.like(q) < .6 for q in self.ball_like): self.ball_like = (self.ball_like + [self.me])[-6:]
                 self.done = (self.done + [(self.want, self.m)])[-12:]; self.result = "flight not seen"; return
+            if stayed: self.duds[key] = self.duds.get(key, 0) + 1
             if self.test: self.anywhere = False
             elif not self.turn and self.fails % 2 and self.how == "drag": self.sign = -self.sign          # perhaps it flew into the ground: pull the other way
             elif max((s for _, _, s, _ in self.obs), default=0) < .004: self.duds[key] = self.duds.get(key, 0) + 1
