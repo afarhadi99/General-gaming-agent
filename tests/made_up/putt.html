@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Putt', play: ['Tee off', 400, 330], back: '#273',
+start(G) { G.b = [150, 300, 0, 0]; opt.hole(G); }, hole(G) { G.h = [rnd(350, 740), rnd(80, 540)]; G.shots = 0; },
+click(G) { if (Math.hypot(mouse.x - G.b[0], mouse.y - G.b[1]) < 40 && Math.abs(G.b[2]) + Math.abs(G.b[3]) < .1) G.pull = 1; }, up(G) { if (G.pull) { G.pull = 0; G.b[2] = (G.b[0] - mouse.x) / 10; G.b[3] = (G.b[1] - mouse.y) / 10; G.shots++; } },
+step(G) { const b = G.b; b[0] += b[2]; b[1] += b[3]; b[2] *= .98; b[3] *= .98; if (Math.hypot(b[2], b[3]) < .15) b[2] = b[3] = 0; if (b[0] < 10 || b[0] > 790) b[2] *= -1; if (b[1] < 50 || b[1] > 590) b[3] *= -1; b[0] = Math.max(10, Math.min(790, b[0])); b[1] = Math.max(50, Math.min(590, b[1]));
+  disc(G.h[0], G.h[1], 24, '#000'); disc(b[0], b[1], 10, '#fff'); if (G.pull) box(mouse.x - 3, mouse.y - 3, 6, 6, '#ff0'); if (Math.hypot(b[0] - G.h[0], b[1] - G.h[1]) < 24 && Math.hypot(b[2], b[3]) < 9) { add(1); b[2] = b[3] = 0; opt.hole(G); } }, hud(G) { text('Holes: ' + G.score + '   Shots: ' + G.shots, 16, 34); }
+};
+</script><script src=lib.js></script>

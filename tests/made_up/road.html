@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Hen Crossing', hint: 'Space starts', go: [' '], again: [' '], lost: 'Splat!', more: 'Space: one more try', back: '#333',
+start(G) { G.x = 400; G.y = 570; G.cars = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) G.cars.push([j * 300 + rnd(0, 100), 120 + 70 * i, (i % 2 ? 1 : -1) * (1.6 + i * .4), ['#e44', '#4ae', '#fa3'][j]]); },
+key(k, G) { const d = {arrowup: [0, -35], arrowdown: [0, 35], arrowleft: [-35, 0], arrowright: [35, 0]}[k]; if (d) { G.x = Math.max(20, Math.min(780, G.x + d[0])); G.y = Math.min(570, G.y + d[1]); if (G.y < 90) { add(1); G.y = 570; } } },
+step(G) { box(0, 540, 800, 60, '#4a4'); box(0, 50, 800, 44, '#4a4'); for (const q of G.cars) { q[0] = (q[0] + q[2] * (1 + G.score * .1) + 960) % 900; box(q[0] - 80, q[1] - 18, 70, 36, q[3]); if (Math.abs(q[0] - 45 - G.x) < 46 && Math.abs(q[1] - G.y) < 28) return end(); } disc(G.x, G.y, 13, '#fff'); }, hud(G) { text('Crossed ' + G.score, 16, 34); }
+};
+</script><script src=lib.js></script>

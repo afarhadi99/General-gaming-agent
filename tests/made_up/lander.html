@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Soft Landing', hint: 'Press Enter', go: ['enter'], again: ['enter'], lost: 'Crashed', more: 'Press Enter to retry', back: '#001',
+start(G) { opt.drop(G); }, drop(G) { G.x = rnd(100, 700); G.y = 80; G.vx = 0; G.vy = 0; G.p = rnd(120, 680); },
+step(G) { G.vy += .03; if (keys.arrowup) G.vy -= .08; if (keys.arrowleft) G.vx -= .04; if (keys.arrowright) G.vx += .04; G.x += G.vx; G.y += G.vy; box(0, 570, 800, 30, '#777'); box(G.p - 50, 562, 100, 10, '#4f4'); disc(G.x, G.y, 13, '#fff'); if (keys.arrowup) disc(G.x, G.y + 18, 6, '#fa0'); if (G.x < 0 || G.x > 800 || G.y < -60) return end(); if (G.y > 550) { if (Math.abs(G.x - G.p) < 55 && G.vy < 2.2) { add(100); opt.drop(G); } else end(); } }
+};
+</script><script src=lib.js></script>

@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Moth Wing', hint: 'Space', go: [' '], again: [' '], lost: 'You died', more: 'Space to go again', back: '#201530', font: 'monospace',
+start(G) { G.x = 90; G.y = 300; G.s = []; G.f = []; G.hp = 3; },
+step(G) { G.y = Math.max(50, Math.min(580, G.y + ((keys.arrowdown ? 1 : 0) - (keys.arrowup ? 1 : 0)) * 5)); G.x = Math.max(20, Math.min(780, G.x + ((keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0)) * 5)); if (keys[' '] && frame % 12 == 0) G.s.push([G.x + 20, G.y]); if (R() < .025 + G.t * .0004) G.f.push([820, rnd(70, 560), rnd(2, 4)]);
+  for (const s of G.s) { s[0] += 11; box(s[0], s[1] - 2, 14, 4, '#ff8'); } for (const f of G.f) { f[0] -= f[2]; f[1] += Math.sin((frame + f[2] * 99) / 25); box(f[0] - 16, f[1] - 12, 32, 24, '#e5a'); for (const s of G.s) if (f[0] < 850 && Math.abs(s[0] - f[0]) < 22 && Math.abs(s[1] - f[1]) < 16) { f[0] = -99; s[0] = 999; add(25); } if (Math.hypot(f[0] - G.x, f[1] - G.y) < 28) { f[0] = -99; if (--G.hp <= 0) return end(); } }
+  G.f = G.f.filter(f => f[0] > -50); G.s = G.s.filter(s => s[0] < 830); x.fillStyle = '#8ef'; x.beginPath(); x.moveTo(G.x + 20, G.y); x.lineTo(G.x - 16, G.y - 14); x.lineTo(G.x - 16, G.y + 14); x.fill(); },
+hud(G) { text(String(G.score).padStart(6, '0'), 400, 30, 24, '#fff', 'center'); text('HP ' + G.hp, 16, 30); }
+};
+</script><script src=lib.js></script>

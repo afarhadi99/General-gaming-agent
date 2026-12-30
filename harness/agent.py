@@ -10,6 +10,8 @@ import cv2
 from brief import Brief
 from program import Program
 from vision import Eye
+from board import Board
+from coach import Coach
 import skills
 
 PARAMS = json.loads(Path(__file__).with_name("params.json").read_text())
@@ -23,7 +25,7 @@ class Agent:
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
-        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.skill = self.choose()
+        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.board, self.told = Board(b, self.eye), False; self.skill = self.choose(); self.coach = Coach(self)
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
     def choose(self): return skills.route().get(self.brief.kind, skills.Wander)(self)
@@ -35,7 +37,9 @@ class Agent:
         self.last_t = t; self.eye.see(obs.image, t)
         self.still_since = t if self.still_since is None or self.eye.news > .00004 else self.still_since
         if (obs.last_action or {}).get("ok") is False: self.busy = 0
-        if t < self.busy - .2001: return Action("skip", {})
+        ready = t >= self.busy - .2001
+        if ready or self.mode == "play": self.board.look(t, self.mode == "play", self.mode == "play" and t - self.play_since > 1.5)
+        if not ready: return Action("skip", {})
         self.follow(); p = self.act(t)
         if p is None or not p.steps: self.sent = None; return Action("skip", {})
         if self.mode == "play":                                                 # pause, mute and restart keys are not for playing with
@@ -67,10 +71,12 @@ class Agent:
                 else: self.hunt += 1
             self.last_restart, self.mode, self.tries, self.frozen = t, "start", 0, True; self.note = "nothing to play with: restarting" if lost else "screen is frozen: restarting"
             getattr(self.skill, "game_over", int)(); return self.start_try()
+        told = self.board.message()                                             # the page says that the game is over, or which key goes on
+        if told and t - self.last_restart > .7: self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; getattr(self.skill, "game_over", int)(); return self.start_try()
         if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; getattr(self.skill, "game_over", int)(); return self.start_try()
         spot = self.menu_button(t)
         if spot: self.note = "a button is still waiting: click it"; p = self.prog().click(*spot).hold((), 400); p.commit = True; return p
-        p = self.skill.step(); self.note = f"{self.skill.name}: {getattr(self.skill, 'why', '')}".rstrip(": ")
+        self.coach.watch(t); p = self.skill.step(); self.note = f"{self.skill.name}: {getattr(self.skill, 'why', '')}".rstrip(": ")
         return p
 
     def patch(self, spot, img=None):
@@ -104,31 +110,36 @@ class Agent:
         """Ways past a menu: what the brief says starts the game, then things that look like buttons, then the usual keys, then
         a drag. A click that leaves the same menu on screen did not work, so look again (it may still have been loading)."""
         b, e = self.brief, self.eye
+        says = [q for q in self.board.ways() if q[0] == "click" or q[1] not in b.avoid] if self.tries == 0 else []
         if self.tries == 0:
             self.menu = e.gray.copy(); self.laps = 0; self.how = None; again = [k for g, k in b.again if g == "key" and k in b.start]; keys = [k for k in b.start if k not in again]
             strokes = [("drag", w) for g, w in b.first + (b.again if self.frozen else []) if g in ("drag", "swipe") and w]
             self.queue = strokes + [("key", k) for k in (again + keys if self.frozen else keys)[:2 + len(again) * self.frozen]]
-            if b.click_start or not b.start and not strokes: self.queue += [("click", s) for s in e.buttons()[:4]]
+            if b.click_start or not b.start and not strokes: self.queue += [q for q in says if q[0] == "click"] + [("click", s) for s in e.buttons()[:4]]
             if self.vague: self.queue = [("key", "Space"), ("key", "Enter")] + self.queue
             if not b.start and not self.queue or self.frozen: self.queue += [("click", (e.W / 2, e.H / 2)), ("key", "Space"), ("key", "Enter")]
             if self.frozen and self.fails: self.queue += [("key", k) for k in b.avoid[:2]] + [("drag", w) for w in ("left", "up") if not b.dirs]      # perhaps it is paused, or wants a swipe
             if self.frozen: self.queue = self.suspects() + self.queue
             self.queue.sort(key=lambda q: -self.luck.get(self.name(q), 0) if abs(self.luck.get(self.name(q), 0)) > 2 else 0)      # what worked before goes first, what failed three times last
+            if self.told: self.queue = (says + [q for q in self.queue if q not in says])[:len(says) + 3]; self.board.acted()
             if self.hunting: self.queue = [q for q in self.queue if q not in b.again or getattr(self.skill, "held", -1) > 0]; known = [q for q in self.queue if self.luck.get(self.name(q), 0) > 2]; q = known[0] if known and self.hunt % 3 < 2 else self.queue[self.hunt % len(self.queue)]; self.queue = [q]; self.asked = self.name(q)
         elif self.hunting: self.hunting = self.frozen = False; return None
         elif self.tries >= 1:
+            if self.told:
+                if self.board.gone(): self.board.helped(); return self.through(True)
             if self.menu.shape != e.gray.shape: return self.through(True)
-            if self.frozen and e.news > .0002: self.frozen = False; return self.through(True)              # it was frozen and now it moves
-            if self.how != "click" and float((cv2.absdiff(self.menu, e.gray) > 25).mean()) > .02: return self.through(True)
-            if self.how == "click" and self.patch_changed(self.spot, self.menu) > 14: return self.through(True)      # the button we clicked is gone
+            if self.told: pass
+            elif self.frozen and e.news > .0002: self.frozen = False; return self.through(True)              # it was frozen and now it moves
+            elif self.how != "click" and float((cv2.absdiff(self.menu, e.gray) > 25).mean()) > .02: return self.through(True)
+            elif self.how == "click" and self.patch_changed(self.spot, self.menu) > 14: return self.through(True)      # the button we clicked is gone
             k = self.name((self.how, self.spot)); self.luck[k] = min(0, self.luck.get(k, 0)) - 1
-            if not self.queue and b.click_start and self.laps < 4: self.laps += 1; self.menu = e.gray.copy(); self.queue = [("click", s) for s in e.buttons()[:4]] or [("click", (e.W / 2, e.H / 2))]
+            if not self.queue and b.click_start and not self.told and self.laps < 4: self.laps += 1; self.menu = e.gray.copy(); self.queue = [("click", s) for s in e.buttons()[:4]] or [("click", (e.W / 2, e.H / 2))]
         if not self.queue: return self.through(False)
         self.how, what = self.queue.pop(0); self.spot = what; self.tries += 1; p = self.prog()
         if self.how == "key": p.tap(what, 100, 50)
         elif self.how == "drag": p.swipe(what, 200, .7)
         else: p.click(*what)
-        p.hold((), self.params["restart_wait_s"] * 1000 - 200); p.commit = True; return p
+        p.hold((), 400 if self.told else self.params["restart_wait_s"] * 1000 - 200); p.commit = True; return p
     def name(self, q): return (q[0], q[1] if q[0] != "click" else tuple(round(v / 30) for v in q[1]))
     def suspects(self):
         """A key we pressed just before everything stopped may be a pause key the brief did not mention: press it once more."""
@@ -139,5 +150,5 @@ class Agent:
         if ok and self.how:
             k = self.name((self.how, self.spot)); self.luck[k] = max(0, self.luck.get(k, 0)) + 3; self.fails = 0; new = self.thumb(self.menu); self.menus = ([q for q in self.menus if q[2] is not None and self.alike(new, q[0]) > .04] + [[new, self.how, None]])[-5:]; self.back = 0
             if self.how == "key" and self.spot in getattr(self, "doubt", ()): self.hands_off.add(self.spot)
-        elif self.frozen: self.fails += 1
-        return None
+        elif self.frozen and not self.told: self.fails += 1
+        self.told = False; return None

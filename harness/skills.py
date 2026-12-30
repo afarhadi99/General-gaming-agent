@@ -68,8 +68,15 @@ class Wander(Skill):
         times = sorted(self.obeyed.values()); self.held = max(self.held, times[-2]) if len(times) > 1 else self.held
         return me
     def step(self):
-        self.n += 1; self.got = self.counters.look(self.eye); self.gain += self.got
+        self.n += 1; self.got = self.counters.look(self.eye); board = self.a.board
+        if board.sure: self.got = self.worth(board.got)                              # we can read the score, so points are what counts
+        self.gain += self.got
         return self.type() if self.b.types and not self.b.point - {"click"} else self.point() if self.pointing else self.steer() if self.b.dirs else self.press()
+
+    def worth(self, got):
+        """Points as a reward: compared with what a win usually brings here, so that games counting in ones and in thousands look alike."""
+        if got <= 0: return 0.0
+        self.usual_win = got if not getattr(self, "usual_win", 0) else .9 * self.usual_win + .1 * got; return min(2.0, .6 * got / self.usual_win)
 
     # -- keys and no directions: a timing game, a rhythm game, a tug of war
     def press(self):

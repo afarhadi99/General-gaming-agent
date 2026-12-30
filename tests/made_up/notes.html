@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Four Lanes', hint: 'Press Enter to start', go: ['enter'], again: ['enter'], lost: 'You lost', more: 'Enter: play again',
+start(G) { G.n = []; G.life = 10; }, key(k, G) { const i = 'dfjk'.indexOf(k); if (i < 0) return; const n = G.n.find(n => n[0] == i && Math.abs(n[1] - 520) < 45); if (n) { n[2] = 1; add(10); } else G.life -= .5; },
+step(G) { if (frame % 28 == 0) G.n.push([R() * 4 | 0, 0, 0]); box(200, 516, 400, 6, '#fff'); for (const n of G.n) { n[1] += 5; box(210 + 100 * n[0], n[1] - 10, 80, 20, ['#f55', '#5f5', '#55f', '#ff5'][n[0]]); if (n[1] > 600 && !n[2]) { n[2] = 1; G.life--; } } G.n = G.n.filter(n => !n[2]); if (G.life <= 0) end(); },
+hud(G) { text('SCORE', 20, 40, 18); text(G.score, 20, 70, 28); text('LIFE ' + Math.ceil(G.life), 780, 40, 18, '#f99', 'right'); }
+};
+</script><script src=lib.js></script>

@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Whack!', play: ['Start', 400, 330], retry: ['Again', 400, 400], back: '#352', lost: 'Time is up', font: 'serif',
+start(G) { G.m = Array(9).fill(0); }, at(i) { return [250 + 150 * (i % 3), 200 + 140 * (i / 3 | 0)]; },
+click(G) { for (let i = 0; i < 9; i++) { const [a, b] = opt.at(i); if (G.m[i] > 0 && Math.hypot(mouse.x - a, mouse.y - b) < 42) { G.m[i] = 0; add(1); } } },
+step(G) { if (R() < .03) G.m[R() * 9 | 0] = 70; for (let i = 0; i < 9; i++) { const [a, b] = opt.at(i); disc(a, b, 46, '#231'); if (G.m[i]-- > 0) { disc(a, b, 36, '#b85'); disc(a - 10, b - 8, 4, '#000'); disc(a + 10, b - 8, 4, '#000'); } } if (G.t > 40) end(); },
+hud(G) { text('Hits: ' + G.score, 16, 34); text('Time: ' + Math.ceil(40 - G.t), 784, 34, 24, '#fff', 'right'); }
+};
+</script><script src=lib.js></script>

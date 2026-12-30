@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Apple Cart', hint: 'Press Space to start', go: [' '], again: [' '], more: 'Press Space to play again', back: '#68a',
+start(G) { G.x = 400; G.a = []; G.lives = 3; },
+step(G) { G.x = Math.max(40, Math.min(760, G.x + ((keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0)) * 7)); if (frame % Math.max(25, 60 - G.t | 0) == 0) G.a.push([rnd(40, 760), 50, rnd(2.5, 4)]); for (const a of G.a) { a[1] += a[2]; disc(a[0], a[1], 12, '#d22'); if (a[1] > 540 && a[1] < 570 && Math.abs(a[0] - G.x) < 48) { a[1] = 999; add(5); } else if (a[1] > 610 && a[1] < 900) { a[1] = 999; G.lives--; } } G.a = G.a.filter(a => a[1] < 900); box(G.x - 45, 548, 90, 26, '#852'); disc(G.x - 28, 580, 8, '#222'); disc(G.x + 28, 580, 8, '#222'); if (G.lives <= 0) end(); },
+hud(G) { text('Points ' + G.score, 16, 34); text('Lives ' + G.lives, 784, 34, 24, '#fff', 'right'); }
+};
+</script><script src=lib.js></script>
