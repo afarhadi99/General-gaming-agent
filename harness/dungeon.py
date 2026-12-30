@@ -1,5 +1,6 @@
 """Dungeons seen from above, larger than the screen: keep a map while the view scrolls, know ourselves by what answers our keys,
 shoot what lines up with us, pick up what lies still, and otherwise walk to the nearest edge of what we have seen."""
+import re
 import cv2, numpy as np
 from skills import Skill
 
@@ -8,26 +9,31 @@ BOX = np.ones((3, 3), np.uint8)
 SIDE = 480                                                                  # the map is SIDE x SIDE cells, a third of a body each
 
 class Thing:
-    __slots__ = ("x", "y", "w", "h", "look", "wx", "wy", "vx", "vy", "seen", "rest", "kind", "ours", "dirs")
-    def __init__(s, x, y, w, h, look): s.x, s.y, s.w, s.h, s.look, s.vx, s.vy, s.seen, s.rest, s.kind, s.ours, s.dirs = x, y, w, h, look, 0.0, 0.0, 0, 0, None, 0.0, frozenset()
+    __slots__ = ("x", "y", "w", "h", "look", "wx", "wy", "vx", "vy", "seen", "rest", "kind", "ours", "dirs", "part", "trail")
+    def __init__(s, x, y, w, h, look): s.x, s.y, s.w, s.h, s.look, s.vx, s.vy, s.seen, s.rest, s.kind, s.ours, s.dirs, s.part, s.trail = x, y, w, h, look, 0.0, 0.0, 0, 0, None, 0.0, frozenset(), False, ()
 
 class Kind:
     """Everything that looks alike. What one of them does tells us about the others."""
-    def __init__(s, look): s.look, s.moved, s.still = look, 0.0, 0.0
+    def __init__(s, look): s.look, s.moved, s.still, s.solid, s.taken, s.lane, s.free = look, 0.0, 0.0, 0, 0, 0, 0
     @property
     def alive(s): return s.moved > 2 and s.moved > .4 * s.still
+    @property
+    def shot(s): return s.lane > 3 and s.lane > 3 * s.free                          # seen only where we have just fired: our own shots and their sparks
+    @property
+    def bars(s): return s.solid > 1 and s.solid > 2 * s.taken and not s.alive      # it stops us and stays: a door, most likely
 
 class Dungeon(Skill):
     name = "dungeon"
     def __init__(self, a):
-        super().__init__(a); self.n = 0; self.sent = [((0, 0), False)] * 3; self.size = None; self.rect = None; self.me_look = None; self.exit_look = None; self.speed = None; self.calm = 0; self.pace = []; self.refloor = False
+        super().__init__(a); self.n = 0; self.sent = [((0, 0), False)] * 3; self.size = None; self.rect = None; self.me_look = None; self.exit_look = None; self.speed = None; self.calm = 0; self.pace = []; self.refloor = False; self.blind = self.nowhere = 0; self.last_t = None; self.taken = 0; self.doors = np.zeros(512); self.lanes = []; self.trust = 0; self.moved_at = -99; self.boom = -99
+        m = re.search(r"\b(Enter|Shift|Space|[A-Z])\b(?: key)?(?: to)?(?: \w+){0,3} (?:potion|bomb|magic|spell|special|nuke)", self.b.controls); k = m and (m[1] if len(m[1]) > 1 else m[1].lower()); self.special = k if k and k != self.b.fire and k not in self.b.dirs.values() else None
         offers = [k for k in self.b.start if k.isdigit()]                        # a choice of heroes: which one plays best cannot be read from the brief, so it is a setting
         if len(offers) > 1: k = offers[min(len(offers) - 1, int(self.p["dungeon_pick"]))]; self.b.start = [k] + [q for q in self.b.start if q != k]
         self.fresh()
     def fresh(self):
         """A new place: forget the map, keep what we know about ourselves and about how things look."""
-        self.ox = self.oy = 0; self.grid = np.zeros((SIDE, SIDE), np.uint8); self.been = np.zeros((SIDE, SIDE), np.uint8); self.box = None; self.things, self.loot, self.tried = [], {}, []; self.pos = None; self.floor = None; self.walls = np.zeros(512); self.kinds = getattr(self, "kinds", [])
-        self.goal = None; self.lost_for = 0; self.stuck = 0; self.last_touch = None; self.path = []; self.dull = {}; self.jam = -99; self.shut = []; self.since = self.n
+        self.ox = self.oy = 0; self.grid = np.zeros((SIDE, SIDE), np.uint8); self.been = np.zeros((SIDE, SIDE), np.uint8); self.box = None; self.things, self.loot, self.tried, self.fails = [], {}, {}, {}; self.pos = None; self.floor = None; self.walls = np.zeros(512); self.kinds = getattr(self, "kinds", [])
+        self.goal = None; self.lost_for = 0; self.stuck = 0; self.last_touch = None; self.path = []; self.dull = {}; self.jam = -99; self.shut = []; self.since = self.n; self.gates = []; self.volley = {}; self.no_fire = {}; self.away = 0; self.shape = None; self.trail = []
     def marks(self):
         k = self.eye.k; s = self.size or 10; out = [((o.x) * k, (o.y) * k, (255, 0, 255) if o.kind and o.kind.alive else (255, 200, 0)) for o in self.things]
         c = self.cell(); out += [((i * c + self.ox) * k, (j * c + self.oy) * k, (0, 255, 0)) for i, j in self.path[::3]]
@@ -52,13 +58,34 @@ class Dungeon(Skill):
         if q[j, i] > .55 * a.var() and e.change > .15: return None
         return int(i - m), int(j - m)
 
+    def same_place(self):
+        """The picture changed a lot. If the walls still fit, it was only an explosion or a flash."""
+        old = self.shape
+        if old is None or self.floor is None or self.rect is None: return None
+        keep = self.rect; ox, oy = self.ox, self.oy; got = self.look(); x0, y0, x1, y1 = keep; m = int(2.2 * self.body()); self.rect = keep
+        if got is None or old.shape != got[0].shape or x1 - x0 < 4 * m or y1 - y0 < 4 * m: return None
+        a = np.float32(old[y0 + m:y1 - m, x0 + m:x1 - m])
+        if a.var() < .02: return None
+        q = cv2.matchTemplate(np.float32(got[0][y0:y1, x0:x1]), a, cv2.TM_SQDIFF) / a.size; j, i = np.unravel_index(q.argmin(), q.shape)
+        return (int(i - m), int(j - m)) if q[j, i] < .3 * a.var() else None
+    def trod(self, near, shape):
+        """The ground we have walked over and left."""
+        s = self.body(); m = np.zeros(shape, bool); r = .35 * s
+        for wx, wy in self.trail:
+            x, y = wx + self.ox, wy + self.oy
+            if max(abs(x - near[0]), abs(y - near[1])) > 1.2 * s: m[max(0, int(y - r)):max(0, int(y + r) + 1), max(0, int(x - r)):max(0, int(x + r) + 1)] = True
+        return m
     def learn_floor(self, lab, near=None):
         """The floor is what most of the lit picture is made of, or, once we know where we stand, what surrounds us."""
-        L, a, b = (lab[..., i].astype(int) for i in range(3)); m = L > 35
+        L, a, b = (lab[..., i].astype(int) for i in range(3)); m = L > 35; s = self.body(); code = (a >> 3) * 32 + (b >> 3)
+        def share(m): n = np.bincount(code[m], minlength=1024).reshape(32, 32).astype(np.float32); return cv2.blur(n, (2, 2), anchor=(0, 0), borderType=cv2.BORDER_CONSTANT) / max(1, m.sum())
         if near is not None:
-            s = self.body(); H, W = L.shape; ys, xs = np.ogrid[:H, :W]; d = np.maximum(np.abs(xs - near[0]), np.abs(ys - near[1])); m = m & (d < 1.6 * s) & (d > .65 * s)
+            trod = self.trod(near, L.shape) & m
+            if trod.sum() > 40: m, wide = trod, 1                                  # where we have just walked is floor, for certain
+            else:                                                                  # next to us, and common in the wider view as well: we may be standing by a wall
+                H, W = L.shape; ys, xs = np.ogrid[:H, :W]; d = np.maximum(np.abs(xs - near[0]), np.abs(ys - near[1])); wide = share(m & (d < 9 * s)); m = m & (d < 1.6 * s) & (d > .65 * s)
         if m.sum() < 30: return
-        q = (a[m] >> 3) * 32 + (b[m] >> 3); n = np.bincount(q, minlength=1024).reshape(32, 32).astype(np.float32); n = cv2.blur(n, (2, 2), anchor=(0, 0), borderType=cv2.BORDER_CONSTANT) ; i, j = np.unravel_index(n.argmax(), n.shape)
+        n = share(m) * (wide if near is not None else 1); i, j = np.unravel_index(n.argmax(), n.shape)
         w = m & (np.abs((a >> 3) - i - .5) < 1) & (np.abs((b >> 3) - j - .5) < 1); self.floor = (float(np.median(L[w])), float(np.median(a[w])), float(np.median(b[w])))
 
     def look(self):
@@ -84,7 +111,27 @@ class Dungeon(Skill):
         c = code[line > 0]
         if len(c): self.walls = .97 * self.walls + np.bincount(c, minlength=512) / len(c)
         wall_code = self.walls > .03 * max(1e-9, self.walls.sum()); wall = (wall_code[code] & (floor == 0) & (d[..., 0] > .3 * L)).astype(np.uint8)
-        thing = ((floor == 0) & (wall == 0)).astype(np.uint8) & inside; thing = cv2.morphologyEx(thing, cv2.MORPH_OPEN, BOX)
+        thing = ((floor == 0) & (wall == 0)).astype(np.uint8) & inside; thing = cv2.morphologyEx(thing, cv2.MORPH_OPEN, BOX); k = int(1.6 * s) + 1; pit = cv2.morphologyEx(dark.astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8)) & inside; thing &= 1 - pit
+        # a thin straight bar across the floor is a door; learn its colours where nothing leans against it
+        k = int(1.8 * s); across, down = np.ones((1, k), np.uint8), np.ones((k, 1), np.uint8); q = int(.75 * s) + 1; thin = thing & (1 - cv2.dilate(cv2.morphologyEx(thing, cv2.MORPH_OPEN, np.ones((q, q), np.uint8)), BOX))
+        no = wall | pit | dark.astype(np.uint8); m = max(3, int(.45 * s)); self.bars = []
+        def sides(x, y, w, h):
+            """How much floor, and how much wall or nothing, lies along either side."""
+            two = ((slice(max(0, y - m), y), slice(x, x + w)), (slice(y + h, y + h + m), slice(x, x + w))) if w > h else ((slice(y, y + h), slice(max(0, x - m), x)), (slice(y, y + h), slice(x + w, x + w + m)))
+            return sorted((float(floor[z].mean()) if floor[z].size else 0.0, float(no[z].mean()) if no[z].size else 1.0) for z in two)
+        def rows(mask):
+            for kern in (across, down):
+                n, lb, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(mask, cv2.MORPH_OPEN, kern))
+                for i in range(1, min(n, 40)):
+                    x, y, w, h = (int(v) for v in st[i][:4])
+                    if min(w, h) < .8 * s: yield x, y, w, h, lb == i
+        for x, y, w, h, z in rows(thin):
+            if sides(x, y, w, h)[0][0] > .6: c = code[z]; self.doors = .97 * self.doors + np.bincount(c, minlength=512) / len(c)
+        if self.doors.sum() > 2:
+            for x, y, w, h, _ in rows(cv2.morphologyEx(thing & (self.doors > .04 * self.doors.sum())[code].astype(np.uint8), cv2.MORPH_CLOSE, BOX)):
+                (_, n0), (f1, n1) = sides(x, y, w, h)
+                if f1 > .5 and max(n0, n1) < .5: x0_, y0_ = max(0, x - (w < h)), max(0, y - (w > h)); self.bars.append((x0_, y0_, w + 2 * (w < h), h + 2 * (w > h)))
+            for x, y, w, h in self.bars: thing[y:y + h, x:x + w] = 0
         n, lb, st, ce = cv2.connectedComponentsWithStats(thing, connectivity=4); void = np.zeros(n, bool); out = []
         for i in range(1, n):
             x, y, w, h, area = st[i]
@@ -95,8 +142,8 @@ class Dungeon(Skill):
             for gy in range(ny):
                 for gx in range(nx):
                     X, Y, X1, Y1 = x + w * gx // nx, y + h * gy // ny, x + w * (gx + 1) // nx, y + h * (gy + 1) // ny; p = lb[Y:Y1, X:X1] == i
-                    if p.sum() > .3 * s * s: out.append(self.thing(code, None, X, Y, X1 - X, Y1 - Y, (X + X1) / 2, (Y + Y1) / 2, p))
-        blocked = wall | void[lb].astype(np.uint8)
+                    if p.sum() > .3 * s * s: out.append(self.thing(code, None, X, Y, X1 - X, Y1 - Y, (X + X1) / 2, (Y + Y1) / 2, p)); out[-1].part = True
+        blocked = wall | void[lb].astype(np.uint8) | pit
         return blocked, out[:90], lab
     def thing(self, code, mask, x, y, w, h, cx, cy, p=None):
         p = mask[y:y + h, x:x + w] if p is None else p; q = np.bincount(code[y:y + h, x:x + w][p], minlength=512).astype(np.float32); return Thing(float(cx), float(cy), float(w), float(h), q / q.sum())
@@ -114,8 +161,9 @@ class Dungeon(Skill):
             else: best.look = .95 * best.look + .05 * o.look
             o.kind = best; near = [(abs(p.wx - o.wx) + abs(p.wy - o.wy), i) for i, p in enumerate(old) if abs(p.wx - o.wx) + abs(p.wy - o.wy) < 2.2 * s and (p.kind is best or self.me_look is None and self.alike(p.look, o.look) > .3)]
             if not near: continue
-            d, i = min(near); p = old.pop(i); o.vx, o.vy = (o.wx - p.wx) / self.eye.dt, (o.wy - p.wy) / self.eye.dt; o.seen = p.seen + 1; o.ours, o.dirs = p.ours, p.dirs; o.rest = p.rest + 1 if d < .2 * s else 0
-            if d > .25 * s and o.seen > 1: best.moved += min(1, d / s)
+            d, i = min(near); p = old.pop(i); o.vx, o.vy = (o.wx - p.wx) / self.eye.dt, (o.wy - p.wy) / self.eye.dt; o.seen = p.seen + 1; o.ours, o.dirs = p.ours, p.dirs; o.trail = (p.trail + ((p.wx, p.wy),))[-8:]; o.rest = p.rest + 1 if d < .2 * s else 0
+            sure = .2 if o.part or p.part else 1                                  # pieces of a crowd shift about as it grows and shrinks
+            if d > .25 * s and o.seen > 1: best.moved += sure * min(1, d / s)
             elif d < .15 * s: best.still += .1 if o.seen < 5 else .05
         self.things = now
 
@@ -129,8 +177,8 @@ class Dungeon(Skill):
                 if along > .4 and off < .5: o.ours += 1; o.dirs = o.dirs | {push}
                 else: o.ours -= .8 if along < -.25 or off > .25 else .15                              # a wall can stop us, but nothing moves us the wrong way
             best = max(self.things, key=lambda o: o.ours + len(o.dirs), default=None)
-            if best is None or best.ours < 1.5 or len(best.dirs) < 2: return
-            o = best; self.me_look = [o.look.copy()]; self.pos = (o.x, o.y); self.size = max(8.0, .5 * (o.w + o.h)); self.kinds = [k for k in self.kinds if k is not o.kind]; self.refloor = True; return
+            if best is None or best.ours < 2.2 or len(best.dirs) < 3: return
+            o = best; self.me_look = [o.look.copy()]; self.trail = list(o.trail); self.pos = (o.x, o.y); self.size = max(8.0, .5 * (o.w + o.h)); self.kinds = [k for k in self.kinds if k is not o.kind]; self.refloor = True; self.trust = 0; return
         guess = None
         if self.pos:
             wx, wy = self.wpos; guess = (wx + self.ox + (0 if fired else push[0] * v), wy + self.oy + (0 if fired else push[1] * v)); stay = (wx + self.ox, wy + self.oy)
@@ -140,7 +188,7 @@ class Dungeon(Skill):
             fit = max(self.alike(o.look, m) for m in self.me_look)
             if fit < .3: continue
             d = min(abs(o.x - guess[0]) + abs(o.y - guess[1]), abs(o.x - stay[0]) + abs(o.y - stay[1])) / s if guess else (abs(o.x - (self.rect[0] + self.rect[2]) / 2) + abs(o.y - (self.rect[1] + self.rect[3]) / 2)) / s * .02
-            q = fit - (.25 if self.lost_for < 2 else .1) * d
+            q = fit - (.25 if self.lost_for < 2 else .1) * d - (.35 if guess and o.seen > self.lost_for + 1 else 0) - (.4 if guess and self.walled(stay, (o.x, o.y)) else 0)      # what we have been following apart from ourselves is somebody else
             if (guess is None and fit > .45 or guess and d < 1.6 + self.lost_for) and (best is None or q > best[0]): best = (q, o, fit)
         if best: o = best[1]; self.pos = (o.x, o.y); self.look_again(o, best[2]); self.lost_for = 0; self.things.remove(o)
         else:
@@ -148,10 +196,63 @@ class Dungeon(Skill):
             if self.pos: self.pos = guess if self.lost_for < 3 else stay
             if self.lost_for > 12: self.pos = None
 
+    def walled(self, a, b):
+        """Is there a wall between two places on the picture?"""
+        h = SIDE // 2; n = int(max(abs(a[0] - b[0]), abs(a[1] - b[1])) / self.cell()) + 1; hit = 0
+        for k in range(1, n):
+            i, j = self.at(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n); hit += 0 <= i + h < SIDE and 0 <= j + h < SIDE and self.grid[j + h, i + h] == 2
+        return hit > 1
     def look_again(self, o, fit):
         """We look different from each side, so keep a few pictures of ourselves."""
         if fit < .6 and self.lost_for == 0 and len(self.me_look) < 8: self.me_look.append(o.look.copy())
         else: m = max(self.me_look, key=lambda m: self.alike(o.look, m)); m *= .95; m += .05 * o.look
+
+    def own_shots(self):
+        """What shows up only in the line of our fire is our own doing."""
+        s = self.body(); push, fired = self.sent[-2]; x, y = self.pos; self.lanes = [q for q in self.lanes if q[0] > self.n - 5]
+        if fired and any(push): self.lanes.append((self.n, x - self.ox, y - self.oy, push))
+        for o in self.things:
+            if o.part: continue
+            for _, X, Y, d in self.lanes:
+                n = np.hypot(*d); dx, dy = o.wx - X, o.wy - Y
+                if (dx * d[0] + dy * d[1]) / n > -.5 * s and abs(dx * d[1] - dy * d[0]) / n < .8 * s: o.kind.lane += 1; break
+            else: o.kind.free += 1
+
+    # ---- doors --------------------------------------------------------------------------------------------------------------
+    def tint(self, x, y, w, h):
+        """Which colours a piece of the picture has."""
+        H, W = self.eye.gray.shape; p = self.eye.img[max(0, int(y)):max(0, min(H, int(np.ceil(y + h)))), max(0, int(x)):max(0, min(W, int(np.ceil(x + w))))].reshape(-1, 3) >> 5
+        return np.bincount(p @ np.array([64, 8, 1]), minlength=512).astype(np.float32) / max(1, len(p))
+    def add_gate(self, o):
+        """Something that lies still and stops us. It stays closed on our map until it is gone from the picture."""
+        s = self.body(); x, y = o.x - o.w / 2, o.y - o.h / 2
+        if not any(abs(g["x"] - x + self.ox) + abs(g["y"] - y + self.oy) < .6 * s for g in self.gates): self.gates.append({"x": x - self.ox, "y": y - self.oy, "w": o.w, "h": o.h, "look": self.tint(x, y, o.w, o.h), "gone": 0, "tried": -1, "push": 0}); self.gates = self.gates[-60:]
+    def bar(self, blocked):
+        r = self.rect; s = self.body(); wall = blocked.copy()
+        for x, y, w, h in self.bars:
+            x, y = x - self.ox, y - self.oy; g = next((g for g in self.gates if x < g["x"] + g["w"] + .5 * s and g["x"] < x + w + .5 * s and y < g["y"] + g["h"] + .5 * s and g["y"] < y + h + .5 * s and (w > h) == (g["w"] > g["h"])), None)
+            if g is None: self.gates = self.gates[-60:] + [{"x": x, "y": y, "w": w, "h": h, "look": self.tint(x + self.ox, y + self.oy, w, h), "gone": 0, "tried": -1, "push": 0}]; continue
+            g["gone"] = 0; X, Y = max(g["x"] + g["w"], x + w), max(g["y"] + g["h"], y + h); g["x"], g["y"] = min(g["x"], x), min(g["y"], y); g["w"], g["h"] = X - g["x"], Y - g["y"]
+        for o in self.things:
+            if o.kind.bars and o.rest > 3 and r[0] + 2 < o.x - o.w / 2 and r[1] + 2 < o.y - o.h / 2 and o.x + o.w / 2 < r[2] - 2 and o.y + o.h / 2 < r[3] - 2: self.add_gate(o)
+        for g in list(self.gates):
+            x, y = g["x"] + self.ox, g["y"] + self.oy
+            z = wall[max(0, int(y)):max(0, int(y + g["h"])), max(0, int(x)):max(0, int(x + g["w"]))]
+            if z.size and z.mean() > .2: self.gates.remove(g); continue            # two doors and the wall between them: look again
+            X, Y, X1, Y1 = max(x, r[0]), max(y, r[1]), min(x + g["w"], r[2]), min(y + g["h"], r[3])
+            if X1 > X and Y1 > Y and (X1 - X) * (Y1 - Y) > .5 * g["w"] * g["h"]:
+                g["gone"] = 0 if self.alike(self.tint(X, Y, X1 - X, Y1 - Y), g["look"]) > .55 else g["gone"] + 1
+                if g["gone"] > 4: self.gates.remove(g); continue
+            blocked[max(0, int(y)):max(0, int(y + g["h"]) + 1), max(0, int(x)):max(0, int(x + g["w"]) + 1)] = 1
+    def bump(self, push):
+        """We pushed and got nowhere. What is in the way?"""
+        s = self.body(); best = None
+        for o in self.things:
+            if o.kind.alive or o.rest < 2: continue
+            gx, gy = abs(o.x - self.pos[0]) - (o.w + s) / 2, abs(o.y - self.pos[1]) - (o.h + s) / 2; ahead = (o.x - self.pos[0]) * push[0] + (o.y - self.pos[1]) * push[1]
+            if ahead > 0 and gx < .3 * s and gy < .3 * s and (best is None or max(gx, gy) < best[0]): best = (max(gx, gy), o)
+        if best: best[1].kind.solid += 1; self.add_gate(best[1])
+        return best is not None
 
     # ---- the map ------------------------------------------------------------------------------------------------------------
     def draw(self, blocked):
@@ -184,11 +285,14 @@ class Dungeon(Skill):
         near = int(1.25 * s / c); worth = np.full((H, W), 9999, np.int32); edge = cv2.dilate((G == 0).astype(np.uint8), BOX) & free; worth[edge > 0] = int(self.p["dungeon_edge"] * 3)
         far = (self.been[j0 + h:j0 + h + H, i0 + h:i0 + h + W] == 0) & (free > 0); worth[far] = np.minimum(worth[far], int(self.p["dungeon_far"] * 3))      # seen from afar only: worth a look when nothing better is left
         for (wx, wy), o in self.loot.items():
-            if o["n"] < 2 or (wx, wy) in self.tried: continue
-            i, j = int(wx * s / 2 // c) - i0, int(wy * s / 2 // c) - j0; bonus = -300 if self.exit_look is not None and self.alike(o["look"], self.exit_look) > .55 else 0 if o["n"] > (9 if o["kind"].moved > .5 else 3) else 25            # not sure yet that it is there to stay
+            if o["n"] < 2 or self.tried.get((wx, wy), 0) > self.n: continue
+            i, j = int(wx * s / 2 // c) - i0, int(wy * s / 2 // c) - j0; bonus = -300 if self.exit_look is not None and self.alike(o["look"], self.exit_look) > .55 else -280 if self.exit_look is not None and o["kind"].taken > 1 and o["n"] > 3 else 0 if o["n"] > (9 if o["kind"].moved > .5 else 3) else 25            # not sure yet that it is there to stay
             if not (0 <= i < W and 0 <= j < H): continue
             ys, xs = np.ogrid[max(0, j - near):j + near + 1, max(0, i - near):i + near + 1]; z = worth[max(0, j - near):j + near + 1, max(0, i - near):i + near + 1]
-            z[:] = np.minimum(z, (bonus + np.maximum(np.abs(ys - j), np.abs(xs - i)))[:z.shape[0], :z.shape[1]])      # beside it is nearly as good: things can sit in a nook
+            self.offer(z, shut[max(0, j - near):j + near + 1, max(0, i - near):i + near + 1], i - max(0, i - near), j - max(0, j - near), bonus)      # beside it is nearly as good: things can sit in a nook
+        for g in self.gates:                                                      # a door is worth another try once we have picked something up; when nothing else is left, try it anyway
+            i, j = int((g["x"] + g["w"] / 2) // c) - i0, int((g["y"] + g["h"] / 2) // c) - j0; far_ = near + int(max(g["w"], g["h"]) / 2 / c)
+            if 0 <= i < W and 0 <= j < H: z = worth[max(0, j - far_):j + far_ + 1, max(0, i - far_):i + far_ + 1]; z[:] = np.minimum(z, 30 if g["tried"] < self.taken else 900 + 300 * g["push"])
         if self.goal:
             i, j = self.goal[0] - i0, self.goal[1] - j0
             if 0 <= i < W and 0 <= j < H: z = worth[max(0, j - 2):j + 3, max(0, i - 2):i + 3]; z[z < 9999] -= 5
@@ -206,12 +310,25 @@ class Dungeon(Skill):
                 if len(xs) and m < 9000: best = (int(m), int(xs[0]), int(ys[0]))
             if best and n - 300 > best[0] or best and self.exit_look is None and n > best[0]: break
         if best is None: return None
-        i, j = best[1:]; self.what = "the unknown" if edge[j, i] else "a thing"; self.prize = None if edge[j, i] else min(self.loot, key=lambda q: abs(q[0] * s / 2 - (i + i0 + .5) * c) + abs(q[1] * s / 2 - (j + j0 + .5) * c), default=None); path = [(i + i0, j + j0)]
+        i, j = best[1:]; X, Y = (i + i0 + .5) * c, (j + j0 + .5) * c; self.what = "the unknown"; self.prize = self.gate = None
+        if not edge[j, i]:
+            near_loot = [(abs(q[0] * s / 2 - X) + abs(q[1] * s / 2 - Y), q) for q in self.loot if self.tried.get(q, 0) <= self.n]; near_gate = [(max(0, g["x"] - X, X - g["x"] - g["w"]) + max(0, g["y"] - Y, Y - g["y"] - g["h"]), k) for k, g in enumerate(self.gates)]
+            loot, gate = min(near_loot, default=(9e9, None)), min(near_gate, default=(9e9, None))
+            if loot[0] < 2.6 * s and (gate[0] > 2.6 * s or best[0] - dist[j, i] < 30): self.prize, self.what = loot[1], "a thing"
+            elif gate[0] < 9e9: self.gate, self.what = self.gates[gate[1]], "a door"
+        path = [(i + i0, j + j0)]
         while dist[j, i] > 0:
             z = [(dist[j + v, i + u] , abs(u) + abs(v), i + u, j + v) for u in (-1, 0, 1) for v in (-1, 0, 1) if (u or v) and 0 <= i + u < W and 0 <= j + v < H and 0 <= dist[j + v, i + u] < dist[j, i] and (not (u and v) or free[j, i + u] and free[j + v, i])]
             if not z: break
             _, _, i, j = min(z); path.append((i + i0, j + j0))
         return path[::-1]
+    @staticmethod
+    def offer(z, shut, i, j, bonus):
+        """Mark the cells around a thing as good places to stand, but not those behind a wall."""
+        H, W = shut.shape; ys, xs = np.ogrid[:H, :W]
+        m = np.zeros((H, W), np.uint8); m[j, i] = 1; ok = (shut == 0).astype(np.uint8); ok[max(0, j - 1):j + 2, max(0, i - 1):i + 2] = 1
+        for _ in range(max(H, W)): m = cv2.dilate(m, BOX) & ok
+        d = bonus + np.maximum(np.abs(ys - j), np.abs(xs - i)); z[:] = np.where(m > 0, np.minimum(z, d), z)
     def next_pos(self):
         """Where we will be when this reply takes effect."""
         push, fired = self.sent[-1]; v = 0 if fired else (self.speed or 6 * self.body()) * .2; return self.pos[0] + push[0] * v, self.pos[1] + push[1] * v
@@ -220,7 +337,7 @@ class Dungeon(Skill):
         """Things that lie still are worth a visit; a visit that changes nothing is not worth repeating."""
         s = self.body(); r = self.rect; seen = set()
         for o in self.things:
-            if o.kind.alive and o.rest < 3 or max(o.w, o.h) > 1.7 * s or max(o.w, o.h) < .4 * s: continue
+            if o.kind.alive and o.rest < 12 or o.kind.shot or max(o.w, o.h) > 1.7 * s or max(o.w, o.h) < .4 * s: continue
             if o.x - o.w / 2 < r[0] + 2 or o.y - o.h / 2 < r[1] + 2 or o.x + o.w / 2 > r[2] - 2 or o.y + o.h / 2 > r[3] - 2: continue      # cut off by the edge of the view
             q = (round(o.wx / s * 2), round(o.wy / s * 2)); hit = next((z for z in ((q[0] + i, q[1] + j) for i in (0, -1, 1) for j in (0, -1, 1)) if z in self.loot), None)
             if hit is None: hit = q; self.loot[q] = {"n": 0, "gone": 0, "look": o.look, "kind": o.kind, "near": 0}
@@ -229,20 +346,38 @@ class Dungeon(Skill):
             x, y = q[0] * s / 2 + self.ox, q[1] * s / 2 + self.oy
             if q not in seen and r[0] + 2 < x < r[2] - 2 and r[1] + 2 < y < r[3] - 2: z["gone"] += 1
             if self.pos and abs(x - self.pos[0]) < 1.15 * s and abs(y - self.pos[1]) < 1.15 * s: z["near"] += 1; self.last_touch = (z["look"], self.n) if z["n"] > 5 else self.last_touch
-            if z["near"] > 6 and q not in self.tried: self.tried.append(q)
-            if z["gone"] > 4: del self.loot[q]
+            if z["near"] > 6: self.give_up(q)
+            if z["gone"] > 4:
+                if z["near"] and z["n"] > 5: self.taken += 1; z["kind"].taken += 1              # ours now: perhaps it opens something
+                del self.loot[q]
+
+    def give_up(self, q):
+        """It did not come with us. Leave it for a while, longer each time."""
+        self.fails[q] = self.fails.get(q, 0) + 1; self.tried[q] = self.n + 60 * 2 ** min(6, self.fails[q]); self.loot[q]["near"] = 0
 
     # ---- acting -------------------------------------------------------------------------------------------------------------
     def shoot(self):
         """The direction with most in it that moves by itself, lines up with us, and has nothing in the way."""
         s = self.body(); x, y = self.next_pos(); best = None; reach = self.p["dungeon_reach"]
         for d in WAYS:
-            n = np.hypot(*d); w = 0; aim = []
+            n = np.hypot(*d); w = 0; aim = []; at = (round((x - self.ox) / s), round((y - self.oy) / s))
+            if any(self.no_fire.get((at[0] + i, at[1] + j, d), 0) > self.n for i in (-1, 0, 1) for j in (-1, 0, 1)): continue
             for o in self.things:
-                if not o.kind.alive or o.rest > 9 or self.dull.get((round(o.wx / s), round(o.wy / s)), 0) > 8: continue
+                if not o.kind.alive or o.kind.shot or o.rest > 9 or self.dull.get((round(o.wx / s), round(o.wy / s)), 0) > 8: continue
                 dx, dy = o.x + o.vx * .3 - x, o.y + o.vy * .3 - y; along = (dx * d[0] + dy * d[1]) / n / s; off = abs(dx * d[1] - dy * d[0]) / n / s
                 if .2 < along < reach and off < .55 and self.clear(x, y, d, min(along / n, along / n - .5)): w += (1 - off) / (1 + along); aim.append((round(o.wx / s), round(o.wy / s)))
             if w and (best is None or w > best[0]): best = (w, d, aim)
+        if best:                                                               # firing on and on from one spot while the crowd does not get smaller: something is in the way
+            q = (round((x - self.ox) / s), round((y - self.oy) / s), best[1]); many = sum(o.kind.alive for o in self.things); v = self.volley.get(q)
+            if v is None or self.n - v[2] > 25: v = self.volley[q] = [0, many, self.n]
+            v[0] += 1; v[2] = self.n
+            if v[0] > 14:
+                if many > v[1] - 3: 
+                    self.no_fire[q] = self.n + 60; d = best[1]; n = np.hypot(*d)
+                    for o in self.things:
+                        a = ((o.x - x) * d[0] + (o.y - y) * d[1]) / n / s
+                        if not o.kind.alive and o.rest > 5 and 0 < a < 4 and abs((o.x - x) * d[1] - (o.y - y) * d[0]) / n / s < .6: o.kind.solid += 1; break
+                del self.volley[q]
         for q in best[2] if best else (): self.dull[q] = self.dull.get(q, 0) + 1              # shots that change nothing are not worth repeating
         return best
 
@@ -253,7 +388,10 @@ class Dungeon(Skill):
 
     def step(self):
         e, s = self.eye, self.body(); self.n += 1
-        move = self.scroll()
+        gap = self.last_t is not None and e.t - self.last_t > .65; self.last_t = e.t      # somebody else was at the keys: perhaps this is a new game
+        move = None if gap else self.scroll()
+        if move is None: move = self.same_place()
+        if gap and move is None: self.rect = None
         if move is None:
             if self.last_touch and self.n - self.last_touch[1] < 25: self.exit_look = self.last_touch[0]
             self.fresh()
@@ -263,33 +401,67 @@ class Dungeon(Skill):
         if self.calm >= 3 and self.calm % 3 == 0: self.why = "nothing moves: press on"; p = self.prog().tap(self.b.fire or self.b.act, 100, 100); self.sent = self.sent[-4:] + [((0, 0), True)]; return p
         if self.n - self.since in (1, 4, 7) or self.me_look is None and self.n % 4 == 0: self.why = "maybe a message to dismiss"; self.sent = self.sent[-4:] + [((0, 0), True)]; self.look(); return self.prog().tap(self.b.fire or self.b.act, 100, 100)
         got = self.look()
-        if got is None: self.why = "no floor in sight"; return self.go([list(WAYS)[self.n // 2 % 4]])
-        blocked, now, lab = got; was = self.wpos if self.pos else None; self.sort(now); self.find_me(); self.wpos = (self.pos[0] - self.ox, self.pos[1] - self.oy) if self.pos else None
-        if self.refloor: self.refloor = False; self.learn_floor(lab, self.pos); self.grid[:] = 0; self.box = None; self.loot = {}; self.why = "that is me"; return self.go([(0, 0)])
-        self.draw(blocked)
+        if got is None:                                                        # a title, or a fade to black: learn the floor again, and offer to start
+            self.why = "no floor in sight"; self.blind += 1; self.floor = self.rect = None
+            if self.blind % 5 == 0 and self.b.start: self.sent = self.sent[-4:] + [((0, 0), True)]; return self.prog().tap(self.b.start[0], 100, 100)
+            return self.go([list(WAYS)[self.n // 2 % 4]])
+        self.blind = 0
+        blocked, now, lab = got; self.shape = blocked.copy(); was = self.wpos if self.pos else None; self.sort(now); self.find_me(); self.wpos = (self.pos[0] - self.ox, self.pos[1] - self.oy) if self.pos else None
+        if self.refloor: self.refloor = False; self.learn_floor(lab, self.pos); self.grid[:] = 0; self.box = None; self.loot = {}; self.gates = []; self.why = "that is me"; return self.go([(0, 0)])
+        if self.pos: self.own_shots()
+        self.bar(blocked); self.draw(blocked)
+        self.away = 0 if self.pos else self.away + 1
+        if self.pos and self.lost_for == 0:
+            if not self.trail or np.hypot(self.wpos[0] - self.trail[-1][0], self.wpos[1] - self.trail[-1][1]) > .5 * s: self.trail = (self.trail + [self.wpos])[-14:]
+            if self.n % 10 == 0:                                                   # the ground behind us must look like floor; if not, we have it wrong
+                q = self.trod(self.pos, blocked.shape); L, a, b = self.floor
+                if q.sum() > 60 and (np.abs(lab[q][:, 1:].astype(int) - (a, b)).max(1) < 8).mean() < .3: self.refloor = True; self.walls[:] = 0; self.doors[:] = 0; self.shape = None
         if self.pos is None:
+            if self.away % 12 == 0: self.floor = self.rect = None; self.grid[:] = 0; self.box = None; self.loot = {}; self.gates = []      # perhaps we took something else for the floor
+            if self.away % 60 == 0: self.me_look = None                          # or we look different now
+            if self.away % 10 == 5 and self.away > 12 and self.b.start: self.sent = self.sent[-4:] + [((0, 0), True)]; self.why = "lost: offer to start"; return self.prog().tap(self.b.start[0], 100, 100)
             self.why = "who am I?" if self.me_look is None else "lost"; probe = [(1, 0), (-1, 0), (0, 1), (0, -1)]; return self.go([probe[self.n // 3 % 4]])
         i, j = self.at(*self.pos); q = int(6 * s / self.cell()); i += SIDE // 2; j += SIDE // 2; self.been[max(0, j - q):j + q + 1, max(0, i - q):i + q + 1] = 1; self.remember(); push, fired = self.sent[-2]
         if was and any(push) and not fired:                                    # did we get anywhere?
             d = np.hypot(self.wpos[0] - was[0], self.wpos[1] - was[1])
+            if d > .3 * s and self.lost_for == 0: self.moved_at = e.t
             if d > .4 * s and not (push[0] and push[1]) and self.lost_for == 0: self.pace = (self.pace + [d / e.dt])[-15:]; self.speed = float(np.percentile(self.pace, 70))
             self.stuck = self.stuck + 1 if d < .12 * s else 0
+            if self.lost_for == 0:                                             # is this really us? We never move across or against our keys for long
+                along = ((self.wpos[0] - was[0]) * push[0] + (self.wpos[1] - was[1]) * push[1]) / np.hypot(*push); self.trust = min(10, self.trust + (1 if along > .3 * s else -.15 if d < .3 * s else -1.5))
+                if self.trust < -5: self.me_look = self.pos = None; self.trust = 0; self.why = "that was not me"; return self.go([(0, 0)])
+        near = sum(o.kind.alive and not o.kind.shot and abs(o.x - self.pos[0]) + abs(o.y - self.pos[1]) < 5 * s for o in self.things)
+        if self.special and near > 5 and self.n - self.boom > 20: self.boom = self.n; self.why = f"{near} around us: use the special key"; self.sent = self.sent[-4:] + [((0, 0), True)]; return self.prog().tap(self.special, 100, 100)
+        if e.t - self.moved_at < 10: self.alive = e.t                          # an empty room is not a frozen screen
         shot = self.shoot()
         if shot: self.path = []; self.why = f"firing {'+'.join(WAYS[shot[1]])}"; return self.go([shot[1]], True)
         path = self.route()
         if self.stuck >= 4:
             self.stuck = 0; self.why = "stuck: clear the way"; i, j = self.at(self.pos[0] + push[0] * s * .8, self.pos[1] + push[1] * s * .8)
-            if self.n - self.jam < 15: self.shut = self.shut + [((i, j), self.n)]                # firing did not help: go another way
+            if self.n - self.jam < 15 and any(push) and not self.bump(push): self.shut = self.shut + [((i, j), self.n)]                # firing did not help: go another way
             self.jam = self.n; return self.go([push if any(push) else (1, 0)], True)
         near_by = int(1.25 * s / self.cell()) + 2
         if path and self.prize and len(path) < near_by:                                # the last stretch: straight at it, whatever the map says
             dx, dy = self.prize[0] * s / 2 + self.ox - self.next_pos()[0], self.prize[1] * s / 2 + self.oy - self.next_pos()[1]; self.path = path; self.goal = path[-1]; self.why = "reaching for a thing"
             self.loot[self.prize]["near"] += .5
-            if self.loot[self.prize]["near"] > 6 and self.prize not in self.tried: self.tried.append(self.prize)
+            if self.loot[self.prize]["near"] > 6: self.give_up(self.prize)
+            return self.go([(int(np.sign(dx)) if abs(dx) > .2 * s else 0, int(np.sign(dy)) if abs(dy) > .2 * s else 0)])
+        if path and self.gate and len(path) < near_by:
+            g = self.gate; x, y = self.next_pos(); X, Y = g["x"] + self.ox, g["y"] + self.oy; mx, my = min(.6 * s, g["w"] / 2), min(.6 * s, g["h"] / 2); dx, dy = np.clip(x, X + mx, X + g["w"] - mx) - x, np.clip(y, Y + my, Y + g["h"] - my) - y
+            if g["w"] > g["h"]: dy = dy if abs(dx) < .5 * s else 0                 # line up with it first, away from its posts
+            else: dx = dx if abs(dy) < .5 * s else 0
+            self.path = path; self.goal = path[-1]; self.why = "trying a door"
+            for q in self.gates:
+                if abs(q["x"] - g["x"]) + abs(q["y"] - g["y"]) < 4 * s: q["at"] = q.get("at", 0) + 1
+            if g["at"] % 8 == 0:
+                for q in self.gates:
+                    if abs(q["x"] - g["x"]) + abs(q["y"] - g["y"]) < 4 * s: q["tried"] = self.taken; q["push"] += 1
             return self.go([(int(np.sign(dx)) if abs(dx) > .2 * s else 0, int(np.sign(dy)) if abs(dy) > .2 * s else 0)])
         if not path or len(path) < 2:
-            self.tried = self.tried[-1:] if not path else self.tried; self.why = "nowhere to go"; self.path = []; return self.go([list(WAYS)[self.rng.randrange(8)]])
-        self.path = path; self.goal = path[-1]; c = self.cell(); step = max(.5, (self.speed or 6 * s) * .05 / c); ways = []; k = 0.0
+            self.tried = self.tried if path else {}; self.why = "nowhere to go"; self.path = []; self.nowhere += 1
+            if self.nowhere % 12 == 0: self.refloor = True; self.floor = None if self.nowhere % 24 == 0 else self.floor; self.walls[:] = 0; self.doors[:] = 0      # perhaps we took a wall for the floor
+            return self.go([list(WAYS)[self.rng.randrange(8)]])
+        self.nowhere = 0; self.path = path; self.goal = path[-1]; c = self.cell(); step = max(.5, (self.speed or 6 * s) * .05 / c); ways = []; k = 0.0
         x, y = self.next_pos()
         F, (i0, j0) = self.free, self.free_at; ok = lambda x, y: 0 <= (i := self.at(x, y)[0] - i0) < F.shape[1] and 0 <= (j := self.at(x, y)[1] - j0) < F.shape[0] and F[j, i] > 0; last = None
         for _ in range(4):

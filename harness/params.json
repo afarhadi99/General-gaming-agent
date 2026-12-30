@@ -25,7 +25,7 @@
  "dungeon_reach": 7.0,
  "dungeon_edge": 4.0,
  "dungeon_far": 60.0,
- "dungeon_pick": 3,
+ "dungeon_pick": 1,
  "roll_push": 15.0,
  "roll_drag": 3.08,
  "roll_trust": 0.6,
