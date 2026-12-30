@@ -18,13 +18,13 @@ class Kind:
 
 class Thing:
     n = 0
-    def __init__(s, b, t): Thing.n += 1; s.id, s.kind, s.pts, s.x, s.y, s.w, s.h, s.area, s.vx, s.vy, s.ax, s.ay, s.born, s.seen, s.age, s.sent = Thing.n, b.kind, [(t, b.x, b.y)], b.x, b.y, b.w, b.h, b.area, 0.0, 0.0, 0.0, 0.0, t, t, 0, []; s.x0, s.y0, s.range, s.edge, s.lane, s.trail, s.obeyed, s.glass = b.x, b.y, 0.0, b.edge, None, [(t, b.x, b.y)], [], [(t, b.sx, b.sy)]
+    def __init__(s, b, t): Thing.n += 1; s.id, s.kind, s.pts, s.x, s.y, s.w, s.h, s.area, s.vx, s.vy, s.ax, s.ay, s.born, s.seen, s.age, s.sent = Thing.n, b.kind, [(t, b.x, b.y)], b.x, b.y, b.w, b.h, b.area, 0.0, 0.0, 0.0, 0.0, t, t, 0, []; s.x0, s.y0, s.range, s.edge, s.lane, s.trail, s.obeyed, s.glass, s.now = b.x, b.y, 0.0, b.edge, None, [(t, b.x, b.y)], [], [(t, b.sx, b.sy)], b
     def at(s, q):
         if s.lane is not None: w, L = s.lane; q = np.asarray(q, float); m = q <= L[-1, 0]; x, y = s.plain(q); X, Y = np.interp(q, L[:, 0], L[:, 1]), np.interp(q, L[:, 0], L[:, 2]); return np.where(m, w * X + (1 - w) * x, X + s.vx * (q - L[-1, 0])), np.where(m, w * Y + (1 - w) * y, Y + s.vy * (q - L[-1, 0]))
         return s.plain(q)
     def plain(s, q): q = np.minimum(q, 1.2); return s.x + s.vx * q + .5 * s.ax * q * q, s.y + s.vy * q + .5 * s.ay * q * q
     def saw(s, b, t):
-        s.glass = s.glass[-9:] + [(t, b.sx, b.sy)]; s.trail = s.trail[-14:] + [(t, b.x, b.y)]; s.pts = [p for p in s.pts if p[0] > t - 1.05][-6:] + [(t, b.x, b.y)]; s.x, s.y, s.edge = b.x, b.y, b.edge; s.seen = t; s.age += 1; s.range = max(s.range, abs(b.x - s.x0) + abs(b.y - s.y0))
+        s.glass = s.glass[-9:] + [(t, b.sx, b.sy)]; s.trail = s.trail[-14:] + [(t, b.x, b.y)]; s.pts = [p for p in s.pts if p[0] > t - 1.05][-6:] + [(t, b.x, b.y)]; s.x, s.y, s.edge, s.now = b.x, b.y, b.edge, b; s.seen = t; s.age += 1; s.range = max(s.range, abs(b.x - s.x0) + abs(b.y - s.y0))
         if not b.edge: s.w, s.h, s.area = b.w, b.h, b.area
         P = np.array(s.pts); q = P[:, 0] - t; n = len(q)                    # a curve through the last second of its path
         if n >= 5: M = np.stack([np.ones(n), q, q * q / 2], 1); w = np.linspace(.6, 1, n)[:, None]; c = np.linalg.lstsq(M * w, P[:, 1:] * w, rcond=None)[0]; (s.vx, s.vy), (s.ax, s.ay) = c[1], c[2]
@@ -56,7 +56,7 @@ class Dogfight(Skill):
     name = "dogfight"
     def __init__(self, a):
         super().__init__(a); self.kinds, self.things, self.shots, self.push, self.before = [], [], [], (0, 0), (0, 0); self.aims = [None, None]; self.odd = 0; self.good, self.pressed = None, []; self.id = None; self.pos = None; self.vel = np.zeros(2); self.look = []; self.size = None
-        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
+        self.new_world(); self.scrolls, self.depth, self.proof = 0, 1.0, []; self.slip, self.past_far = np.zeros(2), []; self.shape, self.shapes = None, []; self.drift, self.drifts, self.was_at = np.zeros(2), [], []
         self.keys = dict(WASD) if self.b.has(r"\bwasd\b") and self.b.dirs else self.b.dirs      # arrow keys can scroll the page under the game, letters never do
         self.trust, self.seen_me, self.aim, self.lost, self.fly, self.shot_v, self.target, self.tried, self.clicks, self.last_click, self.box = {}, -9.0, None, False, None, None, None, None, 0, -9.0, None
     # ---- a view that moves
@@ -190,7 +190,7 @@ class Dogfight(Skill):
             for j, b in enumerate(big):
                 d = np.hypot(px - b.x, py - b.y)
                 if not self.look and any(self.before): f = (self.fly.top if self.fly else .25 * self.W) * dt / np.hypot(*self.before); d = min(d, .005 * self.W + np.hypot(o.x + self.before[0] * f - b.x, o.y + self.before[1] * f - b.y), .01 * self.W + np.hypot(o.x + self.before[0] * f / 2 - b.x, o.y + self.before[1] * f / 2 - b.y))      # or it is ours, and went where we pushed
-                d += (0 if b.kind is o.kind else .03 * self.W) + (.04 * self.W if o.seen < t - 1.5 * dt else 0) - (.03 * self.W if o.id == self.id else 0)
+                d += (0 if b.kind is o.kind else .03 * self.W) + (.04 * self.W if o.seen < t - 1.5 * dt else 0) - (.03 * self.W if o.id == self.id else 0) + (.05 * self.W if o.id == self.id and self.shape and not self.like_me(b) else 0)
                 only = b.kind is o.kind and len(count[0].get(b.kind, ())) == len(count[1].get(b.kind, ())) == 1                      # the one and only: it can hardly be another
                 if d < (.17 if only else .07) * self.W + .15 * max(o.w, o.h) and np.hypot(o.x - b.x, o.y - b.y) < .16 * self.W: pairs.append((d, i, j))
         for i, o in enumerate(old):                                        # what has not stirred is matched first: labels and bars do not trade places
@@ -274,6 +274,9 @@ class Dogfight(Skill):
                 if s.hit and r < .9 * size and (o.flash or o in self.gone): o.kind.hits += 1; o.struck = t
                 elif not s.hit and np.hypot((a[0] + u * d[0] - o.x) / o.w, (a[1] + u * d[1] - o.y) / o.h) < .3 and .1 < u < .9 and not o.flash and o.seen == t and np.hypot(*(b - (o.x, o.y))) > .5 * size: o.kind.passes += 1
     # ---- who are we
+    def like_me(self, o):
+        """Our size and how solid we are stay the same when we flash or change colour."""
+        a, f = self.shape; b = getattr(o, 'now', o); return .72 < b.area / a < 1.4 and abs(b.area / (b.w * b.h) - f) < .16 and .7 < max(b.w, b.h) / self.size < 1.4
     def find_me(self, t):
         push = np.array(self.before, float); n = np.linalg.norm(push); stuck = False
         if self.pos is not None and self.id in {o.id for o in self.things if o.seen == t}:                                       # pushing without moving, near the rim of the picture: that is as far as it goes
@@ -287,17 +290,23 @@ class Dogfight(Skill):
             if o.seen < t or o.age < 1 or stuck and o.id == self.id: continue
             d = np.array((o.x - o.pts[-2][1], o.y - o.pts[-2][2])) if len(o.pts) > 1 else np.zeros(2); r = np.linalg.norm(d); k = o.id
             steps = np.diff(np.array(o.pts)[:, 1:], axis=0); steady = len(steps) >= 2 and r > 0 and np.hypot(*(steps - steps.mean(0)).T).max() < .15 * r      # drifting along evenly is no sign of obeying
-            if n and not steady and r > .004 * self.W and d @ push > .8 * n * r and all(d @ u < .6 * r for u in o.obeyed): o.obeyed.append(d / r)               # going our way once proves nothing: it has to follow us round a corner
+            if n and not steady and r > .004 * self.W and d @ push > .8 * n * r and all(u is None or d @ u < .6 * r for u in o.obeyed): o.obeyed.append(d / r)               # going our way once proves nothing: it has to follow us round a corner
             if n and not (steady and d @ push > .8 * n * r): self.trust[k] = .93 * self.trust.get(k, 0) + ((1 if d @ push > .8 * n * r else -.7) if r > .004 * self.W else -.12)
         live = {o.id: o for o in self.things}; self.trust = {k: v for k, v in self.trust.items() if k in live}; me = live.get(self.id)
         if me is not None and self.trust.get(me.id, 0) < -4: me = None; self.look = []
         rival = max((q for q in self.trust if len(live[q].obeyed) > 1 and live[q].seen == t and live[q].kind.hits < 3), key=self.trust.get, default=None)
         if me is not None and rival is not None and self.trust[rival] > max(3.5, self.trust.get(me.id, 0) + 3): me = live[rival]; self.look = []                                       # another thing obeys much better
+        blur = False
+        if me is not None and me.seen == t and self.shape and self.pos is not None and not self.like_me(me):      # that does not look like us: we changed places with something, or two things have merged
+            near = [o for o in self.things if o.seen == t and o is not me and self.like_me(o) and np.hypot(o.x - self.guess[0], o.y - self.guess[1]) < .05 * self.W]
+            if near: me = min(near, key=lambda o: np.hypot(o.x - self.guess[0], o.y - self.guess[1])); self.trust[me.id] = max(0.0, self.trust.get(me.id, 0), self.trust.get(self.id, 0) - 1); me.obeyed = me.obeyed or [None]
+            elif me.now.area > 1.4 * self.shape[0]: blur = True
         self.odd = self.odd + 1 if me is not None and self.look and me.kind not in self.look else 0
         if me is None or me.seen < t or self.odd > 5:                                      # out of sight: the thing that looks like us, or the one that obeys best
             alike = [o for o in self.things if o.kind in self.look and o.seen == t and .7 < max(o.w, o.h) / self.size < 1.4 and (o.range > .02 * self.W or t - o.born < 1) and (t - self.seen_me > .6 or np.hypot(o.x - self.pos[0], o.y - self.pos[1]) < .15 * self.W)] if self.size else []
-            if self.pos is not None and self.size and t - self.seen_me < 1 and (near := [o for o in self.things if o.seen == t and o.id != self.id and .75 < max(o.w, o.h) / self.size < 1.33 and np.hypot(o.x - self.guess[0], o.y - self.guess[1]) < (.08 if t - o.born < .5 else .04) * self.W]):
+            if self.pos is not None and self.size and t - self.seen_me < 1 and not self.shape and (near := [o for o in self.things if o.seen == t and o.id != self.id and .75 < max(o.w, o.h) / self.size < 1.33 and np.hypot(o.x - self.guess[0], o.y - self.guess[1]) < (.08 if t - o.born < .5 else .04) * self.W]):
                 me = min(near, key=lambda o: np.hypot(o.x - self.guess[0], o.y - self.guess[1])); self.trust[me.id] = max(-2.0, self.trust.get(me.id, 0))      # it changed its looks but it is where we should be
+            elif self.shape and self.pos is not None and (same := [o for o in self.things if o.seen == t and self.like_me(o) and np.hypot(o.x - self.guess[0], o.y - self.guess[1]) < .06 * self.W + .8 * self.fly.top * (t - self.seen_me)]): me = min(same, key=lambda o: np.hypot(o.x - self.guess[0], o.y - self.guess[1])); self.trust[me.id] = max(0.0, self.trust.get(me.id, 0))
             elif alike and self.pos is not None: me = min(alike, key=lambda o: np.hypot(o.x - self.pos[0], o.y - self.pos[1]) - 100 * self.trust.get(o.id, 0))
             else:
                 if t - self.seen_me > 6: self.look = []
@@ -305,15 +314,16 @@ class Dogfight(Skill):
                 if best is not None and self.trust[best] > (5 if self.look else 2) and live[best].seen == t: me = live[best]
         if me is not None and me.seen == t:
             p = np.array((me.x, me.y))
+            if blur: q = .5 * np.array((me.now.w, me.now.h)); p = np.clip(self.guess, p - q, p + q)      # merged: we are somewhere inside, most likely where we were going
             if self.fly is None: self.fly = Flight(.25 * self.W)
-            if self.pos is not None and me.id == self.id and self.seen_me == self.was and not stuck: self.fly.learn(self.v0, self.before, p - self.pos, self.dt)
+            if self.pos is not None and me.id == self.id and self.seen_me == self.was and not stuck and not blur: self.fly.learn(self.v0, self.before, p - self.pos, self.dt)
             jump = self.pos is None or me.id != self.id; self.id = me.id
             if jump: v = np.array((me.vx, me.vy))
             elif stuck: v = (p - self.pos) / self.dt
             else: v = self.fly.fly(self.v0, push, 4)[-1]; v = v + .5 * ((p - self.pos) / self.dt - sum(self.fly.fly(self.v0, push, 4)) / 4)
             self.pos, self.vel, self.seen_me, self.clicks = p, v, t, 0
             if self.pressed and self.trust.get(me.id, 0) > 5: self.good = self.pressed[-1]; self.pressed = []
-            if self.trust.get(me.id, 0) > 3 and me.kind.hits < 3 and len(me.obeyed) > 1: self.look = [q for q in self.look if q is not me.kind][-3:] + [me.kind]; self.sizes = (getattr(self, 'sizes', []) + [max(me.w, me.h)])[-40:]; self.size = float(np.median(self.sizes))
+            if not blur and not me.edge and self.trust.get(me.id, 0) > 2 and me.kind.hits < 3 and len(me.obeyed) > 1: self.look = [q for q in self.look if q is not me.kind][-3:] + [me.kind]; self.sizes = (getattr(self, 'sizes', []) + [max(me.w, me.h)])[-40:]; self.size = float(np.median(self.sizes)); self.shapes = (self.shapes + [(me.now.area, me.now.area / (me.now.w * me.now.h))])[-40:]; self.shape = tuple(np.median(self.shapes, 0)) if len(self.shapes) > 5 else None
         elif self.pos is not None:                                         # not in the picture: where we should be by now
             vs = self.fly.fly(self.vel, push, 4); self.pos = np.clip(self.pos + sum(vs) * SUB, self.box[:2], self.box[2:]); self.vel = vs[-1]
         self.v0 = self.vel; self.was = t
