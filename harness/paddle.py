@@ -30,7 +30,7 @@ class Rally(Skill):
     name = "paddle"; peeks = True
     LAG = .2                                                       # a reply takes effect one decision later
     def __init__(self, a):
-        super().__init__(a); b = self.b; self.mice = not b.dirs and b.mouse; self.me = [Me(), Me()]; self.push = (0, 0); self.probe = 0
+        super().__init__(a); self.deaf = {1: 0, -1: 0}; self.notme = None; b = self.b; self.mice = not b.dirs and b.mouse; self.me = [Me(), Me()]; self.push = (0, 0); self.probe = 0
         self.i = {"x": 0, "y": 1}.get(b.axis); self.bar = self.opp = None; self.speed = self.oppspeed = None; self.plan = {}; self.mouse = None; self.slip = 0.0
         self.old = self.back = None; self.balls = []; self.look = None; self.hits = []; self.pend = None; self.bricks = np.zeros((0, 4)); self.pace = 1.0; self.known = []; self.doubt = set(); self.votes = []; self.real = []; self.ghosts = []; self.taken = []
         self.lo = self.hi = self.far = None; self.lines = None; self.walls_seen = {}; self.n = 0; self.quiet = 0.0; self.lost_since = None; self.lost_long = False; self.oppseen = {}; self.want = None; self.alive = -9.0; self.keep = []
@@ -70,7 +70,7 @@ class Rally(Skill):
         """Wiggle, and see which bar follows. Returns a Program until we know."""
         e = self.eye; e.track(); keep = e.tracks; L = (e.W, e.H); got = None
         for i in ((0, 1) if self.i is None else (self.i,)):
-            e.tracks = [o for o in keep if (o.w, o.h)[i] > 1.8 * (o.w, o.h)[1 - i] and .03 * L[i] < (o.w, o.h)[i] < .4 * L[i]]
+            e.tracks = [o for o in keep if (o.w, o.h)[i] > 1.8 * (o.w, o.h)[1 - i] and .03 * L[i] < (o.w, o.h)[i] < .4 * L[i] and not (self.notme and self.notme[0] == i and abs((o.y, o.x)[i] - self.notme[1]) < .05 * L[1 - i])]
             m = self.me[i].update(e, self.push if self.mice else (self.push[0] * (i == 0), self.push[1] * (i == 1)), "xy"[i])
             if m is not None: got = (i, m)
         e.tracks = keep; self.probe += 1
@@ -80,6 +80,7 @@ class Rally(Skill):
                 c = sum(self.bar["face"]) / 2; self.side = 1 if c < (e.H, e.W)[self.i] / self.z / 2 else -1; self.line = self.bar["face"][1 if self.side > 0 else 0]      # the edge the ball meets
                 self.speed = 9e3 if self.mice else self.speed or .5 * L[self.i] / self.z; self.last = None; self.lost_since = None; self.lost_long = False; self.survey(); return None
             self.i = was
+        if self.lost_since and e.t - self.lost_since > 4: self.notme = None
         self.lost_since = e.t if self.lost_since is None else self.lost_since; self.lost_long = e.t - self.lost_since > 5; d = 1 if self.probe % 4 < 2 else -1; self.push = (d, d); self.why = "finding my paddle"
         p = self.prog()
         if self.mice: return p.hold((), 200, ((.5 + .12 * d) * e.W, (.5 + .12 * d) * e.H))
@@ -410,7 +411,11 @@ class Rally(Skill):
         if self.last is not None and not self.mice:                 # how fast do we go?
             q = [self.plan.get(round((t - .2) / .05) + j, 0) for j in range(4)]
             if abs(sum(q)) == 4 and e.dt < .25:
-                s = abs(p - self.last) / e.dt
+                s = abs(p - self.last) / e.dt; d = 1 if q[0] > 0 else -1
+                if (p - self.last) * d > .03 * self.img.shape[self.i] * e.dt: self.deaf = {k: max(0, n - 2) for k, n in self.deaf.items()}
+                else: self.deaf[d] += 1
+                if min(self.deaf.values()) > 2:                     # it ignores us both ways, so it is not at the end of its track: this is somebody else's paddle
+                    i, c = self.i, sum(b["face"]) / 2 * self.z; [self.__dict__.pop(k, None) for k in ("where", "speeds", "set", "rule", "whole", "sent")]; self.__init__(self.a); self.notme = i, c; return self.seek_me()
                 if s > .06 * self.img.shape[self.i]: self.speeds = getattr(self, "speeds", [])[-14:] + [s]; self.speed = sorted(self.speeds)[int(.7 * len(self.speeds))]
         self.last = p; self.spot_opponent(); self.tidy(); self.follow(t)
         if self.look: self.check_walls(); self.learn(t)
