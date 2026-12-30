@@ -196,8 +196,9 @@ class Side(Skill):
         if prev is None or prev.shape != cur.shape: dx = dy = 0; cut = prev is not None
         elif e.change < .0006: dx = dy = 0                                    # flat colours: even a slow slide changes only a few edges
         elif sure < .28 and e.change > .25: cut = True; dx = dy = 0
-        elif self.shift.rival or self.ratio: dx, dy = self.nearest(prev, cur, (dx, dy), self.shift.rival or [])
+        elif self.shift.rival or self.ratio: dx, dy = self.nearest(prev, cur, (dx, dy), self.shift.rival or [], guess if trust > .002 else None)
         elif dx or dy: dx, dy = finer(prev, cur, dx, dy, near)
+        if not self.ratio and not cut and prev is not None and prev.shape == cur.shape and abs(dx) > 11 and e.change > .03: self.behind(prev, cur, dx)
         if (dx or dy) and not cut:                                            # does the picture really slide, or is it water that glitters? Then most of it stays
             m = cv2.warpAffine(prev, np.float32([[1, 0, dx], [0, 1, dy]]), (cur.shape[1], cur.shape[0]), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE); part = busy(prev, cur); off = cv2.absdiff(m, cur)[part] > 22; still = e.diff[part] < 9
             if (off & still).mean() > max(.12, 1.5 * (~still & ~off).mean()): dx = dy = 0
@@ -216,12 +217,16 @@ class Side(Skill):
                 p = self.one.step(); self.empty = 0 if any(g.alive for g in self.one.goals) else self.empty + str(getattr(self.one, "why", "")).startswith("nothing left"); self.one.off |= self.empty > 2      # it plays for things to collect, and there are none
                 self.why = getattr(self.one, "why", ""); self.bad = min(30, self.bad + 1) if self.one.me and self.one.miss > .4 else max(0, self.bad - 1); self.one.off |= self.bad > 24      # its predictions keep failing: it does not understand this picture
                 return p
+        if self.ratio and not self.sure_ratio:                                # until now we took hills for ground now and then: the map and the speeds are nonsense
+            self.sure_ratio = True; self.atlas = self.place = None; self.places = []; self.bumps, self.graves, self.blinks, self.deaths, self.foes, self.pics, self.paces, self.log, self.steps, self.path = [], [], [], [], [], [], [], [], [], []; self.phys = None; self.copies = (); self.high = -1e9; self.fresh_high = e.t; self.search = False; self.doubt = 0.
+            if self.mode == "play" and self.me: self.me = (self.me[0] - self.ox, self.me[1] - self.oy, 0., 0., self.me[4]); self.ox = self.oy = 0; self.leap = self.plan = None; self.begin()
+            if self.me: self.high = self.me[0]
         if cut: self.moved_on()
         self.ox -= dx; self.oy -= dy                                          # where the top left corner of the picture is in the world
         self.stir(prev, dx, dy, cut); self.k += 1
         return {"find": self.find, "play": self.play, "roam": self.roam}[self.mode]()
 
-    def nearest(self, prev, cur, a, more):
+    def nearest(self, prev, cur, a, more, guess=None):
         """Layers far away slide more slowly than the ground, always by the same ratio, and often they fill more of the picture. Tiles that repeat
         look like a second layer too, but they are off by a fixed distance. So a ratio that holds at several speeds is a real layer."""
         a = finer(prev, cur, *a) if a[0] or a[1] else a; H, W = cur.shape; ax = int(abs(a[1]) > abs(a[0])); R = self.ratio
@@ -239,16 +244,29 @@ class Side(Skill):
             his = cv2.countNonZero((good & (top[2] > 20)).astype(np.uint8)) / area; found.append((top[0], his, top[1])); t = top[1]; z = top[0] * (1 - .004 * abs(t[0] - a[0]) - .004 * abs(t[1] - a[1]) - .012 * max(0, abs(t[0]) - 2.2 * abs(a[0]) - 5) - .012 * max(0, abs(t[1]) - 2.2 * abs(a[1]) - 5))
             if best is None or z > best[0]: best = (z, his, t)
         if R:
-            mine, his, t = found[list(dict.fromkeys(more)).index(more[-1])]
-            B = off((round(a[0] / R), round(a[1] / R)))[cut]; back = cv2.countNonZero((far & (B < 10)).astype(np.uint8)) / area      # are we on the far layer already, or does something still lie behind it?
-            return t if mine > .008 and mine > .7 * back else a
+            t = found[list(dict.fromkeys(more)).index(more[-1])][2]; slack = lambda s: np.minimum(off(s), np.minimum(off((s[0] + step[0], s[1] + step[1])), off((s[0] - step[0], s[1] - step[1]))))[cut]
+            rest = lambda s: cv2.countNonZero((far & (slack(s) > 20)).astype(np.uint8)) / area; odd = lambda s: 0. if guess is None else 3e-4 * min(30, abs(s[ax] - guess[ax]))      # where we should be on the screen by now says something too
+            return t if rest(t) + odd(t) + .001 < rest((round(a[0] / R), round(a[1] / R))) + odd(a) else a      # is this shift the near layer or the far one? What it leaves over must fit the other
+        least = max(.004, .25 * float(far.mean()))
         if abs(a[ax]) > 6:
-            self.seen_ratios = (self.seen_ratios + [(abs(a[ax]), [t[ax] / a[ax] for mine, _, t in found if mine > .012 and t[ax] * a[ax] > 0])])[-14:]
+            self.seen_ratios = (self.seen_ratios + [(abs(a[ax]), [t[ax] / a[ax] for mine, _, t in found if mine > least and t[ax] * a[ax] > 0])])[-14:]
             for q in {round(v, 1) for _, vs in self.seen_ratios for v in vs if 1.25 < v < 6}:
                 hit = [(n, v) for n, vs in self.seen_ratios for v in vs if abs(v - q) < .09]; n = [h[0] for h in hit]
                 if len(set(n)) > 3 and max(n) > 1.5 * min(n) and len(set(n)) >= .6 * len({v[0] for v in self.seen_ratios}): self.ratio = float(np.median([h[1] for h in hit])); break
-        return best[2] if best[0] > max(.012, .1 * best[1], .3 * float(far.mean())) else a
-    ratio = None; seen_ratios = []
+        if best[0] <= max(.1 * best[1], least) or not a[ax]: return a
+        q = best[2][ax] / a[ax]; twins = {n for n, vs in self.seen_ratios if any(abs(v - q) < .12 for v in vs)}; return best[2] if len(twins) > 2 else a      # seen once, it may be a row of bricks that fits one brick further on
+    def behind(self, prev, cur, x):
+        """We know how the ground slides. Does something behind it slide more slowly?"""
+        H, W = cur.shape; a, b = cur[H // 8:-8, W // 4:-W // 4], prev[H // 8:-8]; k = 1 if x > 0 else -1; q = W // 4
+        def at(s): return cv2.absdiff(a[::3, ::2].copy(), b[::3, q - s:q - s + a.shape[1]][:, ::2].copy())
+        rich = cv2.subtract(cv2.dilate(a, BOX), cv2.erode(a, BOX))[::3, ::2] > 25; far = rich & (np.minimum(at(x), np.minimum(at(x + 1), at(x - 1))) > 20); n = int(far.sum())
+        if n < .02 * far.size: return
+        f = [(int((far & (at(k * s) < 10)).sum()), s) for s in range(max(2, abs(x) // 6), int(abs(x) / 1.2))]; best = max(f); mid = sorted(f)[len(f) // 2][0]
+        if best[0] < .4 * n or best[0] < 1.6 * mid: return
+        self.behinds = (self.behinds + [(abs(x), abs(x) / best[1])])[-12:]; v = float(np.median([r for _, r in self.behinds])); hit = {m for m, r in self.behinds if abs(r - v) < .1 * v}
+        if len(hit) > 3 and max(hit) > 1.5 * min(hit) and len(hit) > .6 * len(self.behinds): self.ratio = float(np.median([r for m, r in self.behinds if m in hit and abs(r - v) < .1 * v]))
+    behinds = []
+    ratio = None; seen_ratios = []; sure_ratio = False
     def loose(self, prev, cur, near):
         """While the picture slides, what stays where it is, such as the score, is fixed to the glass."""
         if prev is None or prev.shape != cur.shape: return near
@@ -282,6 +300,7 @@ class Side(Skill):
             if abs(x) >= W or abs(y) >= H: continue
             new = 0 if i == n - 1 else 255; d = off(p, x, y, new); fx, fy = (round(x / R), round(y / R)) if R else (0, 0)
             if (fx, fy) != (x, y): d = np.minimum(d, off(p, fx, fy, new))
+            if R and abs(x) > 3: d = np.minimum(d, off(p, round(x / R / R), round(y / R / R), new))      # and what is still further away
             m = np.minimum(m, d)
             if x or y: glass = np.minimum(glass, off(p, 0, 0, new))          # what stays where it is on the screen, like the score. Or like us
         self.moving = (m > 20).astype(np.uint8) * 255; self.lively = self.moving & ((glass > 20).astype(np.uint8) * 255)
@@ -510,12 +529,15 @@ class Side(Skill):
     def chart(self, x, y):
         """Going to the right is a good start. When it no longer helps, look for places where we have not been."""
         if self.atlas is None: self.atlas = Atlas(self.size)
-        t = self.eye.t; w = self.size[0]; a = self.atlas; a.centre(x, y); a.been(x, y)
+        t = self.eye.t; w = self.size[0]; a = self.atlas; a.centre(x, y); r, c = (int(v) for v in a.cell(x, y))
+        if a.seen[r, c] == 0: self.news = t
+        a.been(x, y)
+        if self.search and t - max(self.news, self.began) > 7: self.search = False; self.fresh_high = t      # we find nothing new: back to where the level goes on
         if x > self.high + (6 if self.search else 1) * w: self.high = x; self.fresh_high = t; self.search = False
-        if not self.search and t - self.fresh_high > max(1.5, 5. - 1.2 * self.hunts): self.search = True; self.hunts += 1; a.V[:] = 1e4; a.work = None
+        if not self.search and t - self.fresh_high > max(1.5, 5. - 1.2 * self.hunts): self.search = True; self.began = t; self.hunts += 1; a.V[:] = 1e4; a.work = None
         if self.k % 2 == 0 or self.search: a.draw(self.mask if not self.thin else self.G.solid[:, self.pad:-self.pad], self.tops, self.ox, self.oy, self.frame())
         if self.search: a.think(x, y, self.phys["jump"] ** 2 / 2 / self.phys["g"])
-    hunts = 0; tops = None
+    hunts = 0; tops = None; news = began = -99.
     mask = None
     def mask_under(self):
         if self.mask is None or self.mask.shape != self.eye.gray.shape: return True
