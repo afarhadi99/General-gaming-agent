@@ -28,4 +28,5 @@ class Judge:
         """The kind of page to get past now, or None. What did not help is tried less and less often."""
         a = s.a
         if s.said in ("", "playing") or not s.twice or getattr(a.skill, "in_game", False) or t - s.tried < s.gap or t - a.play_since < 1 or t - a.watcher.changed < 1.5: return None
+        if not a.adrift(t) and (s.said != "over" or t - a.watcher.changed < 2.5): return None              # a skill at work is stopped only by the end of the game, as in Agent.heed
         s.gap = min(60.0, 2 * s.gap); s.tried = t; s.twice = False; return s.said
