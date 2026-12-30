@@ -470,7 +470,7 @@ class Push(Table):
             if len(goals) == len(boxes) - 1 and self.origin not in goals: goals = goals | {self.origin}      # one is missing: it must be under our feet
             if len(goals) < len(boxes): self.over += 1; self.why = f"{len(boxes)} boxes but {len(goals)} goals"; return self.restart() if self.over > 3 else None
             self.pressed_ = 0; self.led(); self.map = (wall, goals); self.plan = duel.Pushes(P.shape[:2], wall, goals, boxes, self.me); self.turns = 0; self.why = "the room is clear: plan"; return None
-        s = self.plan; self.turns += 1; done = s.work(32000)
+        s = self.plan; self.turns += 1; done = s.work(5000)
         if not done and self.turns < 350: self.why = f"planning, {len(s.seen)} positions"; return None
         if not s.path: self.fails += 1; self.why = "no way to solve it from here"; return self.restart()
         self.moves = s.path; self.box = s.boxes; return self.act()

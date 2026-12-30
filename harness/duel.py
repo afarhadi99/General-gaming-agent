@@ -123,57 +123,79 @@ class Discs:
         return v
 
 class Pushes:
-    """The way to push every box onto a goal: best first over pushes, with the figure's own walking filled in afterwards."""
+    """The way to push every box onto a goal: best first over pushes, with the figure's own walking filled in afterwards.
+    A set of cells is one whole number with a bit for each cell, so that flooding the room takes a few steps however large it is."""
     WAY = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
     def __init__(self, shape, wall, goals, boxes, me):
-        self.shape = shape; R, C = shape; self.floor = {(r, c) for r in range(R) for c in range(C)} - set(wall); self.goals, self.boxes, self.me = goals, frozenset(boxes), me; self.path = None; self.far = {}; self.load = 0
+        self.shape = shape; R, C = shape; W = self.W = C + 2; self.bit = lambda q: 1 << ((q[0] + 1) * W + q[1] + 1); self.cell = lambda b: (lambda i: (i // W - 1, i % W - 1))(b.bit_length() - 1); bits = lambda qs: sum(map(self.bit, qs))
+        self.floor = {(r, c) for r in range(R) for c in range(C)} - set(wall); self.room = bits(self.floor); self.goal = bits(set(goals) & self.floor); self.boxes, self.me = frozenset(boxes), me; self.path = None; self.step = {"left": -1, "right": 1, "up": -W, "down": W}; self.far = []
         for g in goals:                                                          # how many pushes from every cell to this goal, if nothing else stood there
             d = {g: 0}; todo = [g]
             for q in todo:
                 for dr, dc in self.WAY.values():
                     a, b = (q[0] - dr, q[1] - dc), (q[0] - 2 * dr, q[1] - 2 * dc)
                     if a in self.floor and b in self.floor and a not in d: d[a] = d[q] + 1; todo.append(a)
-            self.far[g] = d
-        self.live = set().union(*self.far.values()) if goals else set(); s = (self.boxes, self.reach(self.boxes, me)[0]); self.seen = {s: None}; self.n = 0; self.heap = [(self.guess(self.boxes), 0, 0, s, me)]
-    def reach(self, boxes, me):
-        seen = {me: None}; todo = [me]
-        for q in todo:
-            for w, (dr, dc) in self.WAY.items():
-                a = (q[0] + dr, q[1] + dc)
-                if a in self.floor and a not in boxes and a not in seen: seen[a] = (q, w); todo.append(a)
-        self.load += len(todo); return min(seen), seen
+            self.far.append((self.bit(g), {self.bit(q): v for q, v in d.items()}))
+        self.live = 0
+        for _, d in self.far:
+            for q in d: self.live |= q
+        self.near = {}
+        for q in self.floor: self.near[self.bit(q)] = sorted((d[self.bit(q)], g) for g, d in self.far if self.bit(q) in d)
+        box = bits(boxes); at = self.bit(me); s = (box, self.first(self.flood(self.room & ~box, at))); self.seen = {s: None}; self.n = self.load = 0; self.heap = [(self.guess(box), 0, 0, s, at)]
+    @staticmethod
+    def first(m): return m & -m
+    def flood(self, free, at):
+        W = self.W
+        while True:
+            n = at | (at << 1 | at >> 1 | at << W | at >> W) & free
+            if n == at: return at
+            at = n
     def guess(self, boxes):
-        """Each box to a goal of its own, nearest pairs first. None when some box can get to no goal."""
-        pairs = sorted((self.far[g][b], b, g) for b in boxes for g in self.goals if b in self.far[g]); left, free = set(boxes), set(self.goals); total = 0
+        """Each box to a goal of its own, nearest pairs first."""
+        pairs = []
+        while boxes: b = boxes & -boxes; boxes ^= b; pairs += [(d, b, g) for d, g in self.near[b]]
+        pairs.sort(); used = taken = total = 0
         for d, b, g in pairs:
-            if b in left and g in free: left.remove(b); free.remove(g); total += d
-        return total + 12 * len(left)
-    def jammed(self, b, boxes):
+            if not used & b and not taken & g: used |= b; taken |= g; total += d
+        return total
+    def jammed(self, z, boxes):
         """A square of four walls and boxes can never move again."""
-        solid = lambda q: q not in self.floor or q in boxes
-        return any(all(solid(q) for q in four) and any(q in boxes and q not in self.goals for q in four) for i in (-1, 1) for j in (-1, 1) for four in [((b[0], b[1]), (b[0] + i, b[1]), (b[0], b[1] + j), (b[0] + i, b[1] + j))])
-    def work(self, cells):
-        """True when a way is found, or when there is none. Walking is most of the work, so the limit counts cells walked over."""
-        self.load = 0
-        while self.heap and self.load < cells:
-            _, _, g, s, me = heapq.heappop(self.heap); boxes = s[0]
-            if boxes <= self.goals: self.trace(s, me); return True
-            _, near = self.reach(boxes, me)
-            for b in boxes:
-                for w, (dr, dc) in self.WAY.items():
-                    a, z = (b[0] - dr, b[1] - dc), (b[0] + dr, b[1] + dc)
-                    if a not in near or z not in self.live or z in boxes: continue
-                    new = boxes - {b} | {z}
+        W = self.W; solid = ~self.room | boxes
+        for i in (1, -1):
+            for j in (W, -W):
+                four = z | (z << 1 if i > 0 else z >> 1); four |= four << W if j > 0 else four >> W
+                if solid & four == four and boxes & four & ~self.goal: return True
+        return False
+    def work(self, positions):
+        """True when a way is found, or when there is none. The limit counts the positions looked at, new or not."""
+        self.load = 0; push = [(w, k) for w, k in self.step.items()]
+        while self.heap and self.load < positions:
+            _, _, g, s, me = heapq.heappop(self.heap); box = s[0]
+            if not box & ~self.goal: self.trace(s, me); return True
+            near = self.flood(self.room & ~box, me); left = box
+            while left:
+                b = left & -left; left ^= b
+                for w, k in push:
+                    a, z = (b >> k, b << k) if k > 0 else (b << -k, b >> -k)
+                    if not a & near or not z & self.live or z & box: continue
+                    new = box ^ b | z; self.load += 1
                     if self.jammed(z, new): continue
-                    n = (new, self.reach(new, b)[0])
+                    n = (new, self.first(self.flood(self.room & ~new, b)))
                     if n in self.seen: continue
                     self.seen[n] = (s, me, b, w); self.n += 1; heapq.heappush(self.heap, (g + 1 + 2.5 * self.guess(new), self.n, g + 1, n, b))
-            if len(self.seen) > 150000: self.heap = []
+            if len(self.seen) > 300000: self.heap = []
         return not self.heap
+    def walk(self, box, me):
+        seen = {me: None}; todo = [me]; free = self.room & ~box
+        for q in todo:
+            for w, k in self.step.items():
+                a = q << k if k > 0 else q >> -k
+                if a & free and a not in seen: seen[a] = (q, w); todo.append(a)
+        return seen
     def trace(self, s, me):
         out = []
         while self.seen[s] is not None:
-            old, stood, b, w = self.seen[s]; dr, dc = self.WAY[w]; q = (b[0] - dr, b[1] - dc); _, near = self.reach(old[0], stood); steps = [w]
+            old, stood, b, w = self.seen[s]; k = self.step[w]; q = b >> k if k > 0 else b << -k; near = self.walk(old[0], stood); steps = [w]
             while near[q] is not None: q, way = near[q]; steps.append(way)
             out = steps[::-1] + out; s = old
         self.path = out
