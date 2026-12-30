@@ -8,8 +8,8 @@ import launch
 g = games.load()[run.name.rsplit("-s", 1)[0]]; A = Agent(); learn, watch = launch.Launch.learn, launch.Launch.watch; now = [0]
 def show(s):
     was = s.at; learn(s)
-    print(f"   {now[0]:.1f} {s.result}: from ({was[0]:.0f},{was[1]:.0f}) now ({s.at[0]:.0f},{s.at[1]:.0f}) r{s.r:.0f} picture {s.picture is not None} shift {s.shift[0]:.0f},{s.shift[1]:.0f} lost {s.lost_camera} raw {s.raw} sign {s.sign} golf {s.golf} off {s.off():.2f} grip {s.grip[0]:.0f},{s.grip[1]:.0f} curve {tuple(round(float(c), 1) for c in getattr(s, 'curve', ()))} grav {tuple(round(q) for q in s.grav())} lag {s.lag} last v {s.speeds[-1][1] if s.speeds else 0:.0f}")
-    print("      seen", [(round(o[0], 2), [tuple(int(v) for v in p) for p in o[1][:4]]) for o in s.obs[:9]]); print("      path", [tuple(int(v) for v in p) for p in s.path][:12], "targets", [(round(w, 2), int(p.x), int(p.y), int(p.r)) for w, p in s.targets[:4]])
+    print(f"   {now[0]:.1f} {s.result}: from ({was[0]:.0f},{was[1]:.0f}) now ({s.at[0]:.0f},{s.at[1]:.0f}) r{s.r:.0f} picture {s.picture is not None} shift {s.shift[0]:.0f},{s.shift[1]:.0f} lost {s.lost_camera} raw {s.raw} carry {[round(c, 2) for c in s.carry]} sign {s.sign} golf {s.golf} off {s.off():.2f} grip {s.grip[0]:.0f},{s.grip[1]:.0f} curve {tuple(round(float(c), 1) for c in getattr(s, 'curve', ()))} grav {tuple(round(q) for q in s.grav())} lag {s.lag} last v {s.speeds[-1][1] if s.speeds else 0:.0f}")
+    print("      seen", [(round(o[0], 2), [tuple(int(v) for v in p) for p in o[1][:4]]) for o in s.obs[:9]]); print("      path", [tuple(int(v) for v in p) for p in s.path][:12], "walls", [tuple(int(v) for v in c) for c in s.wall_cols], "targets", [(round(w, 2), int(p.x), int(p.y), int(p.r)) for w, p in s.targets[:4]])
 launch.Launch.learn = show; note = ""; log = [json.loads(l) for l in run.with_suffix(".jsonl").read_text().splitlines()]
 for f, l in zip(sorted(run.glob("*.jpg")), log):
     now[0] = t = l["t"]
