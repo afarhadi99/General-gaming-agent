@@ -18,14 +18,14 @@ FAR = 31                                                         # paths are for
 HIT = 60.0                                                       # one hit costs as much as this many kills
 
 class Thing:
-    __slots__ = ("x", "y", "w", "h", "area", "col", "vx", "vy", "age", "small", "born", "still", "kind", "tone", "path", "hit", "gift", "obey", "id")
+    __slots__ = ("x", "y", "w", "h", "area", "col", "vx", "vy", "age", "small", "born", "still", "kind", "tone", "path", "hit", "gift", "obey", "id", "risk")
     def __init__(o, x, y, w, h, area, col):
-        o.x, o.y, o.w, o.h, o.area, o.col = x, y, w, h, area, col; o.vx = o.vy = 0.0; o.age = o.still = 0; o.small = o.gift = False; o.born = (x, y); o.kind = ""; o.tone = 0; o.path = []; o.hit = 0; o.obey = {}; o.id = 0
+        o.x, o.y, o.w, o.h, o.area, o.col = x, y, w, h, area, col; o.vx = o.vy = 0.0; o.age = o.still = 0; o.small = o.gift = False; o.born = (x, y); o.kind = ""; o.tone = 0; o.path = []; o.hit = 0; o.obey = {}; o.id = 0; o.risk = 0.0
 
 def tone(c):
-    """A rough name for a colour: dark or light grey, or one of twelve hues."""
+    """A rough name for a colour: one of four greys, or one of twelve hues."""
     b, g, r = (float(v) for v in c); hi, lo = max(b, g, r), min(b, g, r)
-    if hi - lo < .25 * hi + 10: return 12 + (hi > 170)
+    if hi - lo < .25 * hi + 10: return 12 + (hi > 90) + (hi > 150) + (hi > 210)
     q = (g - b) / (hi - lo) if hi == r else 2 + (b - r) / (hi - lo) if hi == g else 4 + (r - g) / (hi - lo)
     return int(round(2 * q)) % 12
 
@@ -52,9 +52,9 @@ class Gunner(Skill):
         self.face = None if side and up else "right" if side else "up" if up else None
         if self.ax != self.ay: self.face = self.face if self.face == ("up" if self.ax else "right") else None
         self.gifts = b.has(r"\bcollect|\bpower|\bpick|\bgrab|\bupgrade|\bbonus|\bcapsule|\bpresent|\bgives?\b|\bextra\b|\bboost|\bheal|\brepair|\bshields?\b|\bcatch")
-        self.flow = Flow(); self.near, self.luck, self.births, self.time, self.busy_at = np.zeros(42), np.zeros(42), np.zeros((2, 42)), np.zeros(2), -9.0; self.fly, self.my = {}, np.zeros(42); self.bad = {}; self.shots = []; self.theirs = []
+        self.flow = Flow(); self.near, self.luck, self.births, self.time, self.busy_at = np.zeros(48), np.zeros(48), np.zeros((2, 48)), np.zeros(2), -9.0; self.fly, self.my = {}, np.zeros(48); self.bad = {}; self.shots = []; self.theirs = []
         self.reset_ship(); self.things, self.gone, self.graves, self.t0 = [], [], [], None; self.solid = self.solid_was = None; self.sv = np.zeros(2)
-        self.plan = [(0, 0)] * 4; self.running = [(0, 0)] * 4; self.probe = 0; self.known = False; self.sizes = []; self.count = 0; self.found_at = -99.0; self.died = -99.0; self.frozen = 0; self.field = self.guess = None; self.looked = 0
+        self.plan = [(0, 0)] * 4; self.running = [(0, 0)] * 4; self.probe = 0; self.known = False; self.sizes = []; self.count = 0; self.found_at = -99.0; self.died = -99.0; self.frozen = 0; self.field = self.guess = None; self.looked = 0; self.lines = []; self.solid_was = None
     def reset_ship(self):
         self.pic = self.pics = None; self.me = None; self.miss = 99; self.size = None; self.speed = [None, None]; self.speeds = [[], []]; self.lo, self.hi, self.bump = {}, {}, {}; self.doubt = 0; self.slim = 0; self.offset = None; self.numb = set()
 
@@ -99,7 +99,7 @@ class Gunner(Skill):
         n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), connectivity=8); big = np.zeros(n, bool); thick = 1.7 * max(min(s) / k, unit or 0)
         for i in np.flatnonzero(st[1:, 4] > lim) + 1:
             x, y, w, h, area = (int(v) for v in st[i])
-            if min(w, h) > thick and area > .45 * w * h and not any(x * k - 10 < gx < (x + w) * k + 10 and y * k - 10 < gy < (y + h) * k + 10 for gx, gy, *_ in self.graves): big[i] = True
+            if min(w, h) > thick and area > .45 * w * h and (self.was_solid(x, y, w, h) or not any(x * k - 10 < gx < (x + w) * k + 10 and y * k - 10 < gy < (y + h) * k + 10 for gx, gy, *_ in self.graves)): big[i] = True
         rock = None
         if big.any(): rock = big[lab]; m = m & ~rock
         n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
@@ -119,11 +119,18 @@ class Gunner(Skill):
         if self.solid is not None:                                # crumbs at the rim of something solid belong to it
             near = cv2.dilate((self.solid > .3).astype(np.uint8), np.ones((7, 7), np.uint8)); q = 4 * k; out = [o for o in out if not near[min(near.shape[0] - 1, int(o.y / q)), min(near.shape[1] - 1, int(o.x / q))]]
         return out
+    def was_solid(self, x, y, w, h):
+        """Did a good part of this place hold something solid a moment ago, moved on with the ground?"""
+        m = self.solid_was
+        if m is None: return False
+        q = 4; dx, dy = self.sv * .2 / self.k; x, y = x - dx, y - dy; c = m[int(max(0, y / q)):int(max(0, (y + h) / q)) + 1, int(max(0, x / q)):int(max(0, (x + w) / q)) + 1]; return c.size > 0 and float((c > .4).mean()) > .3
     def usual(self, soft, x, y, w, h, box):
         """Is this heap painted in the colour of the enemies we know?"""
         c = np.median(soft[y:y + h, x:x + w][box], 0); return getattr(self, "paint", None) is not None and float(np.abs(c - self.paint).max()) < 25
     def thing(self, soft, x, y, w, h, area):
-        k = self.k; c = soft[min(soft.shape[0] - 1, int(y + h / 2)), min(soft.shape[1] - 1, int(x + w / 2))].astype(np.float32); o = Thing((x + w / 2) * k, (y + h / 2) * k, w * k, h * k, area * k * k, c); o.tone = tone(c); s = min(self.size) if self.size else .03 * self.eye.W
+        k = self.k; c = soft[min(soft.shape[0] - 1, int(y + h / 2)), min(soft.shape[1] - 1, int(x + w / 2))].astype(np.float32)
+        if w * h < 150: q = self.im[int(y):int(np.ceil(y + h)), int(x):int(np.ceil(x + w))].reshape(-1, 3); c = q[q.max(1).argmax()].astype(np.float32) if len(q) else c      # a small one is as bright as its brightest point
+        o = Thing((x + w / 2) * k, (y + h / 2) * k, w * k, h * k, area * k * k, c); o.tone = tone(c); s = min(self.size) if self.size else .03 * self.eye.W
         o.small = max(w, h) * k < max(.6 * s, 8); o.tone = 3 * o.tone + (0 if max(w, h) <= 4 else 1 if max(w, h) <= 9 else 2); return o
 
     # ---- following
@@ -148,7 +155,7 @@ class Gunner(Skill):
                 a, b = int(i[q]), int(j[q])
                 if a not in joined and b not in used: joined.add(a); used.add(b); self.join(new[a], old[b], dt)
         bx = self.box(); foes = [o for o in self.things if o.kind == "foe" and o.still < 6 and not o.small]; F = np.array([(o.x, o.y) for o in foes]) if foes else np.zeros((0, 2)); lost = [o for q, o in enumerate(old) if q not in used and o.kind == "foe" and not o.gift and bx[0] + .02 * W < o.x < bx[2] - .02 * W and bx[1] + .02 * H_ < o.y < bx[3] - .02 * H_]
-        self.graves = [g for g in self.graves if self.eye.t - g[2] < .7] + [(o.x + o.vx * dt * .5, o.y + o.vy * dt * .5, self.eye.t, o.w * o.h, o.col) for o in lost]; s = max(self.size) if self.size else .05 * W
+        self.graves = [g for g in self.graves if self.eye.t - g[2] < .7] + [(o.x + o.vx * dt * .5, o.y + o.vy * dt * .5, self.eye.t, o.w * o.h, o.col) for o in lost if self.shot_at(o)]; s = max(self.size) if self.size else .05 * W
         r = s + 1.1 * self.their_speed() * dt; share = 0.0
         if len(F): gx, gy = np.meshgrid((np.arange(16) + .5) * W / 16, (np.arange(12) + .5) * H_ / 12); share = float((np.maximum(np.abs(gx[..., None] - F[:, 0]), np.abs(gy[..., None] - F[:, 1])).min(2) < r).mean())
         if len(F): self.busy_at = self.eye.t
@@ -169,10 +176,15 @@ class Gunner(Skill):
         self.gone = [o for q, o in enumerate(old) if q not in used and o.age and o.hit == 0 and o.kind in ("theirs", "foe")]
         for o in self.gone: o.hit = 1; o.x += o.vx * dt; o.y += o.vy * dt
         self.near *= .9995; self.luck *= .9995; self.things = new
+    def shot_at(self, o):
+        """Could one of our shots have hit it? Only then does its end leave an explosion or a present."""
+        if self.me is None or self.miss > 8: return True
+        a, _ = self.rel(o.x, o.y); i = 1 if self.unit()[0] else 0; p, w = (o.x, o.y)[i], .5 * ((o.w, o.h)[i] + self.size[i]) + 6
+        return a > 0 and (any(abs(q - p) < w for q in self.lines) or any(b.kind == "ours" and abs((b.x, b.y)[i] - p) < w for b in self.things))
     def join(self, n, o, dt):
         vx, vy = (n.x - o.x) / dt, (n.y - o.y) / dt
         if o.hit: vx, vy = (n.x - o.x) / dt + o.vx, (n.y - o.y) / dt + o.vy
-        n.age, n.kind, n.born, n.obey, n.id, n.gift = o.age + 1, o.kind, o.born, o.obey, o.id, o.gift; u = 1.0 if o.age == 0 or abs(vx - o.vx) + abs(vy - o.vy) > .3 * (abs(o.vx) + abs(o.vy)) else .5; n.vx, n.vy = u * vx + (1 - u) * o.vx, u * vy + (1 - u) * o.vy
+        n.age, n.kind, n.born, n.obey, n.id, n.gift, n.risk = o.age + 1, o.kind, o.born, o.obey, o.id, o.gift, o.risk; u = 1.0 if o.age == 0 or abs(vx - o.vx) + abs(vy - o.vy) > .3 * (abs(o.vx) + abs(o.vy)) else .5; n.vx, n.vy = u * vx + (1 - u) * o.vx, u * vy + (1 - u) * o.vy
         s = .2 * max(n.w, n.h) + 2
         if abs(n.x - n.born[0]) + abs(n.y - n.born[1]) > s: n.born = (n.x, n.y); n.still = 0
         else: n.still = o.still + 1
@@ -198,7 +210,7 @@ class Gunner(Skill):
     def rel(self, x, y): f = self.unit(); dx, dy = x - self.me[0], y - self.me[1]; return dx * f[0] + dy * f[1], dx * abs(f[1]) + dy * abs(f[0])
 
     # ---- finding ourselves
-    def v(self, i): return self.speed[i] or (.35 if i == 0 else .35) * self.eye.H
+    def v(self, i): return self.speed[i] or (.6 * min(self.wide) if self.mouse else .35 * self.eye.H)
     def moved(self, plan): return np.array([sum(p[i] for p in plan) * .05 * self.v(i) for i in (0, 1)])
     def clip(self, p): b = self.box(); return np.array([min(max(p[i], self.lo.get(i, b[i])), self.hi.get(i, b[2 + i])) for i in (0, 1)])
     def fresh(self, x, y):
@@ -338,7 +350,9 @@ class Gunner(Skill):
         for k in range(K): a, b = moves[int(best[k, i, j])]; i += a; j += b; out += [(a, b)] * 2; self.path.append((X[i], Y[j]))
         self.risk = float(V[at0[0], at0[1]]); return out[:4]
     def threat(self, o):
-        """How sure we are that touching this hurts."""
+        """How sure we are that touching this hurts. One that flickers keeps the worst it has shown."""
+        o.risk = max(.93 * o.risk, self.judge(o)); return o.risk
+    def judge(self, o):
         if o.kind != "foe":
             n, l = self.near[o.tone], self.luck[o.tone]; q = float(np.clip((n + 1.5) / (2 * l + 1) - .6, 0, 1))
             if self.time[1] > 2: rate = (self.births[:, o.tone] + (.5, .1)) / (self.time + 1); q = float(np.clip(1.2 - 1.6 * rate[1] / rate[0], 0, 1))
@@ -379,6 +393,7 @@ class Gunner(Skill):
         if seen is not None:
             if self.miss == 0 and was is not None and self.found_at < e.t: self.learn(was, seen, dt); self.doubt += 9 * self.deaf(was, seen)
             self.me, self.miss = np.array(seen, float), 0
+            if self.mouse: self.beside()
         else: self.miss += 1
         if self.doubt > 4: self.reset_ship(); self.things = []
         if self.me is None or self.miss > 4:
@@ -387,7 +402,7 @@ class Gunner(Skill):
         over = lambda o: abs(o.x - me[0]) < .45 * (w + o.w) and abs(o.y - me[1]) < .45 * (h + o.h) and (o.kind == "me" or o.age and self.speed_of(o) < 1.3 * max(self.v(0), self.v(1)) and (o.tone // 3 == tone(np.median(self.pics[0].reshape(-1, 3), 0)) or o.w * o.h < 4 * w * h and abs(o.x - me[0]) < .75 * w))
         ours = [o for o in self.things if over(o) and not o.gift]
         for o in ours: o.kind = "me"
-        rest = [o for o in self.things if o.kind != "me" and o.still < 6]; gifts = [o for o in rest if o.gift]; foes = [o for o in rest if o.kind == "foe" and not o.gift and not o.small][:70]
+        self.lines = (self.lines + [float(me[1 if self.unit()[0] else 0])])[-8:]; rest = [o for o in self.things if o.kind != "me" and o.still < 6]; gifts = [o for o in rest if o.gift]; foes = [o for o in rest if o.kind == "foe" and not o.gift and not o.small][:70]
         shots = [o for o in rest + self.gone if o.kind in ("theirs", "speck") and self.threat(o) > .25][:90]
         many = [o for o in foes if o.age > 1 and self.speed_of(o) > .03 * e.W]
         if len(many) >= 3:                                       # several alike: this is what one enemy looks like
@@ -401,7 +416,22 @@ class Gunner(Skill):
         self.probe += 1; q = self.probe % 12; i = q // 6; d = 1 if q % 6 < 3 else -1; i = i if self.ax and self.ay else 0 if self.ax else 1; return [(d, 0) if i == 0 else (0, d)] * 4
     def keys(self, plan):
         b, p = self.b.dirs, self.prog(); on = lambda n: self.fire if n < 3 else None
+        if self.mouse: return self.point(plan, p, on)
         for n, (x, y) in enumerate(plan): p.hold([b.get("right" if x > 0 else "left") if x else None, b.get("down" if y > 0 else "up") if y else None, on(n)], 50)
         return p
+    def point(self, plan, p, on):
+        """The ship goes to the pointer: put it where we want to be in a moment. Some games keep the ship a little beside it."""
+        x0, y0, x1, y1 = self.box(); now = np.array(self.a.cursor or ((x0 + x1) / 2, (y0 + y1) / 2), float); step = .05 * np.array([self.v(0), self.v(1)])
+        if self.me is None or self.miss > 4: at = np.array([(x0 + x1) / 2, (y0 + y1) / 2]) + (self.probe % 3 - 1.5) * 4 * step * plan[0]      # to and fro through the middle
+        else: at = self.clip(self.me + self.moved(self.running)) - (self.offset if self.offset is not None else 0)
+        for n, d in enumerate(plan):
+            at = at + step * d; q = np.clip(at, (x0 + 2, y0 + 2), (x1 - 3, y1 - 3)); q = [q[0] if self.ax else now[0], q[1] if self.ay else now[1]]; p.hold([on(n)], 50, q)
+        return p
+    def beside(self):
+        """How far the ship stands from the pointer once it has arrived."""
+        c = self.a.cursor
+        if c is None or self.me is None: return
+        self.gaps = (getattr(self, "gaps", []) + [self.me - np.array(c, float)])[-40:]
+        if len(self.gaps) >= 6: self.offset = np.median(self.gaps, 0)
     def marks(self):
         c = {"foe": (0, 255, 0), "theirs": (0, 0, 255), "ours": (255, 255, 0), "me": (255, 0, 255), "speck": (120, 120, 120), "puff": (0, 160, 255)}; return [(o.x, o.y, c.get(o.kind, (255, 255, 255))) for o in self.things]
