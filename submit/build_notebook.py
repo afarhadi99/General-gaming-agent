@@ -5,9 +5,10 @@
     python submit/build_notebook.py v16 --gpu    # with a vision model behind the skills: writes submission_gpu.ipynb instead
     python submit/build_notebook.py v18 --drex   # with the decision model Drex Max beside the skills: writes submission_drex.ipynb instead
 
-On Kaggle: create a notebook, choose File > Import Notebook, attach the competition's data, turn the internet off, leave the
-accelerator on None, press Save & Run All, then Submit to Competition. One submission a day; the score takes about 6 hours.
-The one with a model needs the accelerator RTX Pro 6000 (it uses your weekly GPU hours) and the inputs listed at its top.
+On Kaggle: create a notebook, choose File > Import Notebook, attach the competition's data, turn the internet off, choose
+the accelerator RTX Pro 6000, press Save & Run All, then Submit to Competition. One submission a day; the score takes about 6 hours.
+ALWAYS choose that accelerator, also without a model: on a computer without a graphics card some games are drawn at a third of their speed, and the
+competition ends every game after 14 real minutes, so most of the ten minutes would never be played. The ones with a model need the inputs listed at their top.
 """
 import base64, json, sys, zlib
 from pathlib import Path
@@ -104,7 +105,17 @@ choose the accelerator RTX Pro 6000, and attach the competition and the model `n
 
 Credits: Drex Max is by Nace.AI (Open RAIL-M licence). How to load and ask it follows the starter notebook of martynaplomecka. The code here is our own."""
 
+CARD = """
+
+**Choose the accelerator RTX Pro 6000 before you submit, whether or not there is a model.** The games are drawn on this computer, and without a graphics card some
+of them run at a third of their speed. The competition ends every game after 14 real minutes, so most of it would never be played."""
+
 SERVE = '''# Last cell, always run: plays all 32 games in the scored rerun, and writes a placeholder otherwise.
+import subprocess
+try: card = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], text=True, capture_output=True, timeout=60).stdout.strip()
+except Exception: card = ""
+print("graphics card:", card) if card else print("!" * 100 + "\\nWARNING: THERE IS NO GRAPHICS CARD. Some games will run at a third of their speed and be cut off before half of their time is played.\\n"
+      "Do not submit this version. Choose the accelerator RTX Pro 6000 (Session options) and save again.\\n" + "!" * 100, flush=True)
 from kaggle_evaluation.gga.gga_inference_server import GGAInferenceServer
 server = GGAInferenceServer()
 server.run()'''
@@ -118,7 +129,7 @@ def pack(src):
 
 def build(src, gpu=False, wait=10, drex=False):
     cells = [("markdown", f"# Generalist Gaming Agent\n\nOne agent for browser games it has never seen. It reads the brief, picks a skill for that kind of game, and plays from the picture alone. "
-              f"{'The skills come first.' if gpu or drex else 'No model and no GPU.'} Built from `{src.relative_to(ROOT)}` of https://github.com/afarhadi99/General-gaming-agent" + (INPUTS if gpu else DREX_INPUTS if drex else "")), ("code", SETUP)]
+              f"{'The skills come first.' if gpu or drex else 'No model.'} Built from `{src.relative_to(ROOT)}` of https://github.com/afarhadi99/General-gaming-agent" + CARD + (INPUTS if gpu else DREX_INPUTS if drex else "")), ("code", SETUP)]
     cells.append(("code", pack(src)))
     cells += [("code", "%%writefile /kaggle/working/agent.py\n" + AGENT), ("code", TRY)]
     if gpu: assert (src / "model_player.py").exists(), f"{src} has no model player: build a newer version"; cells += [("code", "%%writefile /kaggle/working/model_server.py\n" + (ROOT / "submit/model_server.py").read_text()), ("code", MODEL.replace("@WAIT@", str(wait)))]

@@ -91,8 +91,8 @@ Two runs of each were played twice, and gave exactly the same score.
 
     python submit/build_notebook.py              # writes submit/submission.ipynb from harness/
 
-Import that notebook on Kaggle, attach the competition's data, turn the internet off, leave the accelerator on None, press **Save & Run
-All**, then **Submit to Competition**. Each team gets one submission a day, and the score takes 6 to 7 hours.
+Import that notebook on Kaggle, attach the competition's data, turn the internet off, choose the accelerator **RTX Pro 6000** (without a
+graphics card some games run at a third of their speed and are cut off early), press **Save & Run All**, then **Submit to Competition**. Each team gets one submission a day, and the score takes 6 to 7 hours.
 
 | Submitted | Version | Public score |
 |---|---|---|
