@@ -354,14 +354,23 @@ class Run(Skill):
         if any(g == "click" for g, _ in again) and self.jump != "@click": ways = [("at", b) for b in e.buttons()[:3]] + [("at", (e.W / 2, e.H / 2))] + ways
         if any(g == "key" and k in self.a.hands_off for g, k in again): self.a.still_since = min(self.a.still_since, t - 99)      # a key that is only for starting again: the agent has it
         ways = [self.works] * (self.works is not None) + ways; how, what = self.tried = ways[self.tries % len(ways)]; self.tries += 1; return self.prog().hold(what, 100).hold((), 100) if how == "key" else self.prog().click(*what)
+    def lesson_page(self, slot):
+        """Something blinks, but the world stands still: a lesson that waits for one move, or a page over the game. Try each move in turn, ducking first:
+        jumps in the air may be counted."""
+        self.why = "the world stands still: trying each move"; self.air = None; self.things = []; self.rest = []; self.began = None; j, d = self.jump, self.down; b = self.eye.buttons()[:2]
+        moves = ([[[d]] * 12] if d else []) + [[[j], [j], [], []] * 2] + [[[j], [j], [], [], [], [j], [j], []]] + [q for q in b]; m = moves[((self.idle - 5) // 4) % len(moves)]; k = (self.idle - 5) % 4
+        if isinstance(m, tuple): return self.prog().click(*m).hold((), 50) if k == 0 else self.send([[]] * 4, slot)
+        m = m + [[]] * (16 - len(m)); return self.send(m[4 * k:4 * k + 4], slot)
     def touches(self, u, more=0.):
         x, w, h = self.box; y = self.y or 0; return u.x < x + w * (1 + more) and u.x + u.w > x - w * more and u.bot.min() < y + h * (1 + more) and u.top.max() > y - h * more
-    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = 0; seen = None; right = 0; down_at = -99; gone = 0.; strata = (); last = None
+    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = idle = 0; seen = None; right = 0; down_at = -99; gone = 0.; strata = (); last = None
     def hops(self, slot): beat = round(self.eye.t / .2) % 7 == 3; self.still = self.eye.img.copy() if beat else self.still; return self.send([[self.jump] if beat and i < 2 else [] for i in range(4)], slot)
     def step(self):
         e, t = self.eye, self.eye.t; slot = round((t + .2) / SLOT); now = slot - 4; self.alive = t if self.dead < 12 else -9
         self.dead = self.dead + 1 if e.change < .0002 else 0
         if self.dead >= 2: return self.crashed(slot)
+        self.idle = self.idle + 1 if float((e.diff > 18).any(0).mean()) < .15 else 0
+        if self.idle > 4: return self.lesson_page(slot)
         if self.began is None:
             if self.tried: self.works = self.tried
             self.began = t; self.rest = []; self.strata = []; self.cmd = {}; self.air = None; self.pace = self.paces.get(0, None); self.things = []; self.y = None
