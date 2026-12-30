@@ -6,6 +6,7 @@ START = r"start|begin|new game|play again|restart|retry|replay|try again|after a
 KINDS = {   # first match wins; words a brief would use, never a title
     "follow": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|jump\w*|mouse)\b).*\b(?:stay|keep|remain|follow|stick)\w*(?: \w+){0,7} (?:line|path|trail|ribbon|lane|strip|road|track|rope|beam|route)\b",
     "roll": r"\b(?:ball|marble)\b.*\b(?:maze|labyrinth)\b|\b(?:maze|labyrinth)\b.*\b(?:ball|marble)\b",
+    "launch": r"\bgolf|\bputts?\b|slingshot|catapult|\bcannonball|\bbilliards?\b|\b(?:drag|pull)\w*\b.*\brelease\b|\brelease\b.*\b(?:launch|shoot|throw)",
     "slide": r"\bslide\b.*\btiles?\b|\btiles?\b.*\bmerge", "falling": r"falling pieces|full rows|clear (?:lines|rows)|stack the falling",
     "mines": r"\bmines?\b|minefield", "race": r"\bdrive\b|\brace\b|\blap\b|\bcar\b|\btrack\b|\broad\b",
     "flap": r"\bflap\b|between (?:the )?pipes", "runner": r"\brun\b.*\bavoid\b|endless|obstacles",

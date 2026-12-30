@@ -1,0 +1,25 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "group": "added",
+ "entry": "games/unicorn-launcher/index.html",
+ "title": "Unicorn Launcher",
+ "genre": "Launch",
+ "link": "https://play.js13kgames.com/unicorn-launcher/",
+ "description": "Launch the unicorn so that it hits the cloud. The cloud is somewhere else each time, and further away in later levels. Score is the number of clouds hit.",
+ "controls": "Click to start. Hold the left mouse button and drag to aim and set the power, release to launch. Click in flight to flap, up to 3 times. After a launch, click to try again.",
+ "read": "globalThis.__s||0",
+ "human": 7,
+ "human10": 60,
+ "patch": [
+  [
+   "games/unicorn-launcher/index.html",
+   "if(A.levelHits++,",
+   "if(globalThis.__s=(globalThis.__s||0)+1,A.levelHits++,"
+  ]
+ ],
+ "viewport": [
+  1280,
+  720
+ ]
+}
