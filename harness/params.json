@@ -50,5 +50,6 @@
  "run_side": 0.12,
  "run_near": 0.6,
  "run_late": 0.02,
- "run_slack": 2.0
+ "run_slack": 2.0,
+ "run_treat": 0.3
 }
