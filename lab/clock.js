@@ -86,6 +86,16 @@
   const under = () => mouse && document.elementFromPoint(mouse[0], mouse[1]);
   const shifted = async () => { let stir = false; for (let i = 0; i < 5 && (where() !== place || under() !== over); i++) { stir ||= under() !== over; place = where(); over = under(); await refresh(); css(0); } return stir; };
   const heed = async () => { await refresh(); css(0); const stir = await shifted(); await refresh(); css(0); return stir; };      // after a key or the mouse: let the page finish reacting before the clock moves on
+  // Something growing or shrinking is drawn at a sharpness that depends on which sizes the real screen happened to show. Hidden for one
+  // refresh just before the photo, it is drawn afresh at the size it has now. Never what is under the mouse: that the game could notice.
+  const redraw = async () => {
+    const off = [], here = under();
+    for (const e of new Set(document.getAnimations().map(a => a.effect?.target))) if (e && !e.contains(here)) {
+      const m = new DOMMatrix(getComputedStyle(e).transform); if (Math.abs(Math.hypot(m.a, m.b) - 1) < 1e-6 && Math.abs(Math.hypot(m.c, m.d) - 1) < 1e-6) continue;
+      const a = animate.call(e, [{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: 1000 }); a.pause(); off.push(a);
+    }
+    if (off.length) { await refresh(); await refresh(); for (const a of off) a.cancel(); await refresh(); }
+  }, animate = Element.prototype.animate;
   // links lead out of the game (stores, share buttons): the runner keeps the player inside
   addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && !/^(#|javascript:)/i.test(a.getAttribute('href'))) e.preventDefault(); }, true);
   window.open = () => null;
@@ -119,7 +129,7 @@
   const watched = {}; let looks = 0;
   const watch = names => { if (looks++ % 3 === 0) for (const [k, v] of Object.entries(scan(names))) if (Number.isFinite(v)) { const w = watched[k]; if (w) w[1] = Math.max(w[1], v); else if (Object.keys(watched).length < 400) watched[k] = [v, v]; } return 0; };
   window.__lab = { settled, refresh: heed, look: async () => { await refresh(); css(0); }, text: readText, scan, watch, watched, lazy: () => always ? 'off' : 'on', heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { let left = 0, stir = false; if (coming()) await arrived();      /* what a key or the mouse asked for */ for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; if (paint) drew = 0; tick(); seen(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } if (await shifted()) { left = n - 1 - i; stir = true; break; } } paint = true; if (last !== false && !left) { if (skipped && !drew) always = true; skipped = 0; }
-      if (last !== false && !left) for (let i = 0; i < 2; i++) { await refresh(); css(0); }     // things that moved under a still mouse light up now, before the photo
+      if (last !== false && !left) { for (let i = 0; i < 2; i++) { await refresh(); css(0); } await redraw(); }     // things that moved under a still mouse light up now, before the photo
       let score = null; if (read) try { score = Number((0, eval)(read)); } catch (e) { }
       return { score: Number.isFinite(score) ? score : null, errors: errors.splice(0), left, stir }; } };
 })();
