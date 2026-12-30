@@ -42,8 +42,9 @@ class Agent:
         if not ready: return Action("skip", {})
         self.follow(); p = self.act(t)
         if p is None or not p.steps: self.sent = None; return Action("skip", {})
-        if self.mode == "play":                                                 # pause, mute and restart keys are not for playing with
-            for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in self.hands_off]
+        if self.mode == "play":                                                 # pause and mute are not for playing with. Neither is a restart key, unless a skill that knows its game presses it on purpose
+            off = self.hands_off if isinstance(self.skill, skills.Wander) else set(self.brief.avoid)
+            for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in off]
         self.busy = t + .2 + p.ms / 1000 if getattr(p, "commit", False) else 0; self.sent = p.steps, bool(self.busy)
         self.log = self.log[-15:] + [(t + .2, {k for s in p.steps[:4] for k in s["keys"]})]
         return Action("sequence", {"steps": p.steps})
