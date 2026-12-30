@@ -139,7 +139,9 @@ class Circuit(Skill):
                     e_ = float(wrap(to + (self.w * steer * dt / 2 if o is self.me else 0) - h)); o.odd = o.odd + 1 if abs(e_) > 2 else 0; h += .35 * e_ if abs(e_) < 2 else e_ if o is not self.me or o.odd > 4 else 0      # going backwards for a moment is not turning round
             turn = float(wrap(h - o.h)) / dd if h is not None and o.h is not None else 0.
             if o.age > 2 and v > 15:
-                o.vote = .97 * o.vote + (np.clip(turn * steer, -2, 2) * .5 if abs(steer) == 1 else 0) + (0 if abs(self.shift[0]) + abs(self.shift[1]) <= 3 or abs(vx * dd - self.shift[0]) + abs(vy * dd - self.shift[1]) >= 3 + .15 * moved else .4 if abs(x - ox - W / 2) < .3 * W and abs(y - oy - H / 2) < .3 * H else -3)      # the camera stays on us; what stays put near the edge of the screen is a number
+                o.vote = float(np.clip(.97 * o.vote + (np.clip(turn * steer, -2, 2) * .5 if abs(steer) == 1 else 0), -6, 8)); sl = float(np.hypot(*self.shift))
+                if sl > 3 and dd < 1.5 * dt:                                                # the camera stays with us: along its way we go as far as it does. What stays put near the edge of the screen is a number
+                    along = (vx * self.shift[0] + vy * self.shift[1]) * dd / sl; keeps = abs(along - sl) < 3 + .15 * moved; o.vote += (1.2 if abs(x - ox - W / 2) < .3 * W and abs(y - oy - H / 2) < .3 * H else -3) if keeps else -1.
             o.gone += moved; o.x, o.y, o.vx, o.vy, o.h, o.t, o.turn = float(x), float(y), vx, vy, h, t, turn; o.v = v if o.age < 2 else .4 * o.v + .6 * v; o.age += 1; o.L += .2 * (L - o.L); o.B += .2 * (B - o.B)
         for k, s in enumerate(seen):
             if k not in used and len(self.movers) < 24: self.movers.append(Mover(float(s[0]), float(s[1]), (s[2], s[3]), t))
@@ -151,7 +153,7 @@ class Circuit(Skill):
         far = lambda o: np.hypot(o.x - o.at[0], o.y - o.at[1]); good = [o for o in self.movers if o.age >= 3 and o.h is not None and far(o) > .8 * o.L and o.L > 5]; quick = max((o.v for o in good), default=0); good = [o for o in good if o.v > .25 * quick or o is self.me]
         if good:
             cx, cy = ox + W / 2, oy + H / 2; val = lambda o: o.vote + .8 * (o is self.me) - .6 * np.hypot(o.x - cx, o.y - cy) / W + .4 * min(3, far(o) / o.L) - (1 if self.size and not .6 < o.L / self.size[0] < 1.6 else 0) - 8 * max(0, t - o.t - .1); o = max(good, key=val)
-            if o is not self.me and (self.me is None or val(o) > val(self.me) + 1): self.me = o; self.fresh_me = True
+            if o is not self.me and (self.me is None or val(o) > val(self.me) + (1 if self.me.t < t else 2.5)): self.me = o; self.fresh_me = True
 
     # ---- how it drives ----
     def learn(self):
@@ -255,7 +257,7 @@ class Circuit(Skill):
         i, j = cell(Y, y0), cell(X, x0); od, cl = outd[i, j], clear[i, j]; ded = (3 * (od > 0) + 2 * np.minimum(1.5, od / L) + 1. * np.clip(1 - cl / (.5 * B + .35 * L), 0, 1)) * np.linspace(1, .6, T)
         for m in self.movers:
             if m is o or m.age < 4 or m.h is None or not .4 * L < m.L < 3 * L or m.v > 3 * top or np.hypot(m.x - m.at[0], m.y - m.at[1]) < m.L or np.hypot(m.x - o.x, m.y - o.y) < .6 * L: continue
-            tt = .2 + np.arange(1, T + 1) * DT; dist = np.hypot(X - m.x - m.vx * tt, Y - m.y - m.vy * tt); ded = ded + 3 * np.clip(1.5 - dist / (.47 * (L + m.L)), 0, 1) * (tt < 1.4)
+            tt = .2 + np.arange(1, T + 1) * DT; rx, ry = X - m.x - m.vx * tt, Y - m.y - m.vy * tt; cs, sn = np.cos(m.h), np.sin(m.h); dist = np.hypot((rx * cs + ry * sn) / (.5 * (L + m.L) + .3 * L), (ry * cs - rx * sn) / (.5 * (B + m.B) + .35 * B)); ded = ded + 3 * np.clip(2 * (1.3 - dist), 0, 1) * (tt < 1.4)      # an oval: there is room to pass beside it
         J = far[i[:, -1], j[:, -1]] + .5 * far[i[:, 14], j[:, 14]] - 1.5 * DT * (ded * np.maximum(top, V)).sum(1) + .3 * np.minimum(clear[i[:, 9], j[:, 9]], 1.2 * L) - .03 * top * (np.abs(A[:, 0]) + .5 * np.abs(A[:, 0] - s0)) - .02 * top * (hows > 0) + (1.5 * top * np.cos(h - self.fwd) if lost else 0); b = int(J.argmax())
         return float(J[b]), A[b], int(hows[b]), np.stack([X[b], Y[b]], 1), float(ded[b].sum())
 
