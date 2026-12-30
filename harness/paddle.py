@@ -31,7 +31,7 @@ class Rally(Skill):
     def __init__(self, a):
         super().__init__(a); b = self.b; self.mice = not b.dirs and b.mouse; self.me = [Me(), Me()]; self.push = (0, 0); self.probe = 0
         self.i = {"x": 0, "y": 1}.get(b.axis); self.bar = self.opp = None; self.speed = self.oppspeed = None; self.plan = {}; self.mouse = None; self.slip = 0.0
-        self.old = self.back = None; self.balls = []; self.look = None; self.hits = []; self.pend = None; self.bricks = np.zeros((0, 4)); self.real = []; self.ghosts = []; self.taken = []
+        self.old = self.back = None; self.balls = []; self.look = None; self.hits = []; self.pend = None; self.bricks = np.zeros((0, 4)); self.pace = 1.0; self.known = []; self.doubt = set(); self.votes = []; self.real = []; self.ghosts = []; self.taken = []
         self.lo = self.hi = self.far = None; self.lines = None; self.walls_seen = {}; self.n = 0; self.quiet = 0.0; self.lost_since = None; self.lost_long = False; self.oppseen = {}; self.want = None; self.alive = -9.0; self.keep = []
 
     # ---- seeing -------------------------------------------------------------------------------------------------------------------
@@ -77,7 +77,7 @@ class Rally(Skill):
             was, self.i = self.i, got[0]; self.bar = self.make_bar(got[1])
             if self.bar:
                 c = sum(self.bar["face"]) / 2; self.side = 1 if c < (e.H, e.W)[self.i] / self.z / 2 else -1; self.line = self.bar["face"][1 if self.side > 0 else 0]      # the edge the ball meets
-                self.speed = self.speed or .5 * L[self.i] / self.z; self.last = None; self.lost_since = None; self.lost_long = False; self.survey(); return None
+                self.speed = 9e3 if self.mice else self.speed or .5 * L[self.i] / self.z; self.last = None; self.lost_since = None; self.lost_long = False; self.survey(); return None
             self.i = was
         self.lost_since = e.t if self.lost_since is None else self.lost_since; self.lost_long = e.t - self.lost_since > 5; d = 1 if self.probe % 4 < 2 else -1; self.push = (d, d); self.why = "finding my paddle"
         p = self.prog()
@@ -88,7 +88,7 @@ class Rally(Skill):
 
     def survey(self):
         """Bricks and walls. Bricks: plain rectangles that come in sets. Walls: long straight edges around the court."""
-        im = self.back; g = np.zeros(im.shape[:2], bool); dx, dy = gap(im[:, 1:], im[:, :-1]) > 26, gap(im[1:], im[:-1]) > 26
+        im = self.back; self.ref = im.copy(); g = np.zeros(im.shape[:2], bool); dx, dy = gap(im[:, 1:], im[:, :-1]) > 26, gap(im[1:], im[:-1]) > 26
         g[:, 1:] |= dx; g[1:] |= dy; g[:, :-1] |= dx; g[:-1] |= dy; n, lab, st, _ = cv2.connectedComponentsWithStats((~g).astype(np.uint8), connectivity=4); P = self.bar["size"]; out = []
         for x, y, w, h, area in st[1:]:
             if w < 5 or h < 5 or area < .8 * w * h or w > 1.6 * P and h > .5 * P or w > 3 * P or h > 1.6 * P or w * h > 1.5 * P * P: continue
@@ -102,7 +102,9 @@ class Rally(Skill):
             near = sum(len(v) for q, v in sizes.items() if abs(q - k) <= 1)
             for r in rs:
                 a = [self.to_ad(r[0], r[1]), self.to_ad(r[2], r[3])]; d0, d1 = sorted((a[0][1], a[1][1])); a0, a1 = sorted((a[0][0], a[1][0]))
-                if near >= 3 and d0 > 1.5 * (face[1] - face[0]) and not any(self.same(r, q) for q in self.ghosts): R.append((a0, a1, d0, d1, *r))
+                known = any(self.same(r, q) for q in self.known)
+                if near >= 3 and not known and len(self.known) < 60: self.known.append((r[2] - r[0], r[3] - r[1], *r[4:7]))      # the last one of a set is still a brick
+                if (near >= 3 or known) and d0 > 1.5 * (face[1] - face[0]) and not any(self.same(r, q) for q in self.ghosts): R.append((a0, a1, d0, d1, *r))
         self.bricks = np.array([] if self.opp else R, float).reshape(-1, 11)      # against an opponent, what looks like bricks is decoration
         # walls
         h, w = im.shape[:2]; need = max(2.5 * P, .15 * min(h, w)); E = []
@@ -194,14 +196,17 @@ class Rally(Skill):
             used.add(best[1]); s = seen[best[1]]; eg, er = (math.hypot(s[0] - q[0], s[1] - q[1]) for q in (g, r)); before = (b["va"], b["vd"]); raw = ((s[0] - b["a"]) / dt, (s[1] - b["d"]) / dt); tol = 5 + .1 * b["s"] * dt
             if r[5] and eg < er and eg < 8 and er > 12:             # it flew straight through something we took for a brick
                 q = self.bricks[r[5][0]]; kind = (q[6] - q[4], q[7] - q[5], *q[8:11]); r, er = g, eg
-                if not any(self.same(q[4:], k) for k in self.real): self.ghosts.append(kind); self.bricks = self.bricks[[not self.same(x[4:], kind) for x in self.bricks]]
+                self.votes = self.votes[-40:] + [kind]
+                if not any(self.same(q[4:], k) for k in self.real) and sum(self.same(q[4:], k) for k in self.votes) >= (4 if self.real else 1): self.ghosts.append(kind); self.bricks = self.bricks[[not self.same(x[4:], kind) for x in self.bricks]]
             elif r[5] and er < tol and eg < er + 4 and len(r[5]) == 1 and not self.taken: r, er = g, eg            # not there yet: that brick still stands
             elif not r[5] and er < tol and self.taken:              # a brick went while we thought we had not touched it
                 q = min(self.taken, key=lambda q: abs((q[0] + q[1]) / 2 - s[0]) + abs((q[2] + q[3]) / 2 - s[1])); side = max(q[0] - s[0], s[0] - q[1]) > max(q[2] - s[1], s[1] - q[3])
                 if max(q[0] - s[0], s[0] - q[1], q[2] - s[1], s[1] - q[3]) < self.r + .5 * b["s"] * dt: b.update(va=-b["va"] if side else b["va"], vd=b["vd"] if side else -b["vd"]); r = (r[0], r[1], b["va"], b["vd"])
-            if er < tol and b["miss"] < 3: f = (.45 if b["sure"] > 1 else .7) / (1 + b["miss"]); f = f if r[4:] else 0; b.update(va=r[2] + f * (s[0] - r[0]) / dt, vd=r[3] + f * (s[1] - r[1]) / dt, sure=b["sure"] + 1)
+            last, b["raw"] = b.get("raw"), raw if b["miss"] == 0 else None
+            if er >= tol and last and b["miss"] == 0 and math.hypot(raw[0] - last[0], raw[1] - last[1]) < .15 * math.hypot(*raw) and math.hypot(*raw) > 40: b.update(va=raw[0], vd=raw[1], s=math.hypot(*raw), sure=1)      # twice the same step: that is how it moves
+            elif er < tol and b["miss"] < 3: f = (.45 if b["sure"] > 1 else .7) / (1 + b["miss"]); f = f if r[4:] else 0; b.update(va=r[2] + f * (s[0] - r[0]) / dt, vd=r[3] + f * (s[1] - r[1]) / dt, sure=b["sure"] + 1)
             elif way and b["miss"] == 0 and s[1] > 0 and dt - way[0] > .05: b.update(va=(s[0] - way[1]) / (dt - way[0]), vd=s[1] / (dt - way[0]), sure=0)      # off our paddle, not as we thought
-            elif b["miss"] == 0 and b["sure"] < 2 and .35 < math.hypot(*raw) / b["s"] < 3: b.update(va=raw[0], vd=raw[1], s=max(20.0, math.hypot(*raw)), sure=1)
+            elif b["miss"] == 0 and b["sure"] < 2 and (.35 if self.opp else .75) < math.hypot(*raw) / b["s"] < 3: b.update(va=raw[0], vd=raw[1], s=max(20.0, math.hypot(*raw)), sure=1)
             elif b["miss"] == 0:                                    # a bounce we did not foresee: turn the direction that came up short
                 k = 6 + .12 * b["s"] * dt; b.update(va=b["va"] if abs(raw[0] - b["va"]) * dt < k else -b["va"], vd=b["vd"] if abs(raw[1] - b["vd"]) * dt < k else -b["vd"], sure=0)
             else: b.update(va=math.copysign(b["va"], s[0] - b["a0"]), vd=math.copysign(b["vd"], s[1] - b["d0"]), sure=0)
@@ -221,11 +226,12 @@ class Rally(Skill):
                 if not .06 * self.img.shape[self.i] < sp < 2.5 * self.img.shape[self.i] or abs(s[2] - p[2]) > 2 + .3 * s[2]: continue
                 mine.append((v, 1 + max([n for u, n in links if abs(math.hypot(*u) / sp - 1) < .15 and (abs(u[0] - v[0]) + abs(u[1] - v[1]) < .3 * sp or self.look)], default=0)))
             chains.append((s, mine)); good = max(mine, key=lambda q: q[1], default=((0, 0), 0)); v = good[0]; sp = math.hypot(*v)
-            if good[1] < (2 if self.look else 3) or len(self.balls) > 3 or s[1] < 0 or abs(v[1]) < .08 * sp or self.balls and not .7 < sp / self.balls[0]["s"] < 1.4: continue
+            sole = self.look and not self.balls and good[1] and .55 < sp / self.pace < 1.5
+            if good[1] < (2 if self.look else 3) and not sole or len(self.balls) > 3 or s[1] < 0 or abs(v[1]) < .08 * sp or self.balls and not .7 < sp / self.balls[0]["s"] < 1.4: continue
             if not self.look: self.look = (s[2], tuple(int(c) for c in s[3])); self.r = max(1.5, s[2] / 2 - .8); self.walls(s[0], s[1], self.r)
             self.balls.append(dict(a=s[0], d=s[1], a0=s[0], d0=s[1], va=v[0], vd=v[1], s=sp, sure=1, miss=0, t=t, n=2))
         self.keep = chains
-        if self.balls: self.saw = t
+        if self.balls: self.saw = t; self.pace = self.balls[0]["s"]
         elif self.look and t - self.saw > 4: self.look = None; self.keep = []; self.saw = t       # perhaps it never was a ball
 
     def touch(self, b, s, v, dt):
@@ -234,16 +240,26 @@ class Rally(Skill):
         if want > self.hi + 5: w = (a + s[0] + va * dt) / 2; self.hi += .4 * (w - self.hi) if abs(w - self.hi) < 6 else 0
         elif want < self.lo - 5: w = (a + s[0] + va * dt) / 2; self.lo += .4 * (w - self.lo) if abs(w - self.lo) < 6 else 0
 
+    def standing(self):
+        """Which bricks still look as they did: the middle has another colour now, or changed a little together with the outline."""
+        B = self.bricks[:, 4:8].astype(int); D = gap(self.img, self.ref); a, b = cv2.integral(D), cv2.integral(cv2.compare(D, 20, cv2.CMP_GT)); H, W = D.shape
+        def mean(I, m): x0, y0, x1, y1 = np.clip(B[:, 0] + m, 0, W - 1), np.clip(B[:, 1] + m, 0, H - 1), np.clip(B[:, 2] - m, 1, W), np.clip(B[:, 3] - m, 1, H); return (I[y1, x1] - I[y0, x1] - I[y1, x0] + I[y0, x0]) / np.maximum(1, (x1 - x0) * (y1 - y0))
+        inner = mean(a, 3); self.faint = inner < 38; return ~((inner > 38) | (inner > 8) & (mean(b, 0) > 32))
+
     def tidy(self):
         """Drop bricks that are gone, look for new ones now and then."""
         self.taken = []
         if len(self.bricks):
-            B = self.bricks; x = ((B[:, 4] + B[:, 6]) / 2).astype(int); y = ((B[:, 5] + B[:, 7]) / 2).astype(int); now = np.stack([self.img[np.clip(y + j, 0, self.img.shape[0] - 1), np.clip(x + i, 0, self.img.shape[1] - 1)] for i, j in ((0, 0), (-2, 0), (2, 0))]).astype(int)
-            ok = (np.abs(now - B[:, 8:11]).max(2) < 40).sum(0) >= 2; self.taken = list(B[~ok])
+            ok = self.standing(); B = self.bricks; near = np.zeros(len(B), bool); was, self.doubt = self.doubt, {(q[4], q[5]) for q in B[~ok]}
+            for s in self.balls:
+                q = np.maximum(np.maximum(B[:, 0] - s["a"], s["a"] - B[:, 1]), np.maximum(B[:, 2] - s["d"], s["d"] - B[:, 3])); near |= (q < 1.2 * s["s"] * self.dt + 2 * self.r) & ~(self.faint & (q < self.r + 8))
+            ok |= ~near & np.array([(q[4], q[5]) not in was for q in B], bool)      # far from every ball: look twice before believing it
+            self.taken = list(self.bricks[~ok]); self.bricks = self.bricks[ok]
             for q in self.taken if self.balls else ():
                 if not any(self.same(q[4:], k) for k in self.real) and len(self.real) < 60: self.real.append((q[6] - q[4], q[7] - q[5], *q[8:11]))      # a kind that does break; self.bricks = B[ok]
         if self.n % 12 == 0 or (self.n % 4 == 0 and not len(self.bricks) and not self.opp):
             self.survey()
+            if len(self.bricks): self.bricks = self.bricks[self.standing()]
 
     # ---- our returns --------------------------------------------------------------------------------------------------------------
     def moving(self, t):
@@ -295,7 +311,7 @@ class Rally(Skill):
             for off in offs:
                 c = land - off * half; c = min(hi, max(lo, c)); o = (land - c) / half
                 if abs(o) > .92: continue
-                late = max(0, abs(c - here) - self.speed * max(0, T - .05)); x, y = self.out(va, vd, o, m); r = self.fly(land, 0.01, x, y, 7.0); res.append([self.worth(r, land, T) - 6 * late / half - .02 * abs(o) - .01 * abs(m), o, m, r, late])
+                late = max(0, abs(c - here) - self.speed * max(0, T - .05)); x, y = self.out(va, vd, o, m); r = self.fly(land, 0.01, x, y, 7.0); res.append([self.worth(r, land, T) - 6 * late / half - (.02 if T > .7 else .3) * abs(o) - 1.5 * max(0, abs(o) - .6) - .01 * abs(m), o, m, r, late])
         if not res: return 0, 0, "no choice"
         if place and len(res) > 2: v = [q[0] for q in res]; [q.__setitem__(0, .5 * v[j] + .25 * v[max(0, j - 1)] + .25 * v[min(len(v) - 1, j + 1)]) for j, q in enumerate(res)]      # we never hit exactly where we meant to
         if len(self.bricks) and place:                               # think one return further for the best few
@@ -313,7 +329,7 @@ class Rally(Skill):
             if r[6] != "far": return -3
             steep = abs(r[2] / max(1, abs(r[3]))); return (abs(r[0] - self.opp["pos"]) - self.opp["size"] / 2 - (self.oppspeed or .3 * L) * r[4]) / L - .4 * max(0, steep - 1.2)
         if r[6] != "home": return -.5
-        top = max(1.0, float(self.bricks[:, 3].max())) if len(self.bricks) else 1; gain = sum(1 + .3 * self.bricks[k, 3] / top for k in r[5]); far = max(0, abs(r[0] - land) - half - .85 * self.speed * r[4]) / half
+        top = max(1.0, float(self.bricks[:, 3].max())) if len(self.bricks) else 1; gain = sum(1 + .3 * self.bricks[k, 3] / top for k in r[5]); far = max(0, abs(r[0] - land) - .6 * half - .9 * self.speed * max(0, r[4] - .25)) / half
         return gain / (T + r[4] + .3) - min(3, 2 * far) - (.3 if abs(r[2]) < .02 * abs(r[3]) and not r[5] else 0)
 
     def step(self):
@@ -379,7 +395,7 @@ class Rally(Skill):
             elif arr: r = arr[0][2]; back = self.fly(r[0], r[1] - .5, r[2], -r[3], 7.0); aim = .5 * (self.lo + self.hi) + .35 * (back[0] - .5 * (self.lo + self.hi)); self.why = "they have it"
         q = self.prog()
         if aim is None:
-            self.why = "no ball seen"; aim = here; key = (self.b.start or [self.b.act])[0]
+            self.why = "no ball seen"; aim = .5 * (self.lo + self.hi) if self.look else here; key = (self.b.start or [self.b.act])[0]
             if t - self.quiet > .7 and t - self.pressing > 1.3:     # a ball that waits for us: the brief's start key, or a click
                 self.pressing = t; self.why = "serve"
                 return q.hold(key, 100).hold((), 100) if key else q.click(e.W / 2, e.H / 2) if (e := self.eye) and self.b.mouse else q

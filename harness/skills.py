@@ -35,47 +35,6 @@ class Me:
         if best: self.blob = best[1]
         return self.blob if best else None
 
-class Paddle(Skill):
-    """Keep a ball in play: work out where it will cross our line and be there first."""
-    name = "paddle"
-    def __init__(self, a): super().__init__(a); self.me, self.push, self.speed, self.last, self.lo, self.hi, self.probe = Me(), 0, None, None, None, None, 0
-    def step(self):
-        e, b, t = self.eye, self.b, self.eye.t; ax = "y" if b.axis == "y" else "x"; i = 0 if ax == "x" else 1
-        neg, pos = (b.dirs.get("left"), b.dirs.get("right")) if ax == "x" else (b.dirs.get("up"), b.dirs.get("down"))
-        e.track(); L = e.W if ax == "x" else e.H; get = lambda o: (o.x, o.y)[i]; cross = lambda o: (o.x, o.y)[1 - i]; size = lambda o: (o.w, o.h)[i]; thick = lambda o: (o.w, o.h)[1 - i]
-        bars = [o for o in e.tracks if size(o) > 2 * thick(o) and .03 * L < size(o) < .4 * L]; keep = e.tracks; e.tracks = bars
-        me = self.me.update(e, (self.push, 0) if ax == "x" else (0, self.push), ax); e.tracks = keep
-        if me is None or self.probe < 4:                                   # wiggle to learn which bar is ours and how fast it goes
-            self.probe += 1; d = 1 if self.probe % 4 < 2 else -1; self.why = "finding my paddle"; self.push = d
-            if me and self.last is not None: self.learn(get(me))
-            self.last = get(me) if me else None; return self.prog().hold(pos if d > 0 else neg, 200)
-        p = get(me); self.learn(p); v = self.speed or L * .5
-        balls = [o for o in e.tracks if o is not me and o.age and max(o.w, o.h) < max(size(me) * .7, 14) and .4 < o.w / o.h < 2.5 and abs(o.vx) + abs(o.vy) > .08 * L]
-        line = cross(me); target = None; vel = lambda o: ((o.vx, o.vy)[i], (o.vx, o.vy)[1 - i]); old = getattr(self, "ball", None)
-        def fold(x):
-            lo, hi = (self.lo, self.hi) if self.lo is not None and self.hi - self.lo > .5 * L else (0, L); span = max(1, hi - lo); x = (x - lo) % (2 * span); return lo + (x if x <= span else 2 * span - x)
-        if old: old = (fold(old[0] + old[2] * e.dt), old[1] + old[3] * e.dt, old[2], old[3], old[4] + e.dt)      # where the last ball should be by now
-        if balls:
-            o = min(balls, key=lambda o: abs(get(o) - old[0]) + abs(cross(o) - old[1]) if old and old[4] < 1 else -o.age); va, vc = vel(o); self.ball = (get(o), cross(o), va, vc, 0.0)
-            self.lo = get(o) if self.lo is None else min(self.lo, get(o)); self.hi = get(o) if self.hi is None else max(self.hi, get(o))
-        elif old and old[4] < 1.6: self.ball = old                             # hidden behind something for a moment: trust the last path
-        else: self.ball = None
-        if self.ball:
-            a0, c0, va, vc, lost = self.ball; tt = (line - c0) / vc if abs(vc) > 20 else 9
-            if 0 < tt < 6: target = fold(a0 + va * tt); self.why = f"ball lands in {tt:.1f}s" + (" (hidden)" if lost else "")
-            else: target = (a0 + (self.lo + self.hi) / 2) / 2; self.why = "ball is going away"
-        if target is None: target = L / 2 if self.lo is None else (self.lo + self.hi) / 2; self.why = "no ball seen"
-        here = p + self.push * v * .2                                       # where we will be when this reply takes effect
-        d = target - here; ms = min(200, 50 * round(abs(d) / v * 20)) if abs(d) > max(6, .12 * size(me)) else 0
-        self.last = p; q = self.prog(); full = ms / 200; self.push = full * (1 if d > 0 else -1) if ms else 0
-        if ms: q.hold(pos if d > 0 else neg, ms)
-        return q.hold((), 200 - ms) if ms < 200 else q
-    def learn(self, p):
-        act, self.acted = getattr(self, "acted", 0), self.push
-        if self.last is not None and abs(act) == 1:
-            s = abs(p - self.last) / self.eye.dt
-            if s > 40: self.speed = s if self.speed is None else max(.8 * self.speed + .2 * s, s * .9)
-
 class Race(Skill):
     """Hold the accelerator and steer toward the middle of the road ahead, around anything on it."""
     name = "race"
