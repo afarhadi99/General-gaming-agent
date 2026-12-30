@@ -189,7 +189,7 @@ class Reactor(Round):
         for o in things:
             if s.bad and not o.lost and s.fear(o.kind) > .5 and o.firm() > 2: n = sum(o.ink[COLOURS.index(c)] for c in s.bad); s.darks = s.darks[-20:] + [n]; s.dark = float(np.median(s.darks))
             if len(o.path) > 1 or o.born != e.t: continue
-            close = any(-.1 < e.t - z[0] < .5 and np.hypot(o.x - z[1], o.y - z[2]) < .06 * e.W + .8 * z[3] for z in s.blows); o.kind.scrap += .25 * (close - o.kind.scrap)
+            close = any(-.1 < e.t - z[0] < .5 and np.hypot(o.x - z[1], o.y - z[2]) < .06 * e.W + .8 * z[3] for z in s.blows); o.kind.scrap += .1 * (1 - o.kind.scrap) if close else -.25 * o.kind.scrap
             if close and o.kind.scrap > .5: o.debris = e.t + (1.2 if s.scene.lively > .6 else .4)       # looks like the pieces that are left when we hit something
             if at: k = o.kind; k.mine += .15 * ((np.hypot(o.x - at[0], o.y - at[1]) < .06 * e.W) - k.mine)      # what always appears where we point is our own hammer, or a "+10"
         s.blows = [z for z in s.blows if e.t - z[0] < .6]; s.trail = s.trail[-3:] + [s.a.cursor or (0, 0)]
@@ -214,7 +214,7 @@ class Targets(Reactor):
         W, H = s.eye.W, s.eye.H; t = s.eye.t; out = []
         for o in s.things:
             v = s.worth(o.kind)
-            if o.lost or t < o.debris and o.kind.scrap > .5 or s.trail and np.hypot(o.x - s.trail[-2 if len(s.trail) > 1 else -1][0], o.y - s.trail[-2 if len(s.trail) > 1 else -1][1]) < .02 * W and not s.cut and t - o.born < .3 and o.kind.mine > .2 or o.kind.mine > .5 or (s.cut or s.scene.lively > .6) and o.firm() < 2 or t - o.hit < (.08 if s.cut else .38) or max(o.w, o.h) < .02 * W or v < .12 or s.grim(o) or s.cut and o.kind.scrap > .55: continue
+            if o.lost or t < o.debris and o.kind.scrap > .5 or s.trail and np.hypot(o.x - s.trail[-2 if len(s.trail) > 1 else -1][0], o.y - s.trail[-2 if len(s.trail) > 1 else -1][1]) < .02 * W and not s.cut and t - o.born < .3 and o.kind.mine > .2 or o.kind.mine > .5 or (s.cut or s.scene.lively > .6) and o.firm() < 2 or t - o.hit < (.08 if s.cut else .38) or max(o.w, o.h) < .02 * W or v < .12 or s.grim(o) or s.cut and o.kind.scrap > .55 and o.speed(s.scene.fall)[1] > -.2 * H: continue
             if s.cut and max(map(abs, o.speed(s.scene.fall))) < 15:                       # it hangs still: a mark, or a choice in a menu. Take what the brief says starts the game, and not the same thing over and over
                 if s.scene.lively > .6 and o.firm() > 2 and not s.scene.new and t - s.moved < 2.5: continue
                 if t - s.picked < .9 or o.firm() < 3: continue                                                      # one choice at a time, then see what comes of it
