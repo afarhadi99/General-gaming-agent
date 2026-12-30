@@ -12,7 +12,7 @@ STEP, N = .1, 26                                                               #
 class Lanes(Skill):
     name = "lanes"; own_start = False
     def __init__(self, a):
-        super().__init__(a); b = self.b; self.left, self.right = b.dirs["left"], b.dirs["right"]; self.up = b.jump or b.dirs.get("up"); self.down = b.dirs.get("down") if b.has(r"\bslid|\bduck|\broll|\bcrouch|\bdown\b") else None
+        super().__init__(a); b = self.b; self.left, self.right = b.dirs.get("left", "ArrowLeft"), b.dirs.get("right", "ArrowRight"); self.up = b.jump or b.dirs.get("up"); self.down = b.dirs.get("down") if b.has(r"\bslid|\bduck|\broll|\bcrouch|\bdown\b") else None
         self.n, self.lane = 3, 1; self.old = []; self.med = None; self.k = 0; self.eyeline = None; self.me = None; self.tracks = []; self.rate = None; self.kind = {}; self.todo = None; self.jumps = []; self.met = []; self.calm = []; self.quiet = 0.; self.tap = -9.; self.moves = []; self.before = None; self.gap = None; self.sync = 0; self.air = .7
         self.greedy = b.has(r"\b(?:collect|catch|grab|pick|gather|eat)\w*\b|\b(?:coins?|stars?|gems?) (?:are|give|earn)")
     def marks(self): return [(q["x"] * self.eye.k, q["y"] * self.eye.k, (0, 0, 255)) for q in self.tracks]
@@ -83,7 +83,7 @@ class Lanes(Skill):
                 if best is None or d < best[0]: best = (d, i)
             if best: used.add(best[1]); o = self.tracks[best[1]]; q["seen"] = o["seen"][-5:] + q["seen"]; q["n"] = o["n"] + 1; q["hue"] = o["hue"] if o["n"] > 2 else q["hue"]; q["wide"] = .5 * (o["wide"] + q["wide"])
         for q in out:
-            if q["n"] >= 3: a = np.array(q["seen"]); v = -np.polyfit(a[:, 0], a[:, 1], 1)[0]; self.rate = v if self.rate is None and v > .5 else self.rate if v < .3 else self.rate + .15 * (v - self.rate)
+            if q["n"] >= 3: a = np.array(q["seen"]); v = -np.polyfit(a[:, 0], a[:, 1], 1)[0]; self.rate = (v if v > .5 else None) if self.rate is None else self.rate if v < .3 else self.rate + .15 * (v - self.rate)
         for i, o in enumerate(self.tracks):                                    # nearly here, and hidden behind us
             if i not in used and self.rate and o["n"] > 1 and e.t - o["t"] < 1.2 and not any(abs(q["at"] - o["at"]) < .7 and abs(self.eta(q) - self.eta(o)) < .4 for q in out): out.append(o)
         self.tracks = out

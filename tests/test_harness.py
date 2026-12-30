@@ -10,7 +10,7 @@ from program import Program
 from protocol import TOOLS, Observation, compile_action
 import games
 GAMES = games.load()
-LIMITS = {"work": (.93, .02, .88), "exam": (.77, .06, .62)}      # least share with the best skill, most with a wrong one, least with every control right
+LIMITS = {"work": (.95, .02, .88), "exam": (.89, .04, .7)}      # least share with the best skill, most with a wrong one, least with every control right
 
 # Made-up games of many kinds. For each: description, controls, the kinds that would be sensible, and what the brief must have understood
 K, C = (lambda *k: [("key", q) for q in k]), ("click", None)
@@ -101,6 +101,17 @@ class T(unittest.TestCase):
         agent = Agent(); size = {"viewport": (800, 600)}
         for name, (text, controls, _, want) in MADE_UP.items():
             with self.subTest(name): self.drive(agent, {**size, "description": text, "controls": controls}); self.assertFalse({k for _, ks in agent.log for k in ks} & set(want.get("avoid", ())))
+    def test_the_other_skills_can_be_tried(self):
+        """brief.others may name a skill whose keys the brief does not mention: it must still play without errors."""
+        import score_briefs as sb, skills
+        agent = Agent(); done = {}; info = {"remaining_s": 600, "width": 800, "height": 600}; shots = [frame(800, 600, i, None) for i in range(6)]
+        for name, _, text, controls, _ in sb.load("work")[::3]:
+            for kind in Brief(text, controls).others:
+                if done.setdefault(kind, 0) >= 5: continue
+                done[kind] += 1; info = {**info, "description": text, "controls": controls}; agent.last_t = None; agent.new_game(info); agent.last_t = -.2; agent.skill = skills.route()[kind](agent); agent.mode = "play"
+                with self.subTest(kind=kind, brief=name):
+                    for i, im in enumerate(shots): agent.step(Observation(im, i * .2, info, [], [], {}), TOOLS)
+        self.assertGreater(len(done), 20)
     def test_a_skill_may_restart_on_purpose(self):
         """The fallback must not press the restart key while it tries keys, but a skill that asks for a new game must get it."""
         agent = Agent(); self.drive(agent, {"viewport": (800, 600), "description": "Race against other cars on a winding road.", "controls": "Arrow keys drive: up accelerates. Press X to start. When the race is over, press Z to restart."})

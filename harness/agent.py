@@ -174,6 +174,7 @@ class Agent:
             self.queue = strokes + [("key", k) for k in (again + keys if self.frozen else keys)[:2 + len(again) * self.frozen]]
             if b.click_start or not b.start and not strokes: self.queue += [q for q in says if q[0] == "click"] + [("click", s) for s in e.buttons()[:4]]
             if self.vague: self.queue = [("key", "Space"), ("key", "Enter")] + self.queue
+            if self.frozen: self.queue += [m for m in b.guesses if m[0] == "key" and m not in self.queue and m[1] not in ("Space", "Enter")]      # keys the brief names without saying clearly that they begin the game
             if not b.start and not self.queue or self.frozen: self.queue += [("click", (e.W / 2, e.H / 2)), ("key", "Space"), ("key", "Enter")]
             if self.frozen and self.fails: self.queue += [("key", k) for k in b.avoid[:2]] + [("drag", w) for w in ("left", "up") if not b.dirs]      # perhaps it is paused, or wants a swipe
             if self.frozen and self.fails: self.queue += [q for q in [("click", s) for s in e.buttons()[:3]] if q not in self.queue]                      # perhaps it wants us to choose something
