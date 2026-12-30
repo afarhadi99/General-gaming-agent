@@ -1,4 +1,5 @@
 """One small controller per kind of play. A skill sees the agent's eye and brief, and returns a Program (or None to wait)."""
+import whoami
 class Skill:
     name = "skill"
     def __init__(self, a): self.a, self.eye, self.b, self.rng, self.p = a, a.eye, a.brief, a.rng, a.params
@@ -41,25 +42,33 @@ class Wander(Skill):
     on it, do more of that, and do less of whatever came just before the game ended."""
     name = "wander"; WORDS = "arise count moldy pound crane light bumpy fresh tower blink ghost shape".split()
     def __init__(self, a):
-        super().__init__(a); b = self.b; self.me, self.counters = Self(a.eye), Counters(); self.plans, self.deeds, self.spots = Luck(self.rng), Luck(self.rng, .8), Luck(self.rng, .35)
+        super().__init__(a); b = self.b; self.me, self.counters = Self(a.eye), Counters(); self.avatar = whoami.Avatar(a.eye); self.plans, self.deeds, self.spots = Luck(self.rng), Luck(self.rng, .8), Luck(self.rng, .35)
         self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
-        self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
+        self.uphill = b.has(r"\bacross\b|\bclimb|\bto the top\b|\bupwards?\b|\bcross(?:es|ing)?\b"); self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
+        self.taste, self.close, self.sorts, self.near = {}, [], [], []; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch)\w*\b")
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
     def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
     def game_over(self):
         """The agent says the game just ended: what we were doing did not help."""
         if self.plan: self.plans.tell(self.plan, self.gain - 1.5); self.plan = None
+        for k in self.close: self.taste[k] = max(-3, self.taste.get(k, 0) - .6)                                         # what we touched when it ended
         known = max(self.a.luck.values(), default=0) > 2; self.patience = (5.0 if known else 7.0) if self.held > self.a.play_since or known and self.a.hunt < 6 else min(14.0 if self.held > 0 else 120.0, 2 * self.patience); self.obeyed = {}      # if starting again gives us nothing to steer, ask less often
-        self.gain = 0.0; self.last = None
+        self.gain = 0.0; self.last = None; self.avatar.forget()
     @property
     def lost_long(self):
         """We steer and nothing on the screen obeys: the game is probably over, even if its last page still moves."""
-        return not self.pointing and bool(self.b.dirs) and not self.b.types and self.eye.t - max(self.held, self.a.play_since) > self.patience
+        return not self.pointing and bool(self.b.dirs) and not self.b.types and self.eye.t - max(self.held, self.a.play_since) > self.patience * (2.5 if self.playing else 1)
+    @property
+    def playing(self): m = self.a.board.mine; return m is not None and self.eye.t - m.seen < 1.5                 # the score is still up, so this is most likely the game
     def feel(self):
         """Find ourselves, and note when we last went the way we pushed. Scenery drifts one way whatever we do, so only something that
         has lately obeyed in two different directions, twice running each time, is really ours."""
-        used, old = getattr(self.me, "before", (0, 0)), self.me.pos; self.me.update(self.push); me = self.me.pos
+        used, old = getattr(self.me, "before", (0, 0)), self.me.pos; self.me.update(self.push); mine = self.avatar.update(self.push)
+        if mine: self.me.pos = (mine.x, mine.y); self.me.size = max(mine.w, mine.h); self.me.moved = self.eye.t
+        elif self.avatar.id is not None and self.eye.t - self.avatar.seen < 1: self.me.pos = self.avatar.pos            # hidden for a moment
+        elif self.avatar.ever or self.eye.t - self.a.play_since < 4 and len(self.eye.tracks) > 2: self.me.pos = None           # better not to know than to be wrong
+        me = self.me.pos; self.known = mine is not None
         if me and old and any(used):
             dx, dy = me[0] - old[0], me[1] - old[1]; n = (dx * dx + dy * dy) ** .5
             if 2 < n < .15 * self.eye.W:
@@ -69,6 +78,7 @@ class Wander(Skill):
         return me
     def step(self):
         self.n += 1; self.got = self.counters.look(self.eye); board = self.a.board
+        if board.got or self.eye.change > .3: self.news = self.eye.t
         if board.sure: self.got = self.worth(board.got)                              # we can read the score, so points are what counts
         self.gain += self.got
         return self.type() if self.b.types and not self.b.point - {"click"} else self.point() if self.pointing else self.steer() if self.b.dirs else self.press()
@@ -99,17 +109,36 @@ class Wander(Skill):
         h, s, v = cv2.cvtColor(np.uint8([[o.color]]), cv2.COLOR_BGR2HSV)[0, 0].astype(int)
         if s < 60: return "white" if v > 190 else "black" if v < 60 else "grey"
         return "red" if h < 8 or h > 172 else ("orange" if v > 150 else "brown") if h < 20 else "yellow" if h < 34 else "green" if h < 85 else "cyan" if h < 98 else "blue" if h < 128 else "purple" if h < 150 else "pink"
+    def likes(self, o):
+        """Is this worth going to? Its colour and size, by what happened when we touched such a thing before; until then, by the brief."""
+        c = self.shade(o); b = self.b; k = self.kind_of(o)
+        return 2.0 if c in b.likes else -2.0 if c in b.shuns else self.taste.get(k, 0) + (.4 if self.hungry and not b.likes and abs(self.taste.get(k, 0)) < .5 else 0)
+    def kind_of(self, o):
+        """The number of the first thing we saw that looked like this."""
+        c, r = o.color, max(o.w, o.h)
+        for i, (q, s) in enumerate(self.sorts):
+            if sum(abs(int(a) - int(b)) for a, b in zip(c, q)) < 100 and .6 < r / s < 1.6: return i
+        if len(self.sorts) < 60: self.sorts.append((c, r))
+        return len(self.sorts) - 1
     def steer(self):
         import math
-        e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; me = self.feel(); W, H = e.W, e.H
+        e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; e.track(); me = self.feel(); W, H = e.W, e.H
         shoots = bool(b.fire or b.fire_dirs or b.clicks_act and "click" in b.point | {"hold"} & b.point); ways = [w for w in ("left", "right", "up", "down") if d.get(w)]
         fx, fy = abs(self.flow[0]), abs(self.flow[1])                                          # do things mostly come from one side? then line up with them
         if t >= self.until or self.plan is None:
             if self.plan: self.plans.tell(self.plan, max(-1, min(1, self.gain)))
-            plans = ["sway", "explore", "flee"] + ["level", "under"] * shoots + ["chase"] * (not b.has(r"\bavoid|\bdodge|\bsurvive") or b.fire_dirs != {}) + [("hold", w) for w in ways]
-            self.gain = 0.0; self.until = t + 4; self.plan = self.plans.pick(plans, lambda k: {"sway": .3, "level": .7 if fx > .2 and fx > fy else .3, "under": .7 if fy > .2 and fy > fx else .2, "explore": .6 if self.roomy else .2}.get(k, 0) if isinstance(k, str) else -.25 if self.roomy else -.1); self.turn = 0.0
-        plan = self.plan; near = lambda o: math.hypot(o.x - me[0], o.y - me[1]); things = [o for o in e.track() if o.area < .05 * W * H and o.age] if me or b.likes else []
-        size = self.me.size or .05 * W; others = [o for o in things if not me or near(o) > .8 * size]; foes = [o for o in others if abs(o.vx) + abs(o.vy) > .03 * W and .3 * size < max(o.w, o.h) < 5 * size and not (me and max(o.w, o.h) < .6 * size and o.vx * (o.x - me[0]) + o.vy * (o.y - me[1]) > 0)]      # small and flying away: our own shot
+            plans = ["sway", "explore", "flee"] + ["fetch"] * bool(self.hungry or b.likes or max(self.taste.values(), default=0) > .4) + ["level", "under"] * shoots + ["chase"] * (not b.has(r"\bavoid|\bdodge|\bsurvive") or b.fire_dirs != {}) + [("hold", w) for w in ways]
+            bored = t - max(getattr(self, "news", 0), self.a.play_since) > 25 and self.n % 2 == 0             # no points and no new picture for long: whatever we do here is not it
+            self.gain = 0.0; self.until = t + 4 + 4 * bored; self.plan = "explore" if bored and "explore" in plans else self.plans.pick(plans, lambda k: {"sway": .3, "fetch": .8, "level": .7 if fx > .2 and fx > fy else .3, "under": .7 if fy > .2 and fy > fx else .2, "explore": .6 if self.roomy else .2}.get(k, 0) if isinstance(k, str) else .5 if k[1] == "up" and self.uphill else -.25 if self.roomy else -.1); self.turn = 0.0
+        plan = self.plan; near = lambda o: math.hypot(o.x - me[0], o.y - me[1]); things = [o for o in e.tracks if o.area < .05 * W * H and o.age] if me or b.likes else []
+        size = self.me.size or .05 * W; others = [o for o in things if o.id != self.avatar.id and (not me or self.known or near(o) > .8 * size)]; foes = [o for o in others if abs(o.vx) + abs(o.vy) > .03 * W and .3 * size < max(o.w, o.h) < 5 * size and not (me and max(o.w, o.h) < .6 * size and o.vx * (o.x - me[0]) + o.vy * (o.y - me[1]) > 0)]      # small and flying away: our own shot
+        value = {id(o): self.likes(o) for o in others} if me else {}
+        if me:
+            if self.got > 0 and self.a.board.sure:
+                for k in {k for _, k, i in self.near if all(o.id != i for o in others)}: self.taste[k] = min(3, self.taste.get(k, 0) + .5)      # it was within reach, and now it is gone
+            by = [o for o in others if near(o) < .8 * size + .6 * max(o.w, o.h)][:3]; self.close = [self.kind_of(o) for o in by]
+            self.near = [q for q in self.near if q[0] > t - .7] + [(t, self.kind_of(o), o.id) for o in others if near(o) < 1.2 * size + .6 * max(o.w, o.h) + .2 * self.pace][:20]
+        foes = [o for o in foes if value.get(id(o), 0) < .3]
         want = [0.0, 0.0]; toward = lambda o, g: [want.__setitem__(0, want[0] + g * (o.x - me[0]) / max(size, near(o))), want.__setitem__(1, want[1] + g * (o.y - me[1]) / max(size, near(o)))]
         for o in foes[:12]: v = abs(o.vx) + abs(o.vy); self.flow = [self.flow[0] * .98 + .02 * o.vx / v, self.flow[1] * .98 + .02 * o.vy / v]
         i = 0 if plan == "level" else 1; coming = [o for o in foes if (o.x - me[0], o.y - me[1])[i] * self.flow[i] < 0] if me and plan in ("level", "under") and abs(self.flow[i]) > .2 else []
@@ -130,18 +159,30 @@ class Wander(Skill):
             if goal and (goal[2] not in doors and abs(goal[0] - me[0]) + abs(goal[1] - me[1]) < 1.2 * size or self.jam > 5): self.seen[goal[2]] = self.seen.get(goal[2], 0) + 4; goal = None; self.jam = 0
             if not goal: goal = min([((i + .5) * W / 16, (j + .5) * H / 10, (i, j)) for i in range(16) for j in range(10)] + [(u * W, v * H, q) for q, (u, v) in doors.items()], key=lambda q: self.seen.get(q[2], 0) - (4 if self.roomy else 1) * (q[2] in doors) + self.rng.random() * 2)
             self.goal = goal; want[0] += (abs(goal[0] - me[0]) > .4 * size) * (1 if goal[0] > me[0] else -1); want[1] += (abs(goal[1] - me[1]) > .4 * size) * (1 if goal[1] > me[1] else -1)
+        if plan == "fetch" and me:
+            axes = [i for i, w in ((0, "left"), (1, "up")) if d.get(w)]; best = None
+            for o in others:
+                if value[id(o)] < .3 or max(o.w, o.h) > 5 * size: continue
+                x, y = o.x + .4 * o.vx, o.y + .4 * o.vy
+                if axes == [0]:                                                       # we only go sideways: meet it where it comes down to us
+                    if o.vy > 10 and o.y < me[1]: T = (me[1] - o.y) / o.vy; x = o.x + o.vx * T; far = abs(x - me[0]) / self.pace; late = far > T + .3; c = T + 5 * late
+                    else: continue
+                else: c = math.hypot(x - me[0], y - me[1]) / self.pace
+                c -= .5 * value[id(o)]
+                if best is None or c < best[0]: best = (c, x, y)
+            if best: dx, dy = best[1] - me[0], best[2] - me[1]; m = max(abs(dx), abs(dy), 1); want = [2 * dx / m if abs(dx) > .25 * size else 0, 2 * dy / m if abs(dy) > .25 * size else 0]
         if foe and plan in ("level", "under", "chase", "flee"):
             r = near(foe); dx, dy = foe.x + foe.vx * .3 - me[0], foe.y + foe.vy * .3 - me[1]
             if plan == "chase": toward(foe, 1.0)
             elif plan == "level": want[1] += dy / size if abs(dy) > .3 * size else 0; want[0] -= .8 * (dx > 0) - .8 * (dx < 0) if r < .15 * W else 0
             elif plan == "under": want[0] += dx / size if abs(dx) > .3 * size else 0; want[1] -= .8 * (dy > 0) - .8 * (dy < 0) if r < .15 * W else 0
         if isinstance(plan, tuple): want[0 if plan[1] in ("left", "right") else 1] += .8 if plan[1] in ("right", "down") else -.8
-        elif abs(want[0]) + abs(want[1]) < .3 or plan == "sway":                                     # nothing to go by: keep going, and turn now and then or when nothing happens
+        elif not (plan == "fetch" and me and best) and abs(want[0]) + abs(want[1]) < .3 or plan == "sway":                                     # nothing to go by: keep going, and turn now and then or when nothing happens
             if t >= self.turn or e.change < .0005:
                 pick = [w for w in ways if w != getattr(self, "way", None)] or ways
                 self.way = self.rng.choice(pick); self.turn = t + self.p["turn_every_s"] * self.rng.uniform(.5, 1.6)
             v = Explore.VEC[self.way]; want = [want[0] + v[0], want[1] + v[1]]
-        if len(ways) > 1 and self.held < t - 1 and (t - max(self.held, self.a.play_since) > self.patience - 3 or self.a.hunt >= 0 and self.held < self.a.play_since > t - 2):           # do our keys still do anything? Go one way, then the other
+        if len(ways) > 1 and self.held < t - 1 and (t - max(self.held, self.a.play_since) > self.patience * (2.5 if self.playing else 1) - 3 or self.a.hunt >= 0 and self.held < self.a.play_since > t - 2):           # do our keys still do anything? Go one way, then the other
             v = Explore.VEC[ways[self.n // 4 % 2]]; want = [2.0 * v[0], 2.0 * v[1]]
         elif foes and me and plan != "chase": want = self.dodge(want, foes, me, size)
         keys = []; m = max(abs(want[0]), abs(want[1]), 1e-6); ax = want[0] / m if d.get("left") or d.get("right") else 0; ay = want[1] / m if d.get("up") or d.get("down") else 0; self.push = (round(ax) if abs(ax) > .4 else 0, round(ay) if abs(ay) > .4 else 0)

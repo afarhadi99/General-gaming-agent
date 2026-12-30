@@ -8,7 +8,8 @@ import reader
 
 KEYS = {"SPACE": "Space", "SPACEBAR": "Space", "ENTER": "Enter", "RETURN": "Enter", "ANYKEY": "Space"}
 OVER = ("GAMEOVER", "YOUDIED", "YOULOSE", "YOULOST", "YOUAREDEAD", "YOUREDEAD", "YOUCRASHED", "YOUWIN", "YOUWON", "TRYAGAIN", "PLAYAGAIN", "STARTAGAIN", "ONEMORETRY", "RETRY", "REPLAY", "FINALSCORE", "YOURSCORE", "TIMEISUP", "TIMESUP", "TIMEUP", "OUTOFTIME",
-        "LEVELCOMPLETE", "LEVELCLEAR", "STAGECLEAR", "NEXTLEVEL", "TOCONTINUE", "TORESTART", "TOSTART", "TOPLAY", "TOBEGIN", "CONGRATULATIONS", "GAMEPAUSED", "PAUSED")
+        "LEVELCOMPLETE", "LEVELCLEAR", "STAGECLEAR", "NEXTLEVEL", "TOCONTINUE", "TORESTART", "TOSTART", "TOPLAY", "TOBEGIN", "CONGRATULATIONS",)
+HALT = ("PAUSED", "GAMEPAUSED")
 GO = ("PLAYAGAIN", "TRYAGAIN", "RETRY", "REPLAY", "RESTART", "AGAIN", "NEXTLEVEL", "NEXT", "CONTINUE", "RESUME", "NEWGAME", "STARTGAME", "START", "PLAY", "BEGIN", "OK")      # written on buttons, best first
 ASK = ("PRESS", "CLICK", "TAP", "HIT")
 GOOD = {"SCORE": 3, "POINTS": 3, "POINT": 2, "PTS": 2, "KILLS": 1, "COINS": 1, "MONEY": 1, "CASH": 1, "GOLD": 1, "HITS": 1, "DISTANCE": 1, "LINES": .5, "LEVEL": -1, "STAGE": -1, "WAVE": -1, "ROOM": -1, "ROUND": -1}
@@ -105,7 +106,7 @@ class Board:
         belong to the furniture, so each is acted on only twice until it has been away for a while."""
         p = s.page
         if p is None or p.t != s.e.t: return None
-        said = {(w, round(hit[0].y / 40)) for w in OVER for hit, _ in p.find(w)}
+        said = {(w, round(hit[0].y / 40)) for w in OVER + HALT * (s.e.news < .0003) for hit, _ in p.find(w) if sum(len(q.p) for q in p.line(hit[0])) < 32}      # a long line is an explanation, not an announcement
         for w in ASK:
             for hit, _ in p.find(w):
                 if len(p.line(hit[0])) < 9 and (s.keys(p.line(hit[0])) or w != "HIT" and hit[0] is p.line(hit[0])[0] and any(q for v in GO for q in p.find(v))): said.add((w, round(hit[0].y / 40)))

@@ -30,7 +30,7 @@ CLICK = lambda b: b.clicks_act or bool(b.point & {"click", "hold"})
 FITS = {    # a word can mislead ("hold longer", "park the car", "avoid the mines"): the controls must suit the skill as well
     "roll": STEER, "slide": STEER, "falling": STEER, "paddle": STEER, "dig": STEER, "maze": lambda b: STEER(b) and not b.fire_dirs, "dungeon": lambda b: STEER(b) and not b.fire_dirs, "snake": lambda b: STEER(b) and not b.has(r"\b(?:hold|holding|drag|press)\w*\b[^.]*\blonger|longer (?:drag|hold|press|pull)"),
     "mines": lambda b: "click" in b.point and not b.dirs and not b.has(r"\bdig(?:ging)? for\b|\bgold ?mine\b|\bmine carts?\b"),
-    "race": lambda b: STEER(b) and not b.has(r"\bpark(?:s|ed|ing)?\b|\bcross(?:es|ing)? (?:the|a|busy|each)\b"),
+    "race": lambda b: STEER(b) and not b.has(r"\bpark(?:s|ed|ing)?\b|\b(?:across|cross(?:es|ing)?) (?:the|a|busy|each)\b|\bcatch(?:es|ing)?\b|\bhops?\b"),
     "flap": lambda b: bool(b.jump or b.act) or CLICK(b), "runner": lambda b: not {"left", "right"} <= set(b.dirs) and bool(b.jump or b.act or "up" in b.dirs) or CLICK(b), "drop": lambda b: bool(b.act) or CLICK(b),
     "towers": lambda b: "click" in b.point, "defense": lambda b: "click" in b.point, "aim": lambda b: (b.mouse and STEER(b) or bool(b.fire_dirs)) and not b.jump and not b.has(r"\bbubbles?\b|\bgroups? of\b"), "shooter": lambda b: {"left", "right"} <= set(b.dirs) and not b.fire_dirs and bool(b.fire or b.act),
     "platform": lambda b: {"left", "right"} <= set(b.dirs) and bool(b.jump or "up" in b.dirs), "fight": lambda b: STEER(b) and not b.fire_dirs}

@@ -48,6 +48,7 @@ class Agent:
         self.log = self.log[-15:] + [(t + .2, {k for s in p.steps[:4] for k in s["keys"]})]
         return Action("sequence", {"steps": p.steps})
 
+    def game_over(self): getattr(self.skill, "game_over", int)(); self.coach.ended()
     def follow(self):
         """Where the pointer will be when this reply lands: a program is cut off after 200 ms unless we let it finish."""
         left = 1e9 if self.sent and self.sent[1] else 200
@@ -70,10 +71,10 @@ class Agent:
                 if held > self.last_restart and self.asked: self.luck[self.asked] = max(0, self.luck.get(self.asked, 0)) + 3; self.hunt = 0
                 else: self.hunt += 1
             self.last_restart, self.mode, self.tries, self.frozen = t, "start", 0, True; self.note = "nothing to play with: restarting" if lost else "screen is frozen: restarting"
-            getattr(self.skill, "game_over", int)(); return self.start_try()
+            self.game_over(); return self.start_try()
         told = self.board.message()                                             # the page says that the game is over, or which key goes on
-        if told and t - self.last_restart > .7: self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; getattr(self.skill, "game_over", int)(); return self.start_try()
-        if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; getattr(self.skill, "game_over", int)(); return self.start_try()
+        if told and t - self.last_restart > .7: self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
+        if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; self.game_over(); return self.start_try()
         spot = self.menu_button(t)
         if spot: self.note = "a button is still waiting: click it"; p = self.prog().click(*spot).hold((), 400); p.commit = True; return p
         self.coach.watch(t); p = self.skill.step(); self.note = f"{self.skill.name}: {getattr(self.skill, 'why', '')}".rstrip(": ")
@@ -88,6 +89,8 @@ class Agent:
         """A menu can hide behind an animation. If the brief says to click to start and a button sits unchanged for 3 seconds, press it."""
         if getattr(self.skill, "own_start", False) or not self.brief.click_start or t < self.next_look or (t - self.play_since > 8 and not getattr(self.skill, "lost", False)): return None
         self.next_look = t + 3; now = self.eye.buttons()[:3]; old, self.looked = getattr(self, "looked", None), (now, self.eye.gray.copy())
+        words = self.board.page.words if self.board.page else []; named = [q[1] for q in self.board.ways() if q[0] == "click"]
+        if len(words) > 1: now = [b for b in now if any(abs(b[0] - x) < .1 * self.eye.W and abs(b[1] - y) < .05 * self.eye.H for x, y in named)]      # we can read, and it does not say play
         for b in now if old and old[1].shape == self.eye.gray.shape else ():
             k = (round(b[0] / 20), round(b[1] / 20))
             if self.pressed.get(k, 0) < 2 and any(abs(b[0] - o[0]) + abs(b[1] - o[1]) < 10 for o in old[0]) and self.patch_changed(b, old[1]) < 3: self.pressed[k] = self.pressed.get(k, 0) + 1; return b
@@ -121,7 +124,7 @@ class Agent:
             if self.frozen and self.fails: self.queue += [("key", k) for k in b.avoid[:2]] + [("drag", w) for w in ("left", "up") if not b.dirs]      # perhaps it is paused, or wants a swipe
             if self.frozen: self.queue = self.suspects() + self.queue
             self.queue.sort(key=lambda q: -self.luck.get(self.name(q), 0) if abs(self.luck.get(self.name(q), 0)) > 2 else 0)      # what worked before goes first, what failed three times last
-            if self.told: self.queue = (says + [q for q in self.queue if q not in says])[:len(says) + 3]; self.board.acted()
+            if self.told: self.queue = (says[:1] + says + [q for q in self.queue if q not in says])[:len(says) + 4]; self.board.acted()
             if self.hunting: self.queue = [q for q in self.queue if q not in b.again or getattr(self.skill, "held", -1) > 0]; known = [q for q in self.queue if self.luck.get(self.name(q), 0) > 2]; q = known[0] if known and self.hunt % 3 < 2 else self.queue[self.hunt % len(self.queue)]; self.queue = [q]; self.asked = self.name(q)
         elif self.hunting: self.hunting = self.frozen = False; return None
         elif self.tries >= 1:

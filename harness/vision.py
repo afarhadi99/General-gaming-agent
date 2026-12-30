@@ -3,8 +3,8 @@ import cv2, numpy as np
 cv2.setNumThreads(1)
 
 class Blob:
-    __slots__ = ("x", "y", "w", "h", "area", "color", "vx", "vy", "age")
-    def __init__(s, x, y, w, h, area, color): s.x, s.y, s.w, s.h, s.area, s.color, s.vx, s.vy, s.age = x, y, w, h, area, color, 0.0, 0.0, 0
+    __slots__ = ("x", "y", "w", "h", "area", "color", "vx", "vy", "age", "id")
+    def __init__(s, x, y, w, h, area, color): s.x, s.y, s.w, s.h, s.area, s.color, s.vx, s.vy, s.age, s.id = x, y, w, h, area, color, 0.0, 0.0, 0, 0
     @property
     def left(s): return s.x - s.w / 2
     @property
@@ -72,7 +72,8 @@ class Eye:
                 d = abs(o.x + o.vx * dt - b.x) + abs(o.y + o.vy * dt - b.y) + .3 * (abs(o.x - b.x) + abs(o.y - b.y))
                 if d < bd: best, bd = o, d
             if best is not None and bd < 900 * dt + 20:
-                vx, vy = (b.x - best.x) / dt, (b.y - best.y) / dt; b.age = best.age + 1; b.vx, b.vy = vx, vy; old.remove(best)
+                vx, vy = (b.x - best.x) / dt, (b.y - best.y) / dt; b.age = best.age + 1; b.vx, b.vy = vx, vy; b.id = best.id; old.remove(best)
+            else: self.ids = b.id = getattr(self, "ids", 0) + 1
         self.tracks = new; return new
 
     def buttons(self):

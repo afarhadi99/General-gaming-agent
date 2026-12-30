@@ -10,5 +10,6 @@
  "keys": ["Fetch the key, then leave through the door. Score is rooms finished.", "Press K to start. A and D move, K jumps."],
  "basket": ["Drive the cart along the road and catch the apples. Three misses end the game. Score is points.", "Press Space to start and to play again. Left and right arrows drive."],
  "lander": ["Land gently on the green pad. Score is points from landings.", "Press Enter to start and to retry. Up arrow fires the engine, left and right push sideways."],
- "wings": ["Fly through the night and shoot the moths. Score is points from kills.", "Press Space to start. Arrow keys move, hold Space to shoot."]
+ "wings": ["Fly through the night and shoot the moths. Score is points from kills.", "Press Space to start. Arrow keys move, hold Space to shoot."],
+ "cart": ["Race your cart along the track below the trees. Every apple that lands in it earns points, three lost apples end the game. Score is points.", "Press Space to start and to play again. Left and right arrows drive."]
 }
