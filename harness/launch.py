@@ -141,20 +141,25 @@ class Launch(Skill):
         if not self.speeds: return m * (2.2 if self.golf else 4.5) * (1 if self.how == "drag" else .3)
         a, b, top = self.curve; return np.minimum(a + b * m, top)
     def fit_speed(self):
-        x, y, _ = np.array([s for s in self.speeds if s[2]][-24:] or self.speeds, float).T; best = None
-        for top in [1e9] + list(np.unique(y.round(-1))):
-            use = y < top * .97 if top < 1e9 else np.ones(len(y), bool)
-            if not use.any() or top < 1e9 and (len(y) - use.sum() < 2 or np.ptp(x[~use]) < .1 * x.max()): continue
-            if len(set(np.round(x[use] / 12))) > 1:                                                    # two different pulls: slope and offset, held toward zero offset
-                A = np.c_[np.ones(use.sum()), x[use]]; w = np.linalg.solve(A.T @ A + np.diag([.02 * use.sum(), 0]), A.T @ y[use]); a, b = float(w[0]), float(w[1])
-                if b <= 0: a, b = 0.0, float((y[use] / x[use]).mean())
-            else: a, b = 0.0, float(np.median(y[use] / x[use]))
-            err = np.abs(np.minimum(a + b * x, top) - y); err = float(np.minimum(err, .2 * y).mean()) + (.03 * y.mean() if top < 1e9 else 0)
-            if best is None or err < best[0]: best = (err, (a, b, top))
-        self.curve = best[1]
+        """Weighted by how much of each flight was seen. A plain proportion, unless an offset or a limit explains the flights much better."""
+        x, y, w = np.array(self.speeds[-24:], float).T; w = np.minimum(w, 8) ** 2; w = w / w.sum(); found = []
+        def slope(x, y, w): q = y / x; o = np.argsort(q); return float(q[o][min(len(q) - 1, int(np.searchsorted(np.cumsum(w[o]), .5 * w.sum())))])
+        def err(a, b, top): e = np.abs(np.minimum(a + b * x, top) - y) / y; return float((w * np.minimum(e, .2)).sum())
+        found.append((err(0, slope(x, y, w), 1e9), (0.0, slope(x, y, w), 1e9)))
+        for top in np.unique(y.round(-1)):
+            use = y < top * .97
+            if use.any() and len(y) - use.sum() > 1 and np.ptp(x[~use]) > .1 * x.max(): b = slope(x[use], y[use], w[use]); found.append((err(0, b, top) + .03, (0.0, b, float(top))))
+        if len(x) > 3 and np.ptp(x) > .25 * x.max():
+            for _ in range(3):                                                                       # straight line, each time without the worst ones
+                v = w * (np.abs(np.polyval(line, x) - y) < .15 * y) if _ else w
+                if (v > 0).sum() < 4: break
+                line = np.polyfit(x, y, 1, w=np.sqrt(v))
+            b, a = (float(q) for q in line)
+            if b > 0: found.append((err(a, b, 1e9) + .03, (a, b, 1e9)))
+        self.curve = min(found)[1]
     def fit_pull(self):
         """Where is the pull measured from? Usually from where we press, sometimes from a fixed point of the figure: the one that makes all flights follow the line of the pull."""
-        F = np.array(self.flown, float); L = F[F[:, 4] > 0]
+        F = np.array(self.flown, float); L = F[F[:, 4] > 1]
         if self.how == "drag" and not self.golf and len(L) > 3 and np.ptp(np.unwrap(L[:, 2])) > .12:
             g = np.arange(-5, 6) * .012 * self.eye.W; cx, cy = np.meshgrid(g, g); e = wrap(L[:, 2] - np.arctan2(L[:, 1] - cy[..., None], L[:, 0] - cx[..., None])); e = np.minimum(np.abs(e), math.pi - np.abs(e)); cost = np.minimum(e * e, .06).mean(-1) + 3e-4 * (cx ** 2 + cy ** 2) / g[-1] ** 2
             i = np.unravel_index(cost.argmin(), cost.shape); self.grip = (float(cx[i]), float(cy[i]))
@@ -167,8 +172,10 @@ class Launch(Skill):
     def grav(self):
         """Gravity stays the same; wind may change from one round to the next."""
         if not self.acc: return 0.0, 1.0 * self.eye.H
-        A = np.array(self.acc[-24:]); gy = float(np.median(A[-9:, 1])); now = A[A[:, 2] == self.scene]; rounds = [float(np.median(A[A[:, 2] == q][:, 0])) for q in np.unique(A[:, 2])]
-        return float(np.median(now[-7:, 0])) if len(now) else float(np.median(rounds)) if max(rounds) - min(rounds) < .12 * abs(gy) and (len(rounds) > 1 or abs(rounds[0]) < .12 * abs(gy)) else 0.0, gy
+        A = np.array(self.acc[-24:]); W = np.minimum(A[:, 3], 8) ** 2; now = A[:, 2] == self.scene
+        def mid(v, w): o = np.argsort(v); return float(v[o][int(np.searchsorted(np.cumsum(w[o]), .5 * w.sum()))])
+        gy = mid(A[-12:, 1], W[-12:]); rounds = [mid(A[A[:, 2] == q][:, 0], W[A[:, 2] == q]) for q in np.unique(A[:, 2])]
+        return mid(A[now][-7:, 0], W[now][-7:]) if now.any() else float(np.median(rounds)) if max(rounds) - min(rounds) < .12 * abs(gy) and (len(rounds) > 1 or abs(rounds[0]) < .12 * abs(gy)) else 0.0, gy
     def carried(self): return float(np.median(self.carry[-5:])) if self.carry and not self.golf else 0.0
     def drag_k(self): return float(np.median(self.drags[-9:])) if self.drags else 1.0
 
@@ -183,7 +190,8 @@ class Launch(Skill):
         e = self.eye; W, H = e.W, e.H; gx, gy = self.grav(); x0, y0 = self.at; m = self.pulls(); v = self.speed(m); T = np.arange(1, 61) * .05; bx, by = self.nudge
         if not self.targets:                                                                        # nothing to aim at: try the distance
             a = math.radians(-self.rng.uniform(35, 55)) if x0 < .5 * W else math.radians(-180 + self.rng.uniform(35, 55)); f = self.room(a, m); return a, float(self.rng.choice([q for q, o in zip(m[len(m) // 3:], f[len(m) // 3:]) if o > .5] or [m[0]]))
-        def score(A, M, V):
+        near = .05 if self.seen_long < 4 else .02; lob = .25 if not self.wall_cols and self.seen_long < 4 else .1          # something may stand in the way that we do not know yet: rather over it
+        def score(A, M, V, T=T):
             c = self.carried(); sx, sy = x0 + c * (self.grip[0] + M * np.cos(A - self.off())), y0 + c * (self.grip[1] + M * np.sin(A - self.off()))
             X = sx[..., None] + V[..., None] * np.cos(A)[..., None] * T + gx * T * T / 2; Y = sy[..., None] + V[..., None] * np.sin(A)[..., None] * T + gy * T * T / 2
             dead = (Y > H) | (X < -.3 * W) | (X > 1.3 * W); on = ~dead & (Y > 0) & (X >= 0) & (X < W)
@@ -194,16 +202,18 @@ class Launch(Skill):
             for w, p in self.targets:
                 px, py = p.x - bx - X, p.y - by - Y; f = np.clip(-(px * dx + py * dy) / L2, 0, 1); d = np.hypot(px + f * dx, py + f * dy); d = np.where(alive, d, 1e4).min(-1); R = .5 * p.r + .5 * self.r + 2
                 tot += w * (np.exp(-(d / R) ** 2 / 2) + .02 * np.exp(-d / (.25 * W)))
-            for a1, m1 in self.done: tot = tot * (1 - .995 * np.exp(-((A - a1) / .05) ** 2 - ((M - m1) / (.05 * m[-1])) ** 2))
+            for a1, m1 in self.done: tot = tot * (1 - .995 * np.exp(-((A - a1) / near) ** 2 - ((M - m1) / (near * m[-1])) ** 2))
             tot = tot * np.where((Y < 0).any(-1), .45, 1.0)                                           # out of sight we learn nothing
-            return tot + 1e-4 * np.minimum(1, M / m[-1]) * tot
+            return tot * (1 - lob * np.abs(np.abs(wrap(A + math.pi / 2)) / (math.pi / 4) - 1) + 1e-4 * np.minimum(1, M / m[-1]))
         ang = np.radians(np.arange(-178, 60, 4.0)); A, M = np.meshgrid(ang, m, indexing="ij"); V = np.broadcast_to(v, A.shape); S = self.room(A, M) * score(A, M, V)
+        
+        if self.wall is not None and S.max() < .04: self.wall = None; self.wall_cols = self.wall_cols[-1:]; S = self.room(A, M) * score(A, M, V)
         i, j = np.unravel_index(S.argmax(), S.shape); a, mm = ang[i], m[j]; da, dm = math.radians(4), m[1] - m[0]
         for _ in range(3):
             aa = a + np.linspace(-1, 1, 13) * da; mg = np.clip(mm + np.linspace(-1, 1, 9) * dm, m[0], m[-1])
-            A, M = np.meshgrid(aa, mg, indexing="ij"); S = self.room(A, M) * score(A, M, self.speed(M)); i, j = np.unravel_index(S.argmax(), S.shape); a, mm = aa[i], mg[j]; da /= 4; dm /= 3
+            A, M = np.meshgrid(aa, mg, indexing="ij"); S = self.room(A, M) * score(A, M, self.speed(M), np.arange(1, 121) * .025); i, j = np.unravel_index(S.argmax(), S.shape); a, mm = aa[i], mg[j]; da /= 4; dm /= 3
         if self.how == "drag":                                                               # the mouse stops on whole pixels: which of those near the end is best?
-            o = self.off(); gx_, gy_ = self.grip; dx, dy = np.meshgrid(np.round(mm * np.cos(a - o) + gx_) + np.arange(-2, 3) - gx_, np.round(mm * np.sin(a - o) + gy_) + np.arange(-2, 3) - gy_); A, M = np.arctan2(dy, dx) + o, np.hypot(dx, dy); i = np.unravel_index(score(A, M, self.speed(M)).argmax(), A.shape); a, mm = A[i], M[i]
+            o = self.off(); gx_, gy_ = self.grip; dx, dy = np.meshgrid(np.round(mm * np.cos(a - o) + gx_) + np.arange(-2, 3) - gx_, np.round(mm * np.sin(a - o) + gy_) + np.arange(-2, 3) - gy_); A, M = np.arctan2(dy, dx) + o, np.hypot(dx, dy); i = np.unravel_index(score(A, M, self.speed(M), np.arange(1, 121) * .025).argmax(), A.shape); a, mm = A[i], M[i]
         return float(a), float(mm)
 
     def ground(self):
@@ -290,7 +300,7 @@ class Launch(Skill):
         self.absent = 0
         if not self.golf: self.known_walls()
         a, m = self.plan_roll() if self.golf else self.plan_flight(); p = self.prog(); m = m if self.speeds or not self.shots else max(float(self.pulls()[0]), m * max(.3, .75 ** self.shots)); far = lambda x, y: (max(2, min(e.W - 3, x)), max(2, min(e.H - 3, y)))
-        self.anchors = [c for c in (self.cut_out(p.x, p.y, p.r) for _, p in self.targets[:4]) if c and self.alone(c, e.gray)][:2] if not self.golf else []; self.org = self.at; self.picture = self.cut_out(*self.at, max(self.r, 4 * e.k)); self.picture = self.picture if self.picture and self.r > 5 * e.k and self.alone(self.picture, e.gray) else None; self.shift, self.lost_camera, self.pan = (0.0, 0.0), False, (0.0, 0.0)
+        self.anchors = [c for c in (self.cut_out(p.x, p.y, p.r) for _, p in self.targets[:5]) if c and self.alone(c, e.gray)][:3] if not self.golf else []; self.turned, self.big = None, False; self.org = self.at; self.picture = self.cut_out(*self.at, max(self.r, 4 * e.k)); self.picture = self.picture if self.picture and self.r > 5 * e.k and self.alone(self.picture, e.gray) else None; self.shift, self.lost_camera, self.pan = (0.0, 0.0), False, (0.0, 0.0)
         self.film, self.first, self.t_big = [], None, None; self.before_gray = e.gray.copy(); self.before = e.img.copy(); self.want, self.m, self.obs, self.still = a, m, [], 0; u = a - self.off(); self.test = False
         if self.how == "drag":
             s = (round(self.at[0]), round(self.at[1])); end = (s[0] + self.grip[0] + m * math.cos(u), s[1] + self.grip[1] + m * math.sin(u)); inside = far(*end)
@@ -323,8 +333,8 @@ class Launch(Skill):
         if tau < .04 or e.prev_img is None: return False
         d = (top(cv2.absdiff(e.img, e.prev_img)) > 26); m = d & (top(cv2.absdiff(e.img, self.before)) > 26) & self.rest; lively = int((d & self.rest).sum()); share = float(m.mean())
         bs = e.blobs(cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8)), 6)[:14] if share < .3 else []
-        x, y, seen = self.find(self.picture, e.gray, None) if self.picture is not None else (0, 0, 0); away = math.hypot(x * e.k - self.at[0], y * e.k - self.at[1]) > 2 * self.r      # still at the start: the next ball may lie there already
-        pts = ([(b.x, b.y, math.sqrt(b.w * b.h)) for b in bs] if seen < .8 or not away or self.golf else []) + ([(x * e.k, y * e.k, 2 * self.r)] if seen > .6 and away else [])
+        x, y, seen = self.find_turned(e.gray) if self.picture is not None else (0, 0, 0); away = math.hypot(x * e.k - self.at[0], y * e.k - self.at[1]) > 2 * self.r      # still at the start: the next ball may lie there already
+        pts = ([(b.x, b.y, math.sqrt(b.w * b.h)) for b in bs] if seen < (.65 if self.big else .8) or not away or self.golf else []) + ([(x * e.k, y * e.k, 2 * self.r)] if seen > (.5 if self.big else .6) and away else [])
         self.follow_camera(); pts = np.array(pts, float).reshape(-1, 3); pts[:, 0] -= self.shift[0]; pts[:, 1] -= self.shift[1]
         if self.t_big is None and float((top(cv2.absdiff(e.img, self.before)) > 30).mean()) > .1: self.t_big = tau
         if self.first is None:
@@ -349,6 +359,16 @@ class Launch(Skill):
         if near is not None: x0, x1, y0, y1 = max(0, int(near[0] - .22 * w)), min(w, int(near[0] + .22 * w)), max(0, int(near[1] - .1 * h) - r), min(h, int(near[1] + .1 * h) + r)
         if x1 - x0 < 2 * r + 1 or y1 - y0 < 2 * r + 1: return 0, 0, 0.0
         m = cv2.matchTemplate(g[y0:y1, x0:x1], T, cv2.TM_CCOEFF_NORMED); _, v, _, p = cv2.minMaxLoc(m); return p[0] + x0 + r, p[1] + y0 + r, float(v)
+    def find_turned(self, g):
+        """Find the thing we shot in the whole picture. A large one may turn as it flies, so look for it at several angles, in a smaller copy."""
+        x, y, T = self.picture; self.big = T.shape[0] >= 17
+        if not self.big: return self.find(self.picture, g, None)
+        if self.turned is None:
+            t = cv2.resize(T, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); n = t.shape[0]
+            self.turned = [cv2.warpAffine(t, cv2.getRotationMatrix2D(((n - 1) / 2, (n - 1) / 2), a, 1), (n, n), borderMode=cv2.BORDER_REPLICATE) for a in range(-60, 61, 15)]
+        half = cv2.resize(g, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); best = (0, 0, -1.0)
+        for t in self.turned: _, v, _, q = cv2.minMaxLoc(cv2.matchTemplate(half, t, cv2.TM_CCOEFF_NORMED)); best = max(best, (2 * q[0] + t.shape[0], 2 * q[1] + t.shape[0], float(v)), key=lambda b: b[2])
+        return best
     def alone(self, cut, g):
         """Nothing else in the picture looks like it."""
         x, y, T = cut; r = T.shape[0] // 2; m = cv2.matchTemplate(g, T, cv2.TM_CCOEFF_NORMED); m[max(0, y - 2 * r):y + 1, max(0, x - 2 * r):x + 1] = -1; return float(m.max()) < .75
@@ -457,8 +477,8 @@ class Launch(Skill):
         if not self.golf and len(T) > 4:                                                             # does it leave at once, or a moment after we let go? The delay that fits all flights best
             for i, d in enumerate(self.lags): A = np.c_[T + self.lag - d, (T + self.lag - d) ** 2 / 2]; r = path - np.array(self.org); self.lag_cost[i] += float(np.minimum(((A @ np.linalg.lstsq(A, r, rcond=None)[0] - r) ** 2).mean(), 40))
             self.lag = self.lags[int(np.argmin(self.lag_cost))]
-        if long or self.seen_long < 2: self.flown = (self.flown + [(*self.raw, math.atan2(par[1], par[0]), v, long)])[-24:]; self.fit_pull()      # one or two sightings are weak evidence
-        if long: (self.drags if self.golf else self.acc).append(par[2] if self.golf else (par[2], par[3], self.scene))
+        if long or self.seen_long < 2: self.flown = (self.flown + [(*self.raw, math.atan2(par[1], par[0]), v, len(T) if long else .5)])[-24:]; self.fit_pull()      # one or two sightings are weak evidence
+        if long: (self.drags if self.golf else self.acc).append(par[2] if self.golf else (par[2], par[3], self.scene, len(T)))
         if self.how == "keys":
             phi = math.atan2(par[1], par[0]); self.turn = [0.0]
             if self.phi is not None and abs(self.rot) >= 100 and abs(wrap(phi - self.phi)) > .02: r = wrap(phi - self.phi) / self.rot; self.rate = r if self.rate is None else .6 * self.rate + .4 * r
@@ -485,8 +505,7 @@ class Launch(Skill):
         if message and hits: hits = [max(hits, key=lambda q: q[0])]
         for w, p in hits:
             hit = True; self.good = [q for q in self.good if q.like(p) < .5][-5:] + [p]; self.bad = [q for q in self.bad if q.like(p) < .3]
-            if message or cut > .5: self.sure = [q for q in self.sure if q.like(p) < .5][-5:] + [p]
-            else: self.claim = (p, shot)
+            self.claim = (p, shot)
         self.result = "hit" if hit else "miss"
         if not self.golf and near and len(T) > 3 and near[0][3] is not None:                                               # what the model still gets wrong for a shot like this one, at the time it passed the target
             p = min(near, key=lambda c: c[0] / c[1])[2]; F = np.array([at(np.array(par), s) for s in np.arange(1, 81) * .05]) + np.array(self.org); i = int(np.hypot(F[:, 0] - p.x, F[:, 1] - p.y).argmin()); s = .05 * (i + 1); v0, g = float(self.speed(self.m)), self.grav(); a = self.u + self.off()
@@ -502,13 +521,16 @@ class Launch(Skill):
         """The flight ended in mid-air: something solid is there. If it has a colour of its own, all of that colour around it is solid."""
         img, k = self.before, self.eye.k; h, w = img.shape[:2]; P = [np.array(at(par, last + d)) + np.array(self.org) for d in (.04, .08, .12, .16, .2, .25)]; P = [q for q in P if 0 < q[0] < self.eye.W and 0 < q[1] < .97 * self.eye.H]
         if not P or any(math.hypot(P[1 if len(P) > 1 else 0][0] - p.x, P[1 if len(P) > 1 else 0][1] - p.y) < p.r + self.r for _, p in self.targets[:3]): return
-        at_ = lambda q: img[min(h - 1, int(q[1] / k)), min(w - 1, int(q[0] / k))].astype(int); air = [at_(q) for q in self.path[:-1]] + [at_(at(par, last * f) + np.array(self.org)) for f in (.6, .8, .95)]
+        at_ = lambda q: img[min(h - 1, max(0, int(q[1] / k))), min(w - 1, max(0, int(q[0] / k)))].astype(int); air = [at_(q) for q in self.path[:-1]] + [at_(at(par, last * f) + np.array(self.org)) for f in (.6, .8, .95)]
         stop = next((q for q in P if min(np.abs(at_(q) - c).max() for c in air) > 30), None); q = P[min(2, len(P) - 1)] if stop is None else stop; self.blocked = (self.blocked + [(float(q[0]), float(q[1]), 2 * self.r + .01 * self.eye.W)])[-14:]
         if stop is None: return
-        m = np.zeros((h + 2, w + 2), np.uint8); cv2.floodFill(img.copy(), m, (min(w - 1, int(q[0] / k)), min(h - 1, int(q[1] / k))), 0, (14,) * 3, (14,) * 3, 4 | (1 << 8) | cv2.FLOODFILL_MASK_ONLY | cv2.FLOODFILL_FIXED_RANGE); m = m[1:-1, 1:-1]
-        if 0 < m.mean() < .3:
-            c = at_(q); self.wall_cols = [o for o in self.wall_cols if np.abs(o - c).max() > 12][-3:] + [c]
-            m = cv2.dilate(m, np.ones((3, 3), np.uint8), iterations=1 + int(self.r / k)); cv2.circle(m, (int(self.at[0] / k), int(self.at[1] / k)), int(2 * self.r / k) + 3, 0, -1); self.wall = m if self.wall is None or self.wall.shape != m.shape else self.wall | m
+        for q in P:                                                                                  # the first broad thing on the way: not a window or a letter
+            c = at_(q)
+            if min(np.abs(c - o).max() for o in air) <= 30: continue
+            m = np.zeros((h + 2, w + 2), np.uint8); cv2.floodFill(img.copy(), m, (min(w - 1, int(q[0] / k)), min(h - 1, int(q[1] / k))), 0, (14,) * 3, (14,) * 3, 4 | (1 << 8) | cv2.FLOODFILL_MASK_ONLY | cv2.FLOODFILL_FIXED_RANGE); m = m[1:-1, 1:-1]
+            if not .004 < m.mean() < .3: continue
+            self.wall_cols = [o for o in self.wall_cols if np.abs(o - c).max() > 12][-3:] + [c]
+            m = cv2.dilate(m, np.ones((3, 3), np.uint8), iterations=1 + int(self.r / k)); cv2.circle(m, (int(self.at[0] / k), int(self.at[1] / k)), int(2 * self.r / k) + 3, 0, -1); self.wall = m if self.wall is None or self.wall.shape != m.shape else self.wall | m; break
 
     def new_scene(self): self.scene += 1; self.blocked, self.done, self.wall, self.nudge = [], [], None, (0.0, 0.0)
 
