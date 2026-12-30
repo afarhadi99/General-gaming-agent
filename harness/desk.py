@@ -62,6 +62,7 @@ class Desk(Skill):
             p.hold(c, 50); old = c
         return p.hold((), 50)
     def erase(self, p, n):
+        p.tap("End", 50, 50)                                                     # a click may have put the cursor in the middle
         for _ in range(n): p.tap("Backspace", 50, 50)
         return p
     def boxes(self):

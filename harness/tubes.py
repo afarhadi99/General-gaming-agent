@@ -74,11 +74,18 @@ class Tubes(Desk):
         best = best[0], best[1] + [b for b in plain if near(b) and all(np.abs(b[4] - a).max() > 24 for a in air) and any(abs(b[0] - v[0]) < .3 * w and min(abs(b[1] + b[3] - v[1]), abs(v[1] + v[3] - b[1])) < .2 * w for v in best[1])]
         stacks = []; wide = float(max(q[2] for q in best[1]))      # a line of light may cut a piece off
         for q in sorted(best[1], key=lambda q: q[1]):
-            s = next((s for s in stacks if abs(s[-1][0] - q[0]) < .3 * wide and -4 < q[1] - s[-1][1] - s[-1][3] < .35 * wide), None)
+            s = next((s for s in stacks if abs(s[-1][0] - q[0]) < .3 * wide and -4 < q[1] - s[-1][1] - s[-1][3] < .15 * wide), None)
             if s: s.append(q)
             else: stacks.append([q])
         tall = [((min(q[0] - q[2] / 2 for q in s) + max(q[0] + q[2] / 2 for q in s)) / 2, s[0][1], s[-1][1] + s[-1][3], s) for s in stacks]; full = max(t[2] - t[1] for t in tall)
-        tall = [t for t in tall if t[2] - t[1] > .15 * full]
+        tall = [t for t in tall if t[2] - t[1] > .15 * full]; run = lambda t: next((r for r in self.runs(t[0], wide) if min(r[1], t[2]) - max(r[0], t[1]) > .6 * (t[2] - t[1])), None)
+        whole = [(t, r) for t in tall if t[2] - t[1] > .95 * full for r in [run(t)] if r]
+        if whole:                                                               # white water runs into a white wall: then the walls say where the tube ends
+            up, long = float(np.median([t[1] - r[0] for t, r in whole])), float(np.median([r[1] - r[0] for t, r in whole])); fix = []
+            for t in tall:
+                r = run(t) if t[2] - t[1] < .95 * full else None
+                fix.append((t[0], max(t[1], r[0] + up), r[0] + up + full, t[3]) if r and abs((r[1] - r[0]) / long - 1) < .1 else t)
+            tall = fix
         rows = []
         for t in sorted(tall, key=lambda t: t[2]):
             if rows and abs(rows[-1][-1][2] - t[2]) < .2 * full: rows[-1].append(t)
@@ -166,7 +173,7 @@ class Tubes(Desk):
         if self.spots is None:
             self.air = None; self.spots = self.tubes()
             if not self.spots or len(self.spots) < 3: self.spots = None; self.none += 1; self.why = "looking for the tubes"; return self.onward("no tubes in sight") if self.none > 2 else None
-            self.tops = [self.top(k) for k in range(len(self.spots))]
+            self.count(); self.tops = [self.top(k) for k in range(len(self.spots))]
         s = self.read()
         if s is None or not self.fair(s):
             self.odd += 1; self.why = "the tubes are not clear"
@@ -216,6 +223,14 @@ class Tubes(Desk):
             else: p.click(*at(a)).click(*at(b))
         if not moves: self.path = []; return None
         p.hold((), 50, (3, 3)); self.sent = (s, moves, hope, ways); self.why = f"{', '.join(f'{a + 1} into {b + 1}' for a, b in moves)}, {len(self.path)} more"; return self.go(p)
+    def count(self):
+        """How many pieces fill a tube? If the colours do not come out even, one more or one less may be right."""
+        n, high = self.cap, self.unit * self.cap
+        for c in (n, n - 1, n + 1):
+            if c < 2: continue
+            self.cap, self.unit, self.colours = c, high / c, []; s = self.read()
+            if s and self.fair(s) and any(s): return
+        self.cap, self.unit, self.colours = n, high / n, []
     def top(self, k):
         x, y0, y1 = self.spots[k]; r = [q for q in self.runs(x, self.wide) if min(q[1], y1) - max(q[0], y0) > .5 * (y1 - y0)]; return r[0][0] if r else None
     def lifted(self):
