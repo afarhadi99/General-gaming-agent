@@ -515,7 +515,7 @@ class Clicker(Skill):
         for q in s.boxes():
             if q[0] - 3 <= x0 <= q[0] + q[2] + 3 and q[1] - 3 <= y0 <= q[1] + q[3] + 3: continue
             g = next((g for g in s.goods if abs(g["box"][0] - q[0]) + abs(g["box"][1] - q[1]) < .03 * W and abs(g["box"][2] - q[2]) < .05 * W), None)
-            if g is None: s.goods.append({"box": q, "n": 0, "at": -99.0, "fail": None, "bad": False, "seen": e.t})
+            if g is None: s.goods.append({"box": q, "n": 0, "at": -99.0, "fail": None, "bad": False, "looks": [], "seen": e.t})
             else: g["seen"] = e.t; g["box"] = q
         s.goods = [g for g in s.goods if e.t - g["seen"] < 9 or g["n"]][-60:]; s.goods.sort(key=lambda g: (g["box"][1] // 6, g["box"][0]))
     def pick(s):
@@ -539,10 +539,13 @@ class Clicker(Skill):
         if s.open and t - s.open[1] > .55:
             g, at, old = s.open; s.open = None; now = s.crop(g["box"]); d = s.differs(old, now); whole = float((e.diff > 25).mean())
             done = d > .012 or s.lit(old)
+            if done and any(s.differs(old, q) < .002 for q in g["looks"]): g["bad"] = True; g["n"] = 0; s.scan = -9.0      # it looks as it did before an earlier click: a switch, such as "mute". What we buy counts up
+            elif done: g["looks"] = g["looks"][-5:] + [old]
+            done = done and not g["bad"]
             if done: g["n"] += 1; s.bought = t; g["fail"] = None; s.scan = -9.0
             else: g["fail"] = now
             k = s.yes if done else s.no; k.append((float(old.mean()), float(old.std()))) if d > .012 or not done else None; del k[:-20]
-            if s.differs(s.page, e.gray) > .3: g["bad"] = True
+            if s.differs(s.page, e.gray) > .3 and g["n"] < 2: g["bad"] = True
         if t - s.scan > 2 and not s.open: s.stock()
         g = s.pick() if not s.open else None; x, y = s.spot; keys = [s.key] if s.key else []
         if g: q = g["box"]; at = ((q[0] + q[2] / 2) * e.k, (q[1] + q[3] / 2) * e.k); s.open = (g, t, s.crop(q)); s.page = e.gray.copy(); g["at"] = t; p.hold(keys, 50, at, "left").hold((), 50, at)
