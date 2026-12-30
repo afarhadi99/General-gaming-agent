@@ -105,7 +105,8 @@ most 16 options in about 0.15 seconds while our code goes on playing. We measure
 | Playing where no skill fits: our general player, or Drex choosing where to go (19 games, points as a share of the best) | 0.54 | **0.75** |
 
 So Drex judges pages, plays where no skill fits, and suggests the next skill after one has failed. If a score can be read, it and our own general player each
-get 50 seconds, and the better one stays. All of this was measured on small games of our own, one or two runs each. Without a graphics card nothing of it is
+get 50 seconds, and the better one stays. The table was measured on small games of our own, one or two runs each. How good its suggestions for the next skill are
+has not been measured yet. Without a graphics card nothing of it is
 needed, and the agent plays with its skills alone.
 
 ## Submitting to Kaggle
