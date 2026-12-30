@@ -20,6 +20,7 @@ MIME = {".js": "text/javascript", ".json": "application/json", ".woff": "font/wo
 def launch(pw):
     exe = os.environ.get("CHROMIUM") or ("/opt/pw-browsers/chromium" if Path("/opt/pw-browsers/chromium").exists() else None)
     return pw.chromium.launch(executable_path=exe, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio", "--disable-smooth-scrolling", "--no-proxy-server",
+                                                         "--disable-partial-raster",      # redraw whole tiles: the edges of a repaired patch depend on how often the real screen refreshed
                                                          "--host-resolver-rules=MAP * ~NOTFOUND",      # the games get no network at all
                                                          "--autoplay-policy=no-user-gesture-required"])
 

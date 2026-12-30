@@ -34,13 +34,20 @@
   M.pause = function () { clearTimeout(this.__end); };
   // Pictures, data and decoded sound: the game's clock stands still until everything asked for has arrived
   let owed = 0; const pics = new Set(), owe = p => { owed++; const done = () => { owed--; }; Promise.resolve(p).then(done, done); return p; };
-  const RI = window.Image; window.Image = function (...a) { const i = new RI(...a); pics.add(i); return i; }; window.Image.prototype = RI.prototype;
-  const make = document.createElement.bind(document); document.createElement = (t, ...a) => { const e = make(t, ...a); if (/^(audio|video)$/i.test(t)) { track(e); guard(e); } else if (/^img$/i.test(t)) pics.add(e); return e; };
+  // A picture has arrived when the page has been told so ("load" or "error"): the browser calls it complete a moment earlier
+  const landed = e => { pics.delete(e.currentTarget); }, due = i => { pics.add(i); for (const n of ['load', 'error']) listen.call(i, n, landed); };
+  const I = HTMLImageElement.prototype, src = Object.getOwnPropertyDescriptor(I, 'src'), put = I.setAttribute;
+  Object.defineProperty(I, 'src', { ...src, set(u) { due(this); src.set.call(this, u); } });
+  I.setAttribute = function (k, v) { if (/^src$/i.test(k)) due(this); return put.call(this, k, v); };
+  const make = document.createElement.bind(document); document.createElement = (t, ...a) => { const e = make(t, ...a); if (/^(audio|video)$/i.test(t)) { track(e); guard(e); } return e; };
   if (window.fetch) { const f = window.fetch.bind(window); window.fetch = (...a) => owe(f(...a)); for (const n of ['json', 'text', 'blob', 'arrayBuffer']) { const b = Response.prototype[n]; Response.prototype[n] = function () { return owe(b.call(this)); }; } }
   const send = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (...a) { owed++; let once = () => { once = () => { }; owed--; }; this.addEventListener('loadend', () => once()); try { return send.apply(this, a); } catch (e) { once(); throw e; } };
   for (const C of [window.BaseAudioContext, window.webkitAudioContext]) if (C && C.prototype.decodeAudioData && !C.prototype.__lab) { C.prototype.__lab = true; const d = C.prototype.decodeAudioData; C.prototype.decodeAudioData = function (...a) { const p = d.apply(this, a); return p && p.then ? owe(p) : p; }; Object.defineProperty(C.prototype, 'currentTime', { get: () => now / 1000, configurable: true }); }
+  const seen = () => { for (const i of document.images) if (!i.complete && i.loading !== 'lazy') due(i); };      // pictures written into the page as HTML
   const lettering = () => { if (!document.fonts.size) return false; document.body?.offsetHeight; return document.fonts.status === 'loading'; };      // laying out the page is what makes the browser ask for a font
-  const coming = () => { for (const i of [...pics]) if (i.complete) pics.delete(i); return owed > 0 || lettering() || [...pics].some(i => i.src); };
+  const coming = () => { seen(); for (const i of [...pics]) if (!i.getAttribute('src')) pics.delete(i); return owed > 0 || lettering() || pics.size > 0; };
+  // The blinking line in a text box runs on the real clock: leave it out
+  const calm = new CSSStyleSheet(); calm.replaceSync('* { caret-color: transparent !important; }'); document.adoptedStyleSheets = [calm];
   let patience = 6000;                                     // in all, for things that never arrive
   const arrived = async () => { while (coming() && patience > 0) { await new Promise(r => native.setTimeout(r, 5)); patience -= 5; if (!coming()) await new Promise(r => native.setTimeout(r, 5)); } };
   // Everything the page has asked for so far has arrived (or failed), and the page has been told
@@ -111,7 +118,7 @@
   }
   const watched = {}; let looks = 0;
   const watch = names => { if (looks++ % 3 === 0) for (const [k, v] of Object.entries(scan(names))) if (Number.isFinite(v)) { const w = watched[k]; if (w) w[1] = Math.max(w[1], v); else if (Object.keys(watched).length < 400) watched[k] = [v, v]; } return 0; };
-  window.__lab = { settled, refresh: heed, look: async () => { await refresh(); css(0); }, text: readText, scan, watch, watched, lazy: () => always ? 'off' : 'on', heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { let left = 0, stir = false; for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; if (paint) drew = 0; tick(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } if (await shifted()) { left = n - 1 - i; stir = true; break; } } paint = true; if (last !== false && !left) { if (skipped && !drew) always = true; skipped = 0; }
+  window.__lab = { settled, refresh: heed, look: async () => { await refresh(); css(0); }, text: readText, scan, watch, watched, lazy: () => always ? 'off' : 'on', heard: () => [...heard(), ...(document.body?.innerText || '').split('\n').slice(0, 200)], async advance(n, read, last) { let left = 0, stir = false; if (coming()) await arrived();      /* what a key or the mouse asked for */ for (let i = 0; i < n; i++) { paint = last !== false && i === n - 1; if (paint) drew = 0; tick(); seen(); await breathe(); if (coming()) await arrived(); if (ended) { ended = false; await refresh(); } if (await shifted()) { left = n - 1 - i; stir = true; break; } } paint = true; if (last !== false && !left) { if (skipped && !drew) always = true; skipped = 0; }
       if (last !== false && !left) for (let i = 0; i < 2; i++) { await refresh(); css(0); }     // things that moved under a still mouse light up now, before the photo
       let score = null; if (read) try { score = Number((0, eval)(read)); } catch (e) { }
       return { score: Number.isFinite(score) ? score : null, errors: errors.splice(0), left, stir }; } };
