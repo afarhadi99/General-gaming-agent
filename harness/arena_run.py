@@ -172,7 +172,7 @@ class Roam(Skill):
                 o.kind.moved += .05 * ((go > .025 * self.W) - o.kind.moved)
                 if self.pos is not None and self.lost == 0 and go > .02 * self.W and len(self.trail) > 1:      # does it bend towards us? Compare: straight on, or turning to where we were
                     a = o.pts[-3]; d1, d2 = o.pts[-2] - a, o.p - o.pts[-2]; u = self.trail[-2] - o.pts[-2]; sp = max(np.hypot(*d1), 1.0); e1 = np.hypot(*(d2 - d1)); u = u / max(np.hypot(*u), 1e-6); e2 = min(np.hypot(*(d2 - d1 - .45 * (u * q - d1))) for q in (sp, max(sp, .9 * self.speed()))); z = (e1 - e2) / (e1 + e2 + 1.5)
-                    o.hunt += .3 * (z - o.hunt); self.hunt += .04 * (z - self.hunt)
+                    if abs(e1 - e2) > 2: o.hunt += .3 * (z - o.hunt); self.hunt += .04 * (z - self.hunt)      # straight at us while we rest proves nothing
                 if self.pos is not None and go > .02 * self.W: u = self.pos - o.p; o.toward += max(.25, 1 / (o.age - 1)) * (float(o.v @ u) / (go * np.hypot(*u) + 1e-6) - o.toward); o.kind.chase += .03 * (o.toward - o.kind.chase); self.fast += .02 * (o.toward > .4 and o.age > 4) * (min(1.2 * go, 2 * self.W) - self.fast) if go > .8 * self.fast else 0
 
     def fronts(self):
@@ -279,9 +279,10 @@ class Roam(Skill):
         """Fit: this step = keep * last step + pull * push. One fit takes diagonal pushes at full length, one shortened."""
         a, b = self.sent[-2], self.sent[-3]; blocked = np.abs(a).sum() and np.hypot(*d) < .25 * np.hypot(*self.drive(before, a)) and self.speed() > 2
         if blocked: self.blocks = [q for q in self.blocks if q[2] > self.n][-12:] + [(*(self.pos + a / np.hypot(*a) * (self.rad + 3)), self.n + 15)]; return
+        if not a.any() and not b.any() and np.hypot(*before) < 1 and np.hypot(*d) < 1: return      # resting teaches nothing, and must not make us forget how to move
         for i, m in enumerate(self.moves):
             f = lambda v: v / max(1, np.hypot(*v)) if i else v; X = np.stack([before, f(a), f(b)], 1); e = d - X @ self.coef(i); m[2] = .97 * m[2] + float(e @ e); m[0] = .985 * m[0] + .015 * np.diag([.3, .003, .003]) + X.T @ X; m[1] = .985 * m[1] + X.T @ d
-        r = np.hypot(*d); self.speeds = (self.speeds + [r])[-50:]
+        r = np.hypot(*d); self.speeds = (self.speeds + [r])[-50:] if a.any() or r > .5 * self.speed() else self.speeds
         if self.by_mouse and r > 1.5 and np.hypot(*before) > 1.5 and a.any():
             t = np.angle(complex(*d) / complex(*before)); left = np.angle(complex(*a) / complex(*before))
             if abs(left) > .5: self.turns = (self.turns + [abs(t)])[-30:]
@@ -314,7 +315,7 @@ class Roam(Skill):
                 d = np.hypot(*(o.p + o.v * .1 - self.pos)); v = np.hypot(*o.v)
                 if o.age > 2 and not o.b.edge and d > 1.5 * (self.rad + o.r) + .05 * self.W: o.kind.far += 1      # it can end without us: more likely shot than taken
                 if d < (.8 if self.sizes else 1.15) * (self.rad + o.r) + 3 and o.age > 0 and not o.b.edge:
-                    w = 1 if o.toward < .8 or self.sizes else .15; o.kind.good += w; self.pool[bool(v > .02 * self.W)][0] += w
+                    w = (1 if o.toward < .8 or self.sizes else .15) * (.2 if self.wary else 1); o.kind.good += w; self.pool[bool(v > .02 * self.W)][0] += w
                     if v > .02 * self.W: self.ate = self.ate[-20:] + [o.size / self.size]
                     if self.sizes and o.b.parts is None and .3 < o.big / self.size < 1.1: self.limit = min(1.0, max(self.limit, min(self.limit + .01, o.big / self.size)))
             for o in self.things:
@@ -337,7 +338,7 @@ class Roam(Skill):
         if self.sizes and self.size and (moving or np.hypot(*(o.p - o.first)) > .02 * self.W or k.dud < .4):
             r = o.big / self.size; bad = 1 / (1 + np.exp(-(r - self.limit) / .035)); bad = max(bad, .8) if o.b.edge and r > .4 or o.age < 1 and r > .5 else bad
             return bad, (1 - bad) ** 3 * min(1, .3 + r)
-        a, b = (.25, 2.5) if moving and o.toward > .5 and o.hunt + self.hunt > .08 or moving and o.b.parts is not None else (.4, 1.2) if moving else (.1, 1.0) if self.wary else (.6, .25); g, h = self.pool[bool(moving)]; g, h = g * min(1, 3 / (g + h + 1e-6)), h * min(1, 3 / (g + h + 1e-6)); a, b = a + .5 * g, b + .7 * h; sure = k.good / (k.good + k.far + .01) if moving else 1; good, bad = k.good * sure + a, 2.0 * k.bad + b; share = bad / (good + bad)
+        a, b = (.25, 2.5) if moving and o.toward > .5 and o.hunt + self.hunt > .08 or moving and o.b.parts is not None else (.1, 1.5) if moving and self.wary else (.4, 1.2) if moving else (.1, 1.0) if self.wary else (.6, .25); g, h = self.pool[bool(moving)]; g, h = g * min(1, 3 / (g + h + 1e-6)), h * min(1, 3 / (g + h + 1e-6)); a, b = a + .5 * g, b + .7 * h; sure = k.good / (k.good + k.far + .01) if moving else 1; good, bad = k.good * sure + a, 2.0 * k.bad + b; share = bad / (good + bad)
         if not moving: return share if k.bad or self.wary or h > g + 1 else 0.0, (0 if self.sizes and not k.good or self.wary and not k.good else 1) * (1 - share) * (.5 + .5 * min(1, k.good)) * max(0, 1 - 1.0 * min(1, k.dud / (.5 + k.good))) * (o.touch < 3)
         return share, max(0, 1 - 1.6 * share)
 
