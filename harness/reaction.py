@@ -134,7 +134,23 @@ class Bells:
     def score(s):
         ok = [q for q in s.places if q["tries"] > 3 and q["hit"] / q["tries"] > .35 + 2 * q["rate"]]; return max(ok, key=lambda q: q["hit"] / q["tries"] - 2 * q["rate"], default=None)
 
-class Reactor(Skill):
+class Round(Skill):
+    """Notices when a round has ended and starts the next one at once: a button that was not there during play is the way on."""
+    def __init__(s, a): super().__init__(a); s.live = -9.0; s.usual = []; s.peeked = -9.0; s.asked = -9.0; s.pressed = []; s.in_game = False
+    def awake(s, on):
+        """Call every step, with whether the game is clearly running. Returns a click when it has clearly stopped."""
+        t = s.eye.t; s.live = t if on else s.live; s.in_game = t - s.live < 2; W = s.eye.W
+        if s.live < 0: return None
+        if on:
+            s.pressed = []
+            if t - s.peeked > 4: s.peeked = t; s.usual = [b for b in s.usual[-20:] if b not in s.usual[-20:][:6]] + s.eye.buttons()
+            return None
+        if t - s.live < 1.3 or t - s.asked < 1.1: return None
+        new = [b for b in s.eye.buttons() if all(abs(b[0] - u[0]) + abs(b[1] - u[1]) > .04 * W for u in s.usual)]; new = [b for b in new if s.pressed.count((round(b[0] / 20), round(b[1] / 20))) < 2]
+        if not new: return None
+        b = new[0]; s.pressed.append((round(b[0] / 20), round(b[1] / 20))); s.asked = t; s.a.still_since = t; s.why = "the round is over: click the new button"; p = s.prog().click(*b).hold((), 200); p.commit = True; return p
+
+class Reactor(Round):
     """What the hitting and the catching share: things, what they are worth, and waking up a game that has ended."""
     def __init__(s, a): super().__init__(a); s.scene = Scene(a.eye); s.bells = Bells(); s.good, s.bad = words(s.b.text); s.open = []; s.wins = -9.0; s.n = 0; s.last_new = -9.0; s.blows = []; s.dark = 0.0; s.darks = []; s.trail = []; s.heed = s.b.has(BAD)
     def marks(s): return [(o.x, o.y, (0, 255, 0) if s.worth(o.kind) > 0 else (0, 0, 255)) for o in s.scene.things]
@@ -211,7 +227,9 @@ class Targets(Reactor):
             out.append((-(v * (1 + 1 / (left + .3))), o.born, o))
         out.sort(key=lambda q: q[:2]); return [q[2] for q in out]
     def step(s):
-        s.things = s.sense(); p = s.prog(); t = s.eye.t; todo = s.ready(); s.why = f"{len(todo)} of {len(s.things)} things"
+        s.things = s.sense(); p = s.prog(); t = s.eye.t; todo = s.ready(); go = s.awake(any(o.born == t and s.worth(o.kind) > .12 for o in s.things) and not s.scene.new and t - s.scene.since > .5)
+        if go: return go
+        s.why = f"{len(todo)} of {len(s.things)} things"
         return s.slice(p, todo) if s.cut else s.click(p, todo)
     def click(s, p, todo):
         t = s.eye.t
@@ -247,12 +265,13 @@ class Targets(Reactor):
 class Catch(Reactor):
     """A basket under a rain of good and bad things. Measure how it answers, then look two seconds ahead: every place at every moment has
     a worth (something good arrives there, something bad passes), and the best way through them is found by working backwards from the end."""
-    name = "catch"; N, DT, T = 48, .05, 40
+    name = "catch"
     def __init__(s, a):
         super().__init__(a); b = s.b; s.hold = bool(b.point & {"drag", "hold", "swipe"}); s.mice = s.hold or "move" in b.point or str(b.dirs.get("left", "")).startswith("@"); s.keys = [b.dirs.get("left"), b.dirs.get("right")]
         if not s.mice and not s.keys[0]: s.mice = True
-        s.me = None; s.size = None; s.votes = {}; s.sent = []; s.rows = []; s.pace = [.5 * a.eye.W if hasattr(a.eye, "W") else 400.0, 0.0]; s.x = None; s.flip = 1; s.due = []; s.stay = 0
-    def game_over(s): super().game_over(); s.sent = []; s.due = []
+        s.N, s.DT, s.T = (48, .05, 40) if s.mice else (240, .1, 20)
+        s.me = None; s.size = None; s.votes = {}; s.sent = []; s.rows = []; s.pace = [.5 * a.eye.W if hasattr(a.eye, "W") else 400.0, 0.0]; s.x = None; s.flip = 1; s.stay = 0
+    def game_over(s): super().game_over(); s.sent = []
     def moved(s, t0, t1):
         """What we asked for between two moments: with keys (time held, times pressed), signed; with the mouse the last place."""
         a = b = 0.0
@@ -262,7 +281,10 @@ class Catch(Reactor):
         """The basket: what stands low on the screen and goes where we send it."""
         e = s.eye; W, H = e.W, e.H; t = e.t; best = None
         for o in s.scene.things:
-            if o.y < .5 * H or o.lost or len(o.path) < 2 or o.w > .4 * W: continue
+            if o.y < .5 * H or o.lost or o.w > .4 * W: continue
+            if len(o.path) < 2:
+                if s.votes.get(id(o.kind), 0) > 2 and s.size and abs(o.y - s.size[2]) < .04 * H and (best is None or best[0] < 2): best = (2.0, o)      # it jumped too far to follow, but it looks right and stands in our row
+                continue
             vx, vy = o.speed(); (t0, x0, y0, _), (t1, x1, y1, _) = o.path[-2:]
             if abs(y1 - y0) > .012 * H: s.votes[id(o.kind)] = .8 * s.votes.get(id(o.kind), 0) - .5; continue
             if s.mice: want = next((x for tt, x in reversed(s.sent) if tt <= t1 - .05), None); ok = want is not None and abs(x1 - want) < .06 * W; go = abs(x1 - x0) > .01 * W
@@ -275,12 +297,13 @@ class Catch(Reactor):
             if not s.mice and len(o.path) > 1 and o.lost == 0:
                 (t0, x0, _, _), (t1, x1, _, _) = o.path[-2:]; a, b = s.moved(t0 - .02, t1 - .02)
                 if abs(a) > .04 and .04 * W < x1 < .96 * W and (x1 - x0) * a >= 0: s.rows = s.rows[-40:] + [(abs(a), abs(b), abs(x1 - x0))]
-                if len(s.rows) > 5: M = np.array(s.rows); sol = np.linalg.lstsq(np.vstack([M[:, :2], [[.02, 0], [0, .02]]]), np.r_[M[:, 2], 0, 0], rcond=None)[0]; s.pace = [max(0.0, float(sol[0])), max(0.0, float(sol[1]))]
+                if len(s.rows) > 3:                                                      # does it glide while a key is held, or make a step for every press?
+                    M = np.array(s.rows); on = M[:, 0] > .04; fits = [(float(np.median(np.abs(M[:, 2] - v * M[:, c]))), c, v) for c in (0, 1) for q in [M[on & (M[:, c] > 0)]] if len(q) for v in [float(np.median(q[:, 2] / q[:, c]))]]; _, c, v = min(fits, default=(0, 0, s.pace[0])); s.pace = [v, 0.0] if c == 0 else [0.0, v]
             s.me = o; now = (o.w, o.h, o.y); s.size = now if s.size is None else tuple(.9 * p + .1 * q for p, q in zip(s.size, now))
         return o
     def step(s):
         things = s.sense(); e = s.eye; t = e.t; W, H = e.W, e.H; me = s.find(); w, h, y = s.size or (.1 * W, .08 * H, .85 * H); p = s.prog(); s.sent = [q for q in s.sent if q[0] > t - 1.5]
-        x = me.x if me is not None else s.x if s.x is not None else W / 2; pace = max(s.pace[0], s.pace[1] / .1, .1 * W); tapping = s.pace[1] / .1 > 1.3 * s.pace[0]
+        x = me.x if me is not None else s.x if s.x is not None else W / 2; pace = max(s.pace[0], s.pace[1] / .1, .1 * W); tapping = s.pace[1] > 0
         if s.mice: x = s.sent[-1][1] if s.sent else x
         else: a, b = s.moved((me.path[-1][0] if me is not None and not me.lost else t) - .02, t + .2); x += a * s.pace[0] + b * s.pace[1]
         x = min(W, max(0, x)); N, DT, T = s.N, s.DT, s.T; X = (np.arange(N) + .5) * W / N; R = np.zeros((T, N)); drops = []; top, low = y - h / 2, y + h / 2
@@ -293,10 +316,10 @@ class Catch(Reactor):
                 if q[1] + o.h / 2 >= top and q[1] - o.h / 2 <= low:
                     near = np.abs(X - q[0]); reach = .5 * w + .3 * o.w
                     if v > .1:
-                        if t0 is None: t0 = i; drops.append((o, t + .2 + i * DT, q[0])); R[i] += v * 2 * np.clip(1.25 - near / reach, 0, 1)
+                        if t0 is None: t0 = i; drops.append((o, t + .2 + i * DT, q[0])); R[:i] -= .02 * v * near / W * 20 / T; R[i] += v * 2 * np.clip(1.25 - near / reach, 0, 1)
                     else: R[i] -= (1.5 + 2 * abs(v)) * np.clip(1.35 - near / (reach + .25 * o.w), 0, 1)
                 elif t0 is not None: break
-        reach = N if s.mice else max(1, int(pace * DT / (W / N) + .5)); V = R[-1].copy(); ways = []; cost = .004 if s.mice else .002; Z = np.abs(np.arange(-reach, reach + 1)) * cost if not s.mice else None
+        reach = N if s.mice else int(np.clip(.93 * pace * DT / (W / N), 1, 40)); V = R[-1].copy(); ways = []; cost = .004 if s.mice else .002; Z = np.abs(np.arange(-reach, reach + 1)) * cost if not s.mice else None
         if s.mice: C = np.abs(np.subtract.outer(np.arange(N), np.arange(N))) * cost
         for i in range(T - 2, -1, -1):
             if s.mice: M = V[None] - C; j = M.argmax(1); V = R[i] + M[np.arange(N), j]
@@ -305,15 +328,22 @@ class Catch(Reactor):
         ways.reverse(); i = int(min(N - 1, x / W * N)); path = []
         if s.mice: i = int((V - np.abs(np.arange(N) - i) * cost).argmax())
         for k in range(min(T - 1, 8)): path.append(i if s.mice else ways[k][i]); i = ways[k][i]
-        s.settle(drops, x, w); s.why = f"{len(drops)} coming, {'basket' if me is not None else 'no basket yet'} {w:.0f} wide, pace {s.pace[0]:.0f}+{s.pace[1]:.0f}"
+        go = s.awake(bool(drops) and me is not None); s.settle(drops, x, w)
+        if go: return go
+        s.why = f"{len(drops)} coming, {'basket' if me is not None else 'no basket yet'} {w:.0f} wide, pace {s.pace[0]:.0f}+{s.pace[1]:.0f}"
         if s.mice:
             at = [float(X[c]) for c in path[:4]]
             if me is None and not drops or not s.sent: s.flip = -s.flip if s.n % 3 == 0 else s.flip; at = [W * (.5 + .12 * s.flip)] * 4       # show ourselves which thing answers
             for k, c in enumerate(at): p.hold((), 50, (c, min(H - 2, y)), "left" if s.hold else None); s.sent.append((t + .2 + .05 * k, c))
             s.x = at[-1]; return p
-        goal = float(X[path[-1]]) if not (me is None and not drops) else W * (.5 + .2 * (1 if s.n // 5 % 2 else -1)); gap = goal - x; way = 1 if gap > 0 else -1; key = s.keys[way > 0]; learn = len(s.rows) < 12 and s.n % 2
-        if abs(gap) < .5 * W / N + .1 * w: s.x = x; return p.hold((), 200)
-        if tapping or learn:
+        goal = float(X[path[min(len(path) - 1, 3)]]) if not (me is None and not drops) else W * (.5 + .2 * (1 if s.n // 5 % 2 else -1)); gap = goal - x; way = 1 if gap > 0 else -1; key = s.keys[way > 0]
+        if abs(gap) < max(.1 * w, .5 * s.pace[1]): s.x = x; return p.hold((), 200)
+        if len(s.rows) < 6 and s.n < 60:                                                  # first find out what a press does: hold one way, then the other, then tap
+            way = 1 if s.n // 2 % 2 else -1; key = s.keys[way > 0]
+            if s.n % 8 < 4: s.sent.append((t + .2, 200, way, 1)); return p.hold(key, 200)
+            for k in range(2): s.sent.append((t + .2 + .1 * k, 50, way, 1)); p.hold(key, 50).hold((), 50)
+            return p
+        if tapping:
             for k in range(2):
                 if abs(gap) < .6 * s.pace[1] and k: break
                 s.sent.append((t + .2 + .1 * k, 50, way, 1)); p.hold(key, 50).hold((), 50); gap -= way * s.pace[1]
@@ -324,7 +354,7 @@ class Catch(Reactor):
         for o, when, at in drops:
             if when <= s.eye.t + .4 and abs(at - x) < .5 * w and s.eye.t - o.hit > 2: s.struck(o, when)
 
-class Rhythm(Skill):
+class Rhythm(Round):
     """Notes slide along lanes to a line. The speed is the shift that best lines two pictures up, so notes need not be told apart. Which key
     belongs to which lane follows the order in the brief until the notes say otherwise. A pressed note vanishes: the places where presses work
     lie evenly around the line."""
@@ -355,6 +385,8 @@ class Rhythm(Skill):
                 y = (a + b) / 2 if b - a < .12 * H else b - .015 * H; eta = (s.line - y) / s.v + s.shift; long = (b - a) / s.v if b - a >= .12 * H else 0
                 when = t + eta
                 if -.02 < eta - .2 < .2 - .024 and when - s.last.get(i, -9) > .09: plan.append((i, eta - .2, long)); s.last[i] = when
+        go = s.awake(bool(plan))
+        if go: return go
         slots = [[] for _ in range(4)]
         for i, d, long in plan:
             j = int(np.clip(round(d / .05), 0, 3)); slots[j].append(s.keys[i])
