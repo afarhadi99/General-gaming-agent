@@ -86,14 +86,17 @@ class Climb(Skill):
 
     def whoami(self, things):
         """me = middle x, feet (world), vx, vy, width, height."""
-        now = [(x + w / 2, y + h + self.high, w, h, c) for x, y, w, h, c in things]
+        lies = lambda x, y, w, h: any(min(x + w, b.x + b.w) - max(x, b.x) > .7 * w and abs(y + h / 2 + self.high - b.y - b.h / 2) < .6 * max(h, b.h) and h < 2 * b.h + 4 for b in self.bars)      # a platform that slides to and fro is not us
+        now = [(x + w / 2, y + h + self.high, w, h, c) for x, y, w, h, c in things if not lies(x, y, w, h)]
+        if len(self.path) > 9 and np.ptp([p[2] for p in self.path[-9:]]) < .05 * self.H: self.me = None; self.look = None; self.tracks = []; self.path = []; self.fits, self.glides = [], []      # whoever does not bounce is not us
         if self.me:
             px, py, vx, vy = self.guess(self.acted); w, h = self.me[4:]; best = None
             for q in now:
-                far = abs(q[0] - px) / (.15 * self.W) + abs(q[1] - py) / (.3 * self.H); far = min(far, abs(abs(q[0] - px) - self.around()) / (.1 * self.W) + abs(q[1] - py) / (.3 * self.H)) if self.wrap else far; s = 1.2 * float(np.minimum(q[4], self.look).sum()) - far - .5 * abs(np.log(q[2] / w)) - .5 * abs(np.log(q[3] / h))
+                far = abs(q[0] - px) / (.15 * self.W) + abs(q[1] - py) / (.3 * self.H); far = min(far, abs(abs(q[0] - px) - self.around()) / (.1 * self.W) + abs(q[1] - py) / (.3 * self.H)) if self.wrap or min(px - self.span()[0], self.span()[1] - px) < self.me[4] and abs(q[0] - px) > .6 * (self.span()[1] - self.span()[0]) else far; far = far if self.lost < 2 else min(far, .35 + .1 * far); s = 1.2 * float(np.minimum(q[4], self.look).sum()) - far - .5 * abs(np.log(q[2] / w)) - .5 * abs(np.log(q[3] / h))
                 if best is None or s > best[0]: best = (s, q)
             if best and best[0] > -.35:
                 x, y, w1, h1, c = best[1]; ox, oy = self.me[:2]; self.lost = 0; mx, my = (x - ox) / T, (y - oy) / T
+                self.wrap |= abs(x - ox) > .7 * (self.span()[1] - self.span()[0]) and abs(y - py) < .12 * self.H
                 if self.wrap and abs(x - ox) > .5 * (self.span()[1] - self.span()[0]) and abs(abs(x - px) - self.around()) > 3: self.loop = float(np.clip(abs(x - self.run(ox, vx, self.acted)[0]), .8 * self.around(), 1.4 * self.around()))
                 if abs(mx) < 1.2 * self.W: self.learn(x, y, mx, my)
                 w, h = .9 * w + .1 * np.clip(w1, .6 * w, 1.6 * w), .9 * h + .1 * np.clip(h1, .6 * h, 1.6 * h); self.look = .9 * self.look + .1 * c
