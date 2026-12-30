@@ -368,7 +368,7 @@ class Flip(Duel):
 class Push(Table):
     """A figure walks and pushes boxes onto marked places. Walk a step to see who we are, sort the cells by how much floor they show, then plan pushes."""
     name = "push"; LOOSE = True; WHOLE = True; PART = .8; NEAR = 6; WAY = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
-    def __init__(self, a): super().__init__(a); self.old_plans = []; self.plan = None; self.looks = []; self.use = []; self.seen_ = None; self.role = {}; self.slow = self.fails = self.starts = self.good_ = self.floor_ = 0; self.eased = False
+    def __init__(self, a): super().__init__(a); self.old_plans = []; self.plan = self.base_ = None; self.looks = []; self.use = []; self.seen_ = None; self.role = {}; self.slow = self.fails = self.starts = self.good_ = self.floor_ = 0; self.eased = False
     def fresh(self): self.me = self.origin = None; self.test = None; self.asks = 0; self.drop(); self.map = None; self.over = 0; self.expect = None
     def drop(self):
         """Letting go of a big search at once takes long, so it is taken apart a little in every reply."""
@@ -406,9 +406,10 @@ class Push(Table):
         return p
     def cover(self, v):
         """The share of a cell that is not floor. A floor with a pattern allows for more difference."""
-        f = [self.looks[k].reshape(-1, 3) for k, z in self.role.items() if z == "floor"]
-        if not f: return 1.0
-        far = max(22.0, 2.2 * max(float(np.percentile(np.abs(q - q.mean(0)).max(1), 85)) for q in f)); return min(float((np.abs(v - q.mean(0)).max(2) > far).mean()) for q in f)
+        floors = [self.looks[k] for k, z in self.role.items() if z == "floor"]; key = tuple(map(id, floors))
+        if not floors: return 1.0
+        if self.base_ is None or self.base_[0] != key: f = [q.reshape(-1, 3) for q in floors]; self.base_ = key, np.stack([q.mean(0) for q in f]), max(22.0, 2.2 * max(float(np.percentile(np.abs(q - q.mean(0)).max(1), 85)) for q in f)), floors
+        _, mean, far, _ = self.base_; return float((np.abs(v.reshape(1, -1, 3) - mean[:, None]).max(2) > far).mean(1).min())
     def understand(self, N, me):
         """Give every look a role: floor, goal, box, box on a goal or wall. Walls are what stands at the edge, and what has the colour of that."""
         if (N == N[me]).sum() == 1: self.role.setdefault(int(N[me]), "me")        # there is only one of us
