@@ -146,6 +146,7 @@ class Circuit(Skill):
             if j not in got and o.t < t and o is self.me: o.x += f * o.vx * dt; o.y += f * o.vy * dt; o.vx *= f; o.vy *= f; o.v *= f
         self.movers = [o for o in self.movers if t - o.t < (.25 if o.age < 3 else 1.3 if o is self.me else .7)]
         if self.me is not None and self.me not in self.movers: self.me = None
+        if self.me is not None and abs(self.shift[0]) + abs(self.shift[1]) > 5 and self.me.v < .15 * (self.top or 0): self.me.vote -= 1      # the camera moves on and this stays behind
         far = lambda o: np.hypot(o.x - o.at[0], o.y - o.at[1]); good = [o for o in self.movers if o.age >= 3 and o.h is not None and far(o) > .8 * o.L and o.L > 5]; quick = max((o.v for o in good), default=0); good = [o for o in good if o.v > .25 * quick or o is self.me]
         if good:
             cx, cy = ox + W / 2, oy + H / 2; val = lambda o: o.vote + .8 * (o is self.me) - .6 * np.hypot(o.x - cx, o.y - cy) / W + .4 * min(3, far(o) / o.L) - (1 if self.size and not .6 < o.L / self.size[0] < 1.6 else 0) - 8 * max(0, t - o.t - .1); o = max(good, key=val)
@@ -192,10 +193,10 @@ class Circuit(Skill):
             if not len(z): return None
             d = np.hypot(z[:, 0] - gy, z[:, 1] - gx) - .5 * np.clip((z[:, 0] - gy) * uy + (z[:, 1] - gx) * ux, -2 * L / c, 2 * L / c); sy, sx = (int(q) for q in z[int(d.argmin())])
         k = int(2.5 * L / c); a, b = max(0, sy - k), max(0, sx - k); q = clear[a:sy + k + 1, b:sx + k + 1] * (blank[a:sy + k + 1, b:sx + k + 1] == 0); q = q - .3 * c * np.hypot(np.arange(len(q))[:, None] + a - sy, np.arange(q.shape[1])[None] + b - sx); i, j = np.unravel_index(int(q.argmax()), q.shape); ex, ey, sx, sy = sx, sy, int(j) + b, int(i) + a      # the middle of the road there
-        h = self.along(x0 + sx * c, y0 + sy * c, o, L); ux, uy = np.cos(h), np.sin(h); i = np.arange(1, int(12 * L / c)); a = np.arange(12) * np.pi / 12; ax, ay = np.cos(a), np.sin(a); arm = []      # the shortest way across the road shows how it runs
+        h = self.along(x0 + sx * c, y0 + sy * c, o, L); ux, uy = np.cos(h), np.sin(h); i = np.arange(1, int(12 * L / c)); a = np.arange(18) * np.pi / 18; ax, ay = np.cos(a), np.sin(a); arm = []      # the shortest way across the road shows how it runs
         for s in (1, -1):
             px, py = sx + s * np.outer(ax, i), sy + s * np.outer(ay, i); q = (px < 0) | (py < 0) | (px >= G) | (py >= G) | (road[np.clip(py, 0, G - 1).astype(int), np.clip(px, 0, G - 1).astype(int)] == 0); arm.append(np.where(q.any(1), q.argmax(1), len(i)))
-        j = int((arm[0] + arm[1] - 2.5 * L / c * np.abs(-np.sin(a) * ux + np.cos(a) * uy)).argmin()); fx, fy = -ay[j], ax[j]
+        j = int((arm[0] + arm[1] - 1. * L / c * np.abs(-np.sin(a) * ux + np.cos(a) * uy)).argmin()); fx, fy = -ay[j], ax[j]
         if fx * ux + fy * uy < 0: fx, fy = -fx, -fy
         if not self.trail or np.hypot(self.trail[-1][0] - x0 - sx * c, self.trail[-1][1] - y0 - sy * c) > .4 * L: self.trail = self.trail[-2000:] + [(x0 + sx * c, y0 + sy * c, float(np.arctan2(fy, fx)))]
         self.fwd = float(np.arctan2(fy, fx)); free = road.copy(); bx, by = sx - fx * .8 * L / c, sy - fy * .8 * L / c; q = 1.5 * L / c      # a wall behind that place, right across the road
