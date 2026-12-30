@@ -85,6 +85,22 @@ class Eye:
             else: self.ids = b.id = getattr(self, "ids", 0) + 1
         self.tracks = new; return new
 
+    def pair(self, new):
+        """Like track, but among many lookalikes: the closest pairs are matched first, and colour counts as well."""
+        old, dt, far = self.tracks, self.dt, 900 * self.dt + 20; pairs = []
+        for i, b in enumerate(new):
+            for j, o in enumerate(old):
+                if abs(o.x - b.x) + abs(o.y - b.y) > 1.5 * far or abs(o.w - b.w) > 6 + .35 * o.w or abs(o.h - b.h) > 6 + .35 * o.h: continue
+                d = abs(o.x + o.vx * dt - b.x) + abs(o.y + o.vy * dt - b.y) + .3 * (abs(o.x - b.x) + abs(o.y - b.y)); other = sum(abs(int(p) - int(q)) for p, q in zip(o.color, b.color)) > 150
+                if d < far: pairs.append((d + .06 * self.W * other, i, j))
+        a, c = set(), set()
+        for d, i, j in sorted(pairs):
+            if i in a or j in c: continue
+            a.add(i); c.add(j); b, o = new[i], old[j]; b.age = o.age + 1; b.vx, b.vy = (b.x - o.x) / dt, (b.y - o.y) / dt; b.id = o.id
+        for b in new:
+            if not b.id: self.ids = b.id = getattr(self, "ids", 0) + 1
+        self.tracks = new; return new
+
     def buttons(self):
         """Filled rectangles about the size and shape of a button, most likely first."""
         out = []

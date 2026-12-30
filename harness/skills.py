@@ -44,7 +44,7 @@ class Wander(Skill):
     def __init__(self, a):
         super().__init__(a); b = self.b; self.me, self.counters = Self(a.eye), Counters(); self.avatar = whoami.Avatar(a.eye); self.plans, self.deeds, self.spots = Luck(self.rng), Luck(self.rng, .8), Luck(self.rng, .35)
         self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
-        self.uphill = b.has(r"\bacross\b|\bclimb|\bto the top\b|\bupwards?\b|\bcross(?:es|ing)?\b"); self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
+        self.steps = b.has(r"\b(?:each|every|per|one|single) (?:key ?)?press|\bhops?\b|\bone (?:step|square|tile|cell|space|lane)\b|\bat a time\b"); self.uphill = b.has(r"\bacross\b|\bclimb|\bto the top\b|\bupwards?\b|\bcross(?:es|ing)?\b"); self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
         self.did_before, self.idle = None, 0.0; self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads = {}, [], [], [], {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch)\w*\b")
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
@@ -123,7 +123,7 @@ class Wander(Skill):
         return len(self.sorts) - 1
     def steer(self):
         import math
-        e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; e.track(e.things()); me = self.feel(); W, H = e.W, e.H
+        e, b, t, p = self.eye, self.b, self.eye.t, self.prog(); d = b.dirs; e.pair(e.things()); me = self.feel(); W, H = e.W, e.H
         shoots = bool(b.fire or b.fire_dirs or b.clicks_act and "click" in b.point | {"hold"} & b.point); ways = [w for w in ("left", "right", "up", "down") if d.get(w)]
         fx, fy = abs(self.flow[0]), abs(self.flow[1])                                          # do things mostly come from one side? then line up with them
         if t >= self.until or self.plan is None:
@@ -192,13 +192,14 @@ class Wander(Skill):
         if keys and keys[0] and keys[0].startswith("@swipe"): self.why = f"{plan}, swiping"; return p.tap(keys[self.n % len(keys)], 100, 100)
         self.why = f"{plan}, {len(foes)} moving things" + ("" if me else ", where am I?"); at = btn = None; act = b.act
         if len(self.keys) > 1 and self.n % 9 == 0: act = self.keys[(self.n // 9) % len(self.keys)]                         # the other keys may do something as well
+        tap = self.steps or not me and int(t / 4) % 2 == 1                                               # one press, one step: let go in between. When we cannot find ourselves, try that too
         if b.fire_dirs:
             if foe: dx, dy = foe.x - me[0], foe.y - me[1]; act = b.fire_dirs["right" if dx > 0 else "left"] if abs(dx) > abs(dy) else b.fire_dirs["down" if dy > 0 else "up"]
             else: act = list(b.fire_dirs.values())[self.n // 4 % 4] if self.n % 40 > 31 else None      # shooting at nothing only makes it harder to see which one is us
-            return p.hold(keys + [act], 400)
+            return p.hold(keys + [act], 150).hold([act], 50).hold(keys + [act], 200) if tap else p.hold(keys + [act], 400)
         if b.clicks_act and (self.n % 3 == 0 or "hold" in b.point or foe):
             at = (foe.x + foe.vx * .3, foe.y + foe.vy * .3) if foe else (self.rng.uniform(.1, .9) * W, self.rng.uniform(.1, .9) * H); btn = "left"
-        return p.hold(keys + [act], 100, at, btn).hold(keys, 100, at)
+        return p.hold(keys + [act], 100, at, btn).hold(keys, 50 if tap else 100, at).hold((), 50 if tap else 0)
 
     # -- the mouse and no directions: click, hold, drag and draw on whatever is there
     def look(self, x, y):
