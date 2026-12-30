@@ -362,12 +362,13 @@ class Rhythm(Round):
     def __init__(s, a):
         super().__init__(a); b = s.b; order = ("ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"); ks = [k for k in b.other if k not in a.hands_off and k not in ("Escape", "Tab", "Enter")]
         arrows = [k for k in order if k in b.dirs.values()]; ks = [k for k in ks if k not in arrows]; s.keys = arrows if len(arrows) > len(ks) else ks or arrows; s.scene = Scene(a.eye); s.reset(); s.n = 0; s.v = None; s.line = None; s.votes = None; s.gap = {}
-        s.shift = 0.0; s.sent = []
+        s.shift = 0.0; s.thick = []
     def reset(s): s.lanes = None; s.seen = None; s.hist = []; s.sent = []; s.speeds = []; s.last = {}
     def game_over(s): s.hist = []; s.sent = []; s.last = {}
     def columns(s):
-        """Lanes: equal strips between the leftmost and the rightmost place where notes come down."""
-        m = s.scene.mask; H, W = m.shape; c = (m[int(.05 * H):int(.65 * H)] > 0).mean(0); s.seen = c if s.seen is None or s.seen.shape != c.shape else s.seen + c
+        """Lanes: equal strips between the leftmost and the rightmost place where things come down. A note passes every height, a word stays at one."""
+        m = s.scene.mask; H = m.shape[0]; new = m[int(.05 * H):int(.65 * H)] > 0
+        if s.eye.t - s.scene.since > 1: s.seen = new if s.seen is None or s.seen.shape != new.shape else s.seen | new
     def step(s):
         e = s.eye; t = e.t; s.scene.see(); s.n += 1; p = s.prog(); H, W = e.gray.shape; k = e.k; n = len(s.keys); s.why = "watching"
         if s.scene.new or not hasattr(s.scene, "mask"): s.hist = []; return p.hold((), 200)
@@ -377,14 +378,15 @@ class Rhythm(Round):
         prof = np.array([(m[:, a + (b - a) // 5:b - (b - a) // 5] > 0).mean(1) > .3 for a, b in s.lanes]); s.hist = s.hist[-3:] + [(t, prof)]; s.pace()
         if s.line is None or s.n % 25 == 0: s.find_line(H)
         if not s.v or s.line is None: return p.hold((), 200)
-        plan = []
+        plan = []; cut = lambda col: (lambda e: list(zip(e[::2], e[1::2])))(np.flatnonzero(np.diff(np.r_[0, col.astype(int), 0]))); s.thick = (s.thick + [b - a for col in prof for a, b in cut(col) if 2 < b - a < .12 * H and b < .6 * H and a > 2])[-60:]; half = .5 * float(np.median(s.thick)) if s.thick else .01 * H
         for i, col in enumerate(prof):
-            edge = np.flatnonzero(np.diff(np.r_[0, col.astype(int), 0])); runs = list(zip(edge[::2], edge[1::2]))
-            for a, b in runs:
+            runs = cut(col); older = [(t - q[0], [b for _, b in cut(q[1][i])]) for q in s.hist[:-1]]
+            for a, b in reversed(runs):                                            # the one that arrives first goes first
                 if b - a < 3: continue
-                y = (a + b) / 2 if b - a < .12 * H else b - .015 * H; eta = (s.line - y) / s.v + s.shift; long = (b - a) / s.v if b - a >= .12 * H else 0
+                if not any(abs(b - s.v * d - z) < .03 * H for d, bs in older for z in bs): continue      # it did not come down the lane: a word such as "perfect"
+                y = b - half; eta = (s.line - y) / s.v + s.shift; long = (b - a) / s.v if b - a >= .12 * H else 0
                 when = t + eta
-                if -.02 < eta - .2 < .2 - .024 and when - s.last.get(i, -9) > .09: plan.append((i, eta - .2, long)); s.last[i] = when
+                if -.05 < eta - .2 <= .175 and when - s.last.get(i, -9) > .09: plan.append((i, eta - .2, long)); s.last[i] = when
         go = s.awake(bool(plan))
         if go: return go
         slots = [[] for _ in range(4)]
@@ -393,8 +395,9 @@ class Rhythm(Round):
         for j in range(4): p.hold(slots[j], 50)
         s.why = f"{len(plan)} notes now, {s.v * k:.0f} px/s, line at {s.line * k:.0f}"; return p
     def find_lanes(s, W, n):
-        c = s.seen; on = np.flatnonzero(c > .25 * np.percentile(c, 97)) if c.max() > 0 else []
-        if len(on) < 6 or s.n < 8: return
+        if s.seen is None or s.n < 8: return
+        c = s.seen.mean(0); on = np.flatnonzero(c > .6 * c.max()) if c.max() > .3 else []
+        if len(on) < 6: return
         lo, hi = on[0], on[-1] + 1; w = (hi - lo) / n; s.lanes = [(int(lo + i * w), int(lo + (i + 1) * w)) for i in range(n)]
     def pace(s):
         """Pixels a second, from every pair of pictures in a row: the shift under which the notes of one picture cover those of the next."""
