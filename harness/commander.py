@@ -166,7 +166,9 @@ class Commander(Skill):
                 if hit is not None:
                     self.me = hit + self.cam; self.org = self.me.copy(); r = int(round(.36 * self.size)); x, y = int(hit[0]), int(hit[1]); self.tpl = e.img[y - r:y + r + 1, x - r:x + r + 1].copy(); self.stage, self.born = "play", t; self.why = "found my unit"; self.trail = [(self.cell(self.start_at + self.cam), t)]; return self.park(self.prog())
                 self.before = None
-            i = len(self.tested); self.tested.append(i); dx, dy = NEAR4[(2, 0, 1, 3)[i % 4]]; r = (2.5, 4, 6)[i // 4 % 3] * self.size; self.target = np.array([w / 2 + dx * r, (self.hud[0] + end) / 2 + dy * r - (self.cam[1] if i % 2 else 0)])
+            i = len(self.tested); self.tested.append(i); ways = [NEAR4[j] for j in (2, 0, 1, 3)]; safe = [d for d in ways if d != self.side]; far = i // 4 % 3      # not towards the enemy, unless nothing else works
+            if len(safe) == 3 and i < 9: ways, far = safe, i // 3
+            dx, dy = ways[i % len(ways)]; r = (2.5, 4, 6)[far] * self.size; self.target = np.array([w / 2 + dx * r, (self.hud[0] + end) / 2 + dy * r - (self.cam[1] if i % 2 else 0)])
             if i > 24: self.clean(); self.wait = t + 1; return self.park(self.prog())
             self.before = e.img.copy(); self.wait = t + 2.6; self.why = "sending my unit somewhere to see which one it is"; return self.prog().click(*(self.target * e.k), "right")
         return self.park(self.prog())
@@ -269,7 +271,7 @@ class Commander(Skill):
         t = self.eye.t; hx, hy = self.here
         for g in [g for g in self.gifts if t > g[2] + 2.8]:                                       # did something of ours come out of that block?
             self.gifts.remove(g); self.stats[g[1]][2] += any(f["ours"] and f["walks"] and f["first"] > g[2] - .5 and np.hypot(f["ox"] - g[0][0], f["oy"] - g[0][1]) < 3 for f in self.foes)
-        if self.job: return self.follow()
+        if self.job: return self.follow() or self.build()                      # digging takes a while: build in the meantime
         if self.ground and t > self.probe:
             p = self.try_surface()
             if p: return p
