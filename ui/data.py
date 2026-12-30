@@ -6,18 +6,16 @@ sys.path.insert(0, str(ROOT / "lab"))
 import games as listing
 REQUESTS = ROOT / "runs/requests.json"
 
-def first(g, v):
-    raw = g.get("first", {}).get(v); return raw and {"raw": raw, "score": round(sum(min(1, x / (g["human"] or 1e9)) for x in raw) / len(raw), 4)}
-
 def state(video=lambda run, g: f"/runs/{run}/{g}-s0.mp4"):
     GAMES = listing.load(); f = ROOT / "runs/state.json"; s = json.loads(f.read_text()) if f.exists() else {"rounds": [], "best": None}
     base = s["rounds"][0] if s["rounds"] else None; best = next((r for r in s["rounds"] if r["version"] == s["best"]), base)
     def side(r, g):
-        """A game's scores in one round, or its first scores if it was added after that round."""
-        d = r and (r["games"].get(g) or first(GAMES[g], r["version"])); return {**d, "version": r["version"], "video": video(r["run"], g)} if d else None
+        """A game's scores in one round, or None if it was not played then."""
+        d = r and r["games"].get(g); return {**d, "version": r["version"], "video": video(r["run"], g)} if d else None
     order = listing.in_loop(GAMES)
-    games = {g: {"title": GAMES[g]["title"], "description": GAMES[g]["description"], "controls": GAMES[g]["controls"], "human": GAMES[g]["human"], "added": GAMES[g]["group"] == "added",
+    games = {g: {"title": GAMES[g]["title"], "description": GAMES[g]["description"], "controls": GAMES[g]["controls"], "human": GAMES[g].get("human10") or GAMES[g]["human"], "added": GAMES[g]["group"] == "added",
                  "order": i, "confirmed": s.get("confirmed", {}).get(g), "baseline": side(base, g), "best": side(best, g)} for i, g in enumerate(order)}
+    games = {g: d for g, d in games.items() if d["baseline"] or d["best"]}                          # not played yet at this length: not on the wall
     return {"rounds": s["rounds"], "games": games, "status": status(), "proof": {**notes(), "confirmed": s.get("confirmed", {}), "held": s.get("held_out"), "repeat": again(s)}, "requests": json.loads(REQUESTS.read_text()) if REQUESTS.exists() else {}}
 
 def notes():

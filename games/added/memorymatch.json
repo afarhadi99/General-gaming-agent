@@ -1,0 +1,25 @@
+{
+ "human": 16,
+ "human10": 160,
+ "repo": "mamad-dehghan/game-center",
+ "commit": "f585e04091e419bbb8801c29550d50a5d0d82bfb",
+ "entry": "memory-match/index.html",
+ "title": "Memory Match",
+ "genre": "Puzzle",
+ "link": "https://github.com/mamad-dehghan/game-center/tree/main/memory-match",
+ "description": "Sixteen cards lie face down and hide eight pairs of pictures. Turn over two cards at a time: two equal ones stay open, others close again. Score is the number of pairs found, counted over all finished boards and the current one.",
+ "controls": "Click a card to turn it over. Click New game to play again when all pairs are found.",
+ "read": "globalThis.__s||0",
+ "patch": [
+  [
+   "memory-match/connector.js",
+   "  game = next;\n",
+   "  game = next;\n  { const m = matchedPairs(game); globalThis.__s = Math.max(globalThis.__s||0, (globalThis.__b||0) + m); if (isWon(game)) globalThis.__b = (globalThis.__b||0) + m; }\n"
+  ]
+ ],
+ "viewport": [
+  900,
+  700
+ ],
+ "group": "added"
+}

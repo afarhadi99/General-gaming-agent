@@ -38,8 +38,9 @@ class Agent:
         if t < self.busy - .2001: return Action("skip", {})
         self.follow(); p = self.act(t)
         if p is None or not p.steps: self.sent = None; return Action("skip", {})
-        if self.mode == "play":                                                 # pause, mute and restart keys are not for playing with
-            for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in self.hands_off]
+        if self.mode == "play":                                                 # pause and mute are not for playing with. Neither is a restart key, unless a skill that knows its game presses it on purpose
+            off = self.hands_off if isinstance(self.skill, skills.Wander) else set(self.brief.avoid)
+            for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in off]
         self.busy = t + .2 + p.ms / 1000 if getattr(p, "commit", False) else 0; self.sent = p.steps, bool(self.busy)
         self.log = self.log[-15:] + [(t + .2, {k for s in p.steps[:4] for k in s["keys"]})]
         return Action("sequence", {"steps": p.steps})
@@ -110,6 +111,7 @@ class Agent:
             self.queue = strokes + [("key", k) for k in (again + keys if self.frozen else keys)[:2 + len(again) * self.frozen]]
             if b.click_start or not b.start and not strokes: self.queue += [("click", s) for s in e.buttons()[:4]]
             if self.vague: self.queue = [("key", "Space"), ("key", "Enter")] + self.queue
+            if self.frozen: self.queue += [m for m in b.guesses if m[0] == "key" and m not in self.queue and m[1] not in ("Space", "Enter")]      # keys the brief names without saying clearly that they begin the game
             if not b.start and not self.queue or self.frozen: self.queue += [("click", (e.W / 2, e.H / 2)), ("key", "Space"), ("key", "Enter")]
             if self.frozen and self.fails: self.queue += [("key", k) for k in b.avoid[:2]] + [("drag", w) for w in ("left", "up") if not b.dirs]      # perhaps it is paused, or wants a swipe
             if self.frozen: self.queue = self.suspects() + self.queue

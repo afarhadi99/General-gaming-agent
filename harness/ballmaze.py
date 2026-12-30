@@ -211,7 +211,7 @@ class Roll(Explore):
         if self.cam is None:
             if self.pitch and light < .6 * self.bright: self.alive = e.t; self.why = "waiting for the light"; return self.prog().hold((), 200)
             old = None
-            if not self.begin(solid): p = super().step(); self.why = "no grid yet, " + self.why; return p
+            if not self.begin(solid): p = super().step(); self.why = "no grid yet, " + getattr(self, "why", ""); return p
         else:
             old = self.cam.copy(); guess = self.next[0]; at = self.follow(pat, solid, guess); miss = at - guess
             self.vel = self.next[1] + self.p["roll_trust"] * miss / e.dt; self.pos = at
