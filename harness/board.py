@@ -27,23 +27,26 @@ def family(b):
     return None
 def pick(a): return {"push": Push, "lights": Lights, "pairs": Pairs, "flip": Flip, "line": Line, "order": Order}[family(a.brief) or "pairs"](a)
 
+LIFT = (255 * (np.arange(256) / 255) ** .5).astype(np.uint8)
 class Cells:
     """Finds the lattice of equal cells. `at` is (first x, first y, step x, step y, 0, rows, columns), the way the boards of pieces have it."""
     N = 10
     def __init__(self): self.at = None; self.box = None; self.seen = None
     def xy(self, r, c): x0, y0, px, py, _, _, _ = self.at; return x0 + c * px, y0 + r * py
     @staticmethod
-    def boxes(im):
+    def boxes(im, faint=False):
         """Everything of a cell's size that has an outline or one even colour, as rows of (middle x, middle y, width, height)."""
-        H, W = im.shape[:2]; g = cv2.GaussianBlur(im, (3, 3), 0); e = np.zeros((H, W), np.uint8)
-        for c in range(3): e |= cv2.Canny(g[:, :, c], 25, 70)
+        H, W = im.shape[:2]
+        if faint: im = LIFT[im]                                                  # dark boards have lines that are hardly there
+        g = cv2.GaussianBlur(im, (3, 3), 0); e = np.zeros((H, W), np.uint8)
+        for c in range(3): e |= cv2.Canny(g[:, :, c], *((12, 32) if faint else (25, 70)))
         out = []; cs, _ = cv2.findContours(cv2.dilate(e, np.ones((2, 2), np.uint8)), cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE); out += [cv2.boundingRect(c) for c in cs]
-        flat = (cv2.morphologyEx(im, cv2.MORPH_GRADIENT, np.ones((2, 2), np.uint8)).max(2) < 13).astype(np.uint8); n, _, st, _ = cv2.connectedComponentsWithStats(flat, connectivity=4); st = st[1:]; out += [tuple(s[:4]) for s in st[st[:, 4] > .35 * st[:, 2] * st[:, 3]]]
+        flat = (cv2.morphologyEx(im, cv2.MORPH_GRADIENT, np.ones((2, 2), np.uint8)).max(2) < (6 if faint else 13)).astype(np.uint8); n, _, st, _ = cv2.connectedComponentsWithStats(flat, connectivity=4); st = st[1:]; out += [tuple(s[:4]) for s in st[st[:, 4] > .35 * st[:, 2] * st[:, 3]]]
         b = np.array(out, float).reshape(-1, 4); ok = (b[:, 2] >= 16) & (b[:, 3] >= 16) & (b[:, 2] < .36 * W) & (b[:, 3] < .36 * H) & (b[:, 2] < 1.8 * b[:, 3]) & (b[:, 3] < 1.8 * b[:, 2]); b = b[ok]
         b[:, 0] += b[:, 2] / 2; b[:, 1] += b[:, 3] / 2; return b
-    def find(self, full, loose=False, least=(3, 3)):
+    def find(self, full, loose=False, least=(3, 3), faint=False):
         """`loose`: only some of the cells need an outline, for example the walls around a room."""
-        k = max(1.0, full.shape[1] / 900); im = cv2.resize(full, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA) if k > 1 else full; b = self.boxes(im); best = None; used = np.zeros(len(b), bool)
+        k = max(1.0, full.shape[1] / 900); im = cv2.resize(full, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA) if k > 1 else full; b = self.boxes(im, faint); best = None; used = np.zeros(len(b), bool)
         for i in np.argsort(-b[:, 2] * b[:, 3])[:400]:
             if used[i]: continue
             like = (np.abs(b[:, 2] / b[i, 2] - 1) < .12) & (np.abs(b[:, 3] / b[i, 3] - 1) < .12); used |= like & (np.abs(b[:, 2] / b[i, 2] - 1) < .04) & (np.abs(b[:, 3] / b[i, 3] - 1) < .04)
@@ -74,6 +77,26 @@ class Cells:
         seen = np.zeros((R, C), bool)
         for a in part: seen[a[0] - r0, a[1] - c0] = True
         return n * (1 if loose else n / (R * C)) * (w * h) ** .1, x0 + c0 * px, y0 + r0 * py, px, py, R, C, w, h, seen
+    def settle(self, full):
+        """Tiles that fill a room without gaps: put the lattice where the picture has its edges, and add rows and columns that are not plain."""
+        x0, y0, px, py, _, R, C = self.at; g = cv2.cvtColor(full, cv2.COLOR_BGR2GRAY).astype(np.float32); H, W = g.shape
+        def slide(v, first, step, n):
+            """`v` is how much edge there is along a line, `first` the border before the first cell."""
+            at = lambda o: sum(v[min(len(v) - 1, max(0, round(first + o + i * step)))] for i in range(n + 1)); old = at(0) + 1e-6; best = max(np.arange(-.5, .5, 1 / step) * step, key=at); return best if at(best) > 1.25 * old else 0.0
+        a, b, c, d = (int(max(0, v)) for v in (y0 - py / 2, y0 + (R - .5) * py, x0 - px / 2, x0 + (C - .5) * px)); gx = np.abs(np.diff(g[a:b, :], axis=1)).mean(0); gy = np.abs(np.diff(g[:, c:d], axis=0)).mean(1); gx, gy = (np.convolve(v, np.ones(3) / 3, "same") for v in (gx, gy))
+        x0 += slide(gx, x0 - px / 2, px, C); y0 += slide(gy, y0 - py / 2, py, R)
+        def busy(x, y, w, h, side):
+            """How many cells of a strip next to the board are tiles: not plain, and coloured like the outermost cells we have."""
+            if x < 0 or y < 0 or x + w > W + 1 or y + h > H + 1: return 0
+            q = full[int(y):int(y + h), int(x):int(x + w)]; n = max(1, round(max(w / px, h / py))); parts = np.array_split(q, n, axis=1 if w > h else 0); i, j = ((0, py), (0, -py), (px, 0), (-px, 0))[side]; own = [z.reshape(-1, 3).mean(0) for z in np.array_split(full[int(y + j):int(y + j + h), int(x + i):int(x + i + w)], n, axis=1 if w > h else 0) if z.size and z.reshape(-1, 3).std(0).max() > 5]
+            return sum(z.size > 0 and z.reshape(-1, 3).std(0).max() > 5 and any(np.abs(z.reshape(-1, 3).mean(0) - o).max() < 12 for o in own) for z in parts)
+        for _ in range(4):
+            grown = False
+            for side in range(4):
+                X, Y = x0 - px / 2, y0 - py / 2; strip = ((X, Y - py, C * px, py), (X, Y + R * py, C * px, py), (X - px, Y, px, R * py), (X + C * px, Y, px, R * py))[side]
+                if busy(*strip, side) >= 3 and R + C < 60: grown = True; y0 -= py * (side == 0); x0 -= px * (side == 2); R += side < 2; C += side > 1
+            if not grown: break
+        self.at = (x0, y0, px, py, 0, R, C)
     def look(self, full, part=.84, whole=False):
         """Every cell as a small picture: rows x columns x N x N x 3."""
         x0, y0, px, py, _, R, C = self.at; w, h = (px, py) if whole else self.box; a, b = w * part / 2, h * part / 2; n = self.N; H, W = full.shape[:2]; out = np.zeros((R, C, n, n, 3), np.float32)
@@ -88,7 +111,7 @@ class Table(match.Pieces):
     """What all board games share: find the board, wait until it stands still, and go on when a game or level is over."""
     own_start = True; name = "board"; LOOSE = False; LEAST = (3, 3); WHOLE = False; PART = .84
     def __init__(self, a):
-        super().__init__(a); self.b_ = Cells(); self.wait = 0.0; self.dud = 0; self.calm = 0; self.changed = -9.0; self.pressed_ = 0
+        super().__init__(a); self.b_ = Cells(); self.wait = 0.0; self.dud = 0; self.calm = 0; self.changed = -9.0; self.pressed_ = self.shut = 0; self.known = None; self.used = []; self.rest = 0.0
         self.onward = [("key", k) for k in dict.fromkeys(u[1] for u in self.b.uses if u[0] in ("tap", "hold") and u[2] & {"skip", "confirm"} and "avoid" not in u[2])]      # keys that lead to the next level
     def reset(self): self.grid = self.old = None; self.calm = 0; self.fresh()
     def fresh(self): "Forget this game, but not what was learned about how it works."
@@ -97,18 +120,40 @@ class Table(match.Pieces):
         e = self.eye; t = e.t; self.a.still_since = self.alive = t
         if t < self.wait: return None
         if self.b_.at is None:
-            if not self.b_.find(e.full, self.LOOSE, self.LEAST):
+            if not self.b_.find(e.full, self.LOOSE, self.LEAST, self.blind % 2 == 1):
                 self.blind += 1; self.why = "looking for the board"; return self.again("no board in sight: try the buttons") if self.blind > 5 else None
             self.old = None; self.calm = 0; self.found()
         P = self.b_.look(e.full, self.PART, self.WHOLE); self.calm = self.calm + 1 if self.old is not None and self.old.shape == P.shape and gap(P, self.old).max() < 3 else 0; self.old = P
-        if not self.calm: self.changed = t
+        if self.calm: self.rest = t
+        else:
+            self.changed = t
+            if t - self.rest > 5: self.calm = 1; self.rest = t - 4                 # something keeps blinking, the winning line perhaps: go on all the same
         self.blind = 0; return self.play(P)
     def go(self, p, more=0): p.commit = True; self.wait = self.eye.t + .2 + p.ms / 1000 + more; self.calm = 0; return p
     def tap(self, p, c, quick=False):
         x, y = self.b_.xy(*c); return p.hold((), 50, (x, y)).hold((), 50, (x, y), "left") if quick else p.click(x, y)
     def away(self, p): return p.hold((), 50, self.park())
+    def small(self):
+        """Buttons too small for the eye's own list: outlined boxes, wider than high."""
+        im = LIFT[self.eye.full]; H, W = im.shape[:2]; cs, _ = cv2.findContours(cv2.dilate(cv2.Canny(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), 10, 28), np.ones((2, 2), np.uint8)), cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE); out = []
+        for c in cs:
+            x, y, w, h = cv2.boundingRect(c)
+            if .03 * W < w < .4 * W and .018 * H < h < .1 * H and w > 1.3 * h and cv2.contourArea(c) > .8 * w * h and all(abs(x + w / 2 - q[0]) + abs(y + h / 2 - q[1]) > 20 for q in out): out.append((x + w / 2, y + h / 2))
+        return out[:16]
+    def led(self):
+        """The game answers: whatever we pressed last was the right thing."""
+        if self.shut: self.known = getattr(self, "trying", None); self.shut = 0; self.doors = []
+        self.used = []
     def next(self, why, on=False):
         """This game is over: press what goes on, and look for the board afresh."""
+        t = self.eye.t
+        if not self.doors and t > self.asked + 1.2:
+            self.shut += 1
+            if self.known and self.shut < 2: self.doors = [self.known]             # what led on the last time
+            elif self.shut > (2 if self.known else 1):                                                   # none of the likely ones: go through all the others, once each
+                x, y = self.b_.at[:2] if self.b_.at else (0, 0); rest = [s for s in self.eye.buttons() + self.bars() + self.small() if (round(s[0] / 20), round(s[1] / 20)) not in self.used]
+                self.doors = rest[:4]; self.used += [(round(s[0] / 20), round(s[1] / 20)) for s in rest[:4]]
+                if not rest: self.used = []; self.shut = 0
         if on and not self.doors and self.onward and self.pressed_ < 3 and self.eye.t > self.asked + 1.2: self.doors = list(self.onward); self.pressed_ += 1
         q = self.again(why)
         if q is not None: self.b_.at = None; self.blind = 0; self.dud = 0
@@ -128,6 +173,7 @@ class Pairs(Table):
                 self.none += 1; return self.next("no covered cards: go on") if self.none > 4 else None
             self.back = P[cells[k]].copy()
         shut = gap(P, self.back) < self.SAME; new = [c for c in cells if not shut[c] and c not in self.done]; self.done -= {c for c in self.done if shut[c]}
+        if new and self.asked_: self.led()
         for c in new:
             if c not in self.mem: self.mem[c] = P[c].copy()
         if new != self.up: self.up = new; self.at_ = t
@@ -151,7 +197,7 @@ class Pairs(Table):
 class Lights(Table):
     """Two looks, on and off. A click switches a pattern of cells, learned by clicking; which cells to click is a sum in arithmetic modulo two."""
     name = "lights"; LEAST = (2, 2)
-    def __init__(self, a): super().__init__(a); self.two = None; self.goal = 0; self.effect = ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)); self.sure = False; self.won = 0
+    def __init__(self, a): super().__init__(a); self.two = None; self.goal = 0; self.effect = ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)); self.sure = False; self.won = self.none = self.idle = 0; self.solved = False
     def fresh(self): self.tried = None; self.same = 0
     @staticmethod
     def solve(R, C, effect, want):
@@ -194,22 +240,25 @@ class Lights(Table):
         self.dud = 0
         if self.tried is not None and self.tried[0].shape == on.shape:
             was, c, many = self.tried; self.tried = None; diff = was ^ on; hit = tuple((int(r) - c[0], int(k) - c[1]) for r, k in np.argwhere(diff))
-            if not many:
-                if not hit: self.none = getattr(self, "none", 0) + 1; self.sure = False
-                else:
-                    self.none = 0; expect = {(i, j) for i, j in self.effect if 0 <= c[0] + i < R and 0 <= c[1] + j < C}
+            if not hit:
+                self.none += 1; self.sure = self.sure and self.none < 2
+                if self.none > 2: self.none = 0; return self.next("the cells do not answer")
+            else:
+                self.none = 0; self.led()
+                if not many:
+                    expect = {(i, j) for i, j in self.effect if 0 <= c[0] + i < R and 0 <= c[1] + j < C}
                     if set(hit) == expect: self.sure = True
                     elif len(hit) < .8 * R * C: self.effect = hit
-                if getattr(self, "none", 0) > 3: self.none = 0; return self.next("the cells do not answer")
         want = on if self.goal == 0 else ~on
         if not want.any():
-            self.same += 1; self.why = "solved: waiting for the next one"
-            if self.same > 9:
-                self.same = 0
-                if not self.won: self.goal ^= 1; return None                      # nothing happened: perhaps all of them must be on
+            self.same += 1; self.solved = True; self.why = "solved: waiting for the next one"
+            if self.same > 8:
+                self.same = 0; self.idle += 1
+                if not self.won and self.idle % 3 == 0: self.goal ^= 1; return None      # no button leads on: perhaps all of them must be on
                 return self.next("solved: go on")
             return None
-        if self.same: self.won += 1; self.same = 0
+        if self.solved: self.won += 1; self.solved = False
+        self.same = 0
         s = self.solve(R, C, self.effect, want); p = self.prog()
         if s is None:
             s = self.solve(R, C, self.effect, ~want) if not self.sure else None
@@ -221,34 +270,42 @@ class Lights(Table):
 class Duel(Table):
     """Two players take turns on one board. Which look is ours is seen after our first move; `duel.py` has the rules and the search."""
     THINK = 9
-    def __init__(self, a): super().__init__(a); self.look_ = {}; self.level = 0
+    def __init__(self, a): super().__init__(a); self.look_ = {}; self.blank = None; self.missed = 0; self.placed = False; self.shot = self.spot_ = None
     def fresh(self): self.empty = None; self.mind = None; self.sent = None; self.stuck = 0; self.bad = Counter()
     def read(self, P):
         """0 empty, 1 ours, 2 theirs, 3 a look we don't know."""
-        names = [0] + [k for k in (1, 2) if k in self.look_]; m = P[:, :, 2:-2, 2:-2]; D = np.stack([gap(m, self.empty[2:-2, 2:-2])] + [gap(m, self.look_[k][2:-2, 2:-2]) for k in names[1:]]); near = D.argmin(0); out = np.array(names)[near]; out[(D.min(0) > 22)] = 3; return out
+        names = [0] + [k for k in (1, 2) if k in self.look_]; m = P[:, :, 2:-2, 2:-2]; D = np.stack([gap(m, self.empty[2:-2, 2:-2])] + [gap(m, self.look_[k][2:-2, 2:-2]) for k in names[1:]]); near = D.argmin(0); out = np.array(names)[near]; out[D.min(0) > (22 if len(names) == 3 else 7)] = 3; return out      # until both sides are known, anything that is not empty is news
     def first(self, P):
+        """How an empty cell looks: the commonest look the first time, and remembered for the next games."""
+        if self.blank is not None and self.missed < 4: self.empty = self.blank; return
         R, C = P.shape[:2]; Q = P.reshape(R * C, -1); D = np.abs(Q[:, None] - Q[None]).mean(2) < 9; self.empty = P[divmod(int(D.sum(1).argmax()), C)].copy() if D.sum(1).max() >= .5 * R * C else None
+        if self.missed >= 4: self.missed = 0; self.look_ = {}
+        self.blank = self.empty
     def play(self, P):
         t = self.eye.t
         if self.calm < 1: return None
         if self.empty is None:
             self.first(P)
             if self.empty is None: self.stuck += 1; self.why = "the board is not clear yet"; return self.next("not a new board: go on") if self.stuck > 5 else None
+        if self.spot_: q, self.spot_ = self.spot_, None; self.look_[1] = P[q].copy() if gap(P[q], self.empty) > 7 else None; self.look_ = {k: v for k, v in self.look_.items() if v is not None}
         B = self.read(P); self.grid = B
         if self.sent:
             B0, c, since = self.sent; new = [tuple(int(v) for v in q) for q in np.argwhere((B != B0))]; came = [q for q in new if B0[q] == 0]
             if not came:
                 if t - since < 1.6: return None
-                self.bad[c] += 1; self.sent = None; self.dud += 1; self.why = "that move was not allowed"
+                self.sent = None; self.dud += 1; self.why = "that move was not allowed"
+                if not self.elsewhere(): self.bad[c] += 1
                 if self.dud > 3: return self.next("the board does not answer")
             else:
-                self.dud = 0; mine = self.landed(c, came)
+                self.dud = self.missed = 0; self.led()
+                if not self.placed and self.crossings(c): return None
+                mine = self.landed(c, came)
                 if 1 not in self.look_ and mine is not None: self.look_[1] = P[mine].copy()
-                if len(came) > 1 and 2 not in self.look_: other = next(q for q in came if q != mine); self.look_[2] = P[other].copy() if gap(P[other], P[mine]) > 12 else None; self.look_ = {k: v for k, v in self.look_.items() if v is not None}
+                if len(came) > 1 and 2 not in self.look_: other = max((q for q in came if q != mine), key=lambda q: gap(P[q], self.empty)); self.look_[2] = P[other].copy() if gap(P[other], P[mine]) > 12 else None; self.look_ = {k: v for k, v in self.look_.items() if v is not None}
                 if len(came) < 2 and t - since < 5 and not self.finished(self.read(P)): self.why = "waiting for the other player"; return None
                 self.sent = None; self.bad.clear(); B = self.read(P)
-        elif 2 not in self.look_ and 1 in self.look_ and (B == 3).any(): q = tuple(np.argwhere(B == 3)[0]); self.look_[2] = P[q].copy(); B = self.read(P)
-        if (B == 3).mean() > .3: self.stuck += 1; return self.next("something covers the board") if self.stuck > 5 else None
+        elif 2 not in self.look_ and 1 in self.look_ and (B == 3).any(): q = max(map(tuple, np.argwhere(B == 3)), key=lambda q: gap(P[q], self.empty)); self.look_[2] = P[q].copy(); B = self.read(P)
+        if (B == 3).mean() > .3: self.stuck += 1; self.missed += self.stuck == 6; return self.next("something covers the board") if self.stuck > 5 else None
         if self.finished(B): self.stuck += 1; self.why = "the game is over"; return self.next("the game is over: a new one") if self.stuck > 4 else None
         self.stuck = 0; key = B.tobytes()
         if self.mind is None or self.mind[0] != key: self.mind = [key, duel.Search(self.rules(B)), 0]
@@ -256,25 +313,40 @@ class Duel(Table):
         if not moves:
             if self.changed < t - 4: return self.next("no move left")
             self.why = "no move: waiting"; return None
-        if len(moves) > 1 and self.mind[2] < self.THINK and not s.sure: self.mind[2] += 1; s.work(self.WORK); self.why = f"thinking, {s.depth} moves deep, {s.value:.0f}"; return None
-        m = s.best if s.best in moves else moves[0]; c = self.cell(m); self.sent = (B.copy(), c, t); self.why = f"move {c}, {s.depth} deep, {s.value:.0f}"; self.mind = None
+        if len(moves) > 1 and self.mind[2] < self.THINK and not s.sure: self.mind[2] += 1; s.work(self.WORK if B.size < 100 else self.WORK // 2); self.why = f"thinking, {s.depth} moves deep, {s.value:.0f}"; return None
+        m = s.best if s.best in moves else moves[0]; c = self.cell(m); self.sent = (B.copy(), c, t); self.why = f"move {c}, {s.depth} deep, {s.value:.0f}"; self.mind = None; self.shot = self.eye.full.copy() if not self.placed else None
         return self.go(self.away(self.tap(self.prog(), c)), .2)
     def landed(self, c, came): return c if c in came else came[0]
+    def crossings(self, c):
+        """Where did our first piece land? On some boards pieces stand where the lines cross, half a cell from the middle of the squares."""
+        self.placed = True
+        if self.shot is None or self.shot.shape != self.eye.full.shape: return False
+        x, y = self.b_.xy(*c); x0, y0, px, py, _, R, C = self.b_.at; a, b = max(0, int(x - .95 * px)), max(0, int(y - .95 * py)); q = lambda f: f[b:int(y + .95 * py), a:int(x + .95 * px)].astype(np.int16); d = np.abs(q(self.eye.full) - q(self.shot)).max(2) > 40; n, _, st, ce = cv2.connectedComponentsWithStats(d.astype(np.uint8))
+        if n < 2: return False
+        k = 1 + int(st[1:, 4].argmax()); dx, dy = (ce[k][0] + a - x) / px, (ce[k][1] + b - y) / py
+        if not (.3 < abs(dx) < .7 and .3 < abs(dy) < .7): return False
+        self.b_.at = (x0 - px / 2, y0 - py / 2, px, py, 0, R + 1, C + 1); self.fresh(); self.old = None; self.blank = None; self.look_ = {}; self.calm = 0; r, k = round((y + dy * py - y0 + py / 2) / py), round((x + dx * px - x0 + px / 2) / px); self.spot_ = (r, k); return True
+    def elsewhere(self): "Is there another place to click for the same move?"
 
 class Line(Duel):
     """So many in a row wins. Pieces may fall to the lowest free cell of a column."""
-    name = "line"; WORK = 1800
+    name = "line"
+    WORK = 1800
     def __init__(self, a):
         super().__init__(a); low = self.b.text.lower(); m = re.search(r"\b(three|four|five|3|4|5)(?: \w+){0,4} in a (?:row|line)\b|\b(?:line|row) of (three|four|five|3|4|5)\b", low); w = m and (m[1] or m[2]); self.k = {"three": 3, "four": 4, "five": 5}.get(w) or int(w or 3)
-        self.fall = bool(re.search(r"\bcolumns?\b|\bfalls?\b|\bdrops?\b", low))
+        self.aim = 0; self.fall = bool(re.search(r"\bcolumns?\b|\bfalls?\b|\bdrops?\b", low))
     def landed(self, c, came):
         if c in came and not self.fall: return c
         mine = [q for q in came if q[1] == c[1]]
         if c not in came and mine: self.fall = True
         return max(mine or came)
+    def elsewhere(self):
+        """Some games want the click above the column, or on the cell where the piece will land."""
+        if not self.fall or 1 in self.look_: return False
+        self.aim += 1; return self.aim < 6
     def rules(self, B): return duel.Lines(B, self.k, self.fall)
     def finished(self, B): return (B != 0).all() or duel.Lines(B, self.k, self.fall).won()
-    def cell(self, m): return (0, m[1]) if self.fall else m
+    def cell(self, m): return ((0, -1, m[0])[self.aim % 3], m[1]) if self.fall else m
 
 class Flip(Duel):
     """Discs caught between two of the other colour change sides."""
@@ -296,42 +368,56 @@ class Flip(Duel):
 class Push(Table):
     """A figure walks and pushes boxes onto marked places. Walk a step to see who we are, sort the cells by how much floor they show, then plan pushes."""
     name = "push"; LOOSE = True; WHOLE = True; PART = .8; NEAR = 11; WAY = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
-    def __init__(self, a): super().__init__(a); self.looks = []; self.role = {}; self.slow = 0; self.fails = 0
-    def fresh(self): self.me = None; self.test = None; self.asks = 0; self.plan = None; self.map = None; self.over = 0; self.expect = None
-    def number(self, v):
-        d = [float(np.abs(v - q).mean()) for q in self.looks]
-        if d and min(d) < self.NEAR: return int(np.argmin(d))
-        self.looks.append(v.copy()); return len(self.looks) - 1
+    def __init__(self, a): super().__init__(a); self.looks = []; self.seen_ = None; self.role = {}; self.slow = self.fails = self.starts = 0
+    def fresh(self): self.me = self.origin = None; self.test = None; self.asks = 0; self.plan = None; self.map = None; self.over = 0; self.expect = None
+    def found(self): self.b_.settle(self.eye.full)
     def sort(self, P):
-        N = np.zeros(P.shape[:2], int)
-        for r in range(P.shape[0]):
-            for c in range(P.shape[1]): N[r, c] = self.number(P[r, c])
-        return N
+        """The number of every cell's look. A thin ring is a small part of a cell, but clear where it is, so the largest difference counts as well."""
+        Q = P.reshape(-1, *P.shape[2:]); N = np.full(len(Q), -1); tried = 0
+        if self.seen_ is not None and self.seen_[0].shape == P.shape: same = np.abs(P - self.seen_[0]).max((2, 3, 4)).ravel() < 3; N[same] = self.seen_[1].ravel()[same]
+        while (N < 0).any():
+            left = np.flatnonzero(N < 0)
+            if tried < len(self.looks):
+                L = np.stack(self.looks[tried:]); d = np.abs(Q[left][:, None] - L[None]).max(-1); m = d.mean((2, 3)) + 99 * (d.max((2, 3)) > 42); k = m.argmin(1); ok = m[np.arange(len(left)), k] < self.NEAR; N[left[ok]] = k[ok] + tried; tried = len(self.looks); left = left[~ok]
+                if not len(left): break
+            if len(self.looks) >= 160: N[left] = 0; break
+            self.looks.append(Q[left[0]].copy()); N[left[0]] = len(self.looks) - 1
+        self.seen_ = P, N.reshape(P.shape[:2]); return self.seen_[1]
     def walk(self, p, ways, ms=50):
         for w in ways: p.tap(self.b.dirs[w], ms + 50 * self.slow, 50 + 50 * self.slow)
         return p
     def cover(self, v):
-        """The share of a cell that is not floor."""
-        f = [self.looks[k] for k, z in self.role.items() if z == "floor"]; return min(float((np.abs(v - q.reshape(-1, 3).mean(0)).max(2) > 22).mean()) for q in f) if f else 1.0
+        """The share of a cell that is not floor. A floor with a pattern allows for more difference."""
+        f = [self.looks[k].reshape(-1, 3) for k, z in self.role.items() if z == "floor"]
+        if not f: return 1.0
+        far = max(22.0, 2.2 * max(float(np.percentile(np.abs(q - q.mean(0)).max(1), 85)) for q in f)); return min(float((np.abs(v - q.mean(0)).max(2) > far).mean()) for q in f)
     def understand(self, N, me):
-        """Give every look a role: floor, goal, box, box on a goal or wall."""
-        R, C = N.shape; inside = [(r, c) for r in range(1, R - 1) for c in range(1, C - 1)]; edge = {int(N[r, c]) for r in range(R) for c in range(C) if r in (0, R - 1) or c in (0, C - 1)}; new = [int(k) for k in np.unique(N) if int(k) not in self.role]
-        base = [self.looks[k] for k, z in self.role.items() if z == "floor"]
+        """Give every look a role: floor, goal, box, box on a goal or wall. Walls are what stands at the edge, and what has the colour of that."""
+        R, C = N.shape; edge = {int(N[r, c]) for r in range(R) for c in range(C) if r in (0, R - 1) or c in (0, C - 1)}; new = [int(k) for k in np.unique(N) if int(k) not in self.role]; tint = lambda k: self.looks[k].reshape(-1, 3).mean(0)
         for k in new:
+            if self.cover(self.looks[k]) < .06: self.role[k] = "floor"
+            elif k in edge: self.role[k] = "wall"
+        base = [self.looks[k] for k, z in self.role.items() if z == "floor"]; walls = [tint(k) for k, z in self.role.items() if z == "wall"]
+        for k in new:                                                              # chequered floors: plain, and nearly the same colour
             v = self.looks[k]
-            if k not in edge and v.reshape(-1, 3).std(0).max() < 9 and min(float(np.abs(v - q).mean()) for q in base) < 40: self.role[k] = "floor"
+            if k not in self.role and v.reshape(-1, 3).std(0).max() < 9 and np.ptp(v, axis=(0, 1)).max() < 25 and min(float(np.abs(v - q).mean()) for q in base) < 25: self.role[k] = "floor"
         for k in new:
             if k in self.role: continue
-            if k in edge: self.role[k] = "wall"; continue
-            n = self.cover(self.looks[k]); box = [self.looks[j] for j, z in self.role.items() if z == "box"]
-            self.role[k] = "floor" if n < .04 else "goal" if n < .4 else "box"
-            if self.role[k] == "box" and box: self.role[k] = "boxon"             # a second kind of box is one that is already in place
-        boxes, goals = [k for k in new if self.role[k] == "box"], [k for k in new if self.role[k] == "goal"]; count = Counter(int(v) for v in N.ravel())
-        if len(boxes) > 1:                                                         # two sorts: the commoner is loose, the other in place
-            boxes.sort(key=lambda k: -count[k])
-            for k in boxes[1:]: self.role[k] = "boxon"
+            n = self.cover(self.looks[k]); self.role[k] = "floor" if n < .06 else "goal" if n < .45 else "wall" if walls and min(np.abs(tint(k) - w).max() for w in walls) < 26 else "box"
+        boxes = [k for k in new if self.role[k] == "box"]; old = [tint(k) for k, z in self.role.items() if z == "box" and k not in new]; count = Counter(int(v) for v in N.ravel()); boxes.sort(key=lambda k: -count[k])
+        for k in boxes:                                                            # another colour of box: one that is already in place
+            if old and min(np.abs(tint(k) - o).max() for o in old) > 26: self.role[k] = "boxon"
+            else: old.append(tint(k))
+        here = {self.role.get(int(k)) for k in np.unique(N)}
+        if "goal" in here and "box" not in here:                                   # with a free goal in sight, some box must still be loose
+            for k in new: self.role[k] = "box" if self.role[k] == "boxon" else self.role[k]
     def board(self, N, me):
-        z = np.array([[self.role.get(int(v), "wall") for v in row] for row in N]); boxes = frozenset(map(tuple, np.argwhere((z == "box") | (z == "boxon")).tolist())); goals = frozenset(map(tuple, np.argwhere((z == "goal") | (z == "boxon") | (z == "meon")).tolist())); wall = {tuple(q) for q in np.argwhere(z == "wall").tolist()} - {me}; return wall, boxes, goals
+        z = np.array([[self.role.get(int(v), "wall") for v in row] for row in N]); boxes = frozenset(map(tuple, np.argwhere((z == "box") | (z == "boxon")).tolist())); goals = frozenset(map(tuple, np.argwhere((z == "goal") | (z == "boxon") | (z == "meon")).tolist())); wall = {tuple(q) for q in np.argwhere(z == "wall").tolist()} - {me}; room = {me}; todo = [me]
+        for q in todo:                                                             # only what lies in the same room as we do
+            for i, j in self.WAY.values():
+                a = (q[0] + i, q[1] + j)
+                if a not in room and a not in wall and 0 <= a[0] < z.shape[0] and 0 <= a[1] < z.shape[1]: room.add(a); todo.append(a)
+        return {(r, c) for r in range(z.shape[0]) for c in range(z.shape[1])} - room, boxes & room, goals & room
     def play(self, P):
         t = self.eye.t; ways = [w for w in self.WAY if w in self.b.dirs]; p = self.prog()
         if self.calm < 1: return None
@@ -340,7 +426,7 @@ class Push(Table):
         if self.me is None:
             if self.test is None:
                 known = [tuple(q) for q in np.argwhere(np.isin(N, [k for k, z in self.role.items() if z in ("me", "meon")])).tolist()]
-                if len(known) == 1 and any(z == "floor" for z in self.role.values()): self.me = known[0]; self.start = None; return self.think(P, N)
+                if len(known) == 1 and any(z == "floor" for z in self.role.values()): self.me = self.origin = known[0]; return self.think(P, N)
                 if self.asks > 7: self.fails += 1; self.role = {}; return self.next("nothing here obeys the keys")
                 w = ways[self.asks % len(ways)]; self.asks += 1; self.test = (P, N, w); self.why = f"who are we? try {w}"; return self.go(self.walk(p, [w], 100), .15)
             P0, N0, w = self.test; self.test = None; dr, dc = self.WAY[w]
@@ -350,10 +436,10 @@ class Push(Table):
             a = tail[0]; b = (a[0] + dr, a[1] + dc); c = (b[0] + dr, b[1] + dc)
             if b not in D or len(D) == 3 and c not in D: return None
             self.role[int(N[a])] = "floor"
-            if len(D) == 3: self.role[int(N0[b])] = "box"
+            if len(D) == 3 and self.cover(self.looks[int(N0[b])]) > .4: self.role[int(N0[b])] = "box"
             elif int(N0[b]) not in self.role and self.cover(self.looks[int(N0[b])]) < .04: self.role[int(N0[b])] = "floor"
             elif int(N0[b]) not in self.role: self.role[int(N0[b])] = "goal"
-            self.role[int(N0[a])] = "me"; under = self.role[int(N0[b])]; self.role[int(N[b])] = "meon" if under == "goal" else "me"; self.me = b
+            self.role[int(N0[a])] = "me"; under = self.role[int(N0[b])]; self.role[int(N[b])] = "meon" if under == "goal" else "me"; self.me = b; self.origin = a
         return self.think(P, N)
     def think(self, P, N):
         if self.plan is None:
@@ -362,15 +448,18 @@ class Push(Table):
             if self.map is not None and self.map[1] and len(self.map[1]) >= len(boxes): goals = self.map[1]; wall = self.map[0]
             if not boxes or boxes <= goals:
                 self.over += 1; self.why = "every box is in place"; return self.next("level done: go on", True) if self.over > 2 else None
+            if len(goals) == len(boxes) - 1 and self.origin not in goals: goals = goals | {self.origin}      # one is missing: it must be under our feet
             if len(goals) < len(boxes): self.over += 1; self.why = f"{len(boxes)} boxes but {len(goals)} goals"; return self.restart() if self.over > 3 else None
-            self.pressed_ = 0; self.map = (wall, goals); self.plan = duel.Pushes(P.shape[:2], wall, goals, boxes, self.me); self.turns = 0
+            self.pressed_ = 0; self.led(); self.map = (wall, goals); self.plan = duel.Pushes(P.shape[:2], wall, goals, boxes, self.me); self.turns = 0; self.why = "the room is clear: plan"; return None
         s = self.plan; self.turns += 1; done = s.work(420)
         if not done and self.turns < 260: self.why = f"planning, {len(s.seen)} positions"; return None
         if not s.path: self.fails += 1; self.why = "no way to solve it from here"; return self.restart()
         self.moves = s.path; self.box = s.boxes; return self.act()
     def restart(self):
         """Begin the level again, by the key or button the brief gives for it. If that has not helped, forget what the looks mean."""
-        if self.fails > 2: self.role = {}; self.looks = []; self.fails = 0
+        if self.fails > 2: self.role = {}; self.looks = []; self.seen_ = None; self.fails = 0
+        self.starts += 1
+        if self.starts % 5 == 0: return self.next("another level, perhaps")
         keys = [m[1] for m in self.b.again if m[0] == "key"] or [k for k in self.b.start if len(k) == 1]; self.fresh(); self.why = "start this level again"
         return self.go(self.prog().tap(keys[0], 100, 100), .5) if keys else self.next("start this level again")
     def act(self):
@@ -429,7 +518,7 @@ class Order(Table):
         self.over = 0
         if self.path and B != self.hope: self.path = None; self.plan = None
         if not self.path:
-            if self.plan is None or self.plan.first != B: self.plan = duel.Slides(R, C, B); self.turns = 0
+            if self.plan is None or self.plan.first != B: self.led(); self.plan = duel.Slides(R, C, B); self.turns = 0
             self.turns += 1
             if not self.plan.work(1500) and self.turns < 300: self.why = f"planning, {len(self.plan.seen)} positions"; return None
             if not self.plan.path: return self.next("this order cannot be solved")
