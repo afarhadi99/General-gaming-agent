@@ -32,6 +32,8 @@ def key_of(text, verbs):
 # longer runs before a jump than the one-screen planner needs, and going back a little for a run-up
 GROUND = np.concatenate([pp.FULL, pp.plans([(d, 999, d, 1, n, d, 999, d) for d in (1, -1) for n in (24, 30, 36, 42, 48)] + [(-d, n, d, 1, 2 * n + m, d, 999, d) for d in (1, -1) for n in (12, 21, 30) for m in (3, 9, 15, 21, 27)])], 1)
 
+THIRD = pp.plans([(d, 999, d, 0, 0, 0, 0, 0) for d in (-1, 0, 1)] + [(d, 999, d, 1, n, d, 999, d) for d in (-1, 0, 1) for n in (0, 9)])      # to see whether we would still be alive a moment later
+
 class Land(Ground):
     """Ground that also has tops which only hold us when we come from above. tops: the first solid pixel of each."""
     def __init__(self, solid, w, h, lip, tops=None):
@@ -174,7 +176,7 @@ class Side(Skill):
     def fresh(self):
         """A new place, or the start of a level."""
         self.store(); self.place = None; self.graves = []; self.recall()
-        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.arm = False; self.guesses = None; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.holding = 0; self.drift = (0, 0); self.old = []; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0; self.stood = None; self.steady = None; self.slides = 0
+        self.ox = self.oy = 0; self.me = None; self.mode = "find"; self.since = self.eye.t; self.tracks = []; self.sent = [(0, False)] * 4; self.arm = False; self.guesses = None; self.pushes = []; self.lost = 0; self.path = []; self.count = {}; self.high = 0.; self.when = self.eye.t; self.air = []; self.rising = -9.; self.gone = self.hops = 0; self.drift = (0, 0); self.old = []; self.way = 1; self.foes = []; self.plan = None; self.life = getattr(self, 'life', 0) + 1; self.leap = None; self.rest = 0; self.bumps = []; self.fast = False; self.took = None; self.floating = 0; self.atlas = None; self.fresh_high = self.eye.t; self.search = False; self.hunts = 0; self.shown = None; self.near = []; self.trial = self.obeyed = self.pushed = 0; self.stood = None; self.steady = None; self.slides = 0
     # ---- what the screen shows ----
     def marks(self):
         if not self.mine: return self.one.marks()
@@ -409,7 +411,7 @@ class Side(Skill):
             if sure < .6 or abs(dx) > .3 * g.shape[1] or abs(dy) > .25 * g.shape[0]: continue
             H, W = g.shape; a = cv2.absdiff(g[max(0, dy):H + min(0, dy), max(0, dx):W + min(0, dx)].copy(), old["pic"][max(0, -dy):H + min(0, -dy), max(0, -dx):W + min(0, -dx)].copy())
             if float((a > 25).mean()) > .08: continue
-            self.ox, self.oy = old["ox"] - dx, old["oy"] - dy; self.place = old; self.atlas, self.bumps, self.graves, self.high, self.hunts = old["atlas"], old["bumps"], old["graves"], old["high"], old["hunts"]; self.fresh_high = self.eye.t; return
+            self.ox, self.oy = old["ox"] - dx, old["oy"] - dy; self.place = old; self.atlas, self.bumps, self.graves, self.high, self.hunts = old["atlas"], old["bumps"], old["graves"], self.me[0] + self.ox, old["hunts"] // 2; self.fresh_high = self.eye.t; return
         self.place = dict(pic=g.copy(), ox=self.ox, oy=self.oy, size=self.size[1], atlas=None, bumps=[], graves=[], high=0., hunts=0); self.places = ([self.place] + self.places)[:6]
     def store(self):
         if self.place is not None: self.place.update(atlas=self.atlas, bumps=self.bumps, graves=self.graves, high=self.high, hunts=self.hunts)
@@ -456,9 +458,9 @@ class Side(Skill):
                 self.measure(X, Y, mx, my); self.err = ((X - x) / w, (Y - y) / h); self.me = (X, Y, .7 * (vx + 1.0 * (X - x) / T) + .3 * mx if abs(X - x) > 1 else vx, self.upward(Y, y, ly, vy, T), self.me_stands); self.log = (self.log + [(X, self.me[2], self.sent, self.me_stands, self.life, self.blocked > 0 or abs(X - lx) < .05 * w and abs(x - lx) > .3 * w)])[-50:]
         else: self.me = (self.me[0] + self.ox, self.me[1] + self.oy, 0., 0., True)
         self.far = max(self.far, abs(self.me[0] - self.path[0][0])) if self.path else self.far
-        self.trial += 1
-        if self.leap and self.leap[1] - self.me[1] > .6 * self.size[1] and not self.lost and self.leap[0] != self.rose: self.rose = self.leap[0]; self.obeyed += 1; self.rested = self.k      # it jumps when we say so
-        if self.obeyed < 2 and (self.trial > 9 and self.pushed > 3 or self.trial > 16) or self.trial < 60 and self.pushed > 5 and self.obeyed < .35 * self.pushed:      # a menu or a map: something there only looks like us
+        self.trial += 1; self.gone = max(self.gone, abs(self.me[0] - self.path[0][0])) if self.path else self.gone; sure = self.gone > 4 * self.size[0] and self.hops > 1      # it runs and jumps when we say so: no doubt then
+        if self.leap and self.leap[1] - self.me[1] > .6 * self.size[1] and not self.lost and self.leap[0] != self.rose: self.rose = self.leap[0]; self.obeyed += 1; self.hops += 1; self.rested = self.k      # it jumps when we say so
+        if not sure and (self.obeyed < 2 and (self.trial > 9 and self.pushed > 3 or self.trial > 16) or self.trial < 60 and self.pushed > 5 and self.obeyed < .35 * self.pushed):      # a menu or a map: something there only looks like us
             self.fails += 1
             if self.copies and self.fails < 6: self.fresh(); return self.walk(14)
             self.stranger(); return self.find()
@@ -474,14 +476,14 @@ class Side(Skill):
             if self.wrong >= 3:
                 self.wrong = 0.; self.other = (self.me[0], self.me[1], e.t); far = self.spot(None)
                 if far: self.me = (far[0] + self.ox, far[1] + self.oy, 0., 0., False); self.path = []; self.life += 1; self.leap = self.plan = None; self.near = []
-        if self.doubt > (12 if self.proved else 7):                                                  # it does not do what we press: a map between levels, or never us
+        if self.doubt > (30 if sure else 12 if self.proved else 7):                                                  # it does not do what we press: a map between levels, or never us
             self.doubt = 0.; self.flops = 0; self.odd += 1
             if self.proved and self.odd % 8 or self.far > 25 * w and self.odd % 4: self.fresh(); return self.walk()
             self.why = "that was not me"; self.stranger(); return self.find()
         if self.far > 25 * w and len(self.path) > 50: self.odd = 0
         self.proved |= self.far > 8 * w and len(self.path) > 25 and self.obeyed > 7
         still = len(self.path) > 1 and abs(self.path[-1][1] - self.me[1]) < .08 * h; self.floating = self.floating + 1 if still and not self.mask_under() else 0
-        if self.floating > 6 and self.proved: self.fresh(); return self.walk()
+        if self.floating > (20 if sure else 6) and self.proved: self.fresh(); return self.walk()
         x, y, vx, vy, gr = self.me; sx, sy = x - self.ox, y - self.oy; b = self.followed(); w, h = self.size
         if b:                                                               # the view follows something: is it what we take for ourselves?
             off = abs(b[0] + b[2] / 2 - sx - w / 2) > .5 * (w + b[2]) or abs(b[1] + b[3] / 2 - sy - h / 2) > .5 * (h + b[3]); self.apart = self.apart + 1 if off else 0
@@ -525,6 +527,9 @@ class Side(Skill):
             x = x1 + w if way > 0 else x1 - .5 * w; X, Y = int(x - self.ox), int(y1 - self.oy); up = 0.
             if self.thin:                                                   # a wall of the colour that we can often walk through: it goes up to where that colour ends
                 H, W = self.mask.shape; col = self.mask[:max(0, min(H, int(Y + .4 * h))), int(np.clip(X + .25 * w, 0, W - 1))][::-1]; gap = np.nonzero(col == 0)[0]; up = max(0., (float(gap[0]) if len(gap) else 0.) - .3 * h)
+            f = self.frame(); edge = f[0] if way < 0 else f[2]
+            if self.atlas is not None and abs(self.me[0] - self.ox - edge + (w if way > 0 else 0)) < .4 * w:      # the end of the picture stops us: the view does not go that way
+                c = int(self.atlas.cell(self.me[0], y1)[1]); a = self.atlas; a.wall[:, slice(max(0, c), None) if way > 0 else slice(0, max(0, c))] = 1; a.work = None
             self.bumps = (self.bumps + [(x + .05 * w * way, y1 + .1 * h - up, .5 * w, .75 * h + up)])[-60:]
             self.solid.add(self.code[max(0, Y + int(.3 * h)):max(0, Y + int(.9 * h)), max(0, X):max(0, X + int(.5 * w))].ravel(), .7)
     blocked = 0; said = 0.
@@ -707,13 +712,24 @@ class Side(Skill):
             if len(picks) == 10: break
         picks = np.array(picks); off = np.repeat([-.35 * w, .35 * w, -.8 * w, .8 * w], len(picks)); two = np.tile(picks, 4); o3 = pp.play(G, par, (S[0] + off, *S[1:]), K[:, two], g); risk = np.zeros(K.shape[1]); np.add.at(risk, two, np.where(o3["dead"] & ~o["dead"][two], np.repeat([2.5, .8], 2 * len(picks)), 0))
         n = pp.SECOND.shape[1]; r = np.repeat(picks, n); o2 = pp.play(G, par, (o["x"][r], o["y"][r], o["vx"][r], 0., True), np.tile(pp.SECOND, len(picks)), g, o["t"][r].astype(int), 84)
-        total = self.price(S[0], o2["x"], o2["y"], (o["t"][r] + o2["t"]) * DT, o["dead"][r] | o2["dead"], o2["landed"], None) + (cost - first)[r] + risk[r] + 2 * ~o["landed"][r] + .5 * self.known(o["x"][r], o["y"][r]); total -= .15 * (r == K.shape[1] - 1) * (self.plan is not None); b = int(total.argmin()); best = int(r[b]); k, jt = K[:, best], int(o["jt"][best]); jt += SLOT * (way == 0 and not S[4] and jt < 99); slots = []      # after a fall, press a moment after landing: a key pressed too early does nothing in many games
+        total = self.price(S[0], o2["x"], o2["y"], (o["t"][r] + o2["t"]) * DT, o["dead"][r] | o2["dead"], o2["landed"], None) + (cost - first)[r] + risk[r] + 2 * ~o["landed"][r] + .5 * self.known(o["x"][r], o["y"][r]); keep = .15 * (r == K.shape[1] - 1) * (self.plan is not None); total -= keep
+        ends, met = [], set()                                                # and a third step from the best ends: a place where a creature will corner us is no good place to be
+        for i in np.argsort(total, kind="stable")[:120]:
+            key = (int(r[i]), int(o2["x"][i] // w), int(o2["y"][i] // (.5 * h)))
+            if key in met: continue
+            met.add(key); ends.append(i)
+            if len(ends) == 12: break
+        ends = np.array(ends); go = ends[(o2["landed"] & ~o2["dead"])[ends] & ~o["dead"][r[ends]]]
+        if len(go):
+            m3 = THIRD.shape[1]; q = np.repeat(go, m3); t3 = o["t"][r[q]] + o2["t"][q]; o3 = pp.play(G, par, (o2["x"][q], o2["y"][q], o2["vx"][q], 0., True), np.tile(THIRD, len(go)), g, t3.astype(int), 60)
+            last = self.price(S[0], o3["x"], o3["y"], (t3 + o3["t"]) * DT, o3["dead"], o3["landed"], None) + np.repeat((total - self.price(S[0], o2["x"], o2["y"], (o["t"][r] + o2["t"]) * DT, o["dead"][r] | o2["dead"], o2["landed"], None))[go], m3)
+            far = total.copy(); far[:] = 1e9; far[ends] = total[ends]; far[go] = last.reshape(len(go), m3).min(1); total = np.where(far < 1e8, far, 1e9)
+        b = int(total.argmin()); best = int(r[b]); k, jt = K[:, best], int(o["jt"][best]); jt += SLOT * (way == 0 and not S[4] and jt < 99); slots = []      # after a fall, press a moment after landing: a key pressed too early does nothing in many games
         for q in range(4):
-            i = q * SLOT; d = (k[5] if i < jt + k[6] else k[7]) if i >= jt else (k[0] if i < k[1] else k[2]); slots.append((int(d), jt <= i or q < self.holding and S[3] + P["g"] * i * DT < 0))
+            i = q * SLOT; d = (k[5] if i < jt + k[6] else k[7]) if i >= jt else (k[0] if i < k[1] else k[2]); slots.append((int(d), jt <= i or self.eye.t + .2 + i * DT < self.rising))
         if jt < REPLY: self.took = (self.expect[0] + S[2] * jt * DT, self.expect[1], self.eye.t)
         if jt < REPLY and self.leap and self.air: self.landed(not S[4] or gr or abs(self.air[-1][1]) < .2 * h)      # straight on to the next jump
-        if jt < REPLY: self.leap = (self.eye.t + .2 + jt * DT, S[1] - iy + self.oy); self.air = []; self.holding = 8 - (4 - jt // SLOT)
-        else: self.holding = max(0, self.holding - 4)
+        if jt < REPLY: self.leap = (self.eye.t + .2 + jt * DT, S[1] - iy + self.oy); self.air = []; self.rising = self.leap[0] + P["jump"] / P["g"] + .1      # held until we surely fall: many games cut a jump short when the key goes up
         if jt < REPLY: self.plan = np.array([k[5], jt + k[6] - REPLY, k[7], 0, 0, 0, 0, 0])
         else: self.plan = np.array([k[0], k[1] - REPLY, k[2], k[3], max(0, k[4] - REPLY), k[5], k[6], k[7]])
         self.sent = slots; c = self.spots(x, y); self.count[c] = self.count.get(c, 0) + 1; self.why = f"{'looking for a way, ' * self.search}at {x / w:.0f},{y / h:.0f} {'on ground' if gr else 'in the air'}, {m} creatures, cost {total[b]:.1f}, speed {P['speed'] / w:.0f} {P['run'] / w:.0f} {P['stop'] / w:.0f} {P['air'] / w:.0f} {P['drift'] / w:.0f} jump {P['jump'] ** 2 / 2 / P['g'] / h:.1f}"
