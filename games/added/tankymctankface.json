@@ -1,0 +1,30 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/tanky-mctankface/index.html",
+ "title": "Tanky McTankface",
+ "genre": "Tanks",
+ "link": "https://play.js13kgames.com/tanky-mctankface/",
+ "description": "Drive a tank across hills and destroy the gun turrets that shoot at you. Shells fly in an arc. Parts dropped by turrets make the next tank stronger, and when yours breaks down a new run begins by itself. Score is the most points for turrets in one run; more dangerous turrets are worth more.",
+ "controls": "Click Start to begin. Left and right arrows drive. Up and down arrows raise and lower the gun. Hold Space to charge a shot and let go to fire it; the gun then has to reload. Escape opens the menu, and Continue closes it.",
+ "read": "globalThis.__s||0",
+ "human": 800,
+ "human10": 10000,
+ "patch": [
+  [
+   "games/tanky-mctankface/index.html",
+   "<!doctype html>",
+   "<!doctype html><meta charset=utf-8>"
+  ],
+  [
+   "games/tanky-mctankface/index.html",
+   "addPoints(t){this.currentScore+=t,",
+   "addPoints(t){this.currentScore+=t,globalThis.__s=Math.max(globalThis.__s||0,this.currentScore),"
+  ]
+ ],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "held_out"
+}

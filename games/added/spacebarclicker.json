@@ -1,0 +1,25 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/spacebar-clicker/index.html",
+ "title": "Spacebar Clicker",
+ "genre": "Clicker",
+ "link": "https://play.js13kgames.com/spacebar-clicker/",
+ "description": "Collect presses of a giant space bar and spend them on helpers that press it for you, or on upgrades that make your own presses count double. A helper costs more each time you buy it. Score is the most presses you have held at one time.",
+ "controls": "Press Space, or click the big key, to earn presses. Click an item in the list below the key to buy it; items you can afford light up. Scroll the list to see more items.",
+ "read": "(globalThis.__g&&__g.counter&&Math.floor(__g.counter.v))||0",
+ "human": 200,
+ "human10": 40000,
+ "patch": [
+  [
+   "games/spacebar-clicker/index.html",
+   "init(){this.currentLevel=0,",
+   "init(){globalThis.__g=this,this.currentLevel=0,"
+  ]
+ ],
+ "viewport": [
+  800,
+  700
+ ],
+ "group": "held_out"
+}

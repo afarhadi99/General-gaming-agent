@@ -1,0 +1,19 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/simons-13/index.html",
+ "title": "Simons 13",
+ "genre": "Memory",
+ "link": "https://play.js13kgames.com/simons-13/",
+ "description": "Watch four coloured discs light up one after another and repeat the sequence. Each time you get it right it is shown again with one more step, and a level is done when its whole sequence has been repeated. A wrong disc stops the round until you press start again. Score is the number of sequences repeated correctly.",
+ "controls": "Click Start to begin a level, and again after a mistake. When ENTER CODE SEQUENCE appears below the discs, click the discs in the order in which they lit up.",
+ "read": "(typeof e==='object'&&e&&e.level)?2*(e.level-1)*e.level+e.code_step:0",
+ "human": 8,
+ "human10": 24,
+ "patch": [],
+ "viewport": [
+  640,
+  800
+ ],
+ "group": "held_out"
+}
