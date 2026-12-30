@@ -18,7 +18,7 @@ class Agent:
     def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""
 
     def new_game(self, info):
-        self.rng = random.Random(0); self.eye = Eye(); self.brief = b = Brief(info.get("description", ""), info.get("controls", ""))
+        self.rng = random.Random(0); self.eye = Eye(); self.brief = b = Brief(info.get("description", ""), info.get("controls", "")); self.length = float(info.get("remaining_s") or 600)
         self.mode, self.tries, self.busy, self.still_since, self.last_restart, self.frozen = "start", 0, 0.0, None, -99.0, False
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
@@ -80,7 +80,7 @@ class Agent:
 
     def menu_button(self, t):
         """A menu can hide behind an animation. If the brief says to click to start and a button sits unchanged for 3 seconds, press it."""
-        if getattr(self.skill, "own_start", False) or not self.brief.click_start or t < self.next_look or (t - self.play_since > 8 and not getattr(self.skill, "lost", False)): return None
+        if getattr(self.skill, "own_start", False) or getattr(self.skill, "in_game", False) or not self.brief.click_start or t < self.next_look or (t - self.play_since > 8 and not getattr(self.skill, "lost", False)): return None
         self.next_look = t + 3; now = self.eye.buttons()[:3]; old, self.looked = getattr(self, "looked", None), (now, self.eye.gray.copy())
         for b in now if old and old[1].shape == self.eye.gray.shape else ():
             k = (round(b[0] / 20), round(b[1] / 20))

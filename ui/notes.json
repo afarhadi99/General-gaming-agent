@@ -15,28 +15,28 @@
     "type": "Shooter",
     "goal": "Shoot rival ships and stay alive",
     "score": "Money earned from kills",
-    "state": "An agent is improving its aim and dodging"
+    "state": "0.90: $5,190 of 5,760 in Kaggle's own runner, 10 minutes"
    },
    {
     "game": "Blarglike",
     "type": "Dungeon",
     "goal": "Collect nutrients and take the stairs before the battery runs out",
     "score": "Floor number times nutrients",
-    "state": "An agent is building a one-step-at-a-time skill"
+    "state": "1.00: 6,426 of 902 in Kaggle's own runner, 10 minutes"
    },
    {
     "game": "Cavebots",
     "type": "Strategy",
     "goal": "Dig, build and hold off attacks",
     "score": "Seconds the Core survives",
-    "state": "An agent is building a dig, build and defend skill"
+    "state": "0.77: 464 of 600 seconds in Kaggle's own runner"
    },
    {
     "game": "Off Line",
     "type": "Arcade",
     "goal": "Stay on the line, collect blue, avoid orange",
     "score": "Time on the line",
-    "state": "Beaten: 1,030 against Kaggle's reference of 781. Goes into the next submission"
+    "state": "1.00: 3,437 of 781 in Kaggle's own runner, 10 minutes"
    }
   ]
  }

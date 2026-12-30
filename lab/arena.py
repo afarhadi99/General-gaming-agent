@@ -87,7 +87,7 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
     page.on("pageerror", lambda e: errors.append(str(e)[:160]) if len(errors) < 5 else None)
     page.on("dialog", lambda d: d.dismiss())
     cdp = cx.new_cdp_session(page); cdp.send("Animation.enable"); cdp.send("Animation.setPlaybackRate", {"playbackRate": 0})      # fades stand still unless our clock moves them
-    page.goto(start, wait_until="load", timeout=30000)
+    page.goto(start, wait_until="load", timeout=240000)      # a busy computer can need minutes to load a game that makes its own sounds
     shot = lambda: base64.b64decode(cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 75, "optimizeForSpeed": True})["data"])
     held = (frozenset(), frozenset(), w // 2, h // 2)
     def nudge():

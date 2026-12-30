@@ -19,7 +19,7 @@ class Thing:
     n = 0
     def __init__(s, b, t): Thing.n += 1; s.id, s.kind, s.pts, s.x, s.y, s.w, s.h, s.area, s.vx, s.vy, s.ax, s.ay, s.born, s.seen, s.age, s.sent = Thing.n, b.kind, [(t, b.x, b.y)], b.x, b.y, b.w, b.h, b.area, 0.0, 0.0, 0.0, 0.0, t, t, 0, []; s.x0, s.y0, s.range, s.edge, s.lane, s.trail, s.obeyed = b.x, b.y, 0.0, b.edge, None, [(t, b.x, b.y)], []
     def at(s, q):
-        if s.lane is not None: w, L = s.lane; q = np.asarray(q, float); m = q <= L[-1, 0]; x, y = s.plain(q); X, Y = np.interp(q, L[:, 0], L[:, 1]), np.interp(q, L[:, 0], L[:, 2]); return np.where(m, w * X + (1 - w) * x, X + s.vx * (q - L[-1, 0])), np.where(m, w * Y + (1 - w) * y, Y + s.vy * (q - L[-1, 0]))
+        if s.lane is not None: w, L = s.lane; q = np.asarray(q, float); m = q <= L[-1, 0]; x, y = s.plain(q); X, Y = np.interp(q, L[:, 0], L[:, 1]), np.interp(q, L[:, 0], L[:, 2]); return np.where(m, w * X + (1 - w) * x, X + s.vx * (q - L[-1, 0]))[()], np.where(m, w * Y + (1 - w) * y, Y + s.vy * (q - L[-1, 0]))[()]      # [()]: one moment gives plain numbers
         return s.plain(q)
     def plain(s, q): q = np.minimum(q, 1.2); return s.x + s.vx * q + .5 * s.ax * q * q, s.y + s.vy * q + .5 * s.ay * q * q
     def saw(s, b, t):

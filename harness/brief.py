@@ -15,12 +15,15 @@ ROLES = {   # what a control is for, from the words around it. One control can h
     "aim": r"\baims?\b|\bpoints? (?:the|your)\b", "move": r"(?<!\ba )(?<!\byour )\bmov(?:e|es|ing)\b|\bsteers?\b|\bslides?\b|(?<!\bin )(?<!\byour )\bturns?\b|\bfl(?:y|ies)\b|\baccelerates?\b|\brotates?\b|\bducks?\b|\bwalks?\b|\bruns?\b|\bdrives?\b|\bswims?\b|\bscrolls?\b|\bthrusts?\b"}
 KINDS = {   # first match wins; words a brief would use, never a title
     "crawl": r"^(?=.*(?:arrows?\b|wasd)).*(?:\bturn-based\b|\broguelikes?\b|\bone (?:grid )?(?:step|tile|square|cell) (?:per|for each|with each) (?:key ?)?press)",
+    "towers": r"^(?!.*\b(?:gather|harvest|mine|workers?|barracks|villagers?|colony)\b)(?=.*\b(?:build|plac|put|buy|set)\w*\b[^.;]*\b(?:towers?|turrets?|cannons?)\b)(?=.*\b(?:paths?|roads?|routes?|waves?|enem\w+|creeps?|monsters?)\b)|\btower defen[cs]e\b",
+    "match": r"\b(?:same|matching) (?:colou?r|kind|type)|\bmatch(?:es|ing)? (?:three|3|colou?r)|\b(?:three|3) (?:or more|in a row|of a kind)\b|\bswap\b.*\b(?:gems?|jewels?|cand(?:y|ies)|tiles?|neighbou?rs?)\b",
     "follow": r"^(?!.*\b(?:cars?|driv\w+|rac(?:e|es|ing)|laps?|jump\w*|mouse)\b).*\b(?:stay|keep|remain|follow|stick)\w*(?: \w+){0,7} (?:line|path|trail|ribbon|lane|strip|road|track|rope|beam|route)\b",
+    "command": r"\bbuild\b.*\bright[- ]click(?:s|ing)? (?:to )?(?:moves?|sends?|orders?)\b",      # one unit sent about with the mouse, and things to build
     "roll": r"\b(?:ball|marble)\b.*\b(?:maze|labyrinth)\b|\b(?:maze|labyrinth)\b.*\b(?:ball|marble)\b",
     "slide": r"\bslide\b.*\btiles?\b|\btiles?\b.*\bmerge|\b(?:slide|swipe)\b.*\b(?:merg|combin)\w+", "falling": r"falling pieces|full rows|clear (?:lines|rows)|stack the falling",
     "mines": r"\bmines?\b|mine(?:field|sweeper)|\b(?:reveal|uncover)\w*\b.*\bbombs?\b", "race": r"\bdrive\b|\brace\b|\blap\b|\bcar\b|\btrack\b|\broad\b",
     "flap": r"\bflap\b|between (?:the )?pipes", "runner": r"\brun\b.*\bavoid\b|endless|obstacles",
-    "paddle": r"paddle|table tennis|\bball in play\b|\b(?:ball|racket|bat)\b.*\bbricks?\b|\bbricks?\b.*\bball\b", "drop": r"swinging|\bdrops?\b.*\b(?:block|claw|it)\b|\bclaw\b|\b(?:sliding|moving) (?:block|slab|floor|layer)",
+    "paddle": r"paddle|table tennis|\bball in play\b|\b(?:ball|racket|bat)\b.*\bbricks?\b|\bbricks?\b.*\bball\b", "drop": r"swinging|\bdrops?\b.*\b(?:block|claw|it)\b|\bclaws?\b|\bright (?:moment|time)\b|\bstops? (?:the|a) (?:needle|marker|bar|pointer|cursor|arrow)|\bstack\w*\b.*\b(?:slabs?|blocks?|layers?|floors?|crates?)\b|\b(?:sliding|moving) (?:block|slab|floor|layer)",
     "defense": r"\btowers?\b.*\b(?:waves?|enem)|turrets?", "dogfight": r"mouse aims|\b(?:ships?|fly)\b.*\baim\b|\baim\b.*\b(?:ships?|fly)\b", "aim": r"mouse aims|\baim\b", "shooter": r"\bbombs?\b|invaders?|\bshoot\b.*\brows?\b|\b(?:space|star|battle|enemy |alien )?ships?\b",
     "snake": r"\bsnake\b|longer", "platform": r"\bjumps?\b", "fight": r"\bstrikes?\b|\bknight\b|\battack\b|\bfight\b",
     "dungeon": r"\bdungeons?\b", "dig": r"\bdig\b", "maze": r"\bmaze\b|\bdots?\b|\bdungeon\b|\bdig\b|\bexit\b"}
@@ -31,7 +34,7 @@ FITS = {    # a word can mislead ("hold longer", "park the car", "avoid the mine
     "mines": lambda b: "click" in b.point and not b.dirs and not b.has(r"\bdig(?:ging)? for\b|\bgold ?mine\b|\bmine carts?\b"),
     "race": lambda b: STEER(b) and not b.has(r"\bpark(?:s|ed|ing)?\b|\bcross(?:es|ing)? (?:the|a|busy|each)\b"),
     "flap": lambda b: bool(b.jump or b.act) or CLICK(b), "runner": lambda b: not {"left", "right"} <= set(b.dirs) and bool(b.jump or b.act or "up" in b.dirs) or CLICK(b), "drop": lambda b: bool(b.act) or CLICK(b),
-    "defense": lambda b: "click" in b.point, "aim": lambda b: (b.mouse and STEER(b) or bool(b.fire_dirs)) and not b.jump and not b.has(r"\bbubbles?\b|\bgroups? of\b"), "shooter": lambda b: {"left", "right"} <= set(b.dirs) and not b.fire_dirs and bool(b.fire or b.act),
+    "towers": lambda b: "click" in b.point, "defense": lambda b: "click" in b.point, "aim": lambda b: (b.mouse and STEER(b) or bool(b.fire_dirs)) and not b.jump and not b.has(r"\bbubbles?\b|\bgroups? of\b"), "shooter": lambda b: {"left", "right"} <= set(b.dirs) and not b.fire_dirs and bool(b.fire or b.act),
     "platform": lambda b: {"left", "right"} <= set(b.dirs) and bool(b.jump or "up" in b.dirs), "fight": lambda b: STEER(b) and not b.fire_dirs}
 COLORS = "red|orange|yellow|green|blue|purple|pink|white|black|cyan|grey|gray|brown|gold"
 NAMED = r"(?:space(?:bar)?|enter|return|esc(?:ape)?|shift|ctrl|control|tab|backspace|wasd|arrow keys?|arrows|(?:left|right|up|down) arrows?)\b"
