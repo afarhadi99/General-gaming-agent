@@ -26,7 +26,10 @@ class Dungeon(Skill):
     name = "dungeon"
     def __init__(self, a):
         super().__init__(a); self.n = 0; self.sent = [((0, 0), False)] * 3; self.size = None; self.rect = None; self.me_look = None; self.exit_look = None; self.speed = None; self.calm = 0; self.pace = []; self.refloor = False; self.blind = self.nowhere = 0; self.last_t = None; self.taken = 0; self.doors = np.zeros(512); self.lanes = []; self.trust = 0; self.proven = False; self.known = []; self.moved_at = -99; self.boom = -99; self.duds = self.crowd = 0
-        m = re.search(r"\b(Enter|Shift|Space|[A-Z])\b(?: key)?(?: to)?(?: \w+){0,3} (?:potion|bomb|magic|spell|special|nuke)", self.b.controls); k = m and (m[1] if len(m[1]) > 1 else m[1].lower()); self.special = k if k and k != self.b.fire and k not in self.b.dirs.values() else None
+        def named(what):
+            """The key that the brief names for this."""
+            m = re.search(rf"\b(Enter|Shift|Space|[A-Z])\b(?: key)?(?: to)?(?: \w+){{0,3}} (?:{what})", self.b.controls); k = m and (m[1] if len(m[1]) > 1 else m[1].lower()); return k if k and k != self.b.fire and k not in self.b.dirs.values() else None
+        self.special = named("potion|bomb|magic|spell|special|nuke"); self.reload = named("reload"); k = named("pick|grab|collect|take|open|interact|enter|use"); self.use = k if k not in (self.special, self.reload) else None; self.rounds = 0
         offers = [k for k in self.b.start if k.isdigit()]                        # a choice of heroes: which one plays best cannot be read from the brief, so it is a setting
         if len(offers) > 1: k = offers[min(len(offers) - 1, int(self.p["dungeon_pick"]))]; self.b.start = [k] + [q for q in self.b.start if q != k]
         self.fresh()
@@ -159,7 +162,7 @@ class Dungeon(Skill):
         """Match things with the last picture's and learn, for each kind, whether it moves by itself."""
         s, old = self.body(), list(self.things); spots = np.array([(p.wx, p.wy) for p in old], float).reshape(-1, 2); all_ = np.array([k.look for k in self.kinds], np.float32).reshape(-1, 512)
         for o in now:
-            o.wx, o.wy = o.x - self.ox, o.y - self.oy; fit = np.minimum(all_, o.look).sum(1); i = int(fit.argmax()) if len(fit) else -1
+            o.wx, o.wy = o.x - self.ox, o.y - self.oy; fit = np.minimum(all_, o.look).sum(1); i = int(fit.argmax()) if len(fit) else -1; known = i >= 0 and fit[i] >= .5
             if i < 0 or fit[i] < (.25 if o.part and len(fit) > 9 else .5):      # a piece of a crowd teaches us little about looks
                 best = Kind(o.look.copy())
                 if len(self.kinds) > 60: i = min(range(len(self.kinds)), key=lambda j: self.kinds[j].moved + self.kinds[j].still); self.kinds[i] = best; all_[i] = best.look      # forget what we know least about
@@ -171,7 +174,7 @@ class Dungeon(Skill):
                 if far[i] >= 2.2 * s: break
                 p = old[i]
                 if p.kind is best or self.alike(p.look, o.look) > (.3 if self.me_look is None else .45): near = [(float(far[i]), int(i))]; break
-            o.live = best.alive
+            o.live = best.alive and known                        # a poor likeness proves nothing
             if not near: continue
             d, i = near[0]; p = old[i]; spots[i] = 1e9; o.vx, o.vy = (o.wx - p.wx) / self.eye.dt, (o.wy - p.wy) / self.eye.dt; o.seen = p.seen + 1; o.ours, o.dirs = p.ours, p.dirs; o.trail = (p.trail + ((p.wx, p.wy),))[-8:]; o.rest = p.rest + 1 if d < .2 * s else 0
             o.live |= not o.part and len(o.trail) > 2 and np.hypot(o.wx - o.trail[0][0], o.wy - o.trail[0][1]) > 1.2 * s      # this one has walked, whatever others that look like it do
@@ -196,7 +199,7 @@ class Dungeon(Skill):
             sure = sorted(((like(o), i) for i, o in enumerate(self.things) if not o.part and max(o.w, o.h) < 1.5 * s), reverse=True) if self.known else []
             if sure and sure[0][0] > .5 and (len(sure) == 1 or sure[0][0] - sure[1][0] > .08): best = self.things[sure[0][1]]                                       # there we are, plain to see; the steps that follow will prove it
             elif best is None or best.ours < (1 if like(best) > .5 else 2.2) or len(best.dirs) < (1 if like(best) > .5 else 3): return
-            o = best; self.me_look = [o.look.copy()]; self.trail = list(o.trail); self.pos = (o.x, o.y); self.size = max(8.0, .5 * (o.w + o.h)); self.kinds = [k for k in self.kinds if k is not o.kind]; self.refloor = True; self.trust = 0; self.proven = False; return
+            o = best; self.me_look = [o.look.copy()]; self.trail = list(o.trail); self.pos = (o.x, o.y); self.size = self.size if self.known and self.size else max(8.0, .5 * (o.w + o.h)); self.kinds = [k for k in self.kinds if k is not o.kind]; self.refloor = True; self.trust = 0; self.proven = False; return
         guess = None
         if self.pos:
             wx, wy = self.wpos; guess = (wx + self.ox + (0 if fired else push[0] * v), wy + self.oy + (0 if fired else push[1] * v)); stay = (wx + self.ox, wy + self.oy)
@@ -445,7 +448,8 @@ class Dungeon(Skill):
 
     def go(self, ways, fire=False, ms=200):
         p = self.prog(); d = self.b.dirs
-        for w in ways: p.hold([d.get(k) for k in WAYS.get(w, ())] + ([self.b.fire or self.b.act] if fire else []), ms // len(ways))
+        if self.use and not fire and len(ways) == 1: ways = ways * 2                 # a key for picking up and opening: press it as we go along
+        for i, w in enumerate(ways): p.hold([d.get(k) for k in WAYS.get(w, ())] + ([self.b.fire or self.b.act] if fire else [self.use] if self.use and i == 0 else []), ms // len(ways))
         self.sent = self.sent[-4:] + [(ways[0], fire)]; return p
 
     def let_go(self, why):
@@ -517,6 +521,8 @@ class Dungeon(Skill):
             if step and any(step): self.backed += 1; self.path = []; self.why = "falling back"; return self.go([step])
         shot = self.shoot()
         if shot:                                                               # rooted to one spot and firing for long: whatever it is, it is not working
+            self.rounds += 1
+            if self.reload and self.rounds > 5: self.rounds = 0; self.why = "reloading"; self.sent = self.sent[-4:] + [((0, 0), True)]; return self.prog().tap(self.reload, 100, 100)
             self.backed = max(0, self.backed - .5); at = self.wpos
             if self.post is None or np.hypot(at[0] - self.post[0], at[1] - self.post[1]) > 2 * s: self.post = (*at, 0)
             self.post = (*self.post[:2], self.post[2] + 1)
