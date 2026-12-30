@@ -147,6 +147,7 @@ class Round(Skill):
             return None
         if t - s.live < 1.3 or t - s.asked < 1.1: return None
         new = [b for b in s.eye.buttons() if all(abs(b[0] - u[0]) + abs(b[1] - u[1]) > .04 * W for u in s.usual)]; new = [b for b in new if s.pressed.count((round(b[0] / 20), round(b[1] / 20))) < 2]
+        if not new and t - s.live > 2 and any(m[0] == "click" for m in s.b.again): new = [(s.eye.W / 2, s.eye.H / 2)] * (s.pressed.count("middle") < 3); s.pressed.append("middle")      # "click to play again", and nothing looks like a button
         if not new: return None
         b = new[0]; s.pressed.append((round(b[0] / 20), round(b[1] / 20))); s.asked = t; s.a.still_since = t; s.why = "the round is over: click the new button"; p = s.prog().click(*b).hold((), 200); p.commit = True; return p
 
@@ -205,7 +206,9 @@ class Reactor(Round):
 class Targets(Reactor):
     """Click, or slice, what appears: the most valuable first, then what leaves soonest. Two clicks fit in one reply, aimed at where things will be."""
     name = "targets"
-    def __init__(s, a): super().__init__(a); b = s.b; s.cut = bool(b.point & {"drag", "swipe", "draw"}) and b.has(r"\bslic\w*|\bslash\w*|\bcut\w*|\bswip\w*|\bdrag\b"); s.crowd = np.zeros(8); s.moved = -9.0; s.doors = {}; s.go = words(" ".join(q for q in re.split(r"(?<=[.;!])\s+", b.text) if re.search(r"\bstart|\bbegin", q.lower())))[0]
+    def __init__(s, a):
+        super().__init__(a); b = s.b; s.cut = bool(b.point & {"drag", "swipe", "draw"}) and b.has(r"\bslic\w*|\bslash\w*|\bcut\w*|\bswip\w*|\bdrag\b"); s.crowd = np.zeros(8); s.moved = -9.0; s.doors = {}; s.picked = -9.0
+        go = " ".join(q for q in re.split(r"(?<=[.;!])\s+", b.text) if re.search(r"\bstart|\bbegin", q.lower())); s.go = words(go)[0]; s.mid = bool(re.search(r"\bmiddle\b|\bcent(?:er|re)\b", go.lower()))
     def place(s, o): return round(o.x / (.08 * s.eye.W)), round(o.y / (.08 * s.eye.W))
     def ready(s):
         W, H = s.eye.W, s.eye.H; t = s.eye.t; out = []
@@ -214,7 +217,8 @@ class Targets(Reactor):
             if o.lost or t < o.debris and o.kind.scrap > .5 or s.trail and np.hypot(o.x - s.trail[-2 if len(s.trail) > 1 else -1][0], o.y - s.trail[-2 if len(s.trail) > 1 else -1][1]) < .02 * W and not s.cut and t - o.born < .3 and o.kind.mine > .2 or o.kind.mine > .5 or (s.cut or s.scene.lively > .6) and o.firm() < 2 or t - o.hit < (.08 if s.cut else .38) or max(o.w, o.h) < .02 * W or v < .12 or s.grim(o) or s.cut and o.kind.scrap > .55: continue
             if s.cut and max(map(abs, o.speed(s.scene.fall))) < 15:                       # it hangs still: a mark, or a choice in a menu. Take what the brief says starts the game, and not the same thing over and over
                 if s.scene.lively > .6 and o.firm() > 2 and not s.scene.new and t - s.moved < 2.5: continue
-                v += sum(o.kind.shade[COLOURS.index(c)] for c in s.go) - .3 * s.doors.get(s.place(o), 0)
+                if t - s.picked < .9 or o.firm() < 3: continue                                                      # one choice at a time, then see what comes of it
+                v += sum(o.kind.shade[COLOURS.index(c)] for c in s.go) - .4 * s.doors.get(s.place(o), 0) + s.mid * (.6 - 2 * abs(o.x / W - .5))
             elif s.cut and o.firm() > 2: s.moved = t
             x, y = o.at(t + .25, s.scene.fall)
             if not (0 < x < W and 0 < y < H): continue
@@ -244,7 +248,7 @@ class Targets(Reactor):
         x, y = P[int(s.crowd.argmin())]; return x * W, y * H
     def slice(s, p, todo):
         """One stroke through up to two things, in whichever slanting direction keeps clear of the bad ones."""
-        t = s.eye.t; f = s.scene.fall; foes = [o for o in s.things if s.grim(o) and (o.firm() < 3 or max(map(abs, o.speed(f))) > 15)]; best = None      # a bad thing that never moves is part of a menu
+        t = s.eye.t; f = s.scene.fall; still = lambda o: max(map(abs, o.speed(f))) < 15; todo = todo[:1] if todo and still(todo[0]) else [o for o in todo if not still(o)]; foes = [o for o in s.things if s.grim(o) and (o.firm() < 3 or max(map(abs, o.speed(f))) > 15)]; best = None      # a bad thing that never moves is part of a menu
         if not todo: return p.hold((), 200)
         for n in range(min(2, len(todo)), 0, -1):
             for i in range(16):
@@ -258,7 +262,7 @@ class Targets(Reactor):
         q = best[1]; g = 8 / max(8.0, float(np.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]))); q.insert(1, (q[0][0] + g * (q[1][0] - q[0][0]), q[0][1] + g * (q[1][1] - q[0][1])))      # many games take the first small move as the start of a stroke
         for at in q: p.hold((), 50, at, "left")
         for o in todo[:best[2]]:
-            if max(map(abs, o.speed(f))) < 15: s.doors[s.place(o)] = s.doors.get(s.place(o), 0) + 1
+            if still(o): s.picked = t; s.doors[s.place(o)] = s.doors.get(s.place(o), 0) + 1
             s.struck(o, t + .3)
         return p.hold((), max(50, 200 - p.ms))
 
