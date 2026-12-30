@@ -1,8 +1,8 @@
 """Fast checks every candidate must pass before it is played."""
-import json, re, sys, time, unittest
+import csv, json, re, sys, time, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "harness"), str(ROOT / "lab")]
+sys.path[:0] = [str(ROOT / "harness"), str(ROOT / "lab"), str(ROOT / "tests")]
 import cv2, numpy as np
 from agent import Agent
 from brief import Brief
@@ -10,6 +10,7 @@ from program import Program
 from protocol import TOOLS, Observation, compile_action
 import games
 GAMES = games.load()
+LIMITS = {"work": (.93, .02, .88), "exam": (.77, .06, .62)}      # least share with the best skill, most with a wrong one, least with every control right
 
 # Made-up games of many kinds. For each: description, controls, the kinds that would be sensible, and what the brief must have understood
 K, C = (lambda *k: [("key", q) for q in k]), ("click", None)
@@ -83,6 +84,19 @@ class T(unittest.TestCase):
         for name, (text, controls, kinds, want) in MADE_UP.items():
             b = Brief(text, controls)
             with self.subTest(name): self.assertIn(b.kind, kinds.split()); self.assertEqual({k: getattr(b, k) for k in want}, want)
+    def test_hand_labelled_briefs(self):
+        """tests/briefs: how many get the right skill, a wrong one, and every control right. Raise the limits when the reader gets better."""
+        import score_briefs as sb
+        for part, (best, wrong, controls) in LIMITS.items():
+            n, _, _ = sb.score(Brief, sb.load(part))
+            with self.subTest(part): self.assertGreaterEqual(n["best"] / n["all"], best); self.assertLessEqual(n["wrong"] / n["all"], wrong); self.assertGreaterEqual(n["controls"] / n["all"], controls)
+    def test_games_keep_their_kind(self):
+        for gid, kind in json.loads((ROOT / "tests/briefs/games.json").read_text()).items():
+            if gid in GAMES:
+                with self.subTest(gid): self.assertEqual(Brief(GAMES[gid]["description"], GAMES[gid]["controls"]).kind, kind)
+        for r in csv.DictReader((ROOT / "games/kaggle.csv").read_text().splitlines()):
+            for text in (f"{r['goal']}. Score is {r['score'].lower()}.", f"{r['goal']}."):
+                with self.subTest(r["game"]): self.assertEqual(Brief(text, r["controls"] + ".").kind, r["skill"])
     def test_made_up_games_play_without_refusals_or_forbidden_keys(self):
         agent = Agent(); size = {"viewport": (800, 600)}
         for name, (text, controls, _, want) in MADE_UP.items():
