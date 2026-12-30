@@ -16,7 +16,7 @@ class Kind:
     """Everything that looks alike. What one of them does tells us about the others."""
     def __init__(s, look): s.look, s.moved, s.still, s.solid, s.taken, s.lane, s.free = look, 0.0, 0.0, 0, 0, 0, 0
     @property
-    def alive(s): return s.moved > 2 and s.moved > .3 * s.still
+    def alive(s): return s.moved > 2 and s.moved > .2 * s.still
     @property
     def shot(s): return s.lane > 3 and s.lane > 3 * s.free                          # seen only where we have just fired: our own shots and their sparks
     @property
@@ -160,9 +160,10 @@ class Dungeon(Skill):
         s, old = self.body(), list(self.things); all_ = np.array([k.look for k in self.kinds], np.float32).reshape(-1, 512)
         for o in now:
             o.wx, o.wy = o.x - self.ox, o.y - self.oy; fit = np.minimum(all_, o.look).sum(1); i = int(fit.argmax()) if len(fit) else -1
-            if i < 0 or fit[i] < .5:
-                if len(self.kinds) > 40: self.kinds.sort(key=lambda k: -(k.moved + k.still)); self.kinds.pop()
+            if i < 0 or fit[i] < (.25 if o.part and len(fit) > 9 else .5):      # a piece of a crowd teaches us little about looks
+                if len(self.kinds) > 60: self.kinds.sort(key=lambda k: -(k.moved + k.still)); self.kinds.pop()
                 best = Kind(o.look.copy()); self.kinds.append(best); all_ = np.array([k.look for k in self.kinds], np.float32)
+            elif o.part: best = self.kinds[i]
             else: best = self.kinds[i]; best.look = .95 * best.look + .05 * o.look; all_[i] = best.look
             o.kind = best; near = [(abs(p.wx - o.wx) + abs(p.wy - o.wy), i) for i, p in enumerate(old) if abs(p.wx - o.wx) < 2.2 * s and abs(p.wx - o.wx) + abs(p.wy - o.wy) < 2.2 * s and (p.kind is best or self.alike(p.look, o.look) > (.3 if self.me_look is None else .45))]
             o.live = best.alive
@@ -172,7 +173,7 @@ class Dungeon(Skill):
             if o.rest > 12: o.live = False                                         # it may be of a lively kind, but it is no danger now
             sure = 0 if o.part or p.part else 1                                  # pieces of a crowd shift about as it grows and shrinks
             if d > .25 * s and o.seen > 1: best.moved += sure * min(1, d / s)
-            elif d < .15 * s: best.still += max(.1, sure) * (.1 if o.seen < 5 else .05)
+            elif d < .15 * s: best.still += sure * (.1 if o.seen < 5 else .05)
         self.things = now
 
     # ---- ourselves ----------------------------------------------------------------------------------------------------------
@@ -187,8 +188,8 @@ class Dungeon(Skill):
         best = max((o for o in self.things if not o.part), key=lambda o: o.ours + len(o.dirs) + 3 * like(o), default=None)
         if self.me_look is not None and self.trust < 2 and best and best.ours > 3.2 and len(best.dirs) > 2 and not (self.pos and abs(best.x - self.pos[0]) + abs(best.y - self.pos[1]) < s): self.me_look = None      # somebody else answers to our keys, and we do not
         if self.me_look is None:
-            sure = [o for o in self.things if not o.part and max(o.w, o.h) < 1.5 * s and like(o) > .6] if self.known else []
-            if len(sure) == 1: best = sure[0]                                       # there we are, plain to see; the steps that follow will prove it
+            sure = sorted(((like(o), i) for i, o in enumerate(self.things) if not o.part and max(o.w, o.h) < 1.5 * s), reverse=True) if self.known else []
+            if sure and sure[0][0] > .5 and (len(sure) == 1 or sure[0][0] - sure[1][0] > .08): best = self.things[sure[0][1]]                                       # there we are, plain to see; the steps that follow will prove it
             elif best is None or best.ours < (1 if like(best) > .5 else 2.2) or len(best.dirs) < (1 if like(best) > .5 else 3): return
             o = best; self.me_look = [o.look.copy()]; self.trail = list(o.trail); self.pos = (o.x, o.y); self.size = max(8.0, .5 * (o.w + o.h)); self.kinds = [k for k in self.kinds if k is not o.kind]; self.refloor = True; self.trust = 0; self.proven = False; return
         guess = None
@@ -543,7 +544,9 @@ class Dungeon(Skill):
         self.nowhere = 0; self.path = path; self.goal = path[-1]; c = self.cell(); self.walked = [q for q in self.walked if q[0] > self.n - 14] + [(self.n, *self.wpos)]
         if len(self.walked) > 9 and max(np.ptp([q[1] for q in self.walked]), np.ptp([q[2] for q in self.walked])) < 1.2 * s:
             if self.n - self.jam < 40: self.shut = self.shut + [(path[min(len(path) - 1, 4)], self.n)]
-            self.jam = self.n; self.trust, self.proven = min(self.trust, 0), False; return self.let_go("walking on the spot: let go of every key")
+            self.jam = self.n
+            if sum(o.live and abs(o.x - self.pos[0]) + abs(o.y - self.pos[1]) < 3 * s for o in self.things) < 2: self.trust, self.proven = min(self.trust, 0), False      # nobody holds us up, so perhaps this is not us
+            return self.let_go("walking on the spot: let go of every key")
         step = max(.5, (self.speed or 6 * s) * .05 / c); ways = []; k = 0.0
         x, y = self.next_pos()
         F, (i0, j0) = self.free, self.free_at; ok = lambda x, y: 0 <= (i := self.at(x, y)[0] - i0) < F.shape[1] and 0 <= (j := self.at(x, y)[1] - j0) < F.shape[0] and F[j, i] > 0; last = None
