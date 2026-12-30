@@ -353,7 +353,8 @@ class Dogfight(Skill):
         if self.pos is None or not self.look: return self.explore(p, t)
         self.first = getattr(self, 'first', t)
         if self.paused and .5 < t - self.nudged < 4 and self.eye.change < .0005: self.paused = False; s = (self.menu_spots() or [(self.W / 2, self.H / 2)])[0]; p.click(*s).hold((), 200); self.why = "paused: go on"; return p
-        if self.last_hit is not None and t - max(self.last_hit, self.nudged) > 12: self.nudged, self.paused = t, True; self.why = "nothing left to fight: pause and go on"; return p.tap("p").hold((), 250)      # an empty arena may be stuck
+        if self.last_hit is not None and any(o.kind.hits >= 1 and o.age > 2 and o.range > .03 * self.W for o in self.things): self.last_hit = t
+        if self.last_hit is not None and t - max(self.last_hit, self.nudged) > 15: self.nudged, self.paused = t, True; self.why = "nothing left to fight: pause and go on"; return p.tap("p").hold((), 250)      # an empty arena may be stuck
         foes = self.targets(t); way = self.steer(foes, t); aims = self.shoot(foes, way, t); at = aims[1]; self.before, self.push = self.push, tuple(WAYS[way])
         keys = [self.keys.get("right" if self.push[0] > 0 else "left") if self.push[0] else None, self.keys.get("down" if self.push[1] > 0 else "up") if self.push[1] else None]; self.aim = np.array(at)
         self.why = f"{len(foes)} targets, shots {self.shot_v or 0:.0f}, top {self.fly.top:.0f}, risk {self.risk:.2f}, gifts {self.n_gifts}, view {self.pan[0]:.0f} {self.pan[1]:.0f}"
