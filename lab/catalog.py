@@ -53,7 +53,7 @@ def write():
     L += table(by("Added")) if by("Added") else ["None yet. [Add the first one](CONTRIBUTING.md#add-a-game)."]
     f = ROOT / "games/kaggle.csv"
     if f.exists(): L += ["", "## The real Kaggle games", "", "The competition has 32 games. These 4 are published as samples. **The other 28 are secret**, and 16 of those decide the final ranking.", "The competition's own files aren't here: download them from its Data tab after joining, and please don't share them.", "",
-                         "| Game | Type | Controls | Goal | Score | Our skill |", "|---|---|---|---|---|---|"] + [f"| {md(r['game'])} | {md(r['type'])} | {md(r['controls'])} | {md(r['goal'])} | {md(r['score'])} | {md(r['skill'])} |" for r in csv.DictReader(f.open(encoding="utf-8"))]
+                         "| Game | Type | Controls | Goal | Score | Our skill | Our score in Kaggle's official runner |", "|---|---|---|---|---|---|---|"] + [f"| {md(r['game'])} | {md(r['type'])} | {md(r['controls'])} | {md(r['goal'])} | {md(r['score'])} | {md(r['skill'])} | {md(r.get('official runner'))} |" for r in csv.DictReader(f.open(encoding="utf-8"))]
     if by("Held out"): L += ["", "## Held out", "", "The agent was never tuned on these. They show how well it copes with a game it hasn't met.", "", *table(by("Held out"))]
     wait = waiting(); can, live = [r for r in wait if not r.get("cannot_test")], [r for r in wait if r.get("cannot_test")]; or_not = lambda t: md(t) or "Not checked yet"
     if can: L += ["", "## Waiting to be tested", "", f"{len(can)} games suggested by students that nobody has added yet. Pick one, and see [how to add a game](CONTRIBUTING.md#add-a-game). To suggest one, add a line to",
