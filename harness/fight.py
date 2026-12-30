@@ -4,7 +4,7 @@ import cv2, numpy as np
 from movers import Stage
 from skills import Skill
 
-VERBS = {"guard": r"\bblock|\bguard|\bshield|\bparr|\bdefend", "dodge": r"\broll|\bdodg|\bdash|\bevade", "strike": r"\bstrike|\battack|\bhit|\bslash|\bswing|\bpunch|\bfight|\bfire"}
+VERBS = {"guard": r"\bblock|\bguard|\bshield|\bparr|\bdefend", "dodge": r"\broll|\bdodg|\bdash|\bevade", "strike": r"\bstrike|\battack|\bhit|\bslash|\bswing|\bpunch|\bkick|\bfight|\bfire"}
 
 def controls(b):
     """What the brief says we can do, in the order it says it: (how, what, verb). Moving is one entry; 'or' gives two ways of doing one thing."""
@@ -102,6 +102,15 @@ class Crowd:
         self.foes = [b for b in bs if b.area > max(90, .3 * b.w * b.h) and np.hypot(b.x - self.me[0], b.y - self.me[1]) > .025 * e.W and not (b.left < self.me[0] < b.right and b.top < self.me[1] < b.bottom)]
         return self.foes
 
+class Warning:
+    """Many games paint a red ring or patch around somebody about to strike. Sudden strong red close to us, much more than there usually is."""
+    def __init__(self): self.usual = []
+    def look(self, e, me):
+        """Where the red is (screen pixels), or None."""
+        k, img = e.k, e.img; x, y, R = int(me[0] / k), int(me[1] / k), int(.15 * e.W / k); y0, x0 = max(int(.16 * img.shape[0]), y - R), max(0, x - R); p = img[y0:max(y0 + 1, y + R), x0:x + R].astype(np.int16)
+        m = (p[..., 2] > 165) & (p[..., 1] < 105) & (p[..., 2] - p[..., 1] > 85) & (p[..., 2] - p[..., 0] > 85); n = int(m.sum()); usual = float(np.median(self.usual)) if self.usual else 0.0; self.usual = self.usual[-24:] + [n]
+        if n < max(.0004 * img.shape[0] * img.shape[1], 2.5 * usual): return None
+        ys, xs = np.nonzero(m); return (float(np.median(xs)) + x0) * k, (float(np.median(ys)) + y0) * k
 class Spot:
     """Somebody to fight, in real screen pixels."""
     def __init__(s, x, y, w, h): s.x, s.y, s.w, s.h = x, y, w, h
@@ -109,7 +118,7 @@ class Arena(Skill):
     """Follow the lessons a game gives, each with the control the brief names next, then hunt: run at the nearest foe and strike without pause."""
     name = "fight"; PATIENCE = {"move": 2.0, "tap": 2.0, "hold": 4.5}; CHARGE = 1.7
     def __init__(self, a):
-        super().__init__(a); self.lesson, self.crowd, self.uses, self.stage = Lesson(), Crowd(), controls(self.b), Stage(False); self.own = None; self.doubt = 0; self.signs = []; self.size = .05 * self.eye.W if hasattr(self.eye, 'W') else 40.0; self.points = []; self.i = 0; self.begun = self.passed = self.last = self.far = self.over = False; self.idle = 0; self.back = None; self.home = (0, 0); self.pushed = self.detour = 0; self.braced = -9.0; self.step_to, self.gap = (1, 0), 0.0; self.before = (0, 0); self.good = self.heading = None; self.close = 1e9; self.headed = -9.0
+        super().__init__(a); self.lesson, self.crowd, self.uses, self.stage = Lesson(), Crowd(), controls(self.b), Stage(False); self.own = self.looks = None; self.warning, self.warned = Warning(), -9.0; self.cover = next((u[1] for u in self.uses if u[2] == 'guard' and u[1][0] == 'key'), next((u[1] for u in self.uses if u[2] == 'guard'), None)); self.signs = []; self.size = .05 * self.eye.W if hasattr(self.eye, 'W') else 40.0; self.points = []; self.i = 0; self.begun = self.passed = self.last = self.far = self.over = False; self.idle = 0; self.back = None; self.home = (0, 0); self.pushed = self.detour = 0; self.braced = -9.0; self.step_to, self.gap = (1, 0), 0.0; self.before = (0, 0); self.good = self.heading = None; self.close = 1e9; self.headed = -9.0
         self.since = self.worked = -9.0; self.down = None; self.walked = 0.0; self.side = 1; self.aim = None; self.aims = []; self.tried = []; self.walk = (0, 0); self.calm = 0.0; self.last_foe = -9.0; self.dodges = []; self.foe = None
         self.strike = next((u[1] for u in self.uses if u[2] == "strike" and u[0] == "tap"), next((u[1] for u in self.uses if u[2] == "strike"), None)) or (("mouse", "left") if self.b.mouse else ("key", self.b.act or "Space"))
         self.dodge = next((u[1] for u in self.uses if u[2] == "dodge"), None)
@@ -120,13 +129,11 @@ class Arena(Skill):
         if C.dark or not bs or not self.over: return                                          # in a lesson the targets may be dummies that never move
         ax, ay = (.5 * e.W + C.lag[0] * e.k, .54 * e.H + C.lag[1] * e.k)      # the camera keeps us about here
         off = lambda b: float(np.hypot(b.x * k - ax, b.y * k - ay)); now = [b for b in bs if b.t == e.t and off(b) < .2 * e.W and max(b.w, b.h) * k < .22 * e.W]
-        if self.own not in bs or e.t - self.own.t > .7: self.own = None
-        best = max(now, key=lambda b: min(b.e, 60) * max(0, 1 - off(b) / (.2 * e.W)), default=None)
-        if self.own is None: self.own = best if best and off(best) < .14 * e.W else None; self.doubt = 0
-        elif best is not None and best is not self.own and off(best) + .06 * e.W < off(self.own):
-            self.doubt += 1
-            if self.doubt > 4: self.own, self.doubt = best, 0
-        else: self.doubt = 0
+        if self.own not in bs or e.t - self.own.t > .35: self.own = None
+        like = lambda b: .5 if self.looks is None or b.look is None else float(b.look @ self.looks) / float(np.linalg.norm(self.looks) + 1e-6)
+        worth = lambda b: min(b.e + 5, 40) * max(0, 1 - off(b) / (.17 * e.W)) * (.25 + like(b)) * (1.6 if b is self.own else 1); self.own = max(now, key=worth, default=self.own)
+        if self.own and worth(self.own) <= 0: self.own = None
+        if self.own and self.own.look is not None and off(self.own) < .07 * e.W: self.looks = self.own.look.copy() if self.looks is None else .97 * self.looks + .03 * self.own.look
         if self.own: C.me = (self.own.x * k, self.own.y * k)
         x, y = C.me
         if self.own and self.own.hits > 4 and self.own.h * k < .2 * e.H: self.size += .05 * (max(self.own.w, .8 * self.own.h) * k - self.size)
@@ -134,8 +141,8 @@ class Arena(Skill):
         for b in bs:
             bx, by = b.x * k, b.y * k; n = float(np.hypot(bx - x, by - y))
             if b.hits == 1: b.near = n < .11 * e.W                                             # born beside us: more likely our own blade than a person
-            if b is self.own or b.hits < (9 if getattr(b, "near", True) else 4) or e.t - b.t > .25 or b.w > 1.8 * b.h or b.h * k < .5 * self.size or b.w * b.h * k * k < .2 * self.size ** 2 or max(b.w, .8 * b.h) * k > big: continue
-            if n < .02 * e.W or b.went < 5 or by < .16 * e.H and abs(bx - e.W / 2) < .22 * e.W or any(np.hypot(bx - u, by - v) < .025 * e.W for u, v in self.points): continue      # ourselves, what only trembles, the bars at the top, our own pointer
+            if b is self.own or b.hits < (9 if getattr(b, "near", True) else 4) or e.t - b.t > .25 or b.stuck > 3 or b.w > 1.8 * b.h or b.h * k < .5 * self.size or b.w * b.h * k * k < .2 * self.size ** 2 or max(b.w, .8 * b.h) * k > big: continue
+            if n < .02 * e.W or b.went < 5 or by < .16 * e.H and abs(bx - e.W / 2) < .22 * e.W or any(np.hypot(bx - u, by - v) < .035 * e.W for u, v in self.points): continue      # ourselves, what only trembles, the bars at the top, our own pointer
             out.append(Spot(bx, by, b.w * k, b.h * k))
         edge = lambda f: min(f.x, e.W - f.x) < .08 * e.W or min(f.y, e.H - f.y) < .12 * e.H; cand = [f for f in C.foes if all(np.hypot(f.x - u, f.y - v) > .025 * e.W for u, v in self.points)]; old, self.signs = self.signs, []
         for f in cand:                                                                         # a mark that stays at the edge while the place goes by points to somebody
@@ -232,7 +239,14 @@ class Arena(Skill):
     def hunt(self, t):
         e, p = self.eye, self.prog(); W, H = e.W, e.H
         if self.crowd.dark: self.why = "waiting for the picture"; self.calm = 0.0; self.alive = t; return p.hold((), 200)
-        fs = self.crowd.foes; self.crowd.quiet = not fs
+        fs = self.crowd.foes; self.crowd.quiet = not fs; red = self.warning.look(e, self.crowd.me)
+        if red:                                                                                # a blow is coming. Our own hits stop whoever we are hitting, but not the others
+            far = lambda a, b: float(np.hypot(a[0] - b[0], a[1] - b[1])); busy = self.foe and t - self.last_foe < .5 and far(self.foe, red) < .06 * W and far(self.foe, self.crowd.me) < .1 * W
+            if not (busy and sum(far((f.x, f.y), self.crowd.me) < .16 * W for f in fs) < 2): self.warned, self.threat = t, red
+        if t - self.warned < .45:
+            self.last_foe = max(self.last_foe, t - .3)
+            if self.cover: self.why = "a blow is coming: guard"; return self.press(p, self.cover, 200, (), self.threat)
+            if self.dodge and t == self.warned: self.why = "a blow is coming: dodge"; x, y = self.crowd.me; v = self.keys((1 if self.threat[0] < x else -1, int(self.threat[1] < y - .05 * H) - int(self.threat[1] > y + .05 * H))); return self.press(p, self.dodge, 150, v).hold(v, 50)
         if fs:
             f = self.near(); step, n, at = self.away(f); self.aim = at; self.calm = 0.0; keys = self.keys(step); self.why = f"foe at {n:.0f}px of {len(fs)}"
             if n > .2 * W: return p.hold(keys, 200, at)

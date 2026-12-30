@@ -1,0 +1,31 @@
+{
+ "human": 250,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/duelo/index.html",
+ "title": "Duelo",
+ "genre": "Fighting",
+ "link": "https://github.com/js13kGames/games/tree/b83a9e26601a5b4c03105f7e047465d01d7216b7/games/duelo",
+ "description": "A one-on-one fight seen from the side, against one computer fighter after another, each a little better than the last. Score is 100 for every enemy beaten, plus the share of health taken from the current one.",
+ "controls": "Click Start to begin, and Next Enemy after each win. Left and right arrows move, pressed twice quickly they run. Space attacks. Up arrow defends. After a loss, click Start again.",
+ "read": "(()=>{const q=s=>document.querySelector(s),n=(q('#enemyName')||{textContent:''}).textContent.match(/\\d+/);if(!n)return 0;const p=parseFloat(q('#barEnemy').style.getPropertyValue('--progress'));return 100*(n[0]-1)+Math.round(100*(1-(p>=0?p:1)))})()",
+ "human10": 1000,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v08": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

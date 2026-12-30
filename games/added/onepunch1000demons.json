@@ -1,0 +1,31 @@
+{
+ "human": 30,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/one-punch-1000-demons/index.html",
+ "title": "One Punch 1000 Demons",
+ "genre": "Brawler",
+ "link": "https://github.com/js13kGames/games/tree/b83a9e26601a5b4c03105f7e047465d01d7216b7/games/one-punch-1000-demons",
+ "description": "A brawl seen from the side. Demons come from the left and from the right; one punch each beats them, and their punches cost health. Losing all health ends the run. Score is the number of demons beaten in one run.",
+ "controls": "Left and right arrows move, up arrow jumps. C punches. When the second bar at the top is full, the next punch is a special one. After a loss press Z to restart.",
+ "read": "parseInt((document.querySelector('#kill-meter')||{}).textContent)||0",
+ "human10": 200,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   182,
+   176,
+   42
+  ],
+  "v08": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

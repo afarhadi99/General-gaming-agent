@@ -5,7 +5,8 @@ class Body:
     """One fighter: where it is, how big, and how well it does what our keys say."""
     @property
     def went(s): return float(np.hypot(s.ox, s.oy))      # how far it got through the place since we first saw it
-    def __init__(s, x, y, w, h, t): s.x, s.y, s.w, s.h, s.t, s.born = x, y, w, h, t, t; s.obey = 0.0; s.step = 0.0; s.hits = 1; s.e = 0.0; s.ox = s.oy = 0.0; s.hid = 0; s.look = s.shot = None
+    # stuck: for how many pictures it kept its place on the screen while the place went by: writing, not a person
+    def __init__(s, x, y, w, h, t): s.x, s.y, s.w, s.h, s.t, s.born = x, y, w, h, t, t; s.obey = 0.0; s.step = 0.0; s.hits = 1; s.e = 0.0; s.ox = s.oy = 0.0; s.hid = 0; s.stuck = 0; s.look = s.shot = None
 class Stage:
     """Works on a picture 240 wide; all positions it gives are in those pixels. level: seen from the side, where near things scroll
     faster than far ones. Otherwise seen from above, where the whole place scrolls as one, in any direction."""
@@ -72,7 +73,7 @@ class Stage:
         for c, i, j in pairs:
             b = s.bodies[i]; x, y, w, h, a = left[j]
             if i in done or j in used or c > near + .3 * w: continue
-            done.add(i); used.add(j); b.w += .3 * (w - b.w); b.h += .3 * (h - b.h); dx = x - b.x; b.step = .5 * b.step + .5 * dx; b.ox += .8 * dx; b.oy += .5 * (y - b.y); b.x += .8 * dx; b.y += .5 * (y - b.y); b.t = t; b.hits += 1; b.e += .07 * a
+            done.add(i); used.add(j); pan = s.band(b.y), s.rise; b.stuck = b.stuck if abs(pan[0]) + abs(pan[1]) < 2 else b.stuck + 1 if abs(x - b.x + pan[0]) + abs(y - b.y + pan[1]) < 1.6 else max(0, b.stuck - 2); b.w += .3 * (w - b.w); b.h += .3 * (h - b.h); dx = x - b.x; b.step = .5 * b.step + .5 * dx; b.ox += .8 * dx; b.oy += .5 * (y - b.y); b.x += .8 * dx; b.y += .5 * (y - b.y); b.t = t; b.hits += 1; b.e += .07 * a
             b.obey = .96 * b.obey + max(-1.5, min(1.5, dx * way)) * (abs(way) > .15); b.hid = 0; b.shot = s.cut(b, b.x, b.y); x0, y0 = max(0, int(x - w / 2)), max(0, int(y - h / 2)); box = slice(y0, int(y + h / 2) + 1), slice(x0, int(x + w / 2) + 1); c = s.code[box][s.d[box] > 0]
             if len(c) > 12 and w < 1.1 * h: c = np.bincount(c, minlength=512).astype(np.float32); c /= np.linalg.norm(c); b.look = c if b.look is None else .9 * b.look + .1 * c
         for j, (x, y, w, h, a) in enumerate(left):
@@ -81,7 +82,7 @@ class Stage:
         for b in s.bodies:
             over = next((o for o in keep if abs(b.x - o.x) < .7 * o.w + 2 and abs(b.y - o.y) < .8 * o.h), None); known = b.hits > 2 and b.w < 1.3 * b.h
             if b.t < t and known:                                                              # not seen to move. It still looks the same there: it stands still. Somebody else is there: it may be behind
-                now = s.cut(b, b.x, b.y); same = now is not None and b.shot is not None and np.abs(now - b.shot).mean() < 16
+                off = [(float(np.abs(c - b.shot).mean()), q) for q in (0, -2, 2, -4, 4) for c in [s.cut(b, b.x + q, b.y)] if c is not None and b.shot is not None]; same = bool(off) and min(off)[0] < (24 if s.level else 16); b.x += min(off)[1] * .5 if same else 0
                 if same: b.hid = max(0, b.hid - 1); b.e /= .94
                 else: b.hid += (.3 if over.w > .85 * over.h else .8) if over else 2
             if (b.hid < 7 if known else t - b.t < .7) and t - b.t < (20 if b.hits > 5 else 5) and -5 < b.x < s.WIDE + 5: keep.append(b)

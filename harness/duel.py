@@ -24,6 +24,13 @@ def button_names(text):
             n = n.strip()
             if not re.fullmatch(r"(?i)(?:space|enter|escape|shift|ctrl|[a-z]|wasd|left|right|up|down)(?: .*)?", n): out.append(n)
     return list(dict.fromkeys(out))
+def jobs(b):
+    """The keys that guard, and the ones that jump, even when they are arrows: "Up arrow defends", "S blocks"."""
+    out = {"guard": [], "jump": []}
+    for c in re.split(r"[.;,]|\band (?=(?:the )?(?:[A-Z]\b|\w+ arrow|[Ss]pace|[Ss]hift))", b.controls):
+        for job, words in (("guard", r"\bblock|\bguard|\bshield|\bparr|\bdefen[dcs]"), ("jump", r"\bjump")):
+            if re.search(words, c.lower()): out[job] += b._keys(c)
+    return out
 class Doors:
     """Buttons that bear one of the names, however small they are."""
     def __init__(self, names): self.names = names
@@ -74,7 +81,8 @@ class Fighter(Skill):
     name = "duel"
     def __init__(self, a):
         super().__init__(a); self.stage = Stage(); us = controls(self.b); hits = [u[1] for u in us if u[2] == "strike"]; names = button_names(self.b.controls); self.doors = Doors(names); self.own_start = bool(names)
-        self.hits = list(dict.fromkeys(hits)) or [("key", self.b.fire or self.b.act or "Space")]; self.guard = next((u[1] for u in us if u[2] == "guard"), None)
+        self.hits = list(dict.fromkeys(hits)) or [("key", self.b.fire or self.b.act or "Space")]; does = jobs(self.b); self.guard = ("key", does["guard"][0]) if does["guard"] else next((u[1] for u in us if u[2] == "guard"), None)
+        self.deep = {"up", "down"} <= set(self.b.dirs) and not {self.b.dirs["up"], self.b.dirs["down"]} & {*does["guard"], *does["jump"]} and not self.b.has(r"\bduck|\bcrouch")      # up and down lead into the picture
         self.me = None; self.team = []; self.mine = self.theirs = None; self.alone = 0.0; self.face = 1; self.way = [0, 0, 0]; self.next_door = 0.0; self.seen = -9.0; self.fought = 0.0; self.n = 0; self.reach = .75; self.bars = Bars(); self.plan = "mash"; self.until = 0.0; self.health = None; self.pay = 0.0; self.luck = Luck(self.rng, .25); self.beat = 0; self.roam = 1; self.why = ""
     def marks(self):
         k = self.stage.k; return [(b.x * k, b.y * k, (255, 0, 0) if b is self.me else (0, 0, 255)) for b in self.team]
@@ -83,7 +91,7 @@ class Fighter(Skill):
     def who(self):
         """The body that obeys best is us, and we look the way we looked before. Until that is clear: the left one of two, or the middle one of many."""
         top = max((b.e for b in self.stage.bodies), default=0); me = self.me
-        level = lambda b: me is not None and abs(b.y + b.h / 2 - me.y - me.h / 2) < .3 * me.h and .4 < b.h / me.h < 1.7      # stands on our floor and is about our size
+        level = lambda b: me is not None and (abs(b.y + b.h / 2 - me.y - me.h / 2) < .3 * me.h or self.deep) and .4 < b.h / me.h < 1.7      # stands on our floor and is about our size
         bs = [b for b in self.stage.bodies if b.hits > 2 and (b is me or level(b) and (b.e > .04 * top or b.t < self.eye.t) or b.e > (.6 if me else .22) * top)]; self.team = bs; t = self.eye.t
         if self.me not in bs: self.me = None
         if not bs: self.alone = t; return []
@@ -98,7 +106,12 @@ class Fighter(Skill):
                 if b.look is None or b.hits < 8: continue
                 if b is self.me: self.mine = b.look.copy() if self.mine is None else .97 * self.mine + .03 * b.look
                 elif b.e > .4 * top: self.theirs = b.look.copy() if self.theirs is None else .97 * self.theirs + .03 * b.look
-        return [b for b in bs if b is not self.me and abs(b.y - self.me.y) < .9 * self.me.h + 4]
+        out = []
+        for b in bs:
+            if b is self.me or not (self.deep or abs(b.y - self.me.y) < .9 * self.me.h + 4): continue
+            b.far = getattr(b, "far", False) or b.hits > 2 and abs(b.x - self.me.x) > .8 * self.me.h      # what was never seen apart from us is probably our own arm or leg
+            if b.far or b.hits > 14: out.append(b)
+        return out
     def learn(self, t):
         """Every few seconds of fighting: did this way of fighting cost them more than us?"""
         now = self.bars.look(self.eye) if self.n % 2 == 0 and self.stage.bodies else self.health
@@ -130,6 +143,8 @@ class Fighter(Skill):
             v = self.roam if t - self.seen > .4 else self.face; self.way[-1] = v; return p.hold(self.walk(v), 200)
         near = lambda b: abs(b.x - me.x + 2 * (b.step - me.step)) + 4 * (np.sign(b.x - me.x) != self.face)             # where they will be when this reply is acted on
         f = min(foes, key=near); gap = f.x - me.x; soon = gap + 2 * (f.step - me.step); d = min(abs(gap), abs(soon)) if soon * gap > 0 else 0; v = 1 if gap > 0 else -1; reach = self.reach * me.h; self.why = f"foe at {gap:.0f} of {len(foes)}, reach {reach:.0f} {self.plan} {[round(h, 2) for h in self.health or []]}"; self.fought = t; hit = self.hits[0]
-        if d > 1.6 * reach: self.face = v; self.way[-1] = v; return p.hold(self.walk(v), 200)
+        across = f.y + f.h / 2 - me.y - me.h / 2; aside = [self.b.dirs["down" if across > 0 else "up"]] if self.deep and abs(across) > .2 * me.h else []
+        if aside and d < 1.2 * reach: return p.hold(aside, 200)                                 # get in line first
+        if d > 1.6 * reach: self.face = v; self.way[-1] = v; return p.hold(self.walk(v) + aside, 200)
         if v != self.face or d > 1.1 * reach: self.face = v; self.way[-1] = .4 * v; return self.press(p.hold(self.walk(v), 50).hold((), 50), hit, 50).hold((), 50)      # a small step or a turn, never through them
         return self.blow(p, v)
