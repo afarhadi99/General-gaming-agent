@@ -8,7 +8,7 @@
  "description": "Fruit, stars, coins, diamonds and bombs fall from the sky. Catch the good things in your basket and avoid the bombs. A good thing is worth 1 point and a diamond 5. A good thing that gets past you, or a bomb you catch, costs one of three lives. Score is points in the best 45-second round.",
  "controls": "Hold the left mouse button and drag left and right across the game area to move the basket, or press the left and right arrows: each press is one step. Click Start Game to start, and Play Again after a round.",
  "read": "Number(score)||0",
- "human": 45,
+ "human": 60,
  "patch": [],
  "viewport": [
   960,
@@ -27,5 +27,5 @@
    1
   ]
  },
- "human10": 80
+ "human10": 120
 }

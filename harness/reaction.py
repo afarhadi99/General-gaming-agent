@@ -326,6 +326,7 @@ class Catch(Reactor):
             s.xs = s.xs[-200:] + [o.x]; s.me = o; now = (o.w, o.h, o.y); s.size = now if s.size is None else tuple(.9 * p + .1 * q for p, q in zip(s.size, now))
         return o
     def step(s):
+        if len(s.votes) > 200: s.votes = {id(k): s.votes[id(k)] for k in s.scene.kinds if id(k) in s.votes}
         m = s.me; s.scene.guard = (m.x - .6 * m.w, m.y - .6 * m.h, m.x + .6 * m.w, m.y + .6 * m.h) if m is not None and m.lost == 0 and m in s.scene.things and m.w < .3 * s.eye.W else None
         things = s.sense(); e = s.eye; t = e.t; W, H = e.W, e.H; me = s.find(); w, h, y = s.size or (.1 * W, .08 * H, .85 * H); p = s.prog(); s.sent = [q for q in s.sent if q[0] > t - 1.5]
         x = me.x if me is not None else s.x if s.x is not None else W / 2; pace = max(s.pace[0], s.pace[1] / .1, .1 * W); tapping = s.pace[1] > 0
@@ -389,8 +390,8 @@ class Rhythm(Round):
         arrows = [k for k in order if k in b.dirs.values()]; ks = [k for k in ks if k not in arrows]; s.keys = arrows if len(arrows) > len(ks) else ks or arrows; s.scene = Scene(a.eye); s.up = False; s.reset(); s.n = 0; s.v = None; s.line = None; s.votes = None; s.up = False; s.ups = 0.0
         s.shift = 0.0; s.thick = []; s.tries = []; s.tests = {}
     def turn(s, a): return a[::-1] if s.up else a                                    # notes that rise: look at everything upside down
-    def reset(s): s.lanes = None; s.seen = None; s.hist = []; s.sent = []; s.speeds = []; s.last = {}
-    def game_over(s): s.hist = []; s.sent = []; s.last = {}
+    def reset(s): s.lanes = None; s.seen = None; s.hist = []; s.last = {}; s.book = {}
+    def game_over(s): s.hist = []; s.last = {}; s.book = {}
     def columns(s):
         """Lanes: equal strips between the leftmost and the rightmost place where things come down. A note passes every height, a word stays at one."""
         m = s.turn(s.scene.mask); H = m.shape[0]; new = m[int(.05 * H):int(.65 * H)] > 0
@@ -406,17 +407,20 @@ class Rhythm(Round):
         if not s.v or s.line is None: return p.hold((), 200)
         plan = []; cut = lambda col: (lambda e: list(zip(e[::2], e[1::2])))(np.flatnonzero(np.diff(np.r_[0, col.astype(int), 0]))); s.thick = (s.thick + [b - a for col in prof for a, b in cut(col) if 2 < b - a < .12 * H and b < .6 * H and a > 2])[-60:]; half = s.half = .5 * float(np.median(s.thick)) if s.thick else .01 * H; s.learn(prof, cut, H)
         for i, col in enumerate(prof):
-            runs = cut(col); older = [(t - q[0], [b for _, b in cut(q[1][i])]) for q in s.hist[:-1]]
-            for a, b in reversed(runs):                                            # the one that arrives first goes first
-                if b - a < 3: continue
-                if not any(abs(b - s.v * d - z) < .03 * H for d, bs in older for z in bs): continue      # it did not come down the lane: a word such as "perfect"
-                y = b - half; eta = (s.line - y) / s.v + s.shift; long = (b - a) / s.v if b - a >= .12 * H else 0
-                when = t + eta
-                if -.05 < eta - .2 <= .175 and when - s.last.get(i, -9) > .09: plan.append((i, eta - .2, long)); s.last[i] = when; s.tries.append((when - s.shift, i, s.shift))
+            book = s.book.setdefault(i, [])                                              # arrivals in this lane: [when, times seen]. A word that stays put arrives later each time we look, and never adds up
+            for a, b in cut(col):
+                arr = t + (s.line - (b - half)) / s.v; same = min(book, key=lambda q: abs(q[0] - arr), default=None)
+                if b - a < 3 or arr < t: continue
+                if same is not None and abs(same[0] - arr) < .045 and same[2] < t: same[0] += (arr - same[0]) / min(3, same[1] + 1); same[1] += 1; same[2] = t
+                else: book.append([arr, 1, t])
+            s.book[i] = book = sorted(q for q in book if q[0] > t - .3)[:24]
+            for q in book:
+                when = q[0] + s.shift
+                if q[1] > 1 and -.05 < when - t - .2 <= .175 and when - s.last.get(i, -9) > .09: plan.append((i, when - t - .2)); s.last[i] = when; s.tries.append((q[0], i, s.shift))
         go = s.awake(bool(plan))
         if go: return go
         slots = [[] for _ in range(4)]
-        for i, d, long in plan:
+        for i, d in plan:
             j = int(np.clip(round(d / .05), 0, 3)); slots[j].append(s.keys[i])
         for j in range(4): p.hold(slots[j], 50)
         s.why = f"{len(plan)} notes now, {s.v * k:.0f} px/s, line at {s.line * k:.0f}"; return p
@@ -439,7 +443,7 @@ class Rhythm(Round):
         if old is None or s.scene.new or abs(s.ups) > 12: return
         sc = lambda a, b: max(2 * float((a[:160 - d] * b[d:]).sum()) / (float(a.sum() + b.sum()) + 1) for d in range(6, 90, 2)); down, up = sc(old, m), sc(m, old)
         if old.sum() > 4 and m.sum() > 4: s.ups += np.clip(up - down, -.5, .5) * 4
-        if (s.ups > 1.5) != s.up: s.up = not s.up; s.votes = s.v = s.line = s.lanes = s.seen = None; s.hist = []; s.thick = []
+        if (s.ups > 1.5) != s.up: s.up = not s.up; s.votes = s.v = s.line = s.lanes = s.seen = None; s.hist = []; s.thick = []; s.book = {}
     def find_line(s, H):
         """Where to hit: the row in the lower part of the empty scene where every lane has the same edges, a line across all or a ring in each."""
         g = s.turn(cv2.cvtColor(s.scene.bg, cv2.COLOR_BGR2GRAY)).astype(int); r = np.zeros(H)
