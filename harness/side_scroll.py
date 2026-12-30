@@ -366,9 +366,10 @@ class Side(Skill):
         if self.size and not self.proved and k == 0: self.misses += 1
         if self.size and not self.proved and self.misses > 3: self.stranger()
         if self.size:                                                       # we know what we look like
-            q = self.spot(None)
+            q = self.spot(None); q = q if self.got > .6 * self.usual else None      # a title page has some of our colours too, but never so many in one place
             if q and k > 1: self.me = (*q, 0., 0., True); self.begin(); return self.play()
-            if k < 8: self.pushes.append((0, 0)); self.why = "looking for myself"; return self.prog().hold((), 200)      # running blindly kills
+            if k < 8:                                                       # running blindly kills, but the jump key gets past most menus
+                self.pushes.append((0, 0)); self.why = "looking for myself"; return self.prog().hold(self.jump if k in (3, 6) else (), 100).hold((), 100)
         push = self.pushes[k - 2] if k > 1 else (0, 0); turned = k > 2 and self.pushes[k - 3][0] != push[0]; now = []; b = self.followed()
         if b and self.adopt(b, self.steady > 1.2): self.why = "the view follows me"; return self.play()
         for b in self.things(.012 * W, .15 * W):
@@ -811,7 +812,7 @@ class Side(Skill):
         H, W = self.eye.gray.shape; b = max(self.things(.012 * W, .2 * W), key=lambda b: b[2] * b[3], default=None); self.roams += 1; q = self.roams % 6; self.alive = self.eye.t      # a map stands still, and that is fine
         if b is not None and q in (2, 3): self.marker = (round((b[0] + b[2] / 2 + self.ox) / (.03 * W)), round((b[1] + b[3] / 2 + self.oy) / (.03 * W)))
         if q == 5: self.shown = self.eye.gray.copy()
-        if self.roams > self.long or self.shown is not None and self.shown.shape == self.eye.gray.shape and float((cv2.absdiff(self.shown, self.eye.gray) > 25).mean()) > .5: self.fresh(); return self.find()      # another scene
+        if self.roams > self.long or self.shown is not None and self.shown.shape == self.eye.gray.shape and float((cv2.absdiff(self.shown, self.eye.gray) > 25).mean()) > .35: self.fresh(); return self.find()      # another scene
         self.why = f"not a side view? walking about, at {self.marker}"
         if q == 1:
             ways = [k for k in (self.R, self.U, self.D, self.L) if k]; k = min(ways, key=lambda k: self.tried.get((self.marker, k), 0)); self.tried[self.marker, k] = self.tried.get((self.marker, k), 0) + 1; return self.prog().hold(k, 200)
