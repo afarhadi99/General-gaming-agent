@@ -78,7 +78,7 @@ class Coach:
         better one stays. The one with the model starts, and stays if neither earns anything."""
         if not s.duel or s.kind != "wander" or s.now not in ("wander", "plain"): return False
         w = s.a.watcher
-        if not w.sure or w.doubtful: return False                                            # a number that keeps rising will do here, also without a word beside it
+        if not w.sure or w.doubtful or s.a.eye.t - w.mine.seen > 4: return False                                            # a number that keeps rising will do here, also without a word beside it
         if s.now == "wander" and not s.a.deciders.up: s.turn = 0.0; return False            # the model is not there: both would be the same player
         if s.turn < s.DUEL: return True                                                     # nobody is doubted before the turn is over
         g = s.games.setdefault(s.now, [])
