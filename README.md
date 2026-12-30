@@ -57,13 +57,15 @@ All scores are from **full 10-minute games**, the length the competition plays, 
 | 8 | 0.52 | 0.105 |
 | 11 | 0.84 | |
 | 15 | | 0.117 |
-| **17** | **0.94** | not tested yet |
+| 17 | 0.94 | |
+| **20** | **0.97** | not tested yet |
 
 **The right-hand column matters most**, because the final ranking uses 16 secret games. We are very good at games we prepared for and still weak at new ones.
 In the exam, a third of all time went to choosing the wrong skill or missing a control, a quarter to menus and "Game over" pages, and none to playing badly
-with the right skill. That is what we work on now. If you improve the agent, test it on a game it has never met.
+with the right skill. So since version 18 every game goes through the same steps, whatever its kind
+(see below). If you improve the agent, test it on a game it has never met.
 
-[GAMES.md](GAMES.md) has the results for every game. Of the starting 20, only Radius Raid (0.13) and Path to Glory (0.79) are clearly below their targets.
+[GAMES.md](GAMES.md) has the results for every game. Of the starting 20, only Radius Raid (0.49) is clearly below its target.
 
 A replay with the same seed gives the same game: in our last full check, all 20 scores repeated exactly over 10 minutes, with random loading delays added.
 
@@ -87,6 +89,25 @@ Two runs of each were played twice, and gave exactly the same score.
 | Asteroid Capitalist | $8,430 | 5,760 | 1.00 |
 | Cavebots | 464 s and 400 s | 600 s | 0.77 and 0.67 |
 
+## How it plays any game
+
+Most games have the same parts: a way to start, something we steer, something to reach or hit, something to avoid, and a score. So one shared layer handles
+them for every game: it gets into play and back into play, finds the score on the screen, learns what we steer and what is good or bad, and picks a skill.
+While a skill sees what it plays with, the layer leaves it alone. If the skill earns nothing, the next one gets a turn, and at the end a general player.
+
+**With a graphics card, a decision model helps:** [Drex Max](https://www.kaggle.com/models/nace-ai/drex-max), recommended by the organisers. It picks one of at
+most 16 options in about 0.15 seconds while our code goes on playing. We measured what it is good for before using it:
+
+| Question | Our code | Drex Max |
+|---|---|---|
+| Is this the game, or a menu or end page? (55 pictures) | 89% right | **96% right** |
+| Which skill fits this brief? (124 briefs) | **90% right** | 88% right |
+| Playing where no skill fits: our general player, or Drex choosing where to go (19 games, points as a share of the best) | 0.54 | **0.75** |
+
+So Drex judges pages, plays where no skill fits, and suggests the next skill after one has failed. If a score can be read, it and our own general player each
+get 50 seconds, and the better one stays. All of this was measured on small games of our own, one or two runs each. Without a graphics card nothing of it is
+needed, and the agent plays with its skills alone.
+
 ## Submitting to Kaggle
 
     python submit/build_notebook.py              # writes submit/submission.ipynb from harness/
@@ -106,8 +127,7 @@ without an accelerator.
 
 **Always submit with the accelerator on.** Without a graphics card, Kaggle's computers draw three of the four published games at only 0.3 of real speed,
 and the competition's own program stops every game after 14 real minutes. An agent then plays about 4 of its 10 minutes. We measured this by running that
-program ourselves (`submit/build_gateway_check.py`); on the RTX Pro 6000 machine, the games we timed ran at full speed. The strongest public notebooks let a large vision model play games they have no
-special code for. That is our next step.
+program ourselves (`submit/build_gateway_check.py`); on the RTX Pro 6000 machine, the games we timed ran at full speed. 
 
 ## Repeating a result
 
@@ -132,8 +152,7 @@ The held-out games (`HELD` in `lab/loop.py`) have now been looked at once. Use n
 - **1.0 is a target we set**, a rough guess at a good human's 10 minutes (`human10` in `games/games.json`). Nobody measured it. Kaggle has its
   own targets for its own games.
 - **Rounds are judged on 10-minute runs**, seeds 0 and 1. One-minute runs, against the smaller `human` target, are only for quick checks.
-- **The agent uses no AI model yet.** It is ordinary code that reads the screen. A vision model could take over the games
-  where the code has no matching skill.
+- **The skills use no AI model.** They are ordinary code that reads the screen. On Kaggle a decision model helps where no skill fits (see above).
 - **The agent is never told which game it is playing** and never sees a score. A test fails if a game's name appears in its code.
 - **The games are not in this repository.** They belong to their authors. `games/files/` is ignored by git: please keep it so.
 - **Some games can't be added:** ones that need a login, a server or other players.
