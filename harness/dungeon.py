@@ -157,18 +157,23 @@ class Dungeon(Skill):
     def alike(a, b): return float(np.minimum(a, b).sum())
     def sort(self, now):
         """Match things with the last picture's and learn, for each kind, whether it moves by itself."""
-        s, old = self.body(), list(self.things); all_ = np.array([k.look for k in self.kinds], np.float32).reshape(-1, 512)
+        s, old = self.body(), list(self.things); spots = np.array([(p.wx, p.wy) for p in old], float).reshape(-1, 2); all_ = np.array([k.look for k in self.kinds], np.float32).reshape(-1, 512)
         for o in now:
             o.wx, o.wy = o.x - self.ox, o.y - self.oy; fit = np.minimum(all_, o.look).sum(1); i = int(fit.argmax()) if len(fit) else -1
             if i < 0 or fit[i] < (.25 if o.part and len(fit) > 9 else .5):      # a piece of a crowd teaches us little about looks
-                if len(self.kinds) > 60: self.kinds.sort(key=lambda k: -(k.moved + k.still)); self.kinds.pop()
-                best = Kind(o.look.copy()); self.kinds.append(best); all_ = np.array([k.look for k in self.kinds], np.float32)
+                best = Kind(o.look.copy())
+                if len(self.kinds) > 60: i = min(range(len(self.kinds)), key=lambda j: self.kinds[j].moved + self.kinds[j].still); self.kinds[i] = best; all_[i] = best.look      # forget what we know least about
+                else: self.kinds.append(best); all_ = np.vstack([all_, best.look[None]])
             elif o.part: best = self.kinds[i]
             else: best = self.kinds[i]; best.look = .95 * best.look + .05 * o.look; all_[i] = best.look
-            o.kind = best; near = [(abs(p.wx - o.wx) + abs(p.wy - o.wy), i) for i, p in enumerate(old) if abs(p.wx - o.wx) < 2.2 * s and abs(p.wx - o.wx) + abs(p.wy - o.wy) < 2.2 * s and (p.kind is best or self.alike(p.look, o.look) > (.3 if self.me_look is None else .45))]
+            o.kind = best; far = np.abs(spots - (o.wx, o.wy)).sum(1); near = []
+            for i in np.argsort(far, kind="stable")[:8]:                           # who was it a moment ago? The nearest that looks the part
+                if far[i] >= 2.2 * s: break
+                p = old[i]
+                if p.kind is best or self.alike(p.look, o.look) > (.3 if self.me_look is None else .45): near = [(float(far[i]), int(i))]; break
             o.live = best.alive
             if not near: continue
-            d, i = min(near); p = old.pop(i); o.vx, o.vy = (o.wx - p.wx) / self.eye.dt, (o.wy - p.wy) / self.eye.dt; o.seen = p.seen + 1; o.ours, o.dirs = p.ours, p.dirs; o.trail = (p.trail + ((p.wx, p.wy),))[-8:]; o.rest = p.rest + 1 if d < .2 * s else 0
+            d, i = near[0]; p = old[i]; spots[i] = 1e9; o.vx, o.vy = (o.wx - p.wx) / self.eye.dt, (o.wy - p.wy) / self.eye.dt; o.seen = p.seen + 1; o.ours, o.dirs = p.ours, p.dirs; o.trail = (p.trail + ((p.wx, p.wy),))[-8:]; o.rest = p.rest + 1 if d < .2 * s else 0
             o.live |= not o.part and len(o.trail) > 2 and np.hypot(o.wx - o.trail[0][0], o.wy - o.trail[0][1]) > 1.2 * s      # this one has walked, whatever others that look like it do
             if o.rest > 12: o.live = False                                         # it may be of a lively kind, but it is no danger now
             sure = 0 if o.part or p.part else 1                                  # pieces of a crowd shift about as it grows and shrinks
@@ -184,8 +189,8 @@ class Dungeon(Skill):
             along = (o.vx * push[0] + o.vy * push[1]) * self.eye.dt / s; off = (abs(o.vx * push[1]) + abs(o.vy * push[0])) * self.eye.dt / s
             if along > .4 and off < .5: o.ours += 1; o.dirs = o.dirs | {push}
             else: o.ours -= .8 if along < -.25 or off > .25 else .15                      # a wall can stop us, but nothing moves us the wrong way
-        like = lambda o: max((self.alike(o.look, m) for m in self.known), default=0)      # what we looked like when we were sure
-        best = max((o for o in self.things if not o.part), key=lambda o: o.ours + len(o.dirs) + 3 * like(o), default=None)
+        unsure = self.me_look is None or self.trust < 2; like = lambda o: max((self.alike(o.look, m) for m in self.known), default=0)      # what we looked like when we were sure
+        best = max((o for o in self.things if not o.part), key=lambda o: o.ours + len(o.dirs) + 3 * like(o), default=None) if unsure else None
         if self.me_look is not None and self.trust < 2 and best and best.ours > 3.2 and len(best.dirs) > 2 and not (self.pos and abs(best.x - self.pos[0]) + abs(best.y - self.pos[1]) < s): self.me_look = None      # somebody else answers to our keys, and we do not
         if self.me_look is None:
             sure = sorted(((like(o), i) for i, o in enumerate(self.things) if not o.part and max(o.w, o.h) < 1.5 * s), reverse=True) if self.known else []
@@ -199,6 +204,7 @@ class Dungeon(Skill):
             if self.lost_for and any(self.slid): guess = stay = tuple((self.rect[i] + self.rect[i + 2]) / 2 if self.slid[i] else guess[i] for i in (0, 1))      # a view that follows us keeps us in its middle
         best = None
         for o in self.things:
+            if guess and min(abs(o.x - guess[0]) + abs(o.y - guess[1]), abs(o.x - stay[0]) + abs(o.y - stay[1])) > (1.6 + self.lost_for) * s: continue
             fit = max(self.alike(o.look, m) for m in self.me_look)
             if fit < .3: continue
             d = min(abs(o.x - guess[0]) + abs(o.y - guess[1]), abs(o.x - stay[0]) + abs(o.y - stay[1])) / s if guess else (abs(o.x - (self.rect[0] + self.rect[2]) / 2) + abs(o.y - (self.rect[1] + self.rect[3]) / 2)) / s * .02

@@ -1,0 +1,34 @@
+{
+ "title": "Floor Thirteen",
+ "genre": "Shooter",
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/floor-thirteen/index.html",
+ "link": "https://js13kgames.com/entries/floor-thirteen",
+ "description": "Escape from a building of thirteen floors, seen from above. Shoot the guards, walk through the doors and find the elevator on each floor to go down. Score is 10 points for each guard and 100 for each floor.",
+ "controls": "Arrow keys move. X fires, C reloads. V picks up what you stand on, and takes the elevator. Space starts the game and starts again after you die.",
+ "read": "(globalThis.__k||0)*10+(globalThis.__f||0)*100",
+ "human": null,
+ "patch": [
+  [
+   "games/floor-thirteen/index.html",
+   "(f.h-=h)<=0){",
+   "(f.h-=h)<=0){a!=c&&(globalThis.__k=(globalThis.__k||0)+1);"
+  ],
+  [
+   "games/floor-thirteen/index.html",
+   "function U(){",
+   "function U(){globalThis.__f=(globalThis.__f||0)+1;"
+  ],
+  [
+   "games/floor-thirteen/index.html",
+   "wb.j(32)&&(T(13),",
+   "wb.j(32)&&(globalThis.__k=globalThis.__f=0,T(13),"
+  ]
+ ],
+ "viewport": [
+  800,
+  600
+ ],
+ "group": "added"
+}
