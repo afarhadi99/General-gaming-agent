@@ -152,6 +152,8 @@ class Run(Skill):
         out = s.copy()
         for i in range(1, 5): out[i:-i or None] = np.where((s[i:-i] < -999) & (s[:-2 * i] > -999) & (np.abs(s[:-2 * i] - s[2 * i:]) < 4), s[:-2 * i], out[i:-i])      # small cracks don't matter
         at = out[x + mw // 4:x + 3 * mw // 4]; self.sure_ground = bool(self.soil) and foot is not None and np.median(at) > -999
+        if self.gaps and self.soil:                                            # beyond the edge of the game we know nothing: count on ground at the last level
+            r = self.right; known = out[max(0, r - w // 3):r - 1]; known = known[known > -999]; out[max(0, r - 1):] = known[-1] if len(known) else 0.
         return out
 
     def follow(self, ps, lab, S):
@@ -334,7 +336,7 @@ class Run(Skill):
     def practise(self, C, G):
         """On open ground: jumps with short and long presses, a fast fall and a duck, so that we know how we move before it matters."""
         todo = [(2, 99), (5, 99), (3, 99)] + ([(2, 7), (0, 0), (4, 6)] if self.down else [(2, 99)]) + [(8, 99), (2, 99)]; x, w, _ = self.box
-        if self.lesson >= len(todo) or C[:30 * SUB, int(-self.y0 / 2)].any() or G[:30 * SUB].max() - G[:30 * SUB].min() > 3 or self.pace and (self.eye.gray.shape[1] - x - w) < 1.25 * self.pace or any(u.v is None or abs(u.v) > .05 * self.eye.gray.shape[1] for u in self.things): return None      # when we see little more than a second ahead, no ground is open
+        if self.lesson >= len(todo) or C[:30 * SUB, int(-self.y0 / 2)].any() or G[:30 * SUB].max() - G[:30 * SUB].min() > 3 or self.pace and (self.right - x - w) < 1.25 * self.pace or any(u.v is None or abs(u.v) > .05 * self.eye.gray.shape[1] for u in self.things): return None      # when we see little more than a second ahead, no ground is open
         h, d = todo[self.lesson]; self.lesson += 1; return [[self.down]] * 4 if h == 0 else [[self.jump] if s < h else [self.down] if s >= d else [] for s in range(4)]
 
     # ---- the end of a run
@@ -353,7 +355,7 @@ class Run(Skill):
         ways = [self.works] * (self.works is not None) + ways; how, what = self.tried = ways[self.tries % len(ways)]; self.tries += 1; return self.prog().hold(what, 100).hold((), 100) if how == "key" else self.prog().click(*what)
     def touches(self, u, more=0.):
         x, w, h = self.box; y = self.y or 0; return u.x < x + w * (1 + more) and u.x + u.w > x - w * more and u.bot.min() < y + h * (1 + more) and u.top.max() > y - h * more
-    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = 0; down_at = -99; gone = 0.; strata = (); last = None
+    y = None; fix = 0.; sure_ground = False; works = tried = still = None; paired = (); off = trust = 0; seen = None; right = 0; down_at = -99; gone = 0.; strata = (); last = None
     def hops(self, slot): beat = round(self.eye.t / .2) % 7 == 3; self.still = self.eye.img.copy() if beat else self.still; return self.send([[self.jump] if beat and i < 2 else [] for i in range(4)], slot)
     def step(self):
         e, t = self.eye, self.eye.t; slot = round((t + .2) / SLOT); now = slot - 4; self.alive = t if self.dead < 12 else -9
@@ -363,6 +365,8 @@ class Run(Skill):
             if self.tried: self.works = self.tried
             self.began = t; self.rest = []; self.strata = []; self.cmd = {}; self.air = None; self.pace = self.paces.get(0, None); self.things = []; self.y = None
         fg = self.mask(); lab, ps = self.pieces(fg); H, W = fg.shape
+        if self.seen is None or len(self.seen) != W: self.seen = np.zeros(W, int)
+        self.seen += (e.diff > 18).sum(0) > 2; c = np.flatnonzero(self.seen > 4); self.right = int(c[-1]) + 1 if len(c) and self.n > 30 else W      # the game may not fill the picture
         if self.look is None:
             self.find_me(fg, ps); self.why = "who am I? hopping to find out"
             if self.look is None: return self.hops(slot)
