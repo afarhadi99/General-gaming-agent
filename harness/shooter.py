@@ -35,11 +35,11 @@ class Gunship(Skill):
         self.fire = b.fire or b.act or "Space"; self.free = {"up", "down"} <= d and {"left", "right"} <= d
         self.face = None                                          # which way we shoot. Known from the keys, the words or, later, our own shots
         if self.free: self.face = "right" if re.search(r"side[- ]?scroll|left to right|from the right|horizontal", low) else "up" if re.search(r"vertical|from (?:above|the top)|upwards?|bottom", low) else None
-        self.shot_v, self.shot_n, self.bomb_v = None, [], []       # speed of our shots and of theirs
+        self.shot_v, self.shot_look, self.shot_n, self.bomb_v = None, None, [], []       # speed of our shots and of theirs
         self.speed, self.speeds = None, []; self.lo, self.hi, self.bump = {}, {}, {}
         self.plan = [(0, 0)] * 4; self.running = [(0, 0)] * 4      # what we chose last time, and what was running before that
         self.near, self.far, self.drift = {}, {}, []; self.turn = {-1: None, 1: None}; self.step_a = self.step_t = 0.0; self.form = None; self.slide = []
-        self.look_w = None; self.faces = {}; self.things, self.me, self.miss, self.t0, self.trail = [], None, 5, None, []; self.unit = {}; self.probe = self.doubt = 0; self.gone = None
+        self.look_w = None; self.faces = {}; self.things, self.me, self.miss, self.t0, self.trail = [], None, 5, None, []; self.unit = {}; self.tapping, self.tried, self.fired = 0, [0, 0], [0, 0]; self.probe = self.doubt = self.frozen = 0; self.gone = None
 
     # ---- seeing
     def frame(self):
@@ -98,15 +98,18 @@ class Gunship(Skill):
         old = [*self.things, *self.ghosts]; L, D = self.frame(); me = self.me; size = max(me.w, me.d) if me else .03 * L
         small = lambda o: max(o.w, o.d) < SMALL * size
         if old and new:
-            go = [dt if self.look_w or small(o) else 0 for o in old]; P = np.array([(o.s + o.vs * t, o.a + o.va * t, o.w, o.d) for o, t in zip(old, go)]); Q = np.array([(o.s, o.a, o.w, o.d) for o in new])
+            go = [dt if self.look_w or small(o) else 0 for o in old]; free = [self.form is None and o.kind == "foe" and o.age > 1 for o in old]; P = np.array([(o.s + (o.us + o.cs * dt) * t, o.a + (o.ua + o.ca * dt) * t, o.w, o.d) if f else (o.s + o.vs * t, o.a + o.va * t, o.w, o.d) for o, t, f in zip(old, go, free)]); Q = np.array([(o.s, o.a, o.w, o.d) for o in new])
             C0 = np.array([o.col for o in old]); C1 = np.array([o.col for o in new])
             ds, da = Q[:, None, 0] - P[None, :, 0], Q[:, None, 1] - P[None, :, 1]; dist = np.abs(ds) + np.abs(da)
             fresh = np.array([o.age == 0 for o in old]); v = np.array([abs(o.vs) + abs(o.va) for o in old])
-            gate = np.where(fresh, np.where([o.near for o in old], .5 * D * dt, .035 * L + .1 * size), 5 + .25 * v * dt + .15 * size)
+            gate = np.where(fresh, [.5 * D * dt if o.near else .035 * L + .1 * size if small(o) else (.3 if o.vs or o.va else .6) * L * dt + .1 * size for o in old], 5 + .25 * v * dt + np.where(free, .5, .15) * size)
             if not self.look_w: gate = np.where(np.array(go) == 0, .6 * L * dt, gate)      # one of these is us, and we may turn round at any moment
             first = np.array([o.kind == "ours" and o.age == 0 and self.shot_v is None for o in old])      # our very first shots: they may go any speed, but straight ahead
             straight = (np.abs(ds) < 5) & (da > 3) & (da < .4 * D)
             dist = np.where(first[None], np.where(straight, .02 * da, 1e9), dist); gate = np.where(first, 1e8, gate)
+            # a column of enemies comes in one by one, and each soon stands where the one before it stood: what just came in at the rim has gone further in
+            rim = lambda X: np.minimum(np.minimum(X[:, 0], L - X[:, 0]), np.minimum(X[:, 1], D - X[:, 1])); entered = fresh & np.array([not o.vs and not o.va and not small(o) for o in old]) & (rim(P) < 1.5 * size)
+            if self.look_w: dist = np.where(entered[None] & (dist < gate[None]), np.maximum(0, gate[None] - (rim(Q)[:, None] - rim(P)[None])) * .9, dist)
             odd = np.abs(Q[:, None, 2:] - P[None, :, 2:]).max(2) > 5 + .5 * np.maximum(Q[:, None, 2:], P[None, :, 2:]).max(2)
             paint = np.abs(C1[:, None] - C0[None]).max(2); odd |= (paint > 110) & (gate[None] > .1 * L * dt) & (Q[:, None, 2:].max(2) < SMALL * size); cost = dist + (.08 if self.look_w else .4) * paint + 1e6 * odd; cost = np.where((dist > gate[None]) | odd, 1e9, cost)
             i, j = np.nonzero(cost < 1e8); taken_i, taken_j = set(), set()
@@ -117,11 +120,18 @@ class Gunship(Skill):
         targets = [o for o in old if o.kind == "foe"]; T = np.array([(o.s, o.a) for o in targets]) if targets else np.zeros((0, 2)); reach = 1.6 * (np.median([max(o.w, o.d) for o in targets]) if targets else 1)
         for o in new:
             if o.age: continue
-            if not small(o): continue
+            if not small(o):                                       # it probably does what others of its look do, and stands still where something stood still
+                for q in old:
+                    if q.still >= 8 and abs(q.s - o.s) < (q.w + o.w) / 2 and abs(q.a - o.a) < (q.d + o.d) / 2 and not small(q): o.still = 8; break
+                like = [q for q in targets if q.age and q.still < 8 and abs(q.w - o.w) + abs(q.d - o.d) < .5 * size and float(np.abs(q.col - o.col).max()) < 60 and abs(q.s - o.s) + abs(q.a - o.a) < .3 * L] if not o.still and self.look_w else []
+                if like: q = min(like, key=lambda q: abs(q.s - o.s) + abs(q.a - o.a)); o.vs, o.va = q.vs, q.va
+                continue
             by = me and self.miss == 0 and abs(o.s - me.s) < me.w * .5 + abs(self.moved) + 4 and 0 < o.a - me.a < (self.shot_v * dt * 1.15 if self.shot_v else .3 * D) + me.d
             close = len(T) and float(np.abs(T - (o.s, o.a)).sum(1).min()) < reach + 1.2 * self.bomb_speed() * dt
-            if by and not (close and not self.shot_v): o.kind = "ours"; o.va = self.shot_v or 0
+            look = self.shot_look; unlike = look is not None and (abs(o.w - look[0]) > 3 or abs(o.d - look[1]) > 3 + .3 * look[1] or float(np.abs(o.col - look[2]).max()) > 70)
+            if by and not (close and (not self.shot_v or unlike)): o.kind = "ours"; o.va = self.shot_v or 0; self.fired[self.tapping] += 1
             elif close: o.near = True; o.kind = "theirs"; o.va = -self.bomb_speed()
+            elif look is not None and abs(o.w - look[0]) <= 2 and abs(o.d - look[1]) <= 2 and float(np.abs(o.col - look[2]).max()) < 40: o.kind = "ours"; o.va = self.shot_v      # lost from sight for a while
             else: k = hue(o.col); self.far[k] = self.far.get(k, 0) + 1
         kept = [o for o in old if o not in self.joined and o.seen < 2 and o.kind in ("theirs", "ours") and o.age] if old else []       # hidden for a moment
         for o in kept: o.seen += 1; o.s += o.vs * dt; o.a += o.va * dt
@@ -145,9 +155,10 @@ class Gunship(Skill):
         k = 1.0 if o.age < 2 else .5
         if abs(vs - o.vs) + abs(va - o.va) > .5 * (abs(o.vs) + abs(o.va)) + 15 and max(n.w, n.d) > 10: k = 1.0        # it turned
         n.vs, n.va = k * vs + (1 - k) * o.vs, k * va + (1 - k) * o.va
-        n.still = o.still + 1 if abs(n.s - o.s) + abs(n.a - o.a) < 1.2 else 0
+        if abs(n.s - n.born[0]) + abs(n.a - n.born[1]) > max(3, .25 * max(n.w, n.d)): n.born, n.still = (n.s, n.a), 0      # moved since we last took note of its place
+        else: n.still = o.still + 1
         if n.kind == "ours":
-            if va > 0: self.shot_n = (self.shot_n + [va])[-15:]; self.shot_v = float(np.median(self.shot_n))
+            if va > 0: self.shot_n = (self.shot_n + [va])[-15:]; self.shot_v = float(np.median(self.shot_n)); self.shot_look = (n.w, n.d, n.col)
             else: n.kind = "theirs"
         elif n.kind == "theirs" and o.kind == "theirs" and va < -5 and o.age: self.bomb_v = (self.bomb_v + [-va])[-15:]
         self.joined = (*self.joined, o)
@@ -220,16 +231,16 @@ class Gunship(Skill):
     # ---- the formation
     def shift(self, foes, dt):
         """The one shift that carries most targets of the last picture onto targets of this one. The edge of a repeating pattern settles which."""
-        L, _ = self.frame(); now = np.array([(o.s + (i - .5) * o.w, o.a) for o in foes for i in (0, 1) if o.ends[i]]).reshape(-1, 2); old, self.last_foes = getattr(self, "last_foes", np.zeros((0, 2))), now
+        L, _ = self.frame(); now = np.array([(o.s + (i - .5) * o.w, o.a, i) for o in foes for i in (0, 1) if o.ends[i]]).reshape(-1, 3); old, self.last_foes = getattr(self, "last_foes", np.zeros((0, 3))), now      # left rims go with left rims, right with right
         if len(foes) < 4 or len(old) < 4: return None
-        D = (now[:, None] - old[None]).reshape(-1, 2); D = D[(np.abs(D[:, 0]) < 1.0 * L * dt) & (np.abs(D[:, 1]) < .5 * L * dt)]
+        D = (now[:, None] - old[None]).reshape(-1, 3); D = D[D[:, 2] == 0, :2]; D = D[(np.abs(D[:, 0]) < 1.0 * L * dt) & (np.abs(D[:, 1]) < .5 * L * dt)]
         if not len(D): return None
         q = np.round(D / 2).astype(int); mid = np.abs(q).max(0) + 2; votes = np.zeros(2 * mid + 1, np.float32); np.add.at(votes, tuple((q + mid).T), 1); votes = cv2.blur(votes, (3, 3), borderType=cv2.BORDER_CONSTANT)
         best = (0, None); was = np.array([self.form["v"], 0]) * dt if self.form else np.zeros(2)
         for _ in range(9):
             _, top, _, (j, i) = cv2.minMaxLoc(votes); votes[max(0, i - 2):i + 3, max(0, j - 2):j + 3] = 0
             if top <= 0: break
-            near = np.abs(D - (np.array([i, j]) - mid) * 2.0).max(1) < 4; n = int(near.sum()); m = D[near].mean(0); s = n - .05 * float(np.abs(m - was).sum())
+            near = np.abs(D - (np.array([i, j]) - mid) * 2.0).max(1) < 3.5; n = int(near.sum()); m = D[near].mean(0); s = n - .05 * float(np.abs(m - was).sum())
             if s > best[0]: best = (s, m, n)
         if best[1] is None or best[2] < .65 * min(len(now), len(old)): return None
         return best[1] / dt
@@ -328,7 +339,7 @@ class Gunship(Skill):
         everything = sorted(live + blocks, key=lambda o: o.a); a = np.array([o.a - o.d / 2 for o in everything]); va = np.array([o.va for o in everything]); w = np.array([o.w for o in everything])
         TT = np.repeat(T[::2], 1); fly = np.stack([np.clip((a + va * t - tip) / np.maximum(.3 * sv, sv - va), 0, 6) for t in TT], 1)      # things by times
         S0 = self.places(everything, TT[None] + fly)[0]
-        gap = np.abs(S0[:, :, None] - side[None, None]); half = (w / 2)[:, None, None]; hit = np.clip((half + 1 - gap) / (.35 * half + 1), 0, 1) * (a > tip)[:, None, None]
+        gap = np.abs(S0[:, :, None] - side[None, None]); half = (w / 2)[:, None, None]; hit = np.clip(1 - (gap / (half + 1.5)) ** 2, 0, 1) * (a > tip)[:, None, None]
         worth = np.array([self.worth(o, live, tip, D) if o.kind == "foe" and o.still < 25 else .03 for o in everything]); free = np.cumprod(1 - hit, 0); free = np.concatenate([np.ones((1, *free.shape[1:])), free[:-1]])
         G = (hit * free * worth[:, None, None]).sum(0); return np.repeat(G, 2, 0)[:len(T)]
     def worth(self, o, live, tip, D):
@@ -344,7 +355,11 @@ class Gunship(Skill):
     # ---- one reply
     def step(self):
         e = self.eye; dt = max(.05, min(.6, e.t - self.t0)) if self.t0 is not None else .2; self.t0 = e.t; self.ran, self.joined = self.running, ()
-        new = self.cut(self.find()); self.match(new, dt); old = self.me; me = self.mine(dt)
+        if e.prev is not None and not e.diff.any():               # not one pixel has changed: a pause, or no new picture. There is nothing to learn from it
+            self.frozen += 1; self.probe += 1; d = 1 if self.probe % 4 < 2 else -1; plan = [(d, 0)] * 4; self.running, self.plan = self.plan, plan; self.why = "the picture stands still"
+            if self.frozen == 3: self.things, self.ghosts, self.last_foes, self.miss = [], [], np.zeros((0, 3)), 3      # when it goes on, everything will have moved
+            return self.keys(plan)
+        self.frozen = 0; new = self.cut(self.find()); self.match(new, dt); old = self.me; me = self.mine(dt)
         if self.doubt > 3: self.doubt = 0; self.restart_measuring(); me = None      # it does not do what we say: that was not us
         if me is not None:
             me.kind = "me"
@@ -361,7 +376,7 @@ class Gunship(Skill):
         behind = [o for o in things if o.kind in ("foe", "new") and o.still < 8]; threats = [o for o in things if o.kind == "theirs" and o.still < 8] + [o for o in self.ghosts if o.kind == "theirs"] + behind
         threats = [o for o in threats if o.a > me.a - me.d - 40 or self.free][:120]
         plan = self.decide(me, moving, threats, blocks); self.running, self.plan = self.plan, plan
-        self.why = f"{len(moving)} targets, {len(threats) - len(behind)} shots at us, {'formation' if f else 'loose'}"; return self.keys(plan)
+        self.why = f"{len(moving)} targets, {len(threats) - len(behind)} shots at us, {'formation' if f else 'loose'}"; self.trigger(len(moving) > 0); return self.keys(plan)
     def search(self):
         """Ship not found: push one way, then the other, and see what follows. It may also be a menu or a pause between waves."""
         self.probe += 1; d = 1 if self.probe % 6 < 3 else -1; plan = [(d, 0)] * 4; self.running, self.plan = self.plan, plan; self.why = "looking for my ship"; self.form = None
@@ -369,9 +384,15 @@ class Gunship(Skill):
         p = self.keys(plan)
         if self.miss > 5 and self.miss % 5 == 0 and self.b.start and self.b.start[0] != self.fire: p = self.prog().tap(self.b.start[0], 100, 100)
         return p
+    def trigger(self, busy):
+        """Hold the fire key, or tap it? Try both for a while and keep what gave more shots."""
+        if self.tried is None or not busy: return
+        self.tried[self.tapping] += 1; n = self.tried
+        if min(n) >= 50: self.tapping = int(self.fired[1] / n[1] > 1.1 * self.fired[0] / n[0]); self.tried = None
+        elif n[self.tapping] % 25 == 0: self.tapping = 1 - self.tapping
     def keys(self, plan):
         f = self.face or "up"; b = self.b.dirs; sides = ("left", "right") if f in ("up", "down") else ("up", "down"); ahead = {"up": ("down", "up"), "down": ("up", "down"), "right": ("left", "right"), "left": ("right", "left")}[f]; p = self.prog()
-        for i, (s, a) in enumerate(plan): p.hold([b.get(sides[s > 0]) if s else None, b.get(ahead[a > 0]) if a and self.free else None, self.fire if i < 3 else None], 50)
+        for i, (s, a) in enumerate(plan): p.hold([b.get(sides[s > 0]) if s else None, b.get(ahead[a > 0]) if a and self.free else None, self.fire if i % 2 == 0 or i == 1 and not self.tapping else None], 50)
         return p
     def marks(self):
         c = {"foe": (0, 255, 0), "theirs": (0, 0, 255), "ours": (255, 255, 0), "me": (255, 0, 255), "new": (0, 160, 255)}; return [(*self.screen(o.s, o.a), c[o.kind]) for o in self.things if o.kind in c]
