@@ -1,0 +1,19 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "group": "added",
+ "entry": "games/golfrog/index.html",
+ "title": "Golfrog",
+ "genre": "Sports",
+ "link": "https://play.js13kgames.com/golfrog/",
+ "description": "Golf with a frog instead of a ball. Jump over the hills to the flag and collect stars on the way. Score is the number of holes finished.",
+ "controls": "Drag with the mouse to aim and release to jump: a longer drag jumps further. Hold the mouse button in the air to dive and bounce. Click the Continue button after each hole.",
+ "read": "state.hole-1+(state.won?1:0)",
+ "human": 5,
+ "human10": 12,
+ "patch": [],
+ "viewport": [
+  800,
+  800
+ ]
+}

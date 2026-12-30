@@ -66,7 +66,14 @@ Confirmed on seeds 100 to 107, which were never used to build or judge a version
 
 Two runs of each were played twice, and gave exactly the same score.
 
-On the real Kaggle game Off Line, a new skill scores 1,030 against Kaggle's reference of 781. It is in `harness/` and not judged yet.
+**Kaggle's own four games, played for 10 minutes in Kaggle's official runner** (one run each, December 30, not a Kaggle score):
+
+| Game | Score | Kaggle's reference | Share |
+|---|---|---|---|
+| Off Line | 3,437 | 781 | 1.00 |
+| Blarglike | 6,426 | 902 | 1.00 |
+| Asteroid Capitalist | $8,430 | 5,760 | 1.00 |
+| Cavebots | 464 s and 400 s | 600 s | 0.77 and 0.67 |
 
 On 6 games it was never tuned on, version 7 averaged 0.13, against 0.03 at baseline.
 
@@ -75,11 +82,16 @@ On 6 games it was never tuned on, version 7 averaged 0.13, against 0.03 at basel
     python submit/build_notebook.py              # writes submit/submission.ipynb from harness/
 
 Import that notebook on Kaggle, attach the competition's data, turn the internet off, leave the accelerator on None, press **Save & Run
-All**, then **Submit to Competition**. Each team gets one submission a day, and the score takes about 6 hours.
+All**, then **Submit to Competition**. Each team gets one submission a day, and the score takes 6 to 7 hours.
 
 | Submitted | Version | Public score |
 |---|---|---|
-| 29 December 2026 | Version 8 | Waiting |
+| 29 December 2026 | Version 8 | 0.065 (rank 3,432 of 4,005) |
+| 30 December 2026 | Version 14 | Waiting |
+
+For comparison: the median team has 0.333 and the best has 0.588. Kaggle's public score covers the 4 published games and 12 secret ones. Version 8 played the
+published games badly and had almost nothing for the secret ones. The strongest public notebooks let a large vision model play games they have no
+special code for. That is our next step.
 
 ## Repeating a result
 

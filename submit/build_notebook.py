@@ -6,7 +6,7 @@
 On Kaggle: create a notebook, choose File > Import Notebook, attach the competition's data, turn the internet off, leave the
 accelerator on None, press Save & Run All, then Submit to Competition. One submission a day; the score takes about 6 hours.
 """
-import json, sys
+import base64, json, sys, zlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -37,6 +37,14 @@ class Agent(Player):
             if self.failed == 3 and hasattr(self, "eye"): self.skill = skills.Wander(self); self.mode = "play"
             raise                                        # the competition plays "skip" for this one reply'''
 
+UNPACK = '''# The player: every file of @FROM@ in the repository named above, where it can be read. Packed here because it is too long for a notebook.
+import base64, json, zlib
+PACK = """
+@DATA@
+"""
+for name, text in json.loads(zlib.decompress(base64.b64decode(PACK))).items(): Path("/kaggle/working/harness", name).write_text(text)
+print(sorted(p.name for p in Path("/kaggle/working/harness").iterdir()))'''
+
 TRY = '''# A quick rehearsal: thirty made-up pictures through the real agent and the real action check.
 import importlib.util, cv2, numpy as np
 spec = importlib.util.spec_from_file_location("agent", "/kaggle/working/agent.py"); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
@@ -59,9 +67,10 @@ server.run()'''
 def build(src):
     cells = [("markdown", f"# Generalist Gaming Agent\n\nOne agent for browser games it has never seen. It reads the brief, picks a skill for that kind of game, and plays from the picture alone. "
               f"No model and no GPU. Built from `{src.relative_to(ROOT)}` of https://github.com/afarhadi99/General-gaming-agent"), ("code", SETUP)]
-    for f in sorted([*src.glob("*.py"), *src.glob("*.json")]):
-        text = f.read_text(); assert "/home/" not in text and not any(l.startswith("%%") for l in text.splitlines()), f
-        cells.append(("code", f"%%writefile /kaggle/working/harness/{'player.py' if f.name == 'agent.py' else f.name}\n{text}"))
+    pack = {}
+    for f in sorted([*src.glob("*.py"), *src.glob("*.json")]): pack["player.py" if f.name == "agent.py" else f.name] = f.read_text(); assert "/home/" not in f.read_text(), f
+    text = base64.b64encode(zlib.compress(json.dumps(pack).encode(), 9)).decode(); lines = "\n".join(text[k:k + 200] for k in range(0, len(text), 200))      # Kaggle notebooks can hold about 1 MB
+    cells.append(("code", UNPACK.replace("@DATA@", lines).replace("@FROM@", str(src.relative_to(ROOT)))))
     cells += [("code", "%%writefile /kaggle/working/agent.py\n" + AGENT), ("code", TRY), ("code", SERVE)]
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}, "language_info": {"name": "python"}},
             "cells": [{"cell_type": k, "id": f"c{i}", "metadata": {}, "source": s.splitlines(True), **({"outputs": [], "execution_count": None} if k == "code" else {})} for i, (k, s) in enumerate(cells)]}

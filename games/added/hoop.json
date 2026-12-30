@@ -1,0 +1,25 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "group": "added",
+ "entry": "games/hoop/index.html",
+ "title": "Hoop",
+ "genre": "Sports",
+ "link": "https://play.js13kgames.com/hoop/",
+ "description": "Throw the basketball through the stars. When every star of a level is gone the next level starts. You have a few balls for each level. Score is the number of stars collected.",
+ "controls": "Drag the ball back with the mouse and release to throw it the other way: a longer drag throws harder. Click Play again after the last ball.",
+ "read": "globalThis.__s||0",
+ "human": 12,
+ "human10": 120,
+ "patch": [
+  [
+   "games/hoop/index.html",
+   "&&(a[X].hit=!0)",
+   "&&(a[X].hit||(globalThis.__s=(globalThis.__s||0)+1),a[X].hit=!0)"
+  ]
+ ],
+ "viewport": [
+  320,
+  480
+ ]
+}

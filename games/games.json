@@ -476,15 +476,9 @@
   "entry": "index.html",
   "description": "Fight through the rooms of a dungeon. Score is the number of monsters killed in one run.",
   "controls": "Click the start button or press Enter. WASD moves, arrow keys shoot, P pauses.",
-  "read": "(()=>{const s=globalThis.__game&&globalThis.__game.stats;return s?s.kills:0})()",
+  "read": "(globalThis.__game&&globalThis.__game.kills)||0",
   "human": 12,
-  "patch": [
-   [
-    "js/main.js",
-    "const game = new Game(cv);",
-    "const game = new Game(cv); globalThis.__game = game;"
-   ]
-  ],
+  "patch": [],
   "viewport": [
    960,
    640
