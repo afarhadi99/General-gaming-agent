@@ -500,7 +500,7 @@ class Launch(Skill):
             elif math.hypot(X, Y) >= 4: seen.append((math.hypot(X, Y), p, X, Y, c))
         camera = lambda X, Y, p: any(math.hypot(X - q[2], Y - q[3]) < 5 and math.hypot(p.x - q[1].x, p.y - q[1].y) > 1.5 * (p.r + q[1].r) for q in seen)             # several things moved by just as much: that is the camera
         us = next((q for q in seen if math.hypot(q[1].x - self.at[0], q[1].y - self.at[1]) < .5 * self.r), None)
-        self.scenery = scenery = us is not None and camera(us[2], us[3], us[1])
+        self.scenery = scenery = us is not None and not self.seen_long and camera(us[2], us[3], us[1])
         if left and not scenery: return None                                                        # what we took for it did leave its place: nothing to correct
         if scenery: key = (round(self.at[0] / 16), round(self.at[1] / 16)); self.duds[key] = self.duds.get(key, 0) + 2
         good = [q for q in seen if not camera(q[2], q[3], q[1]) and min(abs(wrap(math.atan2(q[3], q[2]) - self.u)), math.pi - abs(wrap(math.atan2(q[3], q[2]) - self.u))) <= .45]
@@ -513,7 +513,7 @@ class Launch(Skill):
         if self.seen_long < 2 and self.film and not self.golf and not (self.carry and self.carry[-1] > .05):
             self.scenery = False; p = self.who_moved()
             if p is not None and math.hypot(p.x - self.at[0], p.y - self.at[1]) > (2 * max(p.r, self.r) + .04 * W if self.found else p.r): self.found = True; self.at, self.r, self.me = (p.x, p.y), p.r, p; self.ball_like = [p]; self.duds = {}; self.fails = 0; self.ball = self.at; self.seen_long = 0; self.result = "found what moves"; self.shots = 0; return
-        if self.scenery and self.seen_long < 2 and not self.golf: self.scenery = False; self.fails += 1; self.ball = None; self.ball_like = [q for q in self.ball_like if q.like(self.me) < .5] if getattr(self, 'me', None) else []; self.result = "that was scenery"; self.path = []; return
+        if self.scenery and not self.golf: self.scenery = False; self.fails += 1; self.ball = None; self.ball_like = [q for q in self.ball_like if q.like(self.me) < .5] if getattr(self, 'me', None) else []; self.result = "that was scenery"; self.path = []; return
         f = self.fit(self.golf); other = self.fit(not self.golf) if self.shots < 4 or f is None else None; self.path = []
         if other and other[0] >= max(4, (f[0] if f else 0) + 2) and not self.speeds and not self.told: self.golf = not self.golf; f = other; self.speeds, self.turn, self.flown = [], [], []
         cut = float((top(cv2.absdiff(e.img, self.before)) > 30).mean()) if e.img.shape == self.before.shape else 1; key = (round(self.at[0] / 16), round(self.at[1] / 16)); self.result0 = getattr(self, "result", "") if self.fails == 0 else self.result0; self.result = "nothing moved"
