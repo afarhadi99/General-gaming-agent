@@ -14,6 +14,9 @@ GAMES = games.load()
 # Made-up games of many kinds. For each: description, controls, the kinds that would be sensible, and what the brief must have understood
 K, C = (lambda *k: [("key", q) for q in k]), ("click", None)
 MADE_UP = {
+    "warehouse": ("Push the crates onto the marked places. Score is rooms finished.", "Arrow keys walk and push. R restarts the room.", "board", dict(dirs=dict(left="ArrowLeft", right="ArrowRight", up="ArrowUp", down="ArrowDown"))),
+    "picture cards": ("Find the matching pairs of cards. Score is pairs found.", "Click a card to turn it over. Click New game to play again.", "board", dict(first=[C])),
+    "five stones": ("Get five stones in a row before the computer does. Score is games won.", "Click a point to place a stone.", "board", {}),
     "rhythm": ("Hit each note as it crosses the line at the bottom. Score is points from hits.", "Press Enter to start. D, F, J and K play the four lanes, P pauses.", "unknown", dict(first=K("Enter"), avoid=["p"], other=["Enter", "d", "f", "j", "k"], dirs={}, point=set())),
     "fishing": ("Lower the hook past the junk and bring up the biggest fish. Score is the money from your catch.", "Click to cast the line. Hold the left button to reel in and release to let it sink. Click Sell to go on.", "unknown drop", dict(dirs={}, point={"click", "hold"}, start=[], mouse=True)),
     "golf": ("Get the ball into each hole in as few shots as you can. Score is holes finished.", "Click Start. Drag back from the ball and release to shoot; a longer drag hits harder. R restarts the hole.", "unknown", dict(first=[C], again=K("r"), point={"drag"}, click_start=True, act=None)),
