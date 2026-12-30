@@ -25,7 +25,7 @@ class Commander(Skill):
         n = 2 * MID; self.sig = np.zeros((n, n, 3), np.float32); self.seen = np.zeros((n, n), bool); self.open = np.zeros((n, n), bool); self.busy = np.full((n, n), -99.0, np.float32); self.stamp = self.busy.copy()
         self.cam = np.zeros(2); self.size = None; self.org = None; self.hud = (0, None); self.me = None; self.tpl = None; self.lost = 0
         self.ground, self.solid = [], []; self.foes, self.marks = [], []; self.stage, self.wait, self.tested = "scroll", 0.0, []
-        self.rate = None; self.edge = {}; self.pushed = None; self.sliding, self.slid, self.still = -9.0, np.zeros(2), 0; self.job = None; self.stats = {}; self.spots, self.kinds = {}, []; self.trail = []; self.goal = None; self.dry = 0; self.ordered = -9.0; self.rest = -9.0; self.nudge = 0; self.probe = -9.0; self.born = self.eye.t; self.friends, self.aliens, self.gifts = [], [], []; self.testing = None; self.dull = []; self.home = None; self.hold, self.free = {}, {}
+        self.rate = None; self.edge = {}; self.pushed = None; self.slid = np.zeros(2); self.job = None; self.stats = {}; self.spots, self.kinds = {}, []; self.trail = []; self.goal = None; self.dry = 0; self.ordered = -9.0; self.rest = -9.0; self.nudge = 0; self.probe = -9.0; self.born = self.eye.t; self.friends, self.aliens, self.gifts = [], [], []; self.testing = None; self.dull = []; self.home = None; self.hold, self.free = {}, {}
 
     # --- where things are -------------------------------------------------------------------------------------------------------------
     def cell(self, w): return int(np.floor((w[0] - self.org[0]) / self.size + .5)) + MID, int(np.floor((w[1] - self.org[1]) / self.size + .5)) + MID
@@ -37,7 +37,7 @@ class Commander(Skill):
     def look(self):
         """Follow the camera, then our unit, then everything else."""
         e = self.eye; h, w = e.gray.shape; top, end = self.hud[0], self.hud[1] or h; self.shift = np.zeros(2)
-        if e.prev is not None and (e.t < self.sliding or e.change > .25):
+        if e.prev is not None and (self.pushed or e.change > .25):
             a, b = np.float32(e.prev[top:end]), np.float32(e.gray[top:end]); (dx, dy), r = cv2.phaseCorrelate(a, b, cv2.createHanningWindow((w, end - top), cv2.CV_32F))
             if r > .08 and abs(dx) + abs(dy) > .7: self.shift = np.array([-dx, -dy]); self.cam += self.shift; self.slid += self.shift
     def track(self):
@@ -101,10 +101,10 @@ class Commander(Skill):
     def click_at(self, c, button):
         x, y = (self.spot(c) - self.cam) * self.eye.k; self.marks.append((c[0], c[1], self.eye.t)); return self.prog().click(x, y, button)
     def go(self, c): self.goal, self.ordered = c, self.eye.t; return self.click_at(c, "right")
-    def scroll(self, d, ms): self.pushed = (d, ms, self.eye.t); self.sliding = self.eye.t + .75; self.slid = np.zeros(2); p = self.prog(); return p.hold(self.b.dirs[d], ms, (.5 * self.eye.W, .5 * self.eye.H)).hold((), 200 - ms)
+    def scroll(self, d, ms): self.pushed = (d, ms, self.eye.t); self.slid = np.zeros(2); p = self.prog(); return p.hold(self.b.dirs[d], ms, (.5 * self.eye.W, .5 * self.eye.H)).hold((), 200 - ms)
     def frame_up(self, want=None):
         """Keep our unit away from the rim of the picture. Remember where the map ends."""
-        if not self.scrolls or not self.rate: return None
+        if not self.scrolls or not self.rate or self.pushed: return None                   # one push at a time: what we do shows up late
         h, w = self.eye.gray.shape; top, end = self.hud[0], self.hud[1] or h; x, y = (self.me if want is None else want) - self.cam; mid = (top + end) / 2
         for d, off, room in (("up", mid - y, .17 * (end - top)), ("down", y - mid, .17 * (end - top)), ("left", .3 * w - x, .12 * w), ("right", x - .62 * w, .1 * w)):
             ax = 1 if d in ("up", "down") else 0; lim = self.edge.get(d)
@@ -116,7 +116,7 @@ class Commander(Skill):
     def step(self):
         e = self.eye; t = e.t; self.look()
         if self.stage != "play": return self.learn()
-        if self.pushed and t >= self.pushed[2] + .55:                    # we pushed and the picture stayed: that is the end of the map
+        if self.pushed and np.abs(self.shift).sum() < .7 and (np.abs(self.slid).sum() > 1 or t >= self.pushed[2] + .95):      # it moved and has come to rest, or never moved: that is the end of the map
             d = self.pushed[0]; ax = 1 if d in ("up", "down") else 0
             if np.abs(self.slid).sum() < .4 * self.rate * self.pushed[1]: self.edge[d] = self.cam[ax]
             self.pushed = None
@@ -128,7 +128,7 @@ class Commander(Skill):
         if p: self.job = None; return p
         p = self.frame_up()
         if p: self.why += " (moving the view)"; return p
-        if self.pushed and t < self.pushed[2] + .35: return self.park(self.prog())
+        if self.pushed: return self.park(self.prog())
         return self.work() or self.park(self.prog())
 
     def learn(self):
@@ -214,7 +214,7 @@ class Commander(Skill):
         danger = soon > .12 or tight and near < 9
         self.why = f"calm, nearest {near:.0f}"
         if not danger: return None
-        if t - self.ordered < .55 or self.pushed and t < self.pushed[2] + .35: self.why = f"getting away, danger {now:.1f}"; return self.frame_up() or self.park(self.prog())
+        if t - self.ordered < .55 or self.pushed: self.why = f"getting away, danger {now:.1f}"; return self.frame_up() or self.park(self.prog())
         cost, prev = self.paths(ok, (i, j)); best = None; sx, sy = self.side; H, W = ok.shape; ys, xs = np.nonzero(np.isfinite(cost))
         lean = .12 * ((xs - j) * sx + (ys - i) * sy); S = .30 * cost[ys, xs] + 7 * self.L[ys, xs] + 5 * np.clip(.6 - room[ys, xs], 0, 1) + lean
         k = int(np.argmin(S)); goal = (int(ys[k]), int(xs[k]))
@@ -278,7 +278,7 @@ class Commander(Skill):
                 k = self.kind(self.sig[b, a]); tr, won, gift = self.stats[k]
                 if k not in pop: pop[k] = int(self.like(self.sig[self.seen], [self.kinds[k]], 10).sum())
                 v = 2 * (won + 1) / (tr + 1) + 2 * (gift + 1) / (tr + 1) - .3 * np.log(pop[k]) - .07 * cost[y, x]      # what could be dug before, what gave us something, the unusual before the common, the near before the far
-                if tr >= 1 and not won or t < self.hold.get(k, 0): continue
+                if t < self.hold.get(k, 0): continue
                 if self.dry: v += 1.5 * self.free.get(k, 0)                               # short of something: blocks that could still be dug then
                 if best is None or v > best[0]: best = (v, (a, b), k, cost[y, x])
         if best is None:
@@ -300,7 +300,7 @@ class Commander(Skill):
             if not self.like(now, self.ground, 6.5): self.spots[c] = dict(built=None, kind=j["kind"], look=now.copy(), n=0, next=t + 2.5, real=False if len(self.dull) > 1 and self.like(now, self.dull, 6) else None)
             return None
         if t > j["until"]:
-            self.job = None; self.busy[c[1], c[0]] = t + 25; self.dry = min(4, self.dry + 1); self.hold[j["kind"]] = t + 12
+            self.job = None; self.busy[c[1], c[0]] = t + 25; self.dry = min(4, self.dry + 1); tr, won, _ = self.stats[j["kind"]]; self.hold[j["kind"]] = t + (12 if won else 12 * 2 ** min(tr, 5))      # never dug so far: try it ever less often
             if self.dry >= 4: self.rest = t + 4                                                  # nothing works any more: probably out of something, so save up
         return None
     def try_surface(self):
