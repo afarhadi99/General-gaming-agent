@@ -1,4 +1,5 @@
 {
+ "human": 8000,
  "repo": "Jafnee/Generic-Space-Shooter",
  "commit": "c4763e722bacaaaa0af40f77527937e86734f1f5",
  "entry": "index.html",
@@ -6,9 +7,8 @@
  "genre": "Shooter",
  "link": "https://github.com/Jafnee/Generic-Space-Shooter",
  "description": "Fly a ship at the left side in a side-scrolling shooter. Shoot the enemy ships that come from the right, avoid their fire and pick up what transports drop. Later levels bring more enemies. Score is points from kills.",
- "controls": "Click Play in the menu. Up and down arrows move the ship, hold Space to shoot. The mouse also moves it, and holding the left button shoots. P pauses. After a game over, click Play again.",
+ "controls": "Click Start Game in the menu. Up and down arrows move the ship, hold Space to shoot. The mouse also moves it, and holding the left button shoots. P pauses. After a game over, click Restart.",
  "read": "(()=>{try{return Number(require(\"model/character\").ship.player.score)||0}catch(e){return 0}})()",
- "human": 1200,
  "patch": [],
  "viewport": [
   960,
@@ -17,14 +17,15 @@
  "group": "added",
  "first": {
   "v00": [
-   300,
-   300,
-   300
+   0.0,
+   0.0,
+   0.0
   ],
   "v08": [
-   300,
-   300,
-   300
+   2768,
+   3248,
+   2848
   ]
- }
+ },
+ "human10": 40000
 }
