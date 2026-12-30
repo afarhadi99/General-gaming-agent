@@ -49,9 +49,9 @@ The competition's own files aren't here: download them from its Data tab after j
 
 | Game | Type | Controls | Goal | Score | Our skill | Our score in Kaggle's official runner |
 |---|---|---|---|---|---|---|
-| Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | dogfight | $5,190 of 5,760 (0.90) |
+| Asteroid Capitalist | Shooter | WASD or arrows fly, the mouse aims, hold left button to fire | Shoot rival ships and stay alive | Money earned from kills | dogfight | $8,430 of 5,760 (1.00) |
 | Blarglike | Dungeon | Arrows move one square at a time, R restarts | Collect nutrients and take the stairs before the battery runs out | Floor number times nutrients | crawl | 6,426 of 902 (1.00) |
-| Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | command | 464 s of 600 (0.77) |
+| Cavebots | Strategy | Left-click digs, right-click moves the Core, Q W E R build, arrows scroll | Dig, build and hold off attacks | Seconds the Core survives | command | 464 s and 400 s of 600 (0.77 and 0.67) |
 | Off Line | Arcade | Space starts, arrows steer | Stay on the line, collect blue, avoid orange | Time on the line | follow | 3,437 of 781 (1.00) |
 
 ## Held out
