@@ -1,0 +1,26 @@
+{
+ "repo": "he-is-talha/html-css-javascript-games",
+ "commit": "aafbeac2119b9442790aee50cd143cdc4aeb1f88",
+ "entry": "29-Shape-Clicker-Game/index.html",
+ "title": "Shape Clicker",
+ "genre": "Reaction",
+ "link": "https://github.com/he-is-talha/html-css-javascript-games/tree/aafbeac2119b9442790aee50cd143cdc4aeb1f88/29-Shape-Clicker-Game",
+ "description": "A shape of a random size, colour and place appears after a random wait. Click it, and the next one comes. Score is the number of shapes clicked.",
+ "controls": "Click the first box to start. Click every shape that appears.",
+ "read": "globalThis.__s||0",
+ "human": 28,
+ "patch": [
+  [
+   "29-Shape-Clicker-Game/app.js",
+   "    const duration = (current - game.start) / 1000;",
+   "    const duration = (current - game.start) / 1000; globalThis.__s = (globalThis.__s||0) + 1;"
+  ]
+ ],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {},
+ "human10": 280
+}

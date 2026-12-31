@@ -1,0 +1,26 @@
+{
+ "repo": "EnclaveGames/Enclave-Phaser-Template",
+ "commit": "a65caf9cd40a90dba9dae4adb18812602e8fcaa7",
+ "entry": "index.html",
+ "title": "Click Me",
+ "genre": "Clicker",
+ "link": "https://github.com/EnclaveGames/Enclave-Phaser-Template",
+ "description": "A round lasts ten seconds. Every click on the button in the game is worth 10 points. Score is points in the best round.",
+ "controls": "Click the start button at the lower right, then click past the story page. In the game, click the big button. When the time is up, click restart to play again. P or Escape pauses.",
+ "read": "globalThis.__s||0",
+ "human": 500,
+ "patch": [
+  [
+   "src/Game.js",
+   "this._score += 10;",
+   "this._score += 10; globalThis.__s = Math.max(globalThis.__s||0, this._score);"
+  ]
+ ],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {},
+ "human10": 600
+}
