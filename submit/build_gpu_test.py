@@ -1,6 +1,9 @@
 """Packs submit/gpu_test.py and all it needs into one private notebook: python submit/make_pages.py runs/pages
     python submit/build_gpu_test.py runs/pages submit/gpu_test.ipynb                    # the vision model Qwen3.8-Flash-Next
     python submit/build_gpu_test.py runs/pages submit/gpu_choice_test.ipynb choice      # Drex Max and Gemma 4, side by side
+    python submit/build_gpu_test.py none submit/gpu_start_test.ipynb start             # does Qwen's server start, and how fast does it answer?
+    python submit/build_gpu_test.py none runs/gpu_qwen_test.ipynb qwen                 # does Qwen play better than our general player? Holds other people's
+                                                                                       # games: first python games/fetch.py --only <names in REAL>, and never commit it
     python submit/build_gpu_test.py none submit/gpu_whole_test.ipynb whole             # the whole agent as submitted, with Drex Max, against itself without
     python submit/build_gpu_test.py none submit/gpu_play_test.ipynb play               # does Drex Max play better than our general player?
 
@@ -54,7 +57,17 @@ the model `nace-ai/drex-max/Transformers/v1/1`. The games are our own (tests/mad
 
 Credits: how to load and ask the model follows the starter notebook of martynaplomecka. Drex Max is by Nace.AI (Open RAIL-M licence). The code here is our own."""
 
-def pack(pages, play=False):
+def real_games(add, t):
+    """Eight real games for a private test. Their files stay out of the repository. Music is replaced by a few empty bytes: nobody hears it, and it would not fit."""
+    from gpu_qwen_test import REAL
+    for n in REAL:
+        g = json.loads((ROOT / f"games/added/{n}.json").read_text()); add(ROOT / f"games/added/{n}.json", f"games/added/{n}.json"); base = ROOT / "games/files" / g["repo"].replace("/", "+"); home = (base / g["entry"]).parent; assert (base / g["entry"]).exists(), f"{n} is not here: python games/fetch.py --only {n}"
+        for f in sorted(home.rglob("*")):
+            if not f.is_file() or {".git", "node_modules"} & set(f.relative_to(home).parts): continue
+            if f.suffix in (".mp3", ".ogg") and f.stat().st_size > 50_000: i = tarfile.TarInfo(str(f.relative_to(ROOT))); i.size = 64; t.addfile(i, io.BytesIO(bytes(64)))
+            else: add(f, str(f.relative_to(ROOT)))
+
+def pack(pages, play=False, which=""):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w") as t:
         def add(f, name): d = f.read_bytes(); i = tarfile.TarInfo(name); i.size = len(d); t.addfile(i, io.BytesIO(d))
@@ -63,14 +76,16 @@ def pack(pages, play=False):
         if play:
             for f in [*(ROOT / "tests/made_up").glob("*"), ROOT / "tests/play_made_up.py", ROOT / "tests/trace_whole.py", *(ROOT / "lab" / n for n in ("arena.py", "clock.js", "games.py", "protocol.py"))]: add(f, str(f.relative_to(ROOT)))
             for f in ("gpu_play_test.py", "play_baseline.json", "gpu_whole_test.py", "whole_baseline.json"): add(ROOT / "submit" / f, f)
+            if which == "qwen": real_games(add, t); [add(ROOT / "submit" / f, f) for f in ("gpu_qwen_test.py", "qwen_baseline.json")]
             i = tarfile.TarInfo("games/games.json"); i.size = 2; t.addfile(i, io.BytesIO(b"{}"))                       # none of the other games come along
+        if which == "start": add(ROOT / "submit/gpu_start_test.py", "gpu_start_test.py")
         for f in [ROOT / "tests/score_briefs.py", *sorted((ROOT / "tests/briefs").glob("*.txt"))] if not play else ():
             if f.exists(): add(f, str(f.relative_to(ROOT)))
         for f in sorted(Path(pages).glob("*")) if pages else []: add(f, f"pages/{f.name}")
     return base64.b85encode(lzma.compress(buf.getvalue(), preset=9)).decode()
 
 if __name__ == "__main__":
-    pages, out, which = (sys.argv[1:] + [None, None, None])[:3]; pages = None if pages == "none" else pages; choice = which == "choice"; whole = which == "whole"; play = which in ("play", "whole"); text = pack(pages, play); assert '"""' not in text; lines = "\n".join(text[k:k + 200] for k in range(0, len(text), 200)); out = Path(out or ROOT / "runs/gpu_test.ipynb").resolve()
-    cells = [("markdown", "# A test session for the vision model (private)\n\nIt answers five questions and stops by itself. Nothing here is submitted." + (CHOICE if choice else WHOLE if whole else PLAY if play else INPUTS)), ("code", UNPACK.replace("@DATA@", lines)), ("code", RUN.replace("@SCRIPT@", "gpu_choice_test.py" if choice else "gpu_whole_test.py" if whole else "gpu_play_test.py" if play else "gpu_test.py"))]
+    pages, out, which = (sys.argv[1:] + [None, None, None])[:3]; pages = None if pages == "none" else pages; choice = which == "choice"; whole = which == "whole"; play = which in ("play", "whole", "qwen"); text = pack(pages, play, which); assert '"""' not in text; lines = "\n".join(text[k:k + 200] for k in range(0, len(text), 200)); out = Path(out or ROOT / "runs/gpu_test.ipynb").resolve()
+    cells = [("markdown", "# A test session for the vision model (private)\n\nIt answers a few questions and stops by itself. Nothing here is submitted." + (CHOICE if choice else WHOLE if whole else INPUTS if which == "qwen" else PLAY if play else INPUTS)), ("code", UNPACK.replace("@DATA@", lines)), ("code", RUN.replace("@SCRIPT@", "gpu_choice_test.py" if choice else "gpu_start_test.py" if which == "start" else "gpu_qwen_test.py" if which == "qwen" else "gpu_whole_test.py" if whole else "gpu_play_test.py" if play else "gpu_test.py"))]
     nb = {"nbformat": 4, "nbformat_minor": 5, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}, "language_info": {"name": "python"}}, "cells": [{"cell_type": k, "id": f"c{i}", "metadata": {}, "source": s.splitlines(True), **({"outputs": [], "execution_count": None} if k == "code" else {})} for i, (k, s) in enumerate(cells)]}
     out.write_text(json.dumps(nb)); print("wrote", out, f"{out.stat().st_size / 1000:.0f} KB"); assert out.stat().st_size < 1e6, "Kaggle takes notebooks of up to about 1 MB: use fewer or smaller pictures"
