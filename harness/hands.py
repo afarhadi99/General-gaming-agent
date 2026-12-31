@@ -20,7 +20,7 @@ def way(b):
     starts = {k for g, k in [*b.first, *b.again] if g == "key"} | set(b.start); act = [k for k in dict.fromkeys((b.act, b.fire, b.jump, *b.other)) if k and not str(k).startswith("@") and (k not in starts or k in b.both)]; point = set(b.point)
     if (D or act) and not b.mouse and not b.clicks_act and point <= {"click"}: point = set()                     # a click that only starts the game is no control
     if D and (b.gas or b.has(r"\bsteer(?:s|ing)? (?:the )?(?:car|truck|bike|wheel|kart)")) and b.has(VEHICLE): return "drive"
-    if not D: return "press" if act or not (point or b.mouse) else "drag" if point & {"drag", "draw", "swipe"} or not point & {"click", "hold"} else "click"
+    if not D: return "press" if act or not (point or b.mouse) else "drag" if point & {"drag", "draw", "swipe"} or not point & {"click", "hold"} and not (b.has(r"\bclick|\btap\b") and not b.has(r"\bdr(?:ag|aw)|\bswip|\bsli[cd]|\baim|\bpoint|\b(?:move|slide|with) the (?:mouse|pointer|cursor)")) else "click"
     if four and (b.mouse or point) and not b.jump: return "aim"
     if b.jump or not four and side: return "side"
     return "walk"

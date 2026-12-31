@@ -1,0 +1,26 @@
+{
+ "repo": "he-is-talha/html-css-javascript-games",
+ "commit": "aafbeac2119b9442790aee50cd143cdc4aeb1f88",
+ "entry": "39-Blackjack-Game/index.html",
+ "title": "Blackjack",
+ "genre": "Cards",
+ "link": "https://github.com/he-is-talha/html-css-javascript-games/tree/aafbeac2119b9442790aee50cd143cdc4aeb1f88/39-Blackjack-Game",
+ "description": "Beat the dealer without going over 21. A win pays the bet, blackjack pays 3 to 2, the dealer stands on 17. You begin with 1000 chips. Score is the most chips won above the start.",
+ "controls": "Click a difficulty to begin. Click + or - to change the bet and Deal to play a hand. Hit takes a card, Stand ends your turn, Double doubles the bet for one card. Click Next Round to go on.",
+ "read": "Math.max(0,(globalThis.__s||0)-1000)",
+ "human": 300,
+ "patch": [
+  [
+   "39-Blackjack-Game/script.js",
+   "    state.chips += payout;",
+   "    state.chips += payout; globalThis.__s = Math.max(globalThis.__s||0, state.level === 'easy' ? state.chips : 0);"
+  ]
+ ],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {},
+ "human10": 3000
+}

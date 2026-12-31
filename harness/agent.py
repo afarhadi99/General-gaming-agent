@@ -135,7 +135,7 @@ class Agent:
             if p.page == "end": self.game_over()
             self.mode, self.note = "play", p.why; self.still_since = self.play_since = t; return p
         if self.mode == "start":
-            p = self.through(True) if self.tries and self.judge.playing(t) else self.start_try()
+            p = self.through(True) if self.tries and (self.judge.playing(t) or self.tries >= (5 if self.frozen else 1) and getattr(self.skill, "sees", int)()) else self.start_try()
             if p: self.note = f"start: try {self.tries}"; return p
             self.mode = "play"; self.still_since = self.play_since = t
         self.still_since = max(self.still_since, getattr(self.skill, "alive", -9), min(t, self.adviser.alive), min(t, self.judge.alive)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
