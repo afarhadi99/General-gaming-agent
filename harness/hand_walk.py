@@ -51,8 +51,8 @@ class Hand(Wander):
         if not self.active: return super().do()
         at = self.find.look(finder.pushed(self.a)); f = self.find; e = self.eye; self.shift += np.array(f.scroll) / e.k      # how far the world has moved over the screen
         self.me.pos = at[:2] if at else None; m = f.moved
-        if at and f.sure and m[0] * f.eff[0] + m[1] * f.eff[1] > 0: self.held = self.alive = e.t
-        self.settled = at is not None and f.sure and e.t - self.held < 4                            # nothing has obeyed for a while: let others look whether this is still the game
+        if at and f.seen and m[0] * f.eff[0] + m[1] * f.eff[1] > 0: self.held = self.alive = e.t
+        self.settled = at is not None and f.seen and e.t - self.held < 4                            # nothing has obeyed for a while: let others look whether this is still the game
         if e.change > .3: self.pause = e.t + .7                                                     # another page: hands off until we know what it is
         if e.t < self.pause: self.why = "another page: waiting"; self.cmd = (None, (0, 0)); self.push = (0, 0); return self.prog().hold((), 200)
         if at is None: self.gone += 1; return self.search()
