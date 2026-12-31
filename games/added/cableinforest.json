@@ -1,0 +1,30 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/cable-in-forest/index.html",
+ "title": "Cable in forest",
+ "genre": "run",
+ "link": "https://github.com/js13kGames/games/tree/main/games/cable-in-forest",
+ "description": "Run through a forest seen from above while pulling a cable behind you. You move on by yourself, and trees stand in the way. Score is the distance covered.",
+ "controls": "Left and right arrow keys steer, up runs faster, down turns back.",
+ "read": "Number(app.score)||0",
+ "human": 1864,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   122,
+   184,
+   466
+  ],
+  "v20": [
+   122,
+   184,
+   466
+  ]
+ }
+}

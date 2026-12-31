@@ -13,6 +13,9 @@ floors, crowds, moves of a whole cell, walls, and a world that scrolls while we 
 How: whatever changed is searched for in the picture before, which gives a movement. A thing's own drift is taken off (falling pieces, a snake that never stops).
 What remains must go the way we pushed, in at least two directions; going another way, or not at all, counts against a thing."""
 import cv2, numpy as np
+def apart(a, b):
+    """The biggest difference of the three colours, for every pixel."""
+    q = cv2.split(cv2.absdiff(a, b)); return cv2.max(cv2.max(q[0], q[1]), q[2])
 VEC = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
 
 def pushed(a):
@@ -33,17 +36,25 @@ class Finder:
     def forget(self):
         for t in getattr(self, 'things', []):
             if t.pics and t.score > 1.5: self.past = [(t.good, t.pics)] + self.past[:9]
-        self.mid = None; self.span = 0.0; self.lurch = False; self.guess = False
-        self.things, self.me, self.before, self.last, self.camera_votes, self.scroll, self.moved, self.pace, self.stay, self.quiet = [], None, (0, 0), (0, 0), {}, (0.0, 0.0), (0.0, 0.0), 0.0, None, 0; self.sure = False
+        self.steps = {}; self.mid = None; self.span = 0.0; self.lurch = False; self.guess = False
+        self.things, self.me, self.before, self.last, self.camera_votes, self.scroll, self.moved, self.pace, self.stay, self.quiet = [], None, (0, 0), (0, 0), {}, (0.0, 0.0), (0.0, 0.0), 0.0, None, 0; self.sure = False; self.eff = np.zeros(2)
     @property
     def camera(self): return sum(v > 1.5 for v in self.camera_votes.values()) > 1
     @property
     def pushes(self): return {q for q, v in self.me.good.items() if v > 0} if self.me else set()
 
+    def guesses(self, d, push):
+        g = self.scrolled(d)
+        if g is not None: yield g
+        if d.mean() > .004 and self.wide(d, .2):
+            if push in self.steps: yield self.steps[push]                                           # as far as the last time we went this way
+            small = lambda z: cv2.resize(z, (z.shape[1] // 2, z.shape[0] // 2), interpolation=cv2.INTER_AREA).astype(np.float32); (x, y), sure = cv2.phaseCorrelate(small(self.e.prev), small(self.e.gray))
+            if sure > .05 and max(abs(x), abs(y)) > .5: yield np.array([2 * x, 2 * y])
+
     def scrolled(self, moved):
         """How far the whole world moved since the last picture, or None if it did not."""
         e = self.e
-        if moved.mean() < .015: return None
+        if moved.mean() < .004 or moved.mean() < .015 and not self.wide(moved, .2): return None
         a, b = e.prev, e.gray; near = cv2.dilate(moved.astype(np.uint8), np.ones((5, 5), np.uint8)); pts = cv2.goodFeaturesToTrack(a, 70, .02, 7, mask=near)
         if pts is None or len(pts) < 10: return None
         q, ok, _ = cv2.calcOpticalFlowPyrLK(a, b, pts, None, winSize=(13, 13), maxLevel=3); d = (q - pts)[ok.ravel() == 1].reshape(-1, 2); p = pts[ok.ravel() == 1].reshape(-1, 2)
@@ -64,10 +75,10 @@ class Finder:
         if not len(st): return out
         cx, cy = st[:, 0] + st[:, 2] / 2, st[:, 1] + st[:, 3] / 2; rank = -np.minimum(st[:, 4], 150).astype(float)
         for t in self.things: rank -= (250 if t is mine else 60) * ((np.abs(cx - t.x) < t.w + 12) & (np.abs(cy - t.y) < t.h + 12))
-        for i in np.argsort(rank, kind="stable")[:14]:
+        for i in np.argsort(rank, kind="stable")[:6 if mine and mine.score > 4 and not mine.gone else 11]:
             x, y, w, h, area = st[i]; q = 2 if min(w, h) >= 9 else 1; A, B = (prev, img) if q == 1 else self.halves(prev); hh, ww = A.shape[:2]
             x0, y0, x1, y1 = max(0, x - 1) // q, max(0, y - 1) // q, min(ww, -(-(x + w + 1) // q)), min(hh, -(-(y + h + 1) // q)); a0, b0, a1, b1 = max(0, x0 - R // q), max(0, y0 - R // q), min(ww, x1 + R // q), min(hh, y1 + R // q); T = B[y0:y1, x0:x1]
-            rms = lambda P: np.sqrt(np.maximum(cv2.matchTemplate(P[b0:b1, a0:a1], T, cv2.TM_SQDIFF), 0) / (3 * T.shape[0] * T.shape[1])); err = rms(A); here = err[y0 - b0, x0 - a0]; now = rms(B)
+            rms = lambda P: np.sqrt(np.maximum(cv2.matchTemplate(P[b0:b1, a0:a1], T, cv2.TM_SQDIFF), 0) / (3 * T.shape[0] * T.shape[1])); err = rms(A); here = err[y0 - b0, x0 - a0]; now = rms(B) if err.min() < .6 * here else 0.
             err = np.where(now > np.maximum(1.5 * err, .35 * here), err, 99.)                      # where it came from it must be gone now: this keeps out the bare floor, which looks the same in many places
             yy, xx = np.ogrid[:err.shape[0], :err.shape[1]]; j = int((err + .06 * q * np.hypot(yy - (y0 - b0), xx - (x0 - a0))).argmin()); r, c = divmod(j, err.shape[1])
             vx, vy = float(x0 - (a0 + c)) * q, float(y0 - (b0 + r)) * q
@@ -108,18 +119,22 @@ class Finder:
 
     def locked(self, g, prev_moved):
         """Things that stay where they are on the screen while the world scrolls by: the figure in the middle, but also numbers and frames."""
-        e = self.e; still = (cv2.absdiff(e.img, e.prev_img).max(2) < 22) & prev_moved; self.stay = still.astype(np.float32) if self.stay is None or self.stay.shape != still.shape else .8 * self.stay + .2 * still
+        e = self.e; still = (apart(e.img, e.prev_img) < 22) & prev_moved; self.stay = still.astype(np.float32) if self.stay is None or self.stay.shape != still.shape else .8 * self.stay + .2 * still
         return still
 
     def look(self, push):
         e = self.e; push, self.before = self.before, push; eff = np.array(push, float); n = np.hypot(*eff); eff = self.eff = eff / n if n else eff; self.scroll = self.moved = (0.0, 0.0); k = e.k
         if e.prev_img is None or e.prev_img.shape != e.img.shape: return self.tell()
-        self.lurch = False; d = cv2.absdiff(e.img, e.prev_img).max(2) > 26; share = float(d.mean())
+        self.lurch = False; d = apart(e.img, e.prev_img) > 26; share = float(d.mean())
         if share > .85: self.things = []; self.me = None; return self.tell()                     # another page
-        g = self.scrolled(d); H, W = d.shape; ev = []
-        if g is not None:
-            M = np.float32([[1, 0, g[0]], [0, 1, g[1]]]); was = cv2.warpAffine(e.prev_img, M, (W, H), borderMode=cv2.BORDER_REPLICATE); rest = cv2.absdiff(e.img, was).max(2) > 26
-            if rest[d].mean() > .75: g = None                                                      # that did not explain the picture
+        H, W = d.shape; ev = []; best = None
+        for g in self.guesses(d, push):                                                             # the first movement of the whole picture that explains most of the change
+            M = np.float32([[1, 0, g[0]], [0, 1, g[1]]]); was = cv2.warpAffine(e.prev_img, M, (W, H), borderMode=cv2.BORDER_REPLICATE); rest = apart(e.img, was) > 26
+            left = float(rest[d].mean())
+            if left < (.75 if best is None else best[0] - .1): best = (left, g, was, rest)
+            if left < .4: break
+        g = None
+        if best: _, g, was, rest = best; self.steps[push] = g
         if g is not None:
             self.scroll = (float(g[0]) * k, float(g[1]) * k); along = -(g[0] * eff[0] + g[1] * eff[1]) / (np.hypot(*g) + 1e-6)
             if n: q = push; self.camera_votes[q] = max(-3, min(4, self.camera_votes.get(q, 0) + (1 if along > .8 else -.7)))
@@ -200,7 +215,7 @@ class Finder:
     def shoot(self, t):
         """Remember what it looks like now: a few pictures, for it may turn round or wave its arms."""
         q = self.cut(t); t.when = self.e.img
-        if q is not None and q.std() > 4: t.pics = [q] + [p for p in t.pics if p.shape != q.shape or float(np.abs(p.astype(int) - q).mean()) > 9][:3]
+        if q is not None and q.std() > 4: t.pics = [q] + [p for p in t.pics if p.shape != q.shape or cv2.norm(p, q, cv2.NORM_L1) / q.size > 9][:3]
     def recall(self, t):
         """Something new. If it looks like a thing we lost, it has what that one had earned: figures come back at another place."""
         if not t.pics: return
@@ -243,7 +258,7 @@ class Finder:
         if abs(a.w - b.w) > 3 + .35 * max(a.w, b.w) or abs(a.h - b.h) > 3 + .35 * max(a.h, b.h): return False
         return any(self.differ(p, q) < 24 for p in a.pics for q in b.pics)
     def differ(self, p, q):
-        a, b = min(p.shape[0], q.shape[0]), min(p.shape[1], q.shape[1]); mid = lambda z: z[(z.shape[0] - a) // 2:(z.shape[0] - a) // 2 + a, (z.shape[1] - b) // 2:(z.shape[1] - b) // 2 + b].astype(int); return float(np.abs(mid(p) - mid(q)).mean())
+        a, b = min(p.shape[0], q.shape[0]), min(p.shape[1], q.shape[1]); mid = lambda z: z[(z.shape[0] - a) // 2:(z.shape[0] - a) // 2 + a, (z.shape[1] - b) // 2:(z.shape[1] - b) // 2 + b]; return cv2.norm(mid(p), mid(q), cv2.NORM_L1) / (3 * a * b)
     def may_replace(self, t, m):
         """Is t us rather than m, whom we took for ourselves until now? What it earned itself counts, not what it was given for its looks."""
         proved = len(t.own) > 1 and sum(t.own.values()) > 2.4

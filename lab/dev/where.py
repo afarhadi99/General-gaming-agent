@@ -1,8 +1,9 @@
 """Where is the figure we steer, really? A measuring tool for harness/finder.py. The truth below is read out of the game for the test only; the agent never sees it.
 
     python lab/dev/where.py record <folder> [games] [seeds] [seconds]     plays with aimless walking (runs, stops, taps, the button) and keeps every picture with the truth
+    python lab/dev/where.py record <folder ending in -play> ...           the same with the real player: how often does it know where it is, and what does it score
     python lab/dev/where.py score <folder> [games] [--old]                replays the pictures to the finder (or to whoami.Avatar) and compares"""
-import json, os, random, subprocess, sys, time
+import collections, json, os, random, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]; sys.path[:0] = [str(ROOT / "harness"), str(ROOT / "lab")]
@@ -43,9 +44,14 @@ def record(job):
             if self.kind == "rest": return p.hold([b.fire] if b.fire and self.n % 2 else (), 200)
             return p.hold(b.dirs[self.way], 100 if self.kind == "tap" else 400)
     patch, js = TRUTH[g]; G = arena.GAMES[g]; G["patch"] = G["patch"] + patch; G["also"] = "(()=>{try{return " + js + "}catch(e){return 'E '+e}})()"
-    a = Agent(); a.params["general"] = "wander"; hands.parts.update({w: Aimless for w in hands.WAYS})
-    with sync_playwright() as pw: b = arena.launch(pw); r = arena.play(b, g, a, seconds, s, Path(folder), None, True); b.close()
+    a = Agent(); a.params["general"] = "wander"; own = folder.endswith("-play"); hands.parts.update({w: Aimless for w in hands.WAYS if not own})
+    with sync_playwright() as pw: b = arena.launch(pw); r = arena.play(b, g, a, seconds, s, Path(folder), None, not folder.endswith("-play")); b.close()
     L = [json.loads(l) for l in (Path(folder) / f"{g}-s{s}.jsonl").read_text().splitlines()]; ok = [l for l in L if isinstance(l["also"], list)]; bad = {l["also"] for l in L if isinstance(l["also"], str)}
+    if own:                                                                                        # what the real player believed, next to the truth
+        import re; V = arena.GAMES[g]["viewport"][0]; n = collections.Counter()
+        for l in ok:
+            m = re.search(r"@(-?\d+),(-?\d+)", l["note"]); q = l["also"]; n["silent" if not m else "right" if abs(int(m[1]) - q[0]) < max(q[2], .03 * V) and abs(int(m[2]) - q[1]) < max(q[3], .03 * V) else "wrong"] += 1
+        print(f"{g:16} s{s} right {n['right'] / len(ok):.2f} wrong {n['wrong'] / len(ok):.2f} silent {n['silent'] / len(ok):.2f}  raw {r['raw']:g}  ms {r['ms_p50']} {r['ms_p95']}", r["crashes"][:1], flush=True); return
     print(f"{g} s{s}: {len(L)} pictures, truth in {len(ok)}, raw {r['raw']}", r["crashes"][:1], list(bad)[:2], r["page_errors"][:1], flush=True)
 
 def replay(job):
