@@ -1,6 +1,6 @@
 # Games tested
 
-57 games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.
+62 games. The same list with goals and links is in [games/games.csv](games/games.csv), which opens as a spreadsheet.
 
 - **Baseline** and **Now** are average points over two full 10-minute runs, the length Kaggle plays: the first agent, then the best one.
 - **Score** puts every game on one scale. 1.00 is our rough guess at a good player's 10 minutes, not a measured human score.
@@ -56,18 +56,23 @@ Average score: 0.06 at baseline, 0.97 now, with v20.
 | [Rainbow Dash Runner](https://js13kgames.com/2026/games/rainbow-dash-runner) | Runner | The game starts by itself. Left and right arrows change lanes. Up arrow or Space jumps. Click to play again after a game over. | 42 | 38 | 0.9 times | 0.25 |
 | [Golfrog](https://play.js13kgames.com/golfrog/) | Sports | Drag with the mouse to aim and release to jump: a longer drag jumps further. Hold the mouse button in the air to dive and bounce. Click the Continue button after each hole. | – | 3 | Not compared | 0.25 |
 | [Unicorn Flip](https://js13kgames.com/2026/games/unicorn-flip) | Runner | Press Space or click to start, to flip gravity, and to play again after a game over. | 120 | 116 | Same | 0.23 |
+| [Cattlost](https://github.com/js13kGames/games/tree/main/games/cattlost) | collect | Arrow keys move one step per press. Space starts the game, R starts again. | 2.7 | 5 | 1.9 times | 0.18 |
 | [Kandi Runner](https://github.com/straker/endless-runner-html5-game/tree/master/part3) | Runner | Click Start Game to begin. Space jumps, and a longer press jumps higher. Click Try again after a game over. | 0 | 53 | From 0 | 0.18 |
 | [Balloon Pop](https://github.com/maaz-star/BallonPop) | Reaction | Click a balloon to pop it. Click Start Game to start, and Play Again after a round. | 3.7 | 6 | 1.6 times | 0.17 |
 | [Slither Clone](https://github.com/knagaitsev/slither.io-clone/tree/master/slither-io) | Snake | The snake always moves forward and turns toward the mouse pointer. Hold Space to go faster. | 13 | 3 | 0.2 times | 0.15 |
+| [canvas-game-bootstrap](https://github.com/jlongster/canvas-game-bootstrap) | shooter | Move with the arrow keys or WASD. Shoot with Space. The Play Again button starts a new game. | 333 | 18,667 | 56.0 times | 0.15 |
+| [Cable in forest](https://github.com/js13kGames/games/tree/main/games/cable-in-forest) | run | Left and right arrow keys steer, up runs faster, down turns back. | 257 | 257 | Same | 0.14 |
 | [racer (js13k)](https://github.com/js13kGames/games/tree/main/games/racer) | Racing | Arrow keys drive: up accelerates, down brakes, left and right steer. X is turbo, Z is the handbrake. Press X to start. When the race is over, press Z to restart. | – | 1,277 | Not compared | 0.11 |
 | [Cat Survivors](https://github.com/js13kGames/games/tree/main/games/cat-survivors) | Survival | Arrow keys or WASD move. Click an upgrade to choose it. Click to start and to continue after a game. | 35 | 5.7 | 0.2 times | 0.09 |
 | [Black Cat Survivor](https://github.com/js13kGames/games/tree/main/games/black-cat-survivor) | Survival | Arrow keys or WASD move. Space restarts after a game. | 4 | 3.7 | 0.9 times | 0.06 |
 | [Infinite Mario](https://github.com/robertkleffner/mariohtml5) | Platformer | Left and right arrows move. S jumps, higher when held. Hold A to go faster. On the map between levels the arrow keys walk along the paths and S enters a level. S also starts a new game. | – | 55 | Not compared | 0.06 |
 | [Mario.js](https://github.com/reruns/mario) | Platformer | Left and right arrows move. X jumps, higher when held. Hold Z to go faster. Down arrow ducks and goes into some pipes. The level starts by itself. | – | 53 | Not compared | 0.05 |
 | [Catch the Falling Object](https://github.com/luma-xdev/catch-the-falling-object) | Reaction | Hold the left mouse button and drag left and right across the game area to move the basket, or press the left and right arrows: each press is one step. Click Start Game to start, and Play Again after a round. | 0 | 2 | From 0 | 0.03 |
+| [Wandermaze](https://github.com/js13kGames/games/tree/main/games/wandermaze) | maze | Arrow keys move one square per press. The Restart button starts again. | 0 | 0.3 | From 0 | 0.01 |
 | [Dodger](https://github.com/js13kGames/games/tree/main/games/dodger) | Dodge | Arrow keys move in 8 directions. Enter starts and plays again. | 6.7 | 1 | 0.1 times | 0.00 |
 | [Floor Thirteen](https://js13kgames.com/entries/floor-thirteen) | Shooter | Arrow keys move. X fires, C reloads. V picks up what you stand on, and takes the elevator. Space starts the game and starts again after you die. | – | 65 | Not compared | 0.00 |
 | [Big Fish](https://github.com/js13kGames/games/tree/main/games/big-fish) | Eat | Arrow keys swim. Click Play! to start and Restart to play again. | 0 | 0 | Not scoring yet | 0.00 |
+| [CastleRun Maze](https://github.com/js13kGames/games/tree/main/games/castlerun-maze) | maze | Arrow keys move one square per press. | 0 | 0 | Not scoring yet | 0.00 |
 | [Whack-A-Mole](https://github.com/SiliconValley007/Whack-A-Mole) | Reaction | Click a mole to hit it. Click Play to start and Play Again after a round. The first time there is a short lesson: click Next, then Practice, or click Skip. P or Escape pauses. | 0 | 0 | Not scoring yet | 0.00 |
 
 ## The real Kaggle games
