@@ -52,12 +52,12 @@ class Hand(Wander):
         if q: self.why = "a button that nobody has pressed"; self.last = None; p = self.prog().click(*q).hold((), 400); p.commit = True; return p
         self.won += self.got if self.a.watcher.sure else 0; r = NONE
         for _ in range(3):
-            if self.way is None or t > self.end and not getattr(self.crew.get(self.way), "busy", False): self.choose(t)
+            if self.way is None or t > self.end and (t > self.end + 6 or not getattr(self.crew.get(self.way), "busy", False)): self.choose(t)
             if self.way == "other": break
             p = self.crew.get(self.way) or self.crew.setdefault(self.way, self.make(self.way)); r = p.go()
             if not isinstance(r, str): break
             self.turns_.tell(self.way, 0.0 if p.lends else -.6)
-            if p.lends and "volley" in self.prior: p.lends = False; self.way = "volley"; self.won = 0.0; self.from_ = (t, self.a.watcher.points); self.end = t + 1.5 * self.TURN; continue
+            if p.lends and "volley" in self.prior: p.lends = False; self.rates.setdefault(self.way, 0.0); self.way = "volley"; self.won = 0.0; self.from_ = (t, self.a.watcher.points); self.end = t + 1.5 * self.TURN; continue
             self.rates.setdefault(self.way, 0.0); self.way = None                  # it finds nothing to work with
         self.settled = self.way not in (None, "other") and (self.crew[self.way].sees or self.crew[self.way].busy)
         if self.settled: self.alive = t
@@ -186,7 +186,8 @@ class Cut(Player):
     REACH = .05
     def bad(s, o, k): return s.h.taste.get(k, 0) < -.5 or s.h.shade(o) in s.h.bad_shades
     def go(s):
-        e, h, t, W = s.eye, s.h, s.eye.t, s.eye.W; new = [o for o in e.track(e.movers(10)) if .0002 * W * e.H < o.w * o.h and o.w < .3 * W and o.h < .4 * e.H]; s.cuts = [q for q in s.cuts if t - q[0] < 1.4]; h.close = [k for u, k in s.cuts if t - u > .2]
+        e, h, t, W = s.eye, s.h, s.eye.t, s.eye.W; new = [o for o in e.track(e.movers(10)) if .0002 * W * e.H < o.w * o.h and o.w < .3 * W and o.h < .4 * e.H]; s.cuts = [q for q in s.cuts if t - q[0] < 1.4]; h.close = []      # a game mostly ends by what we missed, so what we cut last is not to blame
+        for k in list(h.taste): h.taste[k] *= .998                             # and one mistake is forgotten in the end
         if h.got > 0:
             for _, k in s.cuts: h.taste[k] = min(3, h.taste.get(k, 0) + .3)
             s.proof = 1.0
