@@ -154,7 +154,7 @@ class Grid:
         G = s.groups(K); keys = {c: s.key(K, G, c) for c in cells if (state, c, s.used) not in s.tried}
         if not keys: return None, ""
         most = G.max(); near = s.h.busy(s) if s.used is not None else {}
-        value = {k: s.sort.value(k[0]) + s.size.value(k[1]) + .4 * k[1] / most + .25 / (1 + s.sort.n.get(k[0], 0)) ** .5 + .15 / (1 + s.size.n.get(k[1], 0)) ** .5 for k in set(keys.values())}
+        value = {k: s.sort.value(k[0]) + s.size.value(k[1]) + .4 * k[1] / most + (.25 if s.restless < 3 else 0) / (1 + s.sort.n.get(k[0], 0)) ** .5 + .15 / (1 + s.size.n.get(k[1], 0)) ** .5 for k in set(keys.values())}
         c = max(keys, key=lambda c: value[keys[c]] + near.get(c, 0) + .05 * s.h.rng.random()); return c, f"grid: kind {keys[c][0]} in groups of {keys[c][1]}, {s.flat} duds" + f", with {s.used}" * (s.used is not None)
     def shelf(s):
         """What stands beside the board and may be taken up: seeds, pieces, tools, towers. By its looks, so that we know it again."""
