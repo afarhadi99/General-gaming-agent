@@ -184,11 +184,11 @@ class Finder:
                 if abs(x - m.x) < 3 + .2 * m.w and abs(y - m.y) < 3 + .2 * m.h: m.gone = 0; self.shoot(m); break      # turned round on the spot
                 q = Thing(x, y, m.w, m.h); c = self.cut(q)
                 if c is not None and min(self.differ(c, p) for p in m.pics) < 18: m.x, m.y, m.gone, m.idle, m.go = x, y, 0, 0, None; self.shoot(m); break      # back at another place
-        if m and m.gone and n == 1 and not g.any():                                                 # we do not look the same any more, but a change that touches us reaches one step ahead, our way
+        for m in [q for q in ([m] if m else self.top) if q.gone and n == 1 and not g.any()]:                                                 # we do not look the same any more, but a change that touches us reaches one step ahead, our way
             for x, y, w, h, vx, *_ in ev:
                 if vx is not None: continue
                 ahead = (x - m.x) * eff[0] + (y - m.y) * eff[1] + (w if eff[0] else h) / 2 - (m.w if eff[0] else m.h) / 2; side = abs((x - m.x) * eff[1]) + abs((y - m.y) * eff[0]) - (h if eff[0] else w) / 2; back = abs((x - m.x) * eff[0] + (y - m.y) * eff[1]) - (w if eff[0] else h) / 2
-                if 3 < ahead <= self.REACH and side < 2 and back < m.w / 2 + 2: m.x += eff[0] * ahead; m.y += eff[1] * ahead; m.idle = m.gone = 0; self.credit(m, eff * ahead, push, eff, n, .5); self.went(eff * ahead); self.shoot(m); break
+                if 3 < ahead <= self.REACH and side < 2 and back < m.w / 2 + 2: m.x += eff[0] * ahead; m.y += eff[1] * ahead; m.idle = m.gone = 0; self.credit(m, eff * ahead, push, eff, n, .5); m is self.me and self.went(eff * ahead); self.shoot(m); break
         for i, (x, y, w, h, vx, vy, *faint) in enumerate(ev):
             if i in used or vx is None or self.lurch: continue
             fixed = g.any() and vx == 0 and vy == 0; t = Thing(x, y, w, h); t.seen = e.t; self.shoot(t); self.recall(t); self.credit(t, np.array([vx, vy]) if not fixed else -g, push, eff, n, .5 if faint else 1.); self.things.append(t)

@@ -46,7 +46,7 @@ class Hand(Wander):
             if w: self.kinds.note(self.kinds.died, self.kind_at(self.me_at + np.array(VEC[w]) * self.cell, 2))
             for look, d in self.close: self.harm[look] = self.harm.get(look, 0) + 1
         self.find.forget(); self.fresh_start(); super().game_over()
-    close = (); pause = alive = -9.0
+    run = None; close = (); pause = alive = -9.0
     def do(self):
         if not self.active: return super().do()
         at = self.find.look(finder.pushed(self.a)); f = self.find; e = self.eye; self.shift += np.array(f.scroll) / e.k      # how far the world has moved over the screen
@@ -135,7 +135,10 @@ class Hand(Wander):
             self.leg = getattr(self, "leg", 0) - 1
             if self.leg < 0 or self.stuck > 1 or not self.way: self.leg = self.rng.randint(1, 7); self.way = self.rng.choice([w for w in WAYS if w != self.way])
             self.why = "nothing gained: walking about, " + self.way; return self.go(self.way, c, self.leg + 1)
+        run = self.run; steps = max(1, int(round(dist / c)))
+        if run and run[1] - steps > 2 and self.stuck == 0 and way == run[0] and not any(q[5] < 8 * size for q in foes): self.run = (run[0], run[1] - steps); self.why = f"on along the way: {run[0]} for {run[1]}"; return self.go(run[0], c, run[1])      # nothing new: no need to think again
         w, far, goal = self.plan_way(K, x0, y0, si, sj, mi, mj, foes, t)
+        self.run = (w, far) if w else None
         if w is None: w = self.rng.choice(WAYS); self.why = "nowhere to go: " + w; return self.go(w, c, 1)
         self.why = f"{goal} {w} for {far}, size {c:.0f}, {len(foes)} moving"; return self.go(w, c, far)
 
