@@ -1,0 +1,25 @@
+{
+ "human": 400,
+ "human10": 2000,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/orbiter/index.html",
+ "title": "Orbiter",
+ "genre": "Arcade",
+ "link": "https://github.com/js13kGames/games/tree/main/games/orbiter",
+ "description": "A ship circles a planet by itself. Fire the engine to climb to a wider orbit, let go to sink again. Collect the coloured dots and dodge the meteors that cross the sky. A crash ends the run. Score is 50 points for each trip round the planet and 5 for each dot in the best run.",
+ "controls": "Hold any key, such as Space, to fire the engine. Click to start again after a crash.",
+ "read": "globalThis.__s||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [
+  [
+   "games/orbiter/index.html",
+   "i.score=Math.floor(50*y+5*g.length),",
+   "i.score=Math.floor(50*y+5*g.length),globalThis.__s=i.score,"
+  ]
+ ],
+ "group": "added"
+}

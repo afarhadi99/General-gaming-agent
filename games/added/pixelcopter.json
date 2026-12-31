@@ -1,0 +1,19 @@
+{
+ "human": 150,
+ "human10": 400,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/pixel-copter/index.html",
+ "title": "Pixel-copter",
+ "genre": "Arcade",
+ "link": "https://github.com/js13kGames/games/tree/main/games/pixel-copter",
+ "description": "A helicopter flies through a cave to the right. Thrust lifts it and it sinks without thrust. Fly between the floor and the ceiling, past the blocks, and pick up fuel before it runs out. A crash ends the flight. Score is the distance flown in the best flight.",
+ "controls": "Click Begin to start. Hold Space for thrust and release it to sink. Click Play Again after a crash.",
+ "read": "parseFloat((document.getElementById('distance').textContent.match(/[\\d.]+/)||[0])[0])||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

@@ -1,0 +1,25 @@
+{
+ "human": 30,
+ "human10": 200,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/packet-jumpr/index.html",
+ "title": "Packet Jumpr",
+ "genre": "Arcade",
+ "link": "https://github.com/js13kGames/games/tree/main/games/packet-jumpr",
+ "description": "A box bounces on a row of bricks with letters that spell web addresses. The bricks move to the left only while you hold the button. Land on the bricks and not in the gaps. Falling down ends the run. Score is the number of bricks passed.",
+ "controls": "Hold Space or the mouse button to move on, release it to stay. Click Play or press Space to start and to try again.",
+ "read": "globalThis.__s||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [
+  [
+   "games/packet-jumpr/index.js",
+   "this.bricks.ll==this.bricks.d[2]+1&&(this.won=!0)",
+   "globalThis.__s=Math.max(globalThis.__s||0,this.bricks.d[2]),this.bricks.ll==this.bricks.d[2]+1&&(this.won=!0)"
+  ]
+ ],
+ "group": "added"
+}

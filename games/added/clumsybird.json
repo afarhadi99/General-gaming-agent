@@ -1,0 +1,19 @@
+{
+ "human": 12,
+ "human10": 48,
+ "repo": "ellisonleao/clumsy-bird",
+ "commit": "fae3d487d5102af29fb3f78431cbd45e9b83aed3",
+ "entry": "index.html",
+ "title": "Clumsy Bird",
+ "genre": "Arcade",
+ "link": "https://github.com/ellisonleao/clumsy-bird",
+ "description": "A bird flies to the right through gaps between pairs of pipes. Hitting a pipe or the ground ends the flight. Score is the most pipes passed in one flight.",
+ "controls": "Press Space or Enter to start and to go on after a crash. Space or a click flaps.",
+ "read": "Number(game.data.steps)||0",
+ "viewport": [
+  900,
+  600
+ ],
+ "patch": [],
+ "group": "added"
+}
