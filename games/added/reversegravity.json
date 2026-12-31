@@ -1,0 +1,19 @@
+{
+ "human": 2000,
+ "human10": 8000,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/reverse-gravity/index.html",
+ "title": "Reverse Gravity",
+ "genre": "Runner",
+ "link": "https://github.com/js13kGames/games/tree/main/games/reverse-gravity",
+ "description": "A figure runs to the right by itself. Turn gravity over to walk on the ceiling or on the floor and stay clear of the holes and spikes. Falling out of the picture or hitting things ends the run. Score is the distance in metres in the best run.",
+ "controls": "Click to start. Space jumps, Enter turns gravity over. Click Play Again after a game over.",
+ "read": "Number(g.s)||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

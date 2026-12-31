@@ -22,6 +22,8 @@ def way(b):
     menu = bool(says) and all(re.search(r"\bstart|\brestart|\bagain\b|\bbegin|\bmenu|\bbutton\b|\bplay\b|\bnew game|\bcontinue|\bnext\b|\bok\b|\bfocus", q) for q in says)
     if (D or act) and point <= {"click"} and (menu or not b.mouse and not b.clicks_act): point, b_mouse = set(), False      # a click that only starts the game, or starts it again, is no control
     else: b_mouse = b.mouse
+    if not D and point & {"drag", "draw", "swipe"} and not b.mash: return "drag"                                # a key beside a drag only cancels or resets
+    if not D and not act and not point and b.act: return "press"                                               # one key that starts the game and also plays it
     if D and (b.gas or b.has(r"\bsteer(?:s|ing)? (?:the )?(?:car|truck|bike|wheel|kart)")) and b.has(VEHICLE): return "drive"
     if not D: return "press" if act or not (point or b_mouse) else "drag" if point & {"drag", "draw", "swipe"} or not point & {"click", "hold"} else "click"
     if four and (b_mouse or point) and not b.jump: return "aim"

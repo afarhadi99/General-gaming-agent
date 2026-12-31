@@ -1,0 +1,19 @@
+{
+ "human": 10,
+ "human10": 40,
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/flappy-ball/index.html",
+ "title": "Flappy Ball",
+ "genre": "Arcade",
+ "link": "https://github.com/js13kGames/games/tree/main/games/flappy-ball",
+ "description": "A ball falls down and every press makes it jump. Bring it through the rings from below. Missing a ring or falling out of the picture ends the game. Score is the number of rings passed in the best game.",
+ "controls": "Press Space to start, to jump and to play again after a game over. Clicking does the same.",
+ "read": "Number(objectFactory.score)||0",
+ "viewport": [
+  480,
+  720
+ ],
+ "patch": [],
+ "group": "added"
+}
