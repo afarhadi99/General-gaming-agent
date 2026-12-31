@@ -1,0 +1,19 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "group": "added",
+ "entry": "games/triskaidekapool/index.html",
+ "title": "TriskaidekaPool",
+ "genre": "Sports",
+ "link": "https://play.js13kgames.com/triskaidekapool/",
+ "description": "Pool with a white cue ball and balls numbered 0 to 13. Shoot the cue ball so that the numbered balls fall into the pockets, in order from 0 to 13. Balls sunk out of order bring no points. Score is points in the best game.",
+ "controls": "Click to start. Hold the left mouse button and drag to aim the cue ball, release to shoot: further away from the ball shoots harder. Click to start again after a game.",
+ "read": "Number(game.C)||0",
+ "human": 8,
+ "human10": 40,
+ "patch": [],
+ "viewport": [
+  640,
+  720
+ ]
+}

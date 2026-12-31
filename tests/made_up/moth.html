@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><body><script>
+const opt = {title: 'Moth', play: ['Start', 400, 330], retry: ['Turn back', 400, 400], lost: 'The hive is cold', back: '#f3e9c8',
+start(G) { G.p = 4; G.x = 100; G.y = 300; G.fl = []; G.t0 = 0; G.food = 100; }, click(G) { if (G.p < 4) G.p++; },
+step(G) { if (G.p < 4) { ['Winter is near and the hive is hungry.', 'You are the last bee that can still fly.', 'Visit the flowers and bring nectar home.', 'Do not rest for long.'].slice(0, G.p + 1).forEach((s, i) => text(s, 100, 200 + 40 * i, 24, '#432')); text('click to turn the page', 400, 520, 18, '#a86', 'center'); return; }
+  while (G.fl.length < 5) G.fl.push([rnd(40, 760), rnd(80, 560), ['#d4c', '#46d', '#e70'][R() * 3 | 0]]); const dx = mouse.x - G.x, dy = mouse.y - G.y, d = Math.hypot(dx, dy); if (d > 4) { G.x += dx / d * 4; G.y += dy / d * 4; }
+  for (const f of G.fl) { disc(f[0], f[1], 14, f[2]); disc(f[0], f[1], 5, '#fe6'); if (Math.hypot(f[0] - G.x, f[1] - G.y) < 24) { f[3] = 1; add(1); G.food = Math.min(100, G.food + 12); } } G.fl = G.fl.filter(f => !f[3]); G.food -= .12 + G.t / 900; if (G.food < 0) end(); disc(G.x, G.y, 11, '#222'); disc(G.x + 4, G.y, 6, '#fb0'); box(300, 20, 200 * Math.max(0, G.food) / 100, 12, '#c73'); }, hud(G) { text('Nectar ' + G.score, 16, 34, 24, '#432'); }
+};
+</script><script src=lib.js></script>

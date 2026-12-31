@@ -58,7 +58,7 @@ class T(unittest.TestCase):
             for how in ("direct", "guided"):
                 f = Fake(lambda o: (list(o)[len(f.asked) % len(o)], .5)); a, _ = play(g, how, f, 40)
                 if a.skill.can: self.assertTrue(f.asked, g); self.assertTrue(all("wait" in o for _, o in f.asked)); self.assertLess(max(len(s) for s, _ in f.asked), 1500)
-                else: self.assertIn(g, ("putt",))
+                else: self.assertIn("drag", a.brief.point, g)                                       # dragging has no list yet: our own player does it
     def test_guided_goes_and_avoids(self):
         """The mover walks towards what was chosen, once it knows which one we are."""
         def side(want):
