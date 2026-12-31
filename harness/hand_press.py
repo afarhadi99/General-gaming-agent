@@ -32,8 +32,8 @@ class Hand(Wander):
         self.mash = b.mash or b.has(r"\bas (?:often|fast|quickly|many times) as\b|\b(?:rapidly|repeatedly|mash)\b"); self.best_run = b.has(r"\b(?:best|longest|highest|one|single) (?:run|flight|game|life|round|try)\b")
         self.purses = {}; self.now = None; self.since = self.last_t = -9.0; self.life = 0; self.won = 0.0; self.start_points = 0; self.down = False; self.phase = 0; self.long = 0.0; self.starts = 0; self.counted_at = 0
         self.guests = {}                                                       # players that exist already and need nothing but several keys, or a thing to press and a shop
-        if len(self.press_keys) > 2: self.guests["lanes"] = reaction.Rhythm(a)
-        if self.shop and self.mash: self.guests["shop"] = reaction.Clicker(a)
+        if a.params.get("guests", True) and len(self.press_keys) > 2: self.guests["lanes"] = reaction.Rhythm(a)
+        if a.params.get("guests", True) and self.shop and self.mash: self.guests["shop"] = reaction.Clicker(a)
         self.answer = Answer(a.eye); self.ahead = Ahead(a.eye, self.answer); self.settled = True
     def game_over(self): self.end(True)
     def end(self, dead):

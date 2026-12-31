@@ -7,7 +7,7 @@
 
 A part lives in hand_<way>.py and holds a class Hand, made from skills.Wander. Where a file is missing, or a part has no answer, Wander plays as before.
 It plays wherever no special skill fits. It must never know a particular game: only what the brief names and what the picture shows."""
-import importlib
+import importlib, re
 from pathlib import Path
 import skills
 WAYS = ("walk", "side", "aim", "drive", "click", "drag", "press")
@@ -18,12 +18,15 @@ def way(b):
     if b.types: return None
     D = set(b.dirs); four = {"left", "right", "up", "down"} <= D; side = {"left", "right"} <= D
     starts = {k for g, k in [*b.first, *b.again] if g == "key"} | set(b.start); act = [k for k in dict.fromkeys((b.act, b.fire, b.jump, *b.other)) if k and not str(k).startswith("@") and (k not in starts or k in b.both)]; point = set(b.point)
-    if (D or act) and not b.mouse and not b.clicks_act and point <= {"click"}: point = set()                     # a click that only starts the game is no control
+    says = [q for q in re.split(r"[.;!]", b.controls.lower()) if re.search(r"\bclick|\btap|\bpress(?:es)? the .*button", q)]
+    menu = bool(says) and all(re.search(r"\bstart|\brestart|\bagain\b|\bbegin|\bmenu|\bbutton\b|\bplay\b|\bnew game|\bcontinue|\bnext\b|\bok\b|\bfocus", q) for q in says)
+    if (D or act) and point <= {"click"} and (menu or not b.mouse and not b.clicks_act): point, b_mouse = set(), False      # a click that only starts the game, or starts it again, is no control
+    else: b_mouse = b.mouse
     if not D and point & {"drag", "draw", "swipe"} and not b.mash: return "drag"                                # a key beside a drag only cancels or resets
     if not D and not act and not point and b.act: return "press"                                               # one key that starts the game and also plays it
     if D and (b.gas or b.has(r"\bsteer(?:s|ing)? (?:the )?(?:car|truck|bike|wheel|kart)")) and b.has(VEHICLE): return "drive"
-    if not D: return "press" if act or not (point or b.mouse) else "drag" if point & {"drag", "draw", "swipe"} or not point & {"click", "hold"} else "click"
-    if four and (b.mouse or point) and not b.jump: return "aim"
+    if not D: return "press" if act or not (point or b_mouse) else "drag" if point & {"drag", "draw", "swipe"} or not point & {"click", "hold"} else "click"
+    if four and (b_mouse or point) and not b.jump: return "aim"
     if b.jump or not four and side: return "side"
     return "walk"
 parts = {}
