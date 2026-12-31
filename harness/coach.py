@@ -52,7 +52,7 @@ class Coach:
         if s.long < 2: return
         s.games.setdefault(s.now, []).append(s.peak); s.games[s.now] = s.games[s.now][-12:]; s.top = max(s.top, s.peak); s.peak = 0; s.long = 0.0
         if not s.known() or s.duel and s.kind == "wander" and s.now in ("wander", "plain"): return
-        if s.now != s.kind and s.result(s.now) < .5 * s.result(s.kind) and s.time[s.now] > 10: s.home(); return
+        if s.now != s.kind and s.result(s.now) < .5 * s.result(s.kind) and s.time.get(s.now, 0) > 10: s.home(); return
         if s.last is not None and s.last > s.until and s.stale > s.patience(s.STALE): s.change()
     def known(s):
         """Is there a score we trust? With a model in the game, a number that keeps rising will do, also without a word beside it."""

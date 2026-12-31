@@ -1,6 +1,7 @@
 """Does Qwen3.8-Flash-Next, with our eyes and hands around it, play unknown games better than our general player, and than Drex? python gpu_qwen_test.py
 
-The agent of the repository with the vision model beside it (harness/model_player.py: actor, coach, turns). 150 seconds a game on the real clock, seed 10, in this order:
+The agent of the repository with the vision model beside it (harness/model_player.py: actor, coach, turns). It may correct the keys we read in the brief,
+but not hand the game to one of our skills: this is about how it plays. 150 seconds a game on the real clock, seed 10, in this order:
   1  the made-up games that no skill of ours fits        2  eight real games no skill was built for, where only the general player and the model may play
   3  the made-up games a skill fits, for as long as there is time
 The same agent without a model has played the same before (qwen_baseline.json; it also holds what the agent with Drex got on 30 December, where that is known).
@@ -26,7 +27,7 @@ def look(trace, log, real):
 def play(name, out):
     from gpu_test import OUT, keep, say
     where = json.loads((HERE / "harness/model.json").read_text()); f = OUT / f"qwen_{name}.log"
-    p = subprocess.Popen([sys.executable, str(HERE / "tests/play_made_up.py"), "one", str(SECONDS), "10", name, str(HERE / "harness"), str(out)], env={**os.environ, "MODEL_URL": where["url"], "MODEL_NAME": where["name"], "GENERAL": "wander" if name in REAL else "", "TRACE": "1", "PACE": "1", "OMP_NUM_THREADS": "2", "PYTHONHASHSEED": "0"}, stdout=open(f, "w"), stderr=subprocess.STDOUT, start_new_session=True); playing[:] = [p]
+    p = subprocess.Popen([sys.executable, str(HERE / "tests/play_made_up.py"), "one", str(SECONDS), "10", name, str(HERE / "harness"), str(out)], env={**os.environ, "MODEL_URL": where["url"], "MODEL_NAME": where["name"], "GENERAL": "wander" if name in REAL else "", "KEEP_KIND": "1", "TRACE": "1", "PACE": "1", "OMP_NUM_THREADS": "2", "PYTHONHASHSEED": "0"}, stdout=open(f, "w"), stderr=subprocess.STDOUT, start_new_session=True); playing[:] = [p]
     try: p.wait(1.6 * SECONDS + 60)
     except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGKILL); p.wait()
     playing.clear()
@@ -52,9 +53,9 @@ def sum_up(base):
     print(); say("3. WHO PLAYED WHEN (seconds: points earned meanwhile)"); table(["game", "who"], [[n, ", ".join(f"{w} {a}-{b}: {p:g}" for w, a, b, p in d["who"][:9])] for n, d in done.items()]); print(flush=True)
 
 if __name__ == "__main__":
-    import gpu_test as g, gpu_choice_test as two
+    import gpu_test as g
     from gpu_test import OUT, left, say
-    base = json.loads((HERE / "qwen_baseline.json").read_text()); made = json.loads((MADE / "games.json").read_text()); names = [n for n in os.environ.get("GAMES", ",".join(FIRST + REAL + [n for n in made if n not in FIRST])).split(",") if n]
+    base = json.loads((HERE / "qwen_baseline.json").read_text()); made = json.loads((MADE / "games.json").read_text()); names = [n for n in os.environ.get("GAMES", ",".join(FIRST + REAL + [n for n in made if n not in FIRST])).split(",") if n in base["without a model"]]
     link = HERE / "games/files/made+up"; link.parent.mkdir(parents=True, exist_ok=True); link.exists() or link.symlink_to(MADE)
     def guard():
         time.sleep(max(1, g.LONGEST - 25)); say("the time is up"); [os.killpg(p.pid, signal.SIGKILL) for p in playing]; sum_up(base); g.end("STOPPED: the time is up")

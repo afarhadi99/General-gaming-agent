@@ -58,13 +58,13 @@ the model `nace-ai/drex-max/Transformers/v1/1`. The games are our own (tests/mad
 Credits: how to load and ask the model follows the starter notebook of martynaplomecka. Drex Max is by Nace.AI (Open RAIL-M licence). The code here is our own."""
 
 def real_games(add, t):
-    """Eight real games for a private test. Their files stay out of the repository. Music is replaced by a few empty bytes: nobody hears it, and it would not fit."""
+    """Eight real games for a private test. Their files stay out of the repository. Long music is replaced by the game's own shortest sound: nobody hears it, it would not fit, and without a real sound file some games never finish loading."""
     from gpu_qwen_test import REAL
     for n in REAL:
         g = json.loads((ROOT / f"games/added/{n}.json").read_text()); add(ROOT / f"games/added/{n}.json", f"games/added/{n}.json"); base = ROOT / "games/files" / g["repo"].replace("/", "+"); home = (base / g["entry"]).parent; assert (base / g["entry"]).exists(), f"{n} is not here: python games/fetch.py --only {n}"
         for f in sorted(home.rglob("*")):
-            if not f.is_file() or {".git", "node_modules"} & set(f.relative_to(home).parts): continue
-            if f.suffix in (".mp3", ".ogg") and f.stat().st_size > 50_000: i = tarfile.TarInfo(str(f.relative_to(ROOT))); i.size = 64; t.addfile(i, io.BytesIO(bytes(64)))
+            if not f.is_file() or {".git", "node_modules"} & set(f.relative_to(home).parts) or f.name.startswith((".", "favicon", "touch-icon")): continue      # .c.png and the like are the gallery's own previews
+            if f.suffix in (".mp3", ".ogg") and f.stat().st_size > 50_000: add(min(home.rglob("*" + f.suffix), key=lambda q: q.stat().st_size), str(f.relative_to(ROOT)))
             else: add(f, str(f.relative_to(ROOT)))
 
 def pack(pages, play=False, which=""):
@@ -72,10 +72,10 @@ def pack(pages, play=False, which=""):
     with tarfile.open(fileobj=buf, mode="w") as t:
         def add(f, name): d = f.read_bytes(); i = tarfile.TarInfo(name); i.size = len(d); t.addfile(i, io.BytesIO(d))
         for f in sorted([*(ROOT / "harness").glob("*.py"), *(ROOT / "harness").glob("*.json")]): add(f, f"harness/{f.name}")
-        for f in ("gpu_test.py", "gpu_choice_test.py", "model_server.py", "decision_server.py", "official.py"): add(ROOT / "submit" / f, f)
+        for f in ("gpu_test.py", "model_server.py", *(("gpu_choice_test.py", "decision_server.py", "official.py") if which != "qwen" else ())): add(ROOT / "submit" / f, f)
         if play:
             for f in [*(ROOT / "tests/made_up").glob("*"), ROOT / "tests/play_made_up.py", ROOT / "tests/trace_whole.py", *(ROOT / "lab" / n for n in ("arena.py", "clock.js", "games.py", "protocol.py"))]: add(f, str(f.relative_to(ROOT)))
-            for f in ("gpu_play_test.py", "play_baseline.json", "gpu_whole_test.py", "whole_baseline.json"): add(ROOT / "submit" / f, f)
+            for f in ("gpu_play_test.py", "play_baseline.json", "gpu_whole_test.py", "whole_baseline.json") if which != "qwen" else (): add(ROOT / "submit" / f, f)
             if which == "qwen": real_games(add, t); [add(ROOT / "submit" / f, f) for f in ("gpu_qwen_test.py", "qwen_baseline.json")]
             i = tarfile.TarInfo("games/games.json"); i.size = 2; t.addfile(i, io.BytesIO(b"{}"))                       # none of the other games come along
         if which == "start": add(ROOT / "submit/gpu_start_test.py", "gpu_start_test.py")

@@ -106,6 +106,7 @@ class Adviser:
         self.since = max(a.play_since, a.eye.t - DOUBT / 2); full = a.brief.kind == "unknown"; self.accept(f, full); self.form = None if full else f
     def accept(self, f, full):
         a = self.a; old = a.brief; b, new = corrected(old, f, full)
+        if a.params.get("keep_kind"): b.kind, b.second = old.kind, None; new = new and any(getattr(b, k) != getattr(old, k) for k in ("dirs", "jump", "fire", "first", "again", "avoid", "start", "act", "click_start"))      # for tests: it may correct the keys, but not give the game to another skill
         if not new: self.told = "the model agrees with our reading"; a.second_choice(b.second); return
         self.told = f"the model reads {b.kind}, we read {old.kind}"; a.adopt(b)
     def turn(self, f, asked, t):
