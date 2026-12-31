@@ -61,9 +61,9 @@ class Hand(Wander):
     # -- we do not know who we are: push one way after another and see what obeys
     def search(self):
         self.probe_i += 1; n = self.probe_i; r = self.rng
-        if n % 3 == 1 or not getattr(self, "way", None): self.way = r.choice([w for w in WAYS if w != getattr(self, "way", None)])
+        if n % 2 == 1 or not getattr(self, "way", None): self.way = r.choice([w for w in WAYS if w != getattr(self, "way", None)])
         self.why = "who am I? pushing " + self.way; self.cmd = (self.way, (0, 0)); self.push = VEC[self.way]; p = self.prog(); keys = [self.b.dirs[self.way]] + ([self.shot] if self.shot and n % 10 == 9 else [])
-        return p.hold(keys, 100).hold((), 100) if n // 3 % 3 == 2 else p.hold(keys, 400)
+        return p.hold(keys, 100).hold((), 100) if n // 2 % 4 == 3 else p.hold(keys, 400)
 
     # -- the squares around us
     def grid(self, me):
