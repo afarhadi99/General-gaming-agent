@@ -28,11 +28,11 @@ class Hand(Wander):
         if self.prior.get("cut"): self.prior["fly"] = self.prior["put"] = 0.0                   # "fruit is thrown up"
         if self.prior.get("fly") and self.prior.get("put"): self.prior["put"] = .4               # "get the ball into the hole"
         if self.prior.get("fly"): self.prior["volley"] = .3                                      # the same with other means, in case the first way learns nothing
-        self.prior["other"] = .8 if "draw" in b.point else .1; self.turns_ = Luck(self.rng, .4); self.crew, self.rates = {}, {}; self.knock, self.doors, self.seen_doors = 0.0, {}, []
+        self.prior["other"] = .8 if "draw" in b.point else .1; self.turns_ = Luck(self.rng, .4); self.crew, self.rates = {}, {}; self.knock, self.doors, self.seen_doors, self.calm, self.moved = 0.0, {}, [], 0, 0.0
         self.own_start = self.prior.get('swap', 0) > .5 or self.prior.get('fly', 0) > .5      # these two know how to get past a first page
         self.bad_shades = set(reaction.words(b.text)[1]) if hasattr(reaction, "words") else set()
     def game_over(self):
-        super().game_over(); [getattr(p, "over", int)() for p in self.crew.values()]
+        super().game_over(); self.doors = {}; [getattr(p, "over", int)() for p in self.crew.values()]
     def make(self, w): return {"swap": Swap, "fly": Shoot, "volley": Volley, "cut": Cut, "put": Put, "lead": Lead}[w](self)
     def feel_rest(self):
         """How long has everything been at rest? What moves in the same place all the time (a flag, a clock) does not count."""
@@ -65,8 +65,12 @@ class Hand(Wander):
         self.last = None; self.why = f"{self.way}: {self.crew[self.way].why}"; return r
     def door(self, t):
         """Nothing answers to our dragging and no point has come: we may still be on a first page. Something that looks like a button and stays there is pressed, twice at most."""
-        if t < self.knock or self.busy or self.a.watcher.points or any(p.proof > 0 or p.playing for p in self.crew.values()): return None
-        self.knock = t + 2.5; now = self.eye.buttons()[:3]; old, self.seen_doors = self.seen_doors, now
+        e = self.eye; self.calm = 0 if e.news > .002 else self.calm + 1; self.moved = t if self.calm == 0 else self.moved
+        ended = t - max(self.a.watcher.changed, self.moved, self.a.play_since) > 12           # the picture has stood still for long, whatever we do: a last page
+        if t < self.knock or not ended and (self.busy or self.a.watcher.points or any(p.proof > 0 or p.playing for p in self.crew.values())): return None
+        self.knock = t + 2.5; now = e.buttons()[:3]
+        if ended: now += [(o.x, o.y) for o in e.objects() if .03 * e.W < o.w < .4 * e.W and .03 * e.H < o.h < .25 * e.H][:8]
+        old, self.seen_doors = self.seen_doors, now
         for q in now:
             k = (round(q[0] / 24), round(q[1] / 24))
             if self.doors.get(k, 0) < 2 and any(abs(q[0] - o[0]) + abs(q[1] - o[1]) < 10 for o in old): self.doors[k] = self.doors.get(k, 0) + 1; return q
@@ -174,7 +178,7 @@ class Volley(Player):
 
 class Cut(Player):
     """Cross what moves, where it will be when the stroke arrives, and keep clear of what costs us. Where nothing moves, cut things that stand still: it may be a menu."""
-    def __init__(s, h): super().__init__(h); s.cuts, s.still, s.calm = [], -9.0, 0; s.door = s.good = None; s.fall, s.speeds, s.hurt = 0.0, {}, -9.0
+    def __init__(s, h): super().__init__(h); s.cuts, s.still, s.calm = [], -9.0, 0; s.door = s.good = None; s.fall, s.speeds, s.hurt, s.first = 0.0, {}, -9.0, {}
     def over(s): s.cuts = []; s.h.dud = {}
     def colour(s, o):
         """Gives a moving thing its own colour, without the ground behind it. Returns whether much of it has a colour the brief warns of."""
@@ -194,7 +198,8 @@ class Cut(Player):
         if e.change > .3 and h.got <= 0 and t > s.hurt + 2:                    # a flash right after a cut, and no points: that was a mistake
             s.hurt = t
             for k in {k for u, k in s.cuts if .1 < t - u < 1.0}: h.taste[k] = h.taste.get(k, 0) - .8
-        moving = [o for o in new if o.age and math.hypot(o.vx, o.vy) > .06 * W]; s.calm = 0 if moving else s.calm + 1; s.sees = s.calm < 15; s.playing = s.calm < 8; good, bad = [], []
+        s.first = {o.id: s.first.get(o.id, (o.x, o.y)) for o in new}            # what only grows or turns in its place has not moved
+        moving = [o for o in new if o.age and math.hypot(o.vx, o.vy) > .06 * W and math.hypot(o.x - s.first[o.id][0], o.y - s.first[o.id][1]) > .04 * W]; s.calm = 0 if moving else s.calm + 1; s.sees = s.calm < 15; s.playing = s.calm < 8; good, bad = [], []
         for o in moving: dark = s.colour(o); k = h.kind_of(o); (bad if dark or s.bad(o, k) else good).append((o, k))
         for o in moving:                                                       # how fast do things fall here?
             if o.id in s.speeds and o.age > 1: a = (o.vy - s.speeds[o.id]) / e.dt; s.fall += .15 * (max(-.5 * e.H, min(3.0 * e.H, a)) - s.fall)
