@@ -1,8 +1,8 @@
 """Does the server of Qwen3.8-Flash-Next start on Kaggle, how long does it take, and how fast does it answer? python gpu_start_test.py
 
-Nothing is played. It gives up after 12 minutes if the server is not up, and ends after 15 at the latest. The server's own log is always kept (server.log)."""
+Nothing is played. It gives up after 15 minutes if the server is not up, and ends after 19 at the latest. The server's own log is always kept (server.log)."""
 import base64, os, random, sys, threading, time
-os.environ.setdefault("LONGEST", "15"); os.environ.setdefault("SERVER", "12")
+os.environ.setdefault("LONGEST", "19"); os.environ.setdefault("SERVER", "15")
 import gpu_test as g
 from gpu_test import keep, left, say, spread, table
 

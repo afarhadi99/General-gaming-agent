@@ -35,22 +35,48 @@ def models():
         elif "mtp_routed_experts" in q.get("config_groups", {}): small = small or c.parent
     assert big, "the model (W4A16 AutoRound) is not attached"; return big, small
 
-def read_ahead(folders, piece=32 * 2 ** 20):
-    """Reads the weights once with several threads, in the background. Kaggle's input folder is slow for one reader; what was read stays in memory, and the server finds it there."""
-    t = time.time(); files = [f for d in folders if d for f in sorted(Path(d).rglob("*.safetensors"))]; parts = [(f, k) for f in files for k in range(0, f.stat().st_size, piece)]; done = [0]
+def shards(folder):
+    """The weight files the server reads, in its order (tools() asks it to sort them)."""
+    have = sorted(Path(folder).glob("*.safetensors")); index = Path(folder) / "model.safetensors.index.json"
+    try: named = set(json.loads(index.read_text())["weight_map"].values())
+    except (OSError, ValueError, KeyError): return have
+    return [f for f in have if f.name in named] or have
+def loaded(n, log):
+    """How many of its n weight files the server has taken in, by its own log."""
+    try: return max([int(a) for a, b in re.findall(r"\| (\d+)/(\d+) \[", log.read_text(errors="replace")) if int(b) == n], default=0)
+    except OSError: return 0
+def memory():
+    try: return " | memory free for files: %.0f of %.0f GB" % tuple(int(re.search(k + r":\s+(\d+)", Path("/proc/meminfo").read_text())[1]) / 1e6 for k in ("MemAvailable", "MemTotal"))
+    except (OSError, TypeError): return ""
+
+def read_ahead(folders, piece=32 * 2 ** 20, ahead=float(os.environ.get("AHEAD_GB", 45)) * 1e9, log=None, patience=150):
+    """Reads the weights with several threads, in the background: Kaggle's input folder is slow for one reader, and what was read stays in memory, where the server finds it.
+    But the weights are bigger than the memory that is left, so never more than `ahead` bytes before the file the server is at: what is read too early is thrown out again before it is used."""
+    log = log or HOME / "server.log"; t = time.time(); big = shards(folders[0]); size = [f.stat().st_size for f in big]; files = big + [f for d in folders[1:] if d for f in shards(d)]; done = [0]; on = [True]
     def one(part):
         with open(part[0], "rb", buffering=0) as f: f.seek(part[1]); n = f.readinto(bytearray(piece))
         done[0] += n or 0
     def tell():
-        while pool_on[0]:
+        while on[0]:
             time.sleep(60)
-            if pool_on[0]: say(f"read ahead {done[0] / 1e9:.0f} GB so far")
-    pool_on = [True]; threading.Thread(target=tell, daemon=True).start()
+            if on[0]: say(f"read ahead {done[0] / 1e9:.0f} GB so far, the server has {loaded(len(big), log)} of {len(big)} files{memory()}")
+    threading.Thread(target=tell, daemon=True).start()
     try:
-        with ThreadPoolExecutor(8) as pool: list(pool.map(one, parts))
-        say(f"read ahead {done[0] / 1e9:.1f} GB in {time.time() - t:.0f} s")
+        with ThreadPoolExecutor(8) as pool:
+            at, k, moved, free, waiting = 0, 0, time.time(), False, []
+            for f in files:
+                for o in range(0, f.stat().st_size, piece):
+                    while True:
+                        waiting = [w for w in waiting if not w.done()]
+                        if len(waiting) < 16 and (free or at - sum(size[:k]) < ahead): break
+                        time.sleep(.05 if len(waiting) >= 16 else .5); now = loaded(len(big), log)
+                        if now != k: k, moved = now, time.time()
+                        elif at - sum(size[:k]) >= ahead and time.time() - moved > patience and not waiting: free = True; say("the server says nothing about its files: reading on without waiting for it")
+                    waiting.append(pool.submit(one, (f, o))); at += piece if o + piece < f.stat().st_size else f.stat().st_size - o
+            [w.result() for w in waiting]
+        say(f"read ahead {done[0] / 1e9:.1f} GB in {time.time() - t:.0f} s{memory()}")
     except Exception as e: say("reading ahead failed:", type(e).__name__, e)
-    pool_on[0] = False
+    on[0] = False
 
 def last_line(f):
     """The newest line of the server's log, in short."""
@@ -89,7 +115,7 @@ def tools(py):
     env.update({k: "0" for k in ("SGLANG_SM120_ONLINE_MXFP8", "SGLANG_SM120_LOWM_FP8_WEIGHT", "SGLANG_SM120_LM_HEAD_FP8", "NUMPY_MADVISE_HUGEPAGE")}); env.update({k: "8" for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "MAX_JOBS", "CMAKE_BUILD_PARALLEL_LEVEL", "FLASHINFER_NINJA_JOBS", "TORCHINDUCTOR_COMPILE_THREADS")})
     for k, sub in dict(HF_HOME="huggingface", TORCH_HOME="torch", CUDA_CACHE_PATH="cuda", TORCHINDUCTOR_CACHE_DIR="torchinductor", TRITON_CACHE_DIR="triton", FLASHINFER_WORKSPACE_BASE="flashinfer", SGLANG_CACHE_DIR="sglang", SGLANG_JIT_CACHE_DIR="sglang/jit").items(): (cache / sub).mkdir(parents=True, exist_ok=True); env[k] = str(cache / sub)
     env.update(XDG_CACHE_HOME=str(cache), CUDA_HOME=str(cu), CUDACXX=str(cu / "bin/nvcc"), PATH=f"{cu}/bin:{HOME}/venv/bin:{env.get('PATH', '')}", LD_LIBRARY_PATH=f"{cu}/lib64:{cu}/lib:{env.get('LD_LIBRARY_PATH', '')}", CC=cxx.replace("g++", "gcc"), CXX=cxx, CUDAHOSTCXX=cxx, TORCH_CUDA_ARCH_LIST="12.0",
-               PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True", FLASHINFER_NVCC_THREADS="2", SGLANG_MAMBA_CONV_DTYPE="bfloat16", SGLANG_NUMA_BIND_V2="false", SGLANG_MM_PREPROCESS_DEVICE="cpu", TOKENIZERS_PARALLELISM="false")
+               PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True", FLASHINFER_NVCC_THREADS="2", SGLANG_MAMBA_CONV_DTYPE="bfloat16", SGLANG_NUMA_BIND_V2="false", SGLANG_SORT_WEIGHT_FILES="0", SGLANG_MM_PREPROCESS_DEVICE="cpu", TOKENIZERS_PARALLELISM="false")
     return env
 
 def helper(small, big):
