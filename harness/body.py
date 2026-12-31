@@ -77,7 +77,7 @@ class Patches:
 class Answer:
     """Follows small things for a while and asks whether our presses explain their way better than coasting does."""
     LONG = 5                                          # pictures in one stretch
-    def __init__(s, eye): s.e = eye; s.patches = Patches(eye); s.held = {}; s.sorts = []; s.book = []; s.todo = []; s.me = None; s.pos = None; s.rule = None; s.n = 0; s.seen = -9.0; s.blob = None; s.looks = []; s.rest = 0; s.level = None
+    def __init__(s, eye): s.e = eye; s.patches = Patches(eye); s.held = {}; s.sorts = []; s.book = []; s.todo = []; s.banned = set(); s.me = None; s.pos = None; s.rule = None; s.n = 0; s.seen = -9.0; s.blob = None; s.looks = []; s.rest = 0; s.level = None
     def slot(s, t): return int(round(t / SLOT))
     def press(s, t, on):
         """Slots of 50 ms that start at t: was the button down?"""
@@ -159,6 +159,7 @@ class Answer:
                 if B["new"] and todo:
                     todo -= 1; B["new"] = False; got = []
                     for rule in RULES:
+                        if (i, ax, rule) in s.banned: continue
                         f = s.fit(rows, rule)
                         if f is None: continue
                         p, m, plain = f; force = {"set": -p[0], "add": -p[0], "hop": -p[0], "thrust": abs(p[1] - p[2]) / 2, "glide": 2 * abs(p[0] - p[1]), "flip": abs(p[1]) / 3, "turn": abs(p[0]), "kick": abs(p[0])}[rule]
@@ -175,7 +176,7 @@ class Answer:
         from vision import Blob
         e, p = s.e, s.patches; old = s.blob; s.blob = None
         if not s.rule: return
-        if s.trace and e.t - s.seen > 1.2 or s.kept != s.rule[1:4]: s.trace = []; s.kept = s.rule[1:4]; s.v = None
+        if s.trace and e.t - s.seen > 1.2 or s.kept != s.rule[1:4]: s.fair = [0.0, 0.0, 0] if s.kept != s.rule[1:4] else s.fair; s.trace = []; s.kept = s.rule[1:4]; s.v = None
         guess = s.foresee() if s.trace else None; q = p.all.get(s.me); ok = lambda z: z["t"] == e.t and z.get("sort") == s.rule[1] and (guess is None or abs(z["y"] * p.k - guess[1]) + abs(z["x"] * p.k - guess[0]) < .25 * e.H)
         if q is None or q["t"] < e.t or q.get("sort") != s.rule[1]:
             mine = [i for i, z in p.all.items() if ok(z)]; s.me = min(mine, key=lambda i: abs(p.all[i]["x"] * p.k - guess[0]) + abs(p.all[i]["y"] * p.k - guess[1]) if guess else 0) if mine else None; q = p.all.get(s.me); best = None
@@ -188,11 +189,19 @@ class Answer:
         if q is None:
             if guess and e.t - s.seen < .7: s.blob = b = Blob(guess[0], guess[1], *s.size, s.size[0] * s.size[1], (0, 0, 0)); b.id = -1; b.age = 1; s.v = guess[2]; s.rest = 0      # out of sight for a moment: trust the rule
             return
+        if guess and len(s.trace) > 1 and s.slot(e.t) - s.trace[-1][0] == 4 and s.trace[-1][0] - s.trace[-2][0] == 4 and any(s.presses(s.slot(e.t) - 6, s.slot(e.t))[1]): s.check(q, guess, p.k)
+        if not s.rule: return
         h, w = q["last"].shape[:2]; s.blob = b = Blob(q["x"] * p.k, q["y"] * p.k, w * p.k, h * p.k, w * h * p.k ** 2, tuple(int(v) for v in q["last"][h // 2, w // 2])); b.id = -1; b.age = q["age"]; s.size = (b.w, b.h)
         if s.n % 4 == 0 and all(z.shape != q["last"].shape or np.abs(z.astype(int) - q["last"]).mean() > 12 for z in s.looks): s.looks = s.looks[-5:] + [q["last"]]                      # we turn and flap our wings: keep several looks
         still = old is not None and abs(old.y - b.y) < .005 * e.H; s.rest = s.rest + 1 if still else 0; s.pos = (b.x, b.y); s.seen = e.t; s.trace = s.trace[-5:] + [(s.slot(e.t), b.x, b.y)]
         if s.rest: s.level = b.y / e.H
         s.v = s.speed()
+    def check(s, q, guess, k):
+        """After a press: did the rule foresee this better than going on as before would have? If it keeps failing, it was chance."""
+        ax = s.rule[2]; now = (q["x"], q["y"])[ax] * k; a, b = s.trace[-2][1 + ax], s.trace[-1][1 + ax]; small = .01 * s.e.H
+        s.fair = [.9 * s.fair[0] + min(abs(now - guess[ax]), .2 * s.e.H) + small, .9 * s.fair[1] + min(abs(now - 2 * b + a), .2 * s.e.H) + small, s.fair[2] + 1]
+        if s.fair[2] > 7 and s.fair[0] > .95 * s.fair[1]: s.banned.add((s.rule[1], ax, s.rule[3])); s.book[s.rule[1]][ax]["fit"] = None; s.rule = None; s.trace = []; s.fair = [0.0, 0.0, 0]
+    fair = [0.0, 0.0, 0]
     trace, kept, v, size = [], None, None, (0, 0)
     def foresee(s):
         """Where the rule says we are now, and how fast, from where we were last seen."""
