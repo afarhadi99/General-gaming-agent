@@ -18,14 +18,14 @@ from pages import Panels
 from chooser import Chooser
 from deciders import Deciders
 from page_judge import Judge
-import skills
+import hands, skills
 
 OVER_FOR_SURE = ("GAMEOVER", "YOUDIED", "YOULOSE", "YOULOST", "YOUAREDEAD", "YOUREDEAD", "YOUCRASHED", "TIMEISUP", "TIMESUP", "TIMEUP", "OUTOFTIME", "TRYAGAIN", "PLAYAGAIN", "FINALSCORE")
 PARAMS = json.loads(Path(__file__).with_name("params.json").read_text())
 
 class Agent:
     judging = True
-    def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""; self.deciders = Deciders(); skills.route()      # loads every skill now, not during the first reply
+    def __init__(self): self.params, self.last_t, self.note = dict(PARAMS), None, ""; self.deciders = Deciders(); skills.route(); hands.load()      # loads every skill now, not during the first reply
 
     def new_game(self, info):
         self.rng = random.Random(0); self.eye = Eye(); self.deciders.new_game(); self.judge = Judge(self, self.deciders); self.judge.on = self.judging; self.brief = b = Brief(info.get("description", ""), info.get("controls", "")); self.length = float(info.get("remaining_s") or 600)
@@ -47,12 +47,14 @@ class Agent:
         if k and k not in (self.coach.kind, self.coach.now): self.coach.others = [k] + [q for q in self.coach.others if q != k] if self.coach.kind != "model" else self.coach.others[:1] + [k] + [q for q in self.coach.others[1:] if q != k]
     def choose(self):
         g = self.params.get("general")                                        # for tests: "wander", "direct" or "guided" plays everything, whatever the brief says
-        if g: return skills.Wander(self) if g == "wander" else Chooser(self, self.deciders, g)
+        if g: return hands.pick(self) if g == "wander" else Chooser(self, self.deciders, g)
         return self.make(self.brief.kind)
     def make(self, kind):
         """The skill for this kind of game. Where none fits, the general player, which may let the decision model choose (params: chooser)."""
         how = self.params.get("chooser") if self.deciders.url else ""
-        return Chooser(self, self.deciders, how) if how and (kind == "wander" or kind not in skills.route()) else skills.route().get(kind, skills.Wander)(self)
+        general = kind == "wander" or kind not in skills.route()
+        if general: return Chooser(self, self.deciders, how) if how else hands.pick(self)
+        return skills.route()[kind](self)
     def prog(self): return Program(self.eye.W, self.eye.H, self.cursor)
 
     def step(self, obs, tools):
@@ -99,7 +101,7 @@ class Agent:
         k = keys[self.probe_n]; self.probe_n += 1; self.note = f"it stands still: trying {k}"; p = self.prog().tap(k, 100, 100); p.commit = True; return p
     def adrift(self, t):
         """Has the skill said for three seconds on end that it cannot find what it plays with? Between two shots or two balls that is normal."""
-        if isinstance(self.skill, skills.Wander): return True
+        if isinstance(self.skill, skills.Wander) and not getattr(self.skill, "settled", False): return True      # a general part may say that it sees what it plays with
         out = any(getattr(self.skill, k, False) in (True,) for k in ("lost", "lost_long", "resign"))      # in some skills "lost" is a function
         if not out or t - self.asked_at > .5: self.lost_from = None if not out else t
         self.asked_at = t; self.lost_from = self.lost_from if self.lost_from is not None or not out else t; return out and t - self.lost_from > 3

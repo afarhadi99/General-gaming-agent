@@ -2,7 +2,7 @@
 earns nothing for a good while, or dies again and again without beating its record, others whose controls fit get a turn. What each gets in
 one game is compared, and the best stays. If there is a vision model (model_player.py), it is one of them. If there is a decision model (deciders.py),
 it may say which skill comes next once one has failed. It never picks the first."""
-import kinds, model_player, skills
+import hands, kinds, model_player, skills
 from chooser import Chooser
 
 class Coach:
@@ -14,7 +14,7 @@ class Coach:
         # what else the brief may mean, best first; the fallback last
         s.others = [k for k in a.brief.others if k in skills.route() and k != s.kind][:2] + ["wander"] * (s.kind != "wander")
         s.makers = {}; s.duel = False
-        if a.params.get("chooser") and a.deciders.url and not a.params.get("general"): s.makers["plain"] = skills.Wander; s.others.append("plain"); s.duel = s.kind == "wander"      # the general player with and without the decision model
+        if a.params.get("chooser") and a.deciders.url and not a.params.get("general"): s.makers["plain"] = hands.pick; s.others.append("plain"); s.duel = s.kind == "wander"      # the general player with and without the decision model
         s.able, s.tip, s.asked = kinds.able(a.brief), None, None
         if a.pilot.link: s.invite()
     def add(s, name, make):
@@ -104,7 +104,7 @@ class Coach:
         """Once for every reply given while a game is on."""
         board = s.a.watcher; dt = 0 if s.last is None else min(.6, t - s.last); s.last = t; got = board.points - s.seen; s.seen = board.points
         if s.now == "model" and not s.a.pilot.link.up: return                                                          # the model is not there yet: what its filler earns says nothing about it
-        if type(s.a.skill) in (skills.Wander, Chooser) and s.now not in ("wander", "plain"): s.now = "wander"; s.dry = 0.0                       # the agent gave up on the skill by itself
+        if isinstance(s.a.skill, skills.Wander) and s.now not in ("wander", "plain"): s.now = "wander"; s.dry = 0.0                       # the agent gave up on the skill by itself
         if board.mine and board.mine.starts != s.starts: s.starts = board.mine.starts; s.ended()
         s.turn += dt; s.time[s.now] = s.time.get(s.now, 0) + dt; s.long += dt; s.dry = 0.0 if got else s.dry + dt; s.peak += got; s.watched += got * (s.now == s.kind); s.stale = 0.0 if s.peak > s.top else s.stale + dt
         if s.a.deciders.url and (s.adrift > 5 or s.dry > .5 * s.patience(s.FIRST) or s.stale > .5 * s.patience(s.STALE) or s.now != s.kind): s.consult()

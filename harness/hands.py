@@ -1,0 +1,33 @@
+"""The general player, by what the hands do. Seven ways of playing cover 96 of 100 games (lab/genres.py counts them), so there is one general part for each:
+
+    walk    four directions, with or without a button      side    left and right, with or without a jump or a button
+    aim     four directions and a mouse                    drive   a vehicle with gas and steering
+    click   click on things                                drag    drag, aim, draw, or follow the mouse
+    press   one button or a few, at the right moment
+
+A part lives in hand_<way>.py and holds a class Hand, made from skills.Wander. Where a file is missing, or a part has no answer, Wander plays as before.
+It plays wherever no special skill fits. It must never know a particular game: only what the brief names and what the picture shows."""
+import importlib
+from pathlib import Path
+import skills
+WAYS = ("walk", "side", "aim", "drive", "click", "drag", "press")
+VEHICLE = r"\b(?:cars?|trucks?|rac(?:e|es|ing|er)|roads?|tracks?|laps?|driv(?:e|es|ing)|karts?|bikes?|vehicles?|traffic|highway)\b"
+
+def way(b):
+    """What the hands do in the game of this brief: one of WAYS, or None (typing, or nothing we know)."""
+    if b.types: return None
+    D = set(b.dirs); four = {"left", "right", "up", "down"} <= D; side = {"left", "right"} <= D
+    starts = {k for g, k in [*b.first, *b.again] if g == "key"} | set(b.start); act = [k for k in dict.fromkeys((b.act, b.fire, b.jump, *b.other)) if k and not str(k).startswith("@") and (k not in starts or k in b.both)]; point = set(b.point)
+    if (D or act) and not b.mouse and not b.clicks_act and point <= {"click"}: point = set()                     # a click that only starts the game is no control
+    if D and (b.gas or b.has(r"\bsteer(?:s|ing)? (?:the )?(?:car|truck|bike|wheel|kart)")) and b.has(VEHICLE): return "drive"
+    if not D: return "press" if act or not (point or b.mouse) else "drag" if point & {"drag", "draw", "swipe"} or not point & {"click", "hold"} else "click"
+    if four and (b.mouse or point) and not b.jump: return "aim"
+    if b.jump or not four and side: return "side"
+    return "walk"
+parts = {}
+def load():
+    """Loads every part there is, before the first game."""
+    for w in WAYS:
+        if w not in parts: parts[w] = importlib.import_module(f"hand_{w}").Hand if Path(__file__).with_name(f"hand_{w}.py").exists() else skills.Wander
+    return parts
+def pick(a): return load().get(way(a.brief), skills.Wander)(a)
