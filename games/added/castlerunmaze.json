@@ -1,0 +1,30 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/castlerun-maze/index.html",
+ "title": "CastleRun Maze",
+ "genre": "maze",
+ "link": "https://github.com/js13kGames/games/tree/main/games/castlerun-maze",
+ "description": "Walk through a maze that keeps scrolling by, and collect the coins on the way. If you fall behind and the picture leaves you, the game is over. Score is coins collected.",
+ "controls": "Arrow keys move one square per press.",
+ "read": "Number(t.score)||0",
+ "human": 10,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v20": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

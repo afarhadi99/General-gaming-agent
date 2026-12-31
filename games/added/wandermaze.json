@@ -1,0 +1,30 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/wandermaze/index.html",
+ "title": "Wandermaze",
+ "genre": "maze",
+ "link": "https://github.com/js13kGames/games/tree/main/games/wandermaze",
+ "description": "You are the green square on a board of squares. Collect the gold squares and avoid the red ones: stepping on red ends the game unless a blue square has given you protection. Every square you leave turns red. Grey squares can't be entered. Taking all gold leads to the next level. Score is gold squares collected.",
+ "controls": "Arrow keys move one square per press. The Restart button starts again.",
+ "read": "Number(__lab.text('score'))||0",
+ "human": 30,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "v20": [
+   1,
+   0.0,
+   0.0
+  ]
+ }
+}

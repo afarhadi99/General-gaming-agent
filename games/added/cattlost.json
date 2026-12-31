@@ -1,0 +1,30 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "entry": "games/cattlost/index.html",
+ "title": "Cattlost",
+ "genre": "collect",
+ "link": "https://github.com/js13kGames/games/tree/main/games/cattlost",
+ "description": "Evening falls on the farm. Walk over the lost cows, sheep and pigs on the dark field to bring them home before time runs out. You only see a small lit circle around you. A cow gives 3 points, a sheep 2 and a pig 1.",
+ "controls": "Arrow keys move one step per press. Space starts the game, R starts again.",
+ "read": "Number(score)||0",
+ "human": 28,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {
+  "v00": [
+   3,
+   2,
+   3
+  ],
+  "v20": [
+   3,
+   5,
+   7
+  ]
+ }
+}

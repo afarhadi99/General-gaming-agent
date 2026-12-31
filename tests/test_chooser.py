@@ -58,7 +58,7 @@ class T(unittest.TestCase):
             for how in ("direct", "guided"):
                 f = Fake(lambda o: (list(o)[len(f.asked) % len(o)], .5)); a, _ = play(g, how, f, 40)
                 if a.skill.can: self.assertTrue(f.asked, g); self.assertTrue(all("wait" in o for _, o in f.asked)); self.assertLess(max(len(s) for s, _ in f.asked), 1500)
-                else: self.assertIn("drag", a.brief.point, g)                                       # dragging has no list yet: our own player does it
+                else: self.assertTrue(a.brief.types or a.brief.point & {"drag", "draw", "swipe"}, g)      # dragging, drawing and typing stay with our own player
     def test_guided_goes_and_avoids(self):
         """The mover walks towards what was chosen, once it knows which one we are."""
         def side(want):
@@ -116,6 +116,9 @@ class T(unittest.TestCase):
         self.assertEqual(self.duel(lambda k: 2 if k == "plain" else 1, label=0)[0], ["wander", "plain"]); self.assertEqual(self.duel(lambda k: 1, label=0, ups=2)[0], ["wander"])      # a bare number that rises will do, one we are not sure of will not
         self.assertNotIn("plain", self.duel(lambda k: 1, up=False)[0])                                                    # no model, no second player
         self.assertEqual(self.duel(lambda k: 1, brief={"description": GAMES["wings"][0], "controls": GAMES["wings"][1]})[0], ["gunner"])      # a skill that fits stays in charge
+    def test_a_game_that_ends_just_after_a_change(self):
+        """The newcomer has not played for a moment yet when the game is over: no reason to stumble."""
+        _, _, a = self.next_one(lambda o: None, seconds=30, model=False); c = a.coach; a.watcher.mine.seen = 1e9; c.known = lambda: True; c.games[c.kind] = [9]; c.now = next(k for k in c.others if k not in c.time); c.long, c.peak = 5.0, 0; c.ended(); self.assertEqual(c.games[c.now], [0])
     def test_a_game_without_points_gets_more_to_choose_from(self):
         f = Fake(lambda o: ("wait", .9)); play("road", "guided", f, 150); self.assertNotIn("go up", f.asked[3][1]); self.assertIn("go up", f.asked[-1][1]); self.assertLessEqual(max(len(o) for _, o in f.asked), MOST)
     def test_flat_patches(self):

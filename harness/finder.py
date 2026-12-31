@@ -3,7 +3,8 @@ floors, crowds, moves of a whole cell, walls, and a world that scrolls while we 
 
     f = finder.Finder(eye)                once for every game
     at = f.look(finder.pushed(agent))     once for every picture, after eye.see(): (x, y, w, h) of our figure in screen pixels, or None while we do not know
-    f.sure        False while we only hold on to the place where it was last seen
+    f.seen        False while we only hold on to the place where it was last seen
+    f.sure        True only once it has obeyed often, in three directions, and lately: silent more often, but seldom wrong
     f.pushes      the ways we have seen it obey, as a set of (dx, dy)
     f.guess       True if we only know that the camera follows us: then it is the middle of the moving part of the picture
     f.camera      True if the world scrolls when we walk;  f.scroll is how far the picture moved since the last one (screen pixels)
@@ -37,7 +38,7 @@ class Finder:
         for t in getattr(self, 'things', []):
             if t.pics and t.score > 1.5: self.past = [(t.good, t.pics)] + self.past[:9]
         self.steps = {}; self.mid = None; self.span = 0.0; self.lurch = False; self.guess = False
-        self.things, self.me, self.before, self.last, self.camera_votes, self.scroll, self.moved, self.pace, self.stay, self.quiet = [], None, (0, 0), (0, 0), {}, (0.0, 0.0), (0.0, 0.0), 0.0, None, 0; self.sure = False; self.eff = np.zeros(2)
+        self.things, self.me, self.before, self.last, self.camera_votes, self.scroll, self.moved, self.pace, self.stay, self.quiet = [], None, (0, 0), (0, 0), {}, (0.0, 0.0), (0.0, 0.0), 0.0, None, 0; self.seen = self.sure = False; self.eff = np.zeros(2)
     @property
     def camera(self): return sum(v > 1.5 for v in self.camera_votes.values()) > 1
     @property
@@ -184,11 +185,11 @@ class Finder:
                 if abs(x - m.x) < 3 + .2 * m.w and abs(y - m.y) < 3 + .2 * m.h: m.gone = 0; self.shoot(m); break      # turned round on the spot
                 q = Thing(x, y, m.w, m.h); c = self.cut(q)
                 if c is not None and min(self.differ(c, p) for p in m.pics) < 18: m.x, m.y, m.gone, m.idle, m.go = x, y, 0, 0, None; self.shoot(m); break      # back at another place
-        if m and m.gone and n == 1 and not g.any():                                                 # we do not look the same any more, but a change that touches us reaches one step ahead, our way
+        for m in [q for q in ([m] if m else self.top) if q.gone and n == 1 and not g.any()]:                                                 # we do not look the same any more, but a change that touches us reaches one step ahead, our way
             for x, y, w, h, vx, *_ in ev:
                 if vx is not None: continue
                 ahead = (x - m.x) * eff[0] + (y - m.y) * eff[1] + (w if eff[0] else h) / 2 - (m.w if eff[0] else m.h) / 2; side = abs((x - m.x) * eff[1]) + abs((y - m.y) * eff[0]) - (h if eff[0] else w) / 2; back = abs((x - m.x) * eff[0] + (y - m.y) * eff[1]) - (w if eff[0] else h) / 2
-                if 3 < ahead <= self.REACH and side < 2 and back < m.w / 2 + 2: m.x += eff[0] * ahead; m.y += eff[1] * ahead; m.idle = m.gone = 0; self.credit(m, eff * ahead, push, eff, n, .5); self.went(eff * ahead); self.shoot(m); break
+                if 3 < ahead <= self.REACH and side < 2 and back < m.w / 2 + 2: m.x += eff[0] * ahead; m.y += eff[1] * ahead; m.idle = m.gone = 0; self.credit(m, eff * ahead, push, eff, n, .5); m is self.me and self.went(eff * ahead); self.shoot(m); break
         for i, (x, y, w, h, vx, vy, *faint) in enumerate(ev):
             if i in used or vx is None or self.lurch: continue
             fixed = g.any() and vx == 0 and vy == 0; t = Thing(x, y, w, h); t.seen = e.t; self.shoot(t); self.recall(t); self.credit(t, np.array([vx, vy]) if not fixed else -g, push, eff, n, .5 if faint else 1.); self.things.append(t)
@@ -281,7 +282,7 @@ class Finder:
         t.go = v
 
     def tell(self):
-        m = self.me; self.sure = m is not None and m.gone == 0
+        m = self.me; self.seen = m is not None and m.gone == 0; self.sure = self.seen and m.idle < 8 and len(m.own) > 2 and sum(m.own.values()) >= 8
         k = self.e.k; self.guess = False
         if (m is None or m.gone > 2) and self.camera and self.mid is not None: self.guess = True; z = .06 * self.e.img.shape[0] * k; return self.mid[0] * k, self.mid[1] * k, z, z      # we do not see ourselves, but the camera does
         if m is None or m.gone > 2: return None

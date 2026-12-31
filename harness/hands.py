@@ -25,7 +25,7 @@ def way(b):
     if not D and point & {"drag", "draw", "swipe"} and not b.mash: return "drag"                                # a key beside a drag only cancels or resets
     if not D and not act and not point and b.act: return "press"                                               # one key that starts the game and also plays it
     if D and (b.gas or b.has(r"\bsteer(?:s|ing)? (?:the )?(?:car|truck|bike|wheel|kart)")) and b.has(VEHICLE): return "drive"
-    if not D: return "press" if act or not (point or b_mouse) else "drag" if point & {"drag", "draw", "swipe"} or not point & {"click", "hold"} else "click"
+    if not D: return "press" if act or not (point or b_mouse) else "drag" if point & {"drag", "draw", "swipe"} or not point & {"click", "hold"} and not (b.has(r"\bclick|\btap\b") and not b.has(r"\bdr(?:ag|aw)|\bswip|\bsli[cd]|\baim|\bpoint|\b(?:move|slide|with) the (?:mouse|pointer|cursor)")) else "click"
     if four and (b_mouse or point) and not b.jump: return "aim"
     if b.jump or not four and side: return "side"
     return "walk"

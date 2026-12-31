@@ -1,0 +1,20 @@
+{
+ "repo": "he-is-talha/html-css-javascript-games",
+ "commit": "aafbeac2119b9442790aee50cd143cdc4aeb1f88",
+ "entry": "36-Simon-Says-Game/index.html",
+ "title": "Simon Says",
+ "genre": "Memory",
+ "link": "https://github.com/he-is-talha/html-css-javascript-games/tree/aafbeac2119b9442790aee50cd143cdc4aeb1f88/36-Simon-Says-Game",
+ "description": "Four coloured buttons light up one after another. Repeat the sequence by clicking the buttons in the same order. Each round adds one more colour. A wrong button ends the game. Score is the number of rounds finished in the best game.",
+ "controls": "Click Start to begin and to play again. Click the coloured buttons to repeat the sequence.",
+ "read": "Math.max(0,level-1)",
+ "human": 8,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {},
+ "human10": 14
+}

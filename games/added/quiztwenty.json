@@ -1,0 +1,20 @@
+{
+ "repo": "he-is-talha/html-css-javascript-games",
+ "commit": "aafbeac2119b9442790aee50cd143cdc4aeb1f88",
+ "entry": "33-Quiz-Game/index.html",
+ "title": "Quiz",
+ "genre": "Quiz",
+ "link": "https://github.com/he-is-talha/html-css-javascript-games/tree/aafbeac2119b9442790aee50cd143cdc4aeb1f88/33-Quiz-Game",
+ "description": "Answer twenty general knowledge questions with four choices each. Every right answer is worth one point. Score is right answers in the best round.",
+ "controls": "Click an answer, then click Submit to go to the next question. Click Retry to play again.",
+ "read": "Number(score)||0",
+ "human": 14,
+ "patch": [],
+ "viewport": [
+  960,
+  640
+ ],
+ "group": "added",
+ "first": {},
+ "human10": 20
+}

@@ -44,6 +44,20 @@ class T(unittest.TestCase):
         self.assertLess(sorted(ms)[int(len(ms) * .98)], 110); keep = 0
         for tool, params, _ in out:
             for s in (params or {}).get("steps", ()): self.assertTrue(0 <= s.get("x", 0) < 640 and 0 <= s.get("y", 0) < 480 and s["duration_ms"] % 50 == 0)
+    def test_a_coach_cut_off_while_thinking_finishes(self):
+        """Its answer must not be lost: it is asked once more, without thinking, with what it had worked out."""
+        self.start(PORT + 8, bad=0); asked = []
+        def answer(body): asked.append(body); return 200, "<think>the red one hurts" if body["chat_template_kwargs"]["enable_thinking"] else "SCREEN: a game"
+        self.pretend.answer = answer; l = mp.Link(mp.address())
+        for _ in range(100):
+            if l.up: break
+            time.sleep(.05)
+        l.ask("coach", "x", lambda: dict(messages=[{"role": "system", "content": "s"}, {"role": "user", "content": [{"type": "text", "text": "q"}]}], max_tokens=9, chat_template_kwargs={"enable_thinking": True})); got = None
+        for _ in range(100):
+            got = got or l.answer("coach")
+            if got: break
+            time.sleep(.05)
+        self.assertEqual(got, ("x", "SCREEN: a game")); self.assertEqual(len(asked), 2); self.assertIn("the red one hurts", asked[1]["messages"][1]["content"][-1]["text"]); self.assertEqual((l.stats["cut"], l.stats["failed"]), (1, 0))
     def test_a_server_that_comes_late_and_dies(self):
         self.start(PORT + 1, bad=0, ready=2.0, coach=1, actor=(.05, .1), turns=0); a = Agent(); out, _ = play(a, 12); self.assertFalse(any(led(n) for _, _, n in out[:20])); out, _ = play(a, 60); self.assertTrue(any(led(n) for _, _, n in out))
         self.server.shutdown(); self.server.server_close(); self.server = None; out, ms = play(a, 40); self.assertFalse(any(led(n) for _, _, n in out[-40:])); self.assertLess(sorted(ms)[int(len(ms) * .98)], 110)

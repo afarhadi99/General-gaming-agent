@@ -32,7 +32,7 @@ def address():
 class Link:
     """Asks the model in the background: one question at a time for each of actor, coach and adviser (adviser.py). Never raises and never waits."""
     def __init__(self, where):
-        self.where, self.up, self.fails, self.stats = where, False, 0, dict(asked=0, answered=0, failed=0, seconds=0.0); self.jobs = {k: queue.Queue(1) for k in ("act", "coach", "read")}; self.busy = {k: None for k in self.jobs}; self.done = {k: None for k in self.jobs}
+        self.where, self.up, self.fails, self.stats = where, False, 0, dict(asked=0, answered=0, failed=0, seconds=0.0); self.times = {k: [] for k in ("act", "coach", "read")}; self.jobs = {k: queue.Queue(1) for k in ("act", "coach", "read")}; self.busy = {k: None for k in self.jobs}; self.done = {k: None for k in self.jobs}
         threading.Thread(target=self.knock, daemon=True).start()
         for k in self.jobs: threading.Thread(target=self.work, args=(k,), daemon=True).start()
     def knock(self):
@@ -56,13 +56,20 @@ class Link:
         out = self.done[kind]
         if out is not None: self.done[kind] = None; self.busy[kind] = None
         return out
+    def post(self, body, wait):
+        """(the answer, the thinking before it)"""
+        q = urllib.request.Request(self.where["url"] + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+        with urllib.request.urlopen(q, timeout=wait) as r: m = json.loads(r.read())["choices"][0]["message"]
+        text = str(m.get("content") or ""); inside = re.search(r"(?s)<think>(.*?)(</think>|$)", text); return re.sub(r"(?s)<think>.*?(</think>|$)", "", text).strip(), str(m.get("reasoning_content") or (inside[1] if inside else "")).strip()
     def work(self, kind):
         while True:
             tag, make = self.jobs[kind].get(); t = time.time(); text = ""; self.stats["asked"] += 1
             try:
-                body = {"model": self.where["name"], **make()}; q = urllib.request.Request(self.where["url"] + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
-                with urllib.request.urlopen(q, timeout=60 if kind == "coach" else 8) as r: text = json.loads(r.read())["choices"][0]["message"].get("content") or ""
-                text = re.sub(r"(?s)<think>.*?(</think>|$)", "", str(text)).strip(); self.fails = 0; self.stats["answered"] += 1; self.stats["seconds"] += time.time() - t
+                body = {"model": self.where["name"], **make()}; text, thought = self.post(body, 60 if kind == "coach" else 8)
+                if kind == "coach" and not text:                                    # it thought until its answer was cut off: let it finish from there, without thinking
+                    self.stats["cut"] = self.stats.get("cut", 0) + 1; last = body["messages"][-1]["content"]; last[-1] = {"type": "text", "text": last[-1]["text"] + (f"\n\nWhat you have worked out so far (not finished):\n{thought[-3000:]}" if thought else "") + "\n\nAnswer now, in exactly the lines asked for."}
+                    text = self.post({**body, "temperature": 0, "max_tokens": 700, "chat_template_kwargs": {"enable_thinking": False}}, 30)[0]
+                self.fails = 0; self.stats["answered"] += 1; self.stats["seconds"] += time.time() - t; self.times[kind] = self.times[kind][-499:] + [round(time.time() - t, 2)]
             except Exception as e:
                 self.fails += 1; self.stats["failed"] += 1; self.stats["error"] = f"{type(e).__name__}: {e}"[:120]
                 if self.fails >= 3: self.up = False                                 # leave it alone until it answers again
@@ -272,7 +279,7 @@ class Pilot:
 class Model(skills.Skill):
     """The model as one of the skills. While it has nothing to say, the skill for this kind of game fills in."""
     name = "model"
-    def __init__(self, a): super().__init__(a); self.pilot = a.pilot; self.filler = skills.route().get(a.brief.kind, skills.Wander)(a)
+    def __init__(self, a): super().__init__(a); self.pilot = a.pilot; self.filler = a.choose()                      # where no skill fits, that is our general player as it is today
     def step(self):
         mine, p = self.pilot.step(self.a.jpeg, self.eye.t)
         if mine: self.why = self.pilot.why; return p

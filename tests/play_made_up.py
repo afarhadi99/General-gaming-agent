@@ -24,8 +24,10 @@ elif __name__ == "__main__":
     from agent import Agent
     if os.environ.get("TRACE"): from trace_whole import Agent                       # writes down who plays and why, from outside
     a = Agent(); a.params["general"] = os.environ.get("GENERAL", "")                # wander, direct or guided: that player plays everything
-    d, c = BRIEFS[name]; arena.GAMES[name] = {"title": name, "description": d, "controls": c, "read": "best", "viewport": [800, 600], "repo": "made/up", "entry": name + ".html", "also": "all", "patch": [], "group": "test", "human": 1}
+    if name not in BRIEFS: arena.GAMES[name] = {**arena.GAMES[name], "also": arena.GAMES[name]["read"]}      # one of the real games: what its score reads now, not only the best
+    else: d, c = BRIEFS[name]; arena.GAMES[name] = {"title": name, "description": d, "controls": c, "read": "best", "viewport": [800, 600], "repo": "made/up", "entry": name + ".html", "also": "all", "patch": [], "group": "test", "human": 1}
+    if os.environ.get("KEEP_KIND"): a.params["keep_kind"] = True                  # the vision model may correct the keys it reads in the brief, but not the kind of game
     if os.environ.get("NO_JUDGE"): a.judging = False                                # the decision model may choose moves, but not say what page this is
     with sync_playwright() as pw: b = arena.launch(pw); r = arena.play(b, name, a, float(seconds), int(seed), out, record=bool(os.environ.get("RECORD")), pace=bool(os.environ.get("PACE"))); b.close()
     if hasattr(a, "trace"): Path(out, f"{name}-s{seed}.trace.json").write_text(json.dumps(a.trace))
-    print(json.dumps({**r, "model": a.deciders.stats, "choices": a.skill.count if hasattr(a.skill, "how") and hasattr(a.skill, "guided") else None}))
+    print(json.dumps({**r, "model": a.deciders.stats, "vision": {**a.pilot.link.stats, "times": a.pilot.link.times} if a.pilot.link else None, "choices": a.skill.count if hasattr(a.skill, "how") and hasattr(a.skill, "guided") else None}))

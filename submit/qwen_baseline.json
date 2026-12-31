@@ -1,0 +1,378 @@
+{
+"about": "150 s, seed 10. Without a model: played here with the harness of 31 December. Drex: version 18 with the real model on Kaggle, 30 December, as reported by the maintainer; an older harness",
+"drex 30 December": {
+"chests": 130,
+"coins": 3,
+"foreign": 96,
+"garden": 670,
+"keys": 0,
+"lander": 0,
+"picture": 6,
+"quiet": 39,
+"road": 0,
+"rocks": 320,
+"tale": 17
+},
+"without a model": {
+"archerymaster": {
+"raw": 32,
+"total": 32.0,
+"who": [
+[
+"general",
+0,
+150,
+32.0
+]
+]
+},
+"basket": {
+"raw": 20,
+"total": 125.0,
+"who": [
+[
+"catch",
+0,
+150,
+125.0
+]
+]
+},
+"cart": {
+"raw": 20,
+"total": 125.0,
+"who": [
+[
+"catch",
+0,
+150,
+125.0
+]
+]
+},
+"chests": {
+"raw": 70,
+"total": 70.0,
+"who": [
+[
+"general",
+0,
+150,
+70.0
+]
+]
+},
+"clumsybird": {
+"raw": 0.0,
+"total": 0.0,
+"who": [
+[
+"general",
+0,
+150,
+0.0
+]
+]
+},
+"coins": {
+"raw": 9,
+"total": 22.0,
+"who": [
+[
+"maze",
+0,
+150,
+22.0
+]
+]
+},
+"emojiswap": {
+"raw": 4,
+"total": 12.0,
+"who": [
+[
+"general",
+0,
+150,
+12.0
+]
+]
+},
+"foreign": {
+"raw": 27,
+"total": 120.0,
+"who": [
+[
+"general",
+0,
+150,
+120.0
+]
+]
+},
+"garden": {
+"raw": 700,
+"total": 700.0,
+"who": [
+[
+"general",
+0,
+150,
+700.0
+]
+]
+},
+"gemshop": {
+"raw": 16138,
+"total": 16108.0,
+"who": [
+[
+"clicker",
+0,
+150,
+16108.0
+]
+]
+},
+"horde": {
+"raw": 137,
+"total": 198.0,
+"who": [
+[
+"roam",
+0,
+150,
+198.0
+]
+]
+},
+"keys": {
+"raw": 1,
+"total": 1.0,
+"who": [
+[
+"platform",
+0,
+76,
+0.0
+],
+[
+"lanes",
+76,
+131,
+0.0
+],
+[
+"general",
+131,
+150,
+1.0
+]
+]
+},
+"lamps": {
+"raw": 45,
+"total": 45.0,
+"who": [
+[
+"board",
+0,
+150,
+45.0
+]
+]
+},
+"lander": {
+"raw": 0.0,
+"total": 0.0,
+"who": [
+[
+"general",
+0,
+80,
+0.0
+],
+[
+"gunner",
+80,
+130,
+0.0
+],
+[
+"general",
+131,
+150,
+0.0
+]
+]
+},
+"moles": {
+"raw": 70,
+"total": 216.0,
+"who": [
+[
+"targets",
+0,
+150,
+216.0
+]
+]
+},
+"notes": {
+"raw": 3130,
+"total": 3130.0,
+"who": [
+[
+"rhythm",
+0,
+150,
+3130.0
+]
+]
+},
+"orbiter": {
+"raw": 55,
+"total": 175.0,
+"who": [
+[
+"general",
+0,
+150,
+175.0
+]
+]
+},
+"packetjumpr": {
+"raw": 0.0,
+"total": 0.0,
+"who": [
+[
+"general",
+0,
+150,
+0.0
+]
+]
+},
+"picture": {
+"raw": 10,
+"total": 48.0,
+"who": [
+[
+"general",
+0,
+150,
+48.0
+]
+]
+},
+"pixelcopter": {
+"raw": 7.9,
+"total": 145.5,
+"who": [
+[
+"general",
+0,
+150,
+145.5
+]
+]
+},
+"putt": {
+"raw": 0.0,
+"total": 0.0,
+"who": [
+[
+"launch",
+0,
+150,
+0.0
+]
+]
+},
+"quiet": {
+"raw": 35,
+"total": 35.0,
+"who": [
+[
+"general",
+0,
+150,
+35.0
+]
+]
+},
+"road": {
+"raw": 0.0,
+"total": 0.0,
+"who": [
+[
+"general",
+0,
+150,
+0.0
+]
+]
+},
+"rocks": {
+"raw": 440,
+"total": 1730.0,
+"who": [
+[
+"roam",
+0,
+150,
+1730.0
+]
+]
+},
+"tale": {
+"raw": 4,
+"total": 13.0,
+"who": [
+[
+"general",
+0,
+150,
+13.0
+]
+]
+},
+"trampofelines": {
+"raw": 1,
+"total": 6.0,
+"who": [
+[
+"general",
+0,
+150,
+6.0
+]
+]
+},
+"triskaidekapool": {
+"raw": 5,
+"total": 5.0,
+"who": [
+[
+"general",
+0,
+150,
+5.0
+]
+]
+},
+"wings": {
+"raw": 6625,
+"total": 6625.0,
+"who": [
+[
+"gunner",
+0,
+150,
+6625.0
+]
+]
+}
+}
+}
