@@ -1,0 +1,19 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "group": "added",
+ "entry": "games/trampofelines/index.html",
+ "title": "Trampofelines",
+ "genre": "Puzzle",
+ "link": "https://play.js13kgames.com/trampofelines/",
+ "description": "Balls of yarn fly out of the pipes. Draw trampolines so that they bounce into the baskets. A ball that falls out of the picture costs a life. Score is the number of baskets filled in the best game.",
+ "controls": "Click go! to start. Drag with the mouse to draw a trampoline from one point to another. Click again after a loss.",
+ "read": "Ot.stock||0",
+ "human": 8,
+ "human10": 80,
+ "patch": [],
+ "viewport": [
+  480,
+  720
+ ]
+}

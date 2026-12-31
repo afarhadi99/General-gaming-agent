@@ -1,0 +1,25 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "group": "added",
+ "entry": "games/slingshot-siege/index.html",
+ "title": "Slingshot Siege",
+ "genre": "Shooter",
+ "link": "https://play.js13kgames.com/slingshot-siege/",
+ "description": "Ghosts come for the baby unicorns. Shoot horns at the ghosts with the slingshot. Every ghost destroyed scores points. The game is over when the ghosts have taken the babies. Score is points in the best game.",
+ "controls": "Click to start. Drag back from the slingshot with the mouse and release to shoot. Click to retry after a loss.",
+ "read": "globalThis.__s||0",
+ "human": 1500,
+ "human10": 15000,
+ "patch": [
+  [
+   "games/slingshot-siege/index.html",
+   "s.Vs+=e)",
+   "(s.Vs+=e,globalThis.__s=Math.max(globalThis.__s||0,s.Vs)))"
+  ]
+ ],
+ "viewport": [
+  480,
+  720
+ ]
+}
