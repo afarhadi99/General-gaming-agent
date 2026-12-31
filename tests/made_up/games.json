@@ -18,5 +18,7 @@
  "quiet": ["Gather the gems on the board, move by move. Score is gems gathered.", "Press Enter to start. Each press of an arrow key moves one square. R starts over."],
  "chests": ["Search the cellar for loot. Score is the worth of the chests you open.", "Press Space to begin. WASD moves, E opens a chest next to you."],
  "garden": ["Grow flowers and sell them. Score is money from flowers.", "Click Dig in. Click a seed on the left, then an empty plot to plant it. Click a grown flower to sell it."],
- "foreign": ["Stay clear of the falling stones. Score is stones that miss you.", "Press Enter to start, and again after a loss. Left and right arrows move."]
+ "foreign": ["Stay clear of the falling stones. Score is stones that miss you.", "Press Enter to start, and again after a loss. Left and right arrows move."],
+ "shelf": ["Put every toy into the hole of its own shape and colour. Score is toys tidied up.", "Click Tidy up. Drag a toy with the mouse and drop it into its hole. A toy in the wrong hole goes back."],
+ "moth": ["Reach the lights before the moth tires. Score is lights reached.", "Click Start to begin. The moth is drawn to the mouse pointer."]
 }

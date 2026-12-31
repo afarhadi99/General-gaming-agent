@@ -22,11 +22,13 @@ class Hand(Wander):
     TURN = 14.0                                                            # seconds a way of dragging gets before it is judged
     def __init__(self, a):
         super().__init__(a); b = self.b; self.quiet, self.stir = 0, 0; self.settled = self.shoots = False; self.way, self.end, self.won = None, 0.0, 0.0; self.lead_only = self.pointing and not b.point & {"click", "drag", "draw", "swipe", "hold"}
-        self.prior = {"lead": 1.0} if self.lead_only else {w: .8 if b.has(p) else .0 for w, p in WORDS.items()}
+        self.prior = {"lead": 1.0} if self.lead_only else {"lead": .9 * b.has(r"\b(?:mouse )?(?:pointer|cursor)\b|\bfollows? the mouse|\bwhere(?:ver)? the mouse|\bmove the mouse") * ("drag" not in b.point), **{w: .8 if b.has(p) else .0 for w, p in WORDS.items()}}
         if self.prior.get("swap"): self.prior["put"] = self.prior["fly"] = 0.0                  # "drop it on its neighbour", "the ones above drop"
+        if self.prior.get("lead"): self.prior["put"] = self.prior["fly"] = 0.0
         if self.prior.get("cut"): self.prior["fly"] = self.prior["put"] = 0.0                   # "fruit is thrown up"
+        if self.prior.get("fly") and self.prior.get("put"): self.prior["put"] = .4               # "get the ball into the hole"
         if self.prior.get("fly"): self.prior["volley"] = .3                                      # the same with other means, in case the first way learns nothing
-        self.prior["other"] = .8 if "draw" in b.point else .1; self.turns_ = Luck(self.rng, .4); self.crew = {}
+        self.prior["other"] = .8 if "draw" in b.point else .1; self.turns_ = Luck(self.rng, .4); self.crew, self.rates = {}, {}; self.knock, self.doors, self.seen_doors = 0.0, {}, []
         self.own_start = self.prior.get('swap', 0) > .5 or self.prior.get('fly', 0) > .5      # these two know how to get past a first page
         self.bad_shades = set(reaction.words(b.text)[1]) if hasattr(reaction, "words") else set()
     def game_over(self):
@@ -46,25 +48,45 @@ class Hand(Wander):
         w = self.a.watcher; return any(abs(x - a) < 1.3 * b and abs(y - c) < 1.2 * d for a, c, b, d in w.boxes()) or any(abs(x - q.x) < .8 * q.w and abs(y - q.y) < .8 * q.h for q in w.slots if q.seen > self.eye.t - 5)
     def do(self):
         if not self.pointing or self.b.types: return super().do()
-        t = self.eye.t; self.feel_rest(); self.won += self.got if self.a.watcher.sure else 0; r = NONE
+        t = self.eye.t; self.feel_rest(); q = self.door(t)
+        if q: self.why = "a button that nobody has pressed"; self.last = None; p = self.prog().click(*q).hold((), 400); p.commit = True; return p
+        self.won += self.got if self.a.watcher.sure else 0; r = NONE
         for _ in range(3):
             if self.way is None or t > self.end and not getattr(self.crew.get(self.way), "busy", False): self.choose(t)
             if self.way == "other": break
             p = self.crew.get(self.way) or self.crew.setdefault(self.way, self.make(self.way)); r = p.go()
             if not isinstance(r, str): break
-            self.turns_.tell(self.way, -.6); self.way = None                  # it finds nothing to work with
+            self.turns_.tell(self.way, -.6); self.rates.setdefault(self.way, 0.0); self.way = None                  # it finds nothing to work with
         self.settled = self.way not in (None, "other") and (self.crew[self.way].sees or self.crew[self.way].busy)
         if self.settled: self.alive = t
         if isinstance(r, str): return super().do()
         self.last = None; self.why = f"{self.way}: {self.crew[self.way].why}"; return r
+    def door(self, t):
+        """Nothing answers to our dragging and no point has come: we may still be on a first page. Something that looks like a button and stays there is pressed, twice at most."""
+        if t < self.knock or self.busy or self.a.watcher.points or any(p.proof > 0 or p.playing for p in self.crew.values()): return None
+        self.knock = t + 2.5; now = self.eye.buttons()[:3]; old, self.seen_doors = self.seen_doors, now
+        for q in now:
+            k = (round(q[0] / 24), round(q[1] / 24))
+            if self.doors.get(k, 0) < 2 and any(abs(q[0] - o[0]) + abs(q[1] - o[1]) < 10 for o in old): self.doors[k] = self.doors.get(k, 0) + 1; return q
+        return None
     def choose(self, t):
-        if self.way:
-            p = self.crew.get(self.way); self.turns_.tell(self.way, min(1.0, .5 * self.won) + (.3 * p.proof if p else 0))
-        self.won = 0.0; self.way = self.turns_.pick(list(self.prior), lambda w: self.prior[w]); self.end = t + self.TURN * (2 if self.way == 'fly' else 1); self.last = None
+        """Who drags next. While no way has brought points: the brief's words, what each has shown so far, and curiosity. Once points come: the way that brings
+        most of them in the same time, but each way the words allow gets one turn before that is settled, unless the first one does well from the start."""
+        w, pts = self.way, self.a.watcher.points
+        if w:
+            p = self.crew.get(w); self.turns_.tell(w, min(1.0, .5 * self.won) + (.3 * p.proof if p else 0)); long = max(4.0, t - self.from_[0]); now = max(0, pts - self.from_[1]) / long
+            self.rates[w] = now if w not in self.rates else .6 * self.rates[w] + .4 * now
+        top = max(self.rates.values(), default=0); new = [q for q in self.prior if self.prior[q] >= .3 and q not in self.rates]
+        if top > 0 and new and t > 60: self.way = new[0]
+        elif top > 0:
+            best = max(self.rates, key=self.rates.get); self.steady += 1; self.way = best if self.steady % 6 else self.turns_.pick(list(self.rates), lambda q: self.prior[q])
+        else: self.way = self.turns_.pick(list(self.prior), lambda q: self.prior[q])
+        self.won = 0.0; self.from_ = (t, pts); self.end = t + self.TURN * (2 if self.way == "fly" else 1); self.last = None
+    from_, steady = (0.0, 0), 0
 
 class Player:
     """One way of dragging. go() returns a program, None to wait, or NONE. sees: it knows what it plays with. proof: 0 to 1, how well the picture answers."""
-    sees, proof, why, busy = False, 0.0, "", False
+    sees, proof, why, busy, playing = False, 0.0, "", False, False
     def __init__(s, h): s.h, s.eye, s.b = h, h.eye, h.b
     def prog(s): p = s.h.prog(); return p
 
@@ -89,8 +111,8 @@ class Shoot(Player):
     @property
     def busy(s): return s.hand.phase == "watch"
     def go(s):
-        s.rest = .97 * s.rest + .03 * (s.h.quiet >= 2)
-        if s.rest < .2 and s.eye.t - s.begun > 8 and s.last < 2: s.last += 1; s.rest = .6; s.begun = s.eye.t; s.why = 'nothing ever rests here'; return NONE
+        s.rest = .97 * s.rest + .03 * (s.hand.quiet >= 1)
+        if s.rest < .2 and s.eye.t - s.begun > 10 and s.last < 2 and len(s.hand.speeds) < 2: s.last += 1; s.rest = .6; s.begun = s.eye.t; s.why = 'nothing ever rests here'; return NONE
         k = s.hand; r = k.step(); s.why = getattr(k, "why", ""); s.n += r is not None and k.phase == "watch"; hits = len(k.speeds); s.proof = min(1.0, hits / max(3, s.n)); s.sees = k.fails < 6
         if k.fails > 8 and s.n % 3 == 0: k.fails = 3; return NONE
         return r
@@ -149,38 +171,44 @@ class Volley(Player):
 
 class Cut(Player):
     """Cross what moves, where it will be when the stroke arrives, and keep clear of what costs us. Where nothing moves, cut things that stand still: it may be a menu."""
-    def __init__(s, h): super().__init__(h); s.cuts, s.still, s.calm = [], -9.0, 0; s.door = s.good = None
+    def __init__(s, h): super().__init__(h); s.cuts, s.still, s.calm = [], -9.0, 0; s.door = s.good = None; s.fall, s.speeds, s.hurt = 0.0, {}, -9.0
     def over(s): s.cuts = []; s.h.dud = {}
     def colour(s, o):
         """Gives a moving thing its own colour, without the ground behind it. Returns whether much of it has a colour the brief warns of."""
         e, k = s.eye, s.eye.k; c = np.s_[max(0, int(o.top / k)):int(o.bottom / k) + 1, max(0, int(o.left / k)):int(o.right / k) + 1]; now = e.img[c].reshape(-1, 3)
         if e.prev_img is None or not len(now): return False
-        own = now[np.abs(now.astype(int) - e.prev_img[c].reshape(-1, 3)).max(1) > 30]
+        own = now[np.abs(now.astype(int) - e.prev_img[c].reshape(-1, 3)).max(1) > 14]
         if len(own) < 8: return False
-        o.color = tuple(int(v) for v in np.median(own, 0)); m = reaction.shades(own); return any(m[reaction.COLOURS.index(b)] > .35 for b in s.h.bad_shades if b in reaction.COLOURS)
+        o.color = tuple(int(v) for v in np.median(own, 0)); m = reaction.shades(own); return any(m[reaction.COLOURS.index(b)] > .25 for b in s.h.bad_shades if b in reaction.COLOURS)
+    REACH = .05
     def bad(s, o, k): return s.h.taste.get(k, 0) < -.5 or s.h.shade(o) in s.h.bad_shades
     def go(s):
         e, h, t, W = s.eye, s.h, s.eye.t, s.eye.W; new = [o for o in e.track(e.movers(10)) if .0002 * W * e.H < o.w * o.h and o.w < .3 * W and o.h < .4 * e.H]; s.cuts = [q for q in s.cuts if t - q[0] < 1.4]; h.close = [k for u, k in s.cuts if t - u > .2]
         if h.got > 0:
             for _, k in s.cuts: h.taste[k] = min(3, h.taste.get(k, 0) + .3)
             s.proof = 1.0
-        moving = [o for o in new if o.age and math.hypot(o.vx, o.vy) > .06 * W]; s.calm = 0 if moving else s.calm + 1; s.sees = s.calm < 15; good, bad = [], []
+        if e.change > .3 and h.got <= 0 and t > s.hurt + 2:                    # a flash right after a cut, and no points: that was a mistake
+            s.hurt = t
+            for k in {k for u, k in s.cuts if .1 < t - u < 1.0}: h.taste[k] = h.taste.get(k, 0) - .8
+        moving = [o for o in new if o.age and math.hypot(o.vx, o.vy) > .06 * W]; s.calm = 0 if moving else s.calm + 1; s.sees = s.calm < 15; s.playing = s.calm < 8; good, bad = [], []
         for o in moving: dark = s.colour(o); k = h.kind_of(o); (bad if dark or s.bad(o, k) else good).append((o, k))
-        L = .3; spot = lambda o: (o.x + L * o.vx, o.y + L * o.vy)
+        for o in moving:                                                       # how fast do things fall here?
+            if o.id in s.speeds and o.age > 1: a = (o.vy - s.speeds[o.id]) / e.dt; s.fall += .15 * (max(-.5 * e.H, min(3.0 * e.H, a)) - s.fall)
+        s.speeds = {o.id: o.vy for o in moving}; L = .3; drop = s.fall * (.1 * L + L * L / 2); spot = lambda o: (o.x + L * o.vx, o.y + L * o.vy + drop)
         line = []
         for o, k in sorted(good, key=lambda q: (-h.taste.get(q[1], 0), -abs(q[0].y - e.H / 2))):
             x, y = spot(o)
-            if len(line) == 4 or not (0 < x < W and 0 < y < e.H): continue
-            r = .5 * max(o.w, o.h) + .05 * W
-            for a in (0.0, .8, -.8, 1.57, 3.14, 2.34, 3.94, 4.71):
-                A, B = (x - r * math.cos(a), y - r * math.sin(a)), (x + r * math.cos(a), y + r * math.sin(a)); way = [*line[-1:], A, B]
-                if all(s.off(spot(q), u, v) > .6 * max(q.w, q.h) + .02 * W for q, _ in bad for u, v in zip(way, way[1:])): break
+            if len(line) == 3 or not (0 < x < W and 0 < y < e.H): continue
+            r = .5 * max(o.w, o.h) + s.REACH * W; last = line[-1:]; d = math.hypot(x - last[0][0], y - last[0][1]) or 1 if last else 1
+            for a in (0.0, .8, -.8, 1.57, 3.14, 2.34, 3.94, 4.71) if not last else (math.atan2(y - last[0][1], x - last[0][0]),):
+                B = (x + r * math.cos(a), y + r * math.sin(a)); way = [last[0] if last else (x - r * math.cos(a), y - r * math.sin(a)), B]
+                if all(s.off(spot(q), *way) > .6 * max(q.w, q.h) + .02 * W for q, _ in bad): break
             else: continue
-            line += [A, B]; s.cuts.append((t, k)); s.why = f"across {h.shade(o)} at {x:.0f},{y:.0f}"
+            line = line + [B] if line else way; s.cuts.append((t, k)); s.why = f"across {h.shade(o)} at {x:.0f},{y:.0f}"
         if line:
-            p = s.prog(); line = [line[0], ((line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2), line[1]] if len(line) == 2 else line
+            (x, y), (a, b) = line[:2]; g = 8 / (math.hypot(a - x, b - y) or 1); line.insert(1, (x + g * (a - x), y + g * (b - y))); p = s.prog()      # many games take the first small move as the start of a stroke
             for q in line: p.hold((), 50, q, "left")
-            return p.hold((), 50, line[-1])                                  # with two things the next reply lets go
+            return p.hold((), 200 - p.ms, line[-1])                            # with two things the next reply lets go
         if h.got > 0 and s.door: s.good, s.door = s.door, None                 # the last thing we cut in a menu led to a game that brings points
         if s.calm > 5 and t - s.still > 1.2:
             s.still = t; q = s.alive(new)
@@ -197,7 +225,8 @@ class Cut(Player):
 
 class Put(Player):
     """Take a thing somewhere and see whether it stays. What can be moved, and what may go onto what, is learned by looks, so one good pair is repeated on all like it."""
-    def __init__(s, h): super().__init__(h); s.pairs, s.loose = Luck(h.rng, .2), Luck(h.rng, .3); s.last = None; s.tried = {}; s.log = []; s.since = 0.0
+    def __init__(s, h): super().__init__(h); s.pairs, s.loose, s.sorts = Luck(h.rng, .2), Luck(h.rng, .3), Luck(h.rng, .2); s.last = None; s.tried = {}; s.log = []; s.since = 0.0
+    rel, fled = None, 0
     def over(s): s.last = None; s.tried = {}; s.busy = False
     def places(s):
         """Separate things, and faint fields: slots and plots often differ from the ground by a shade only."""
@@ -207,6 +236,13 @@ class Put(Player):
             if len(q) < 36 and all(abs(c[0] - o[0]) + abs(c[1] - o[1]) > .02 * W for o in q): q.append(c)
         text = s.h.a.watcher.boxes(); return [o for o in q if not any(abs(o[0] - x) < w and abs(o[1] - y) < h and o[3] < 3 * h for x, y, w, h in text)]
     def bit(s, img, o): k = s.eye.k; r = max(2, int(.3 * min(o[2], o[3]) / k)); x, y = int(o[0] / k), int(o[1] / k); return img[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1].astype(int)
+    def tone(s, o):
+        """Its colour without the ground, and whether it is hollow: an outline, a slot, an empty field."""
+        e, k = s.eye, s.eye.k; e.background(); q = e.img[max(0, int((o[1] - o[3] / 2) / k)):int((o[1] + o[3] / 2) / k) + 1, max(0, int((o[0] - o[2] / 2) / k)):int((o[0] + o[2] / 2) / k) + 1].reshape(-1, 3).astype(int); own = q[np.abs(q - e.bg).max(1) > 40]; mid = s.bit(e.img, o).reshape(-1, 3)
+        return (np.median(own, 0) if len(own) > 5 else e.bg), bool(len(mid) and float((np.abs(mid - e.bg).max(1) > 40).mean()) < .3)
+    def relation(s, A, B):
+        """How two things compare, in words that hold for other pairs as well: same colour or not, a hollow place or a full one, the same size or not."""
+        return float(np.abs(A[0][0] - B[0][0]).max()) < 45, B[0][1], abs(math.log(A[1] / B[1])) < .4
     def go(s):
         e, h, t = s.eye, s.h, s.eye.t
         if s.last:
@@ -215,39 +251,48 @@ class Put(Player):
             s.last = None; s.busy = False
             if old.shape == e.img.shape:
                 left = float(np.abs(s.bit(old, a) - s.bit(e.img, a)).mean()) > 12; came = float(np.abs(s.bit(old, b) - s.bit(e.img, b)).mean()) > 8; stays = left and came; v = .4 * stays + min(1.0, s.last_gain(gain, h)); s.log = s.log[-7:] + [stays or gain > 0]; s.proof = sum(s.log) / len(s.log); s.sees = any(s.log)
-                s.pairs.tell((ka, kb), v - .1); s.loose.tell(ka, .5 * left + min(1.0, gain) - .1)
+                s.fled += left and not came and gain <= 0
+                if s.fled > 1 and s.fled > 2 * sum(s.log): h.prior["fly"] = max(1.0, h.prior.get("fly", 0)); h.prior["volley"] = .3; s.fled = 0; h.end = 0.0      # it did not stay where we put it: it flies
+                s.pairs.tell((ka, kb), v - .1); s.sorts.tell(s.rel, v - .1); s.loose.tell(ka, .5 * left + min(1.0, gain) - .1)
                 if not stays: k = s.key(a, b); s.tried[k] = s.tried.get(k, 0) + 1
                 else: s.tried = {}
         if h.quiet < 2 and t - s.since < 3.5: s.why = "waiting for rest"; return None
         q = s.places()
         if len(q) < 2 or len(s.log) == 8 and not any(s.log) and h.rng.random() < .2: s.log = []; return NONE
-        looks = [h.look(*o[:2]) for o in q]; best = None; W = e.W
+        looks = [h.look(*o[:2]) for o in q]; best = None; W = e.W; T = [(s.tone(o), max(o[2], o[3])) for o in q]; rels = {}
         for i, a in enumerate(q):
             if a[2] > .25 * W: continue
-            base = s.loose.value(looks[i]) + (.15 if s.loose.n.get(looks[i], 0) == 0 else 0)
+            base = s.loose.value(looks[i]) + (.15 if s.loose.n.get(looks[i], 0) == 0 else 0) - .4 * T[i][0][1]
             for j, b in enumerate(q):
                 if i == j or abs(a[0] - b[0]) + abs(a[1] - b[1]) < .05 * W: continue
-                same = sum(abs(x - y) for x, y in zip(looks[i], looks[j])); size = abs(math.log(a[2] / b[2])) + abs(math.log(a[3] / b[3])); v = base + 1.2 * s.pairs.value((looks[i], looks[j])) + .25 * math.exp(-same / 3) + .15 * math.exp(-size) - .4 * s.tried.get(s.key(a, b), 0) + .12 * h.rng.random()
+                rel = s.relation(T[i], T[j]); u = rels.setdefault(rel, s.sorts.value(rel) + .15 * rel[0] + .15 * rel[1] + .05 * rel[2]); v = base + 1.2 * s.pairs.value((looks[i], looks[j])) + 1.2 * u - .4 * s.tried.get(s.key(a, b), 0) + .12 * h.rng.random()
                 if best is None or v > best[0]: best = (v, i, j)
         if best is None: return NONE
-        _, i, j = best; a, b = q[i], q[j]; s.last = [a, b, looks[i], looks[j], e.img.copy(), 0.0]; p = s.prog(); p.drag(a[:2], b[:2], 300, rest=100); p.commit = True; s.since = t + .2 + p.ms / 1000; s.busy = True; h.quiet = 0; s.why = f"{a[0]:.0f},{a[1]:.0f} onto {b[0]:.0f},{b[1]:.0f}"; return p
+        _, i, j = best; a, b = q[i], q[j]; s.rel = s.relation(T[i], T[j]); s.last = [a, b, looks[i], looks[j], e.img.copy(), 0.0]; p = s.prog(); p.drag(a[:2], b[:2], 300, rest=100); p.commit = True; s.since = t + .2 + p.ms / 1000; s.busy = True; h.quiet = 0; s.why = f"{a[0]:.0f},{a[1]:.0f} onto {b[0]:.0f},{b[1]:.0f}"; return p
     def last_gain(s, g, h): return g
     @staticmethod
     def key(a, b): return tuple(round(v / 24) for v in (*a[:2], *b[:2]))
 
 class Lead(Player):
     """The pointer itself steers. Go to what brings points, by way of what does not hurt; what something is worth shows when we are near it."""
-    def __init__(s, h): super().__init__(h); s.at = None; s.near = []; s.was = 0.0; s.sees = True
-    def over(s): s.near = []
+    def __init__(s, h): super().__init__(h); s.near, s.follows, s.goal, s.shun, s.sees = [], {}, None, [], True
+    def over(s): s.near = []; s.goal = None
     def go(s):
-        e, h, t, W, H = s.eye, s.h, s.eye.t, s.eye.W, s.eye.H; at = s.at = h.a.cursor or (W / 2, H / 2); new = [o for o in e.track(e.things()) if o.area > .0002 * W * H and o.w < .3 * W and o.h < .4 * H]
+        e, h, t, W, H = s.eye, s.h, s.eye.t, s.eye.W, s.eye.H; at = h.a.cursor or (W / 2, H / 2); new = [o for o in e.track(e.things()) if o.area > .0002 * W * H and o.w < .3 * W and o.h < .4 * H]
         s.near = [q for q in s.near if t - q[0] < 1.0] + [(t, h.kind_of(o)) for o in new if math.hypot(o.x - at[0], o.y - at[1]) < .5 * max(o.w, o.h) + .05 * W]; h.close = sorted({k for _, k in s.near})
         if h.got > 0:
             for k in h.close: h.taste[k] = min(3, h.taste.get(k, 0) + .3)
             s.proof = 1.0
-        me = [o for o in new if math.hypot(o.x - at[0], o.y - at[1]) < .06 * W and math.hypot(o.vx, o.vy) > .05 * W]; foes = [o for o in new if o not in me and (h.likes(o) < -.4 or h.shade(o) in h.bad_shades)]
-        def worth(o): far = math.hypot(o.x - at[0], o.y - at[1]) / W; return h.likes(o) - .8 * far - sum(max(0, 1 - math.hypot(o.x - f.x, o.y - f.y) / (.15 * W)) for f in foes)
-        o = max((o for o in new if o not in me and o not in foes and math.hypot(o.x - at[0], o.y - at[1]) > .02 * W), key=worth, default=None); x, y = (o.x + .3 * o.vx, o.y + .3 * o.vy) if o else (W * (.5 + .35 * math.cos(t / 1.3)), H * (.5 + .35 * math.sin(t / 1.7))); s.why = f"to {h.shade(o)} at {x:.0f},{y:.0f}" if o else "looking about"
+        for o in new:                                                          # what keeps coming to the pointer is ours
+            v, x, y = math.hypot(o.vx, o.vy), at[0] - o.x, at[1] - o.y; d = math.hypot(x, y)
+            if o.age and v > .05 * W and d > .03 * W: k = h.kind_of(o); s.follows[k] = max(-6, min(20, s.follows.get(k, 0) + (1 if o.vx * x + o.vy * y > .9 * v * d else -1.5)))
+        me = [o for o in new if s.follows.get(h.kind_of(o), 0) > 3] or [o for o in new if math.hypot(o.x - at[0], o.y - at[1]) < .06 * W and math.hypot(o.vx, o.vy) > .05 * W]; us = (me[0].x, me[0].y) if me and s.follows.get(h.kind_of(me[0]), 0) > 3 else at; foes = [o for o in new if o not in me and (h.likes(o) < -.4 or h.shade(o) in h.bad_shades)]
+        def worth(o): far = math.hypot(o.x - us[0], o.y - us[1]) / W; return h.likes(o) - .8 * far - sum(max(0, 1 - math.hypot(o.x - f.x, o.y - f.y) / (.15 * W)) for f in foes)
+        if s.goal:                                                              # stay with one aim until it is gone. One that nothing happens to for 3 seconds is left alone for a while
+            keep = min((o for o in new if o not in me and math.hypot(o.x - s.goal[0], o.y - s.goal[1]) < .04 * W), key=lambda o: math.hypot(o.x - s.goal[0], o.y - s.goal[1]), default=None)
+            if keep and t - s.goal[2] > 3: s.shun = [q for q in s.shun if t - q[2] < 6] + [(keep.x, keep.y, t)]
+            s.goal = (keep.x, keep.y, s.goal[2]) if keep and t - s.goal[2] <= 3 and keep not in foes else None
+        o = keep if s.goal else max((o for o in new if not any(math.hypot(o.x - q[0], o.y - q[1]) < .04 * W and t - q[2] < 6 for q in s.shun) and o not in me and o not in foes and (us is not at or math.hypot(o.x - at[0], o.y - at[1]) > .02 * W)), key=worth, default=None); s.goal = s.goal or ((o.x, o.y, t) if o else None); x, y = (o.x + .3 * o.vx, o.y + .3 * o.vy) if o else (W * (.5 + .35 * math.cos(t / 1.3)), H * (.5 + .35 * math.sin(t / 1.7))); s.why = f"to {h.shade(o)} at {x:.0f},{y:.0f}" if o else "looking about"
         for f in foes:
             d = math.hypot(f.x + .3 * f.vx - at[0], f.y + .3 * f.vy - at[1]) or 1; r = .7 * max(f.w, f.h) + .08 * W
             if d < r: x, y = at[0] + (at[0] - f.x) / d * .2 * W, at[1] + (at[1] - f.y) / d * .2 * W; s.why = "away from what hurts"
