@@ -46,7 +46,7 @@ class Grid:
     SAME = 11
     def __init__(s, hand): s.h = hand; s.e = hand.eye; s.c = board.Cells(); s.looked = -9.0; s.kinds = []; s.size, s.sort, s.tool = Luck(hand.rng, .25), Luck(hand.rng, .25), Luck(hand.rng, .4); s.law = None; s.used = None; s.forget()
     def forget(s): s.c.at = None; s.fresh()
-    def fresh(s): s.old = None; s.calm = 0; s.last = None; s.flat = 0; s.tried = {}; s.stamps = []; s.face = {}; s.cover = None; s.hid = 0; s.pair = []; s.todo = []; s.sent = -9.0; s.rested = s.e.t; s.settled = 0
+    def fresh(s): s.old = None; s.calm = 0; s.last = None; s.flat = 0; s.tried = {}; s.stamps = []; s.face = {}; s.cover = None; s.hid = 0; s.pair = []; s.todo = []; s.sent = -9.0; s.rested = s.found = s.e.t; s.wrong = 0; s.fast = False
     def seek(s):
         """Look for the cells, now and then only, because it takes a while."""
         e = s.e
@@ -83,6 +83,9 @@ class Grid:
         if s.todo: c = s.todo.pop(0); s.last = None; s.sent = t + .2; h.useful = t; s.calm = 0; h.why = "grid: one step of the solution"; return h.prog().click(*s.c.xy(*c))      # the order does not matter, so there is no need to wait
         P = s.c.look(e.full); same = s.old is not None and s.old.shape == P.shape and float(board.gap(P, s.old).max()) < 3; s.old = P; s.calm = s.calm + 1 if same else 0
         if s.calm >= 1: s.rested = t
+        if t - s.found < 2.4 and s.last is None and not s.fast and P.shape[0] * P.shape[1] < 26:                 # few cells that nearly all look alike: holes, or cards. Holes show something without being asked
+            if s.calm: K = s.read(P); s.fast = np.unique(K, return_counts=True)[1].max() < .75 * K.size
+            if not s.fast: h.why = "grid: does something come by itself?"; return None
         if s.calm < 1 and t - max(s.rested, s.sent) < 2.4 or t - s.sent < .4: h.why = "grid: waiting for it to settle"; return None
         K = s.read(P); s.learn(K, P, gain)
         if s.flat in (3, 6) and t - s.sent < 2.6: h.why = "grid: no answer, so watch for a moment"; return None      # perhaps something comes by itself
@@ -92,7 +95,8 @@ class Grid:
     def click(s, K, c):
         x, y = s.c.xy(*c); G = s.groups(K); s.last = (c, K.copy(), s.key(K, G, c)); s.sent = s.e.t + .2; s.calm = 0; p = s.h.prog()
         if s.used is not None: p.click(*s.stock[s.used]).hold((), 100); p.commit = True; s.sent += .3
-        return p.click(x, y)
+        return p.hold((), 50, (x, y)).hold((), 50, (x, y), "left").hold((), 50, (x, y)).hold((), 50, s.aside())               # and out of the way: what lies under the pointer often looks different
+    def aside(s): x0, y0, px, py, _, R, C = s.c.at; e = s.e; return min([(x0 - .8 * px, y0), (x0, y0 - .8 * py), (x0 + (C - .2) * px, y0), (x0, y0 + (R - .2) * py)], key=lambda q: max(0, 4 - q[0], q[0] - e.W + 4, 4 - q[1], q[1] - e.H + 4))
     def key(s, K, G, c): return int(K[c]), min(int(G[c]), 12)
     def tell(s, key, v):
         s.sort.tell(key[0], v); s.size.tell(key[1], v)
@@ -102,6 +106,10 @@ class Grid:
         c, B, key = s.last; s.last = None
         if B.shape != K.shape: return
         diff = K != B; n = int(diff.sum()); state = B.tobytes()
+        if s.hid and B[c] == s.cover == K[c]:
+            s.wrong += 1
+            if s.wrong > 2: s.cover = None; s.hid = 0; s.wrong = 0; s.face = {}; s.pair = []; s.flat = 2                       # no, they do not turn over when we click
+        elif diff[c]: s.wrong = 0
         if not n and gain <= 0: s.flat += 1; s.tried[state, c, s.used] = 1; s.tell(key, 0.0); return
         s.flat = 0; s.h.useful = s.e.t; s.tell(key, gain + .1 + .2 * bool(diff[c]) * (s.used is not None) if s.h.a.watcher.sure else .15 + .03 * min(n, 5) + .3 * bool(diff[c]) * (s.used is not None)); s.tried = {k: v for k, v in s.tried.items() if k[0] != state} if len(s.tried) > 500 else s.tried
         s.stamps = s.stamps[-9:] + [(c, frozenset((int(a) - c[0], int(b) - c[1]) for a, b in np.argwhere(diff)), len({*B[diff], *K[diff]}))]
@@ -219,18 +227,29 @@ class Hand(Wander):
                 if p: self.sent(*self.a.cursor or (0, 0)); return p
                 return None
             self.dead = t + 5; self.grid.forget(); self.why = "grid: nothing answers"
-        self.mode_ = "spots"; return self.point()
+        self.mode_ = "spots"
+        if self.last and not (e.news > .01 and t - self.did < 2.5): self.judge()
+        return self.follow() or self.point()
     # -- one place that pays
     def judge(self):
         """Besides what Wander learns from it: does this place pay every time? And what has our click made appear?"""
-        kind, spot, old = self.last; paid = self.gain > 0 and self.a.watcher.sure; k = (round(spot[0] / 30), round(spot[1] / 30)); self.new = []
-        if kind[0] == "click":
-            self.streak[k] = self.streak.get(k, 0) + 1 if paid else 0
-            if self.streak[k] >= 3 and not self.mash: self.mash = [spot, self.eye.t, self.eye.t, self.a.watcher.points]
+        kind, spot, old = self.last; paid = self.gain > 0 and self.a.watcher.sure; self.new = []
+        for q in [spot] + [self.both] * (kind[0] == "use") if kind[0] in ("click", "use") else ():
+            k = (round(q[0] / 30), round(q[1] / 30)); self.streak[k] = self.streak.get(k, 0) + 1 if paid else 0
+            if self.streak[k] >= 3 and not self.mash: self.mash = [q, self.eye.t, self.eye.t, self.a.watcher.points]
         if old.shape == self.eye.gray.shape:
             m = cv2.morphologyEx((cv2.absdiff(old, self.eye.gray) > 22).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
             if .0004 < m.mean() < .4: self.new = [o for o in self.eye.blobs(m, 30) if abs(o.x - spot[0]) + abs(o.y - spot[1]) > .5 * max(o.w, o.h)][:8]
         super().judge()
+    def couple(self): q = super().couple(); self.both = q[0][:2]; return q
+    def follow(self):
+        """Something has appeared because of our click, a list of choices perhaps: choose from it, before anything else."""
+        new, self.new = self.new, []; words = self.words()
+        new = [o for o in new if o.area > .0004 * self.eye.W * self.eye.H and not any(v < 0 and abs(o.x - x) < .06 * self.eye.W and abs(o.y - y) < .035 * self.eye.H for x, y, v in words)]
+        if not new or self.followed > 1 or self.last: self.followed = 0; return None
+        o = max(new, key=lambda o: self.spots.value(("click", self.look(o.x, o.y))) - .5 * self.dud.get((round(o.x / 24), round(o.y / 24)), 0) + .4 * self.rng.random()); self.followed += 1
+        self.last = (("click",), (o.x, o.y), self.eye.gray.copy()); self.sig = self.look(o.x, o.y); self.did = self.eye.t; self.why = "one of the things that just appeared"; p = self.prog().click(o.x, o.y).hold((), 150); p.commit = True; return p
+    read_ = None; followed = 0; both = (0, 0)
     def mashing(self):
         """Click the same place as fast as we can, as long as it pays. Every few seconds see what else there is, a shop above all."""
         if not self.mash: return None
@@ -258,6 +277,8 @@ class Hand(Wander):
         from watcher import GO
         p = self.a.watcher.page; out = []
         if p is None: return out
+        if self.read_ is p: return self.words_
+        self.read_, self.words_ = p, out
         rows = {}
         for w in p.words: rows.setdefault(w.row, []).append(w)
         for ws in rows.values():
