@@ -65,7 +65,7 @@ class Hand(Wander):
         self.last = None; self.why = f"{self.way}: {self.crew[self.way].why}"; return r
     def door(self, t):
         """Nothing answers to our dragging and no point has come: we may still be on a first page. Something that looks like a button and stays there is pressed, twice at most."""
-        e = self.eye; self.calm = 0 if e.news > .002 else self.calm + 1; self.moved = t if self.calm == 0 else self.moved
+        e = self.eye; self.calm = 0 if e.news > .002 else self.calm + 1; self.moved = t if self.calm == 0 else self.moved; self.doors = {} if e.change > .1 else self.doors
         ended = t - max(self.a.watcher.changed, self.moved, self.a.play_since) > 12           # the picture has stood still for long, whatever we do: a last page
         if t < self.knock or not ended and (self.busy or self.a.watcher.points or any(p.proof > 0 or p.playing for p in self.crew.values())): return None
         self.knock = t + 2.5; now = e.buttons()[:3]
@@ -81,7 +81,7 @@ class Hand(Wander):
         w, pts = self.way, self.a.watcher.points
         if w:
             p = self.crew.get(w); self.turns_.tell(w, min(1.0, .5 * self.won) + (.3 * p.proof if p else 0) - .5 * (w == "volley" and self.won <= 0)); long = max(4.0, t - self.from_[0]); now = max(0, pts - self.from_[1]) / long
-            self.rates[w] = now if w not in self.rates else .6 * self.rates[w] + .4 * now
+            if t - self.moved < 5: self.rates[w] = now if w not in self.rates else .6 * self.rates[w] + .4 * now
         top = max(self.rates.values(), default=0); new = [q for q in self.prior if self.prior[q] >= .3 and q not in self.rates]
         if top > 0 and new and t > 60: self.way = new[0]
         elif top > 0:
@@ -178,7 +178,7 @@ class Volley(Player):
 
 class Cut(Player):
     """Cross what moves, where it will be when the stroke arrives, and keep clear of what costs us. Where nothing moves, cut things that stand still: it may be a menu."""
-    def __init__(s, h): super().__init__(h); s.cuts, s.still, s.calm = [], -9.0, 0; s.door = s.good = None; s.fall, s.speeds, s.hurt, s.first = 0.0, {}, -9.0, {}
+    def __init__(s, h): super().__init__(h); s.cuts, s.still, s.calm = [], -9.0, 0; s.door = s.good = None; s.fall, s.speeds, s.hurt = 0.0, {}, -9.0
     def over(s): s.cuts = []; s.h.dud = {}
     def colour(s, o):
         """Gives a moving thing its own colour, without the ground behind it. Returns whether much of it has a colour the brief warns of."""
@@ -198,8 +198,7 @@ class Cut(Player):
         if e.change > .3 and h.got <= 0 and t > s.hurt + 2:                    # a flash right after a cut, and no points: that was a mistake
             s.hurt = t
             for k in {k for u, k in s.cuts if .1 < t - u < 1.0}: h.taste[k] = h.taste.get(k, 0) - .8
-        s.first = {o.id: s.first.get(o.id, (o.x, o.y)) for o in new}            # what only grows or turns in its place has not moved
-        moving = [o for o in new if o.age and math.hypot(o.vx, o.vy) > .06 * W and math.hypot(o.x - s.first[o.id][0], o.y - s.first[o.id][1]) > .04 * W]; s.calm = 0 if moving else s.calm + 1; s.sees = s.calm < 15; s.playing = s.calm < 8; good, bad = [], []
+        moving = [o for o in new if o.age and math.hypot(o.vx, o.vy) > .06 * W]; s.calm = 0 if moving else s.calm + 1; s.sees = s.calm < 15; s.playing = s.calm < 8; good, bad = [], []
         for o in moving: dark = s.colour(o); k = h.kind_of(o); (bad if dark or s.bad(o, k) else good).append((o, k))
         for o in moving:                                                       # how fast do things fall here?
             if o.id in s.speeds and o.age > 1: a = (o.vy - s.speeds[o.id]) / e.dt; s.fall += .15 * (max(-.5 * e.H, min(3.0 * e.H, a)) - s.fall)
