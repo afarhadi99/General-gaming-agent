@@ -137,7 +137,7 @@ class Grid:
     def shelf(s):
         """What stands beside the board and may be taken up: seeds, pieces, tools, towers. By its looks, so that we know it again."""
         e = s.e; x0, y0, px, py, _, R, C = s.c.at; box = (x0 - .7 * px, y0 - .7 * py, x0 + (C - .3) * px, y0 + (R - .3) * py); words = s.h.words()
-        s.stock = {s.h.look(o.x, o.y): (o.x, o.y) for o in e.objects() if .0003 * e.W * e.H < o.area < .02 * e.W * e.H and .4 < o.w / o.h < 2.5 and not (box[0] < o.x < box[2] and box[1] < o.y < box[3]) and not any(abs(o.x - x) < .04 * e.W and abs(o.y - y) < .02 * e.H for x, y, v in words)}
+        s.stock = {s.h.look(o.x, o.y): (o.x, o.y) for o in [*e.objects(), *e.blobs((e.img.max(2).astype(int) - e.img.min(2) > 70).astype(np.uint8), 12)] if .0002 * e.W * e.H < o.area < .02 * e.W * e.H and .4 < o.w / o.h < 2.5 and not (box[0] < o.x < box[2] and box[1] < o.y < box[3]) and not any(abs(o.x - x) < .04 * e.W and abs(o.y - y) < .02 * e.H for x, y, v in words)}
         return s.stock
     # -- cells that show something and hide it again
     def hides(s, K):
@@ -209,7 +209,7 @@ class Hand(Wander):
             if not self.grid.seek(): a.mode, a.tries = "start", 0; return a.start_try()
         return super().step()
     def do(self):
-        e, t = self.eye, self.eye.t; self.won += self.got; self.reflex.look(self.mine, self.grid.c.at is not None); self.settled = False
+        e, t = self.eye, self.eye.t; self.won += self.got if self.a.watcher.sure else 0; self.reflex.look(self.mine, self.grid.c.at is not None); self.settled = False
         for o in self.reflex.things:                                                     # where do things go by?
             if not o.lost and len(o.path) > 2 and max(map(abs, o.speed())) > .015 * e.W: self.traffic[min(19, int(o.y / e.H * 20)), min(31, int(o.x / e.W * 32))] += 1
         p = self.mashing()
@@ -225,10 +225,11 @@ class Hand(Wander):
             self.mode_ = "grid"; gain = self.won; p = self.grid.step(gain)
             if self.grid.last or p is None: self.won = 0.0 if p else self.won; self.last = None
             if p is not False:
-                self.settled = t - max(self.useful, self.a.play_since) < 6; self.alive = t if t - max(self.useful, self.a.play_since) < 8 else getattr(self, "alive", -9)
+                self.settled = t - max(self.useful, self.a.play_since) < 6; self.alive = t                       # it waits for us, and when nothing answers any more the grid says so itself
                 if p: self.sent(*self.a.cursor or (0, 0)); return p
                 return None
-            self.dead = t + 5; self.grid.forget(); self.why = "grid: nothing answers"
+            self.dead = t + 3; self.grid.forget(); p = self.anew()
+            if p: return p
         self.mode_ = "spots"
         if self.last and not (e.news > .01 and t - self.did < 2.5): self.judge()
         return self.follow() or self.point()
@@ -271,6 +272,21 @@ class Hand(Wander):
         elif t - last > 2.5: self.mash = None; return None
         if (t - since) % 9 > 7 and (self.shop or t - since > 20): self.mash[2] = t; return None            # time to look round
         self.last = None; self.why = "mash: this place pays"; return again(spot)
+    def busy(self, g):
+        """For a game of towers: how much goes by close to each cell, from 0 to 1."""
+        if not self.towers or self.traffic.max() < 3: return {}
+        m = cv2.blur(np.minimum(self.traffic, 20), (5, 5)); m = m / m.max(); R, C = g.c.at[5:]; W, H = self.eye.W, self.eye.H
+        return {c: .5 * float(m[min(19, max(0, int(y / H * 20))), min(31, max(0, int(x / W * 32)))]) for c in np.ndindex(R, C) for x, y in [g.c.xy(*c)]}
+    def anew(self):
+        """Nothing answers: this board is finished. Press what goes on, or starts again."""
+        from watcher import GO
+        page = self.a.watcher.page; t = self.eye.t
+        for w in [*(k for k, again in self.named.items() if again), *GO] if page else ():
+            for hit, sure in page.find(w):
+                x = (hit[0].x - hit[0].w / 2 + hit[-1].x + hit[-1].w / 2) / 2; k = ("anew", w, round(x / 30))
+                if len(page.line(hit[0])) > len(hit) + 4 or t - self.tested.get(k, -99) < 8: continue
+                self.tested[k] = t; self.why = f"nothing answers: click {w.lower()}"; self.grid.looked = t; p = self.prog().click(x, hit[0].y).hold((), 400); p.commit = True; return p
+        return None
     # -- places
     def numbers(self):
         import reader
