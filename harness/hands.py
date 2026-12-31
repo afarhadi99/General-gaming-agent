@@ -19,6 +19,8 @@ def way(b):
     D = set(b.dirs); four = {"left", "right", "up", "down"} <= D; side = {"left", "right"} <= D
     starts = {k for g, k in [*b.first, *b.again] if g == "key"} | set(b.start); act = [k for k in dict.fromkeys((b.act, b.fire, b.jump, *b.other)) if k and not str(k).startswith("@") and (k not in starts or k in b.both)]; point = set(b.point)
     if (D or act) and not b.mouse and not b.clicks_act and point <= {"click"}: point = set()                     # a click that only starts the game is no control
+    if not D and point & {"drag", "draw", "swipe"} and not b.mash: return "drag"                                # a key beside a drag only cancels or resets
+    if not D and not act and not point and b.act: return "press"                                               # one key that starts the game and also plays it
     if D and (b.gas or b.has(r"\bsteer(?:s|ing)? (?:the )?(?:car|truck|bike|wheel|kart)")) and b.has(VEHICLE): return "drive"
     if not D: return "press" if act or not (point or b.mouse) else "drag" if point & {"drag", "draw", "swipe"} or not point & {"click", "hold"} else "click"
     if four and (b.mouse or point) and not b.jump: return "aim"
