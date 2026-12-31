@@ -5,10 +5,13 @@
     Ahead    what will be where in the next second: scenery slides on as it did, separate things keep their speed. Which colours hurt, carry
              or pay is learned from what we touched when we died, stood still or won
     plan     tries out many ways to press in the second to come and takes the one that touches the least harm"""
+import functools
 import cv2, numpy as np
 SLOT = .05
 
-def waves(rule, held, edge, flips=0):
+def waves(rule, held, edge, flips=0): return _waves(rule, tuple(map(bool, held)), tuple(map(bool, edge)), flips).copy()
+@functools.lru_cache(4000)
+def _waves(rule, held, edge, flips):
     """How each unknown of a rule moves us, slot by slot, from rest: columns are press, falling free, falling while held, and the speed we came with. The path is a weighted sum of them."""
     n = len(held); v = np.zeros(4); y = np.zeros(4); v[3] = 1.0; out = np.zeros((n + 1, 4)); s = -1.0 if flips % 2 else 1.0
     if rule == "glide": v[3] = 0
@@ -74,7 +77,7 @@ class Patches:
 class Answer:
     """Follows small things for a while and asks whether our presses explain their way better than coasting does."""
     LONG = 5                                          # pictures in one stretch
-    def __init__(s, eye): s.e = eye; s.patches = Patches(eye); s.held = {}; s.sorts = []; s.book = []; s.me = None; s.pos = None; s.rule = None; s.n = 0; s.seen = -9.0; s.blob = None; s.looks = []; s.rest = 0; s.level = None
+    def __init__(s, eye): s.e = eye; s.patches = Patches(eye); s.held = {}; s.sorts = []; s.book = []; s.todo = []; s.me = None; s.pos = None; s.rule = None; s.n = 0; s.seen = -9.0; s.blob = None; s.looks = []; s.rest = 0; s.level = None
     def slot(s, t): return int(round(t / SLOT))
     def press(s, t, on):
         """Slots of 50 ms that start at t: was the button down?"""
@@ -102,6 +105,7 @@ class Answer:
         if not sure: p.spawn()
         full = [q for q in p.all.values() if len(q["P"]) >= s.LONG and q["P"][-1][0] - q.get("done", 0) >= 4 * (s.LONG + 1)]
         for q in full[:3]: s.enter(q)
+        s.study()
         if s.n % 3 == 0: s.judge()
         s.where()
     def enter(s, q):
@@ -111,11 +115,17 @@ class Answer:
         for i in range(0, len(P) - 3, 2):
             z = P[i:i + s.LONG]
             if len(z) < s.LONG - 1: break
-            q["done"] = P[i + 2][0]; h, d = s.presses(z[0][0], z[-1][0]); at = np.array([p[0] - z[0][0] for p in z])
+            q["done"] = P[i + 2][0]; s.todo.append((z, q["sort"]))
+        s.todo = s.todo[-70:]
+    def study(s, most=9):
+        """Works through the stretches that wait, a fixed number for every picture."""
+        now, s.todo = s.todo[:most], s.todo[most:]
+        for z, sort in now:
+            h, d = s.presses(z[0][0], z[-1][0]); at = np.array([p[0] - z[0][0] for p in z])
             for ax in (0, 1):
                 y = np.array([p[1 + ax] for p in z]) / s.e.H
                 if np.ptp(y) < .006: continue
-                B = s.book[q["sort"]].setdefault(ax, {"rows": [], "fit": None, "new": False}); B["rows"] = B["rows"][-29:] + [s.row(y, h, d, at)]; B["new"] = True
+                B = s.book[sort].setdefault(ax, {"rows": [], "fit": None, "new": False}); B["rows"] = B["rows"][-29:] + [s.row(y, h, d, at)]; B["new"] = True
     def row(s, y, h, d, at):
         """One stretch, with everything that does not depend on the other stretches worked out once."""
         out = {"pressed": any(d) or any(h) and not all(h)}; X = np.vander(at * SLOT, 2 if len(at) < 6 else 3); c = np.linalg.lstsq(X, y, rcond=None)[0]; out["plain"] = float(np.sqrt(((y - X @ c) ** 2).mean()))
@@ -228,6 +238,7 @@ class Answer:
 
 class Ahead:
     """What is where in the next second, on a coarse grid, and what touching it means."""
+    seek = False                                      # go for moving things that never hurt us, instead of keeping clear of all
     W, H, STEP, T = 120, 120, 2, 14                     # grid, slots in a step, steps ahead
     def __init__(s, eye, answer): s.e, s.me = eye, answer; s.old = None; s.scroll = (0.0, 0.0); s.votes = []; s.touch = {}; s.recent = []; s.risk = 0.0; s.colors = []; s.lo = None
     def color(s, c):
@@ -272,7 +283,7 @@ class Ahead:
             if m is not None and abs(b.x - m.x) < .6 * (b.w + m.w) and abs(b.y - m.y) < .6 * (b.h + m.h) and b.w < 3 * m.w and b.h < 3 * m.h: g[max(0, int(b.top * ky)):int(b.bottom * ky) + 1, max(0, int(b.left * kx)):int(b.right * kx) + 1] = False; continue      # that is us
             if b.age < 2 or b.area < .45 * b.w * b.h or b.w > .3 * e.W or b.h > .3 * e.H: continue             # a frame or a row of things is not one thing
             vx, vy = b.vx / e.W, b.vy / e.H
-            if abs(vx - s.scroll[0]) + abs(vy - s.scroll[1]) > .06 and abs(vx) + abs(vy) < 3: g[max(0, int(b.top * ky)):int(b.bottom * ky) + 1, max(0, int(b.left * kx)):int(b.right * kx) + 1] = False; moving.append((b, vx, vy, s.harm(s.color(b.color))))
+            if abs(vx - s.scroll[0]) + abs(vy - s.scroll[1]) > .06 and abs(vx) + abs(vy) < 3: g[max(0, int(b.top * ky)):int(b.bottom * ky) + 1, max(0, int(b.left * kx)):int(b.right * kx) + 1] = False; i = s.color(b.color); moving.append((b, vx, vy, -.6 if s.seek and not s.touch.get(i, (0, 0))[1] else s.harm(i)))
         ys, xs = np.nonzero(g); val = np.zeros(g.shape, np.float32); C = np.zeros((s.T, s.H, s.W), np.float32)
         if len(ys):
             q = (s.small[ys, xs] >> 5).astype(int); code = q[:, 0] * 64 + q[:, 1] * 8 + q[:, 2]; u, first, inv = np.unique(code, return_index=True, return_inverse=True); h = np.array([s.harm(s.color(s.small[ys[i], xs[i]])) for i in first[:40]] + [.5] * max(0, len(u) - 40)); val[ys, xs] = h[inv.ravel()]
@@ -302,12 +313,12 @@ WAYS = {}
 def plan(me, ahead, down, rng):
     """The next four slots, or None if we cannot find ourselves."""
     if not me.rule or me.blob is None: return None
-    e = me.e; ax = me.rule[2]; T = ahead.T * ahead.STEP; on = WAYS.setdefault(T, ways(T, rng)); v = me.v or [0.0, 0.0]; h, d = me.presses(me.slot(e.t), me.slot(e.t) + 4); H, W = e.H, e.W
+    e = me.e; ax = me.rule[2]; T = ahead.T * ahead.STEP; on = WAYS[T] if T in WAYS else WAYS.setdefault(T, ways(T, rng)); v = me.v or [0.0, 0.0]; h, d = me.presses(me.slot(e.t), me.slot(e.t) + 4); H, W = e.H, e.W
     # what is already decided: the slots until this reply lands
     lead = np.zeros((len(on), 4), bool); lead[:] = np.array(h, bool); full = np.concatenate([lead, on], 1); P = me.paths_of(full, me.held.get(me.slot(e.t) - 1, False), v[ax])[:, 4:]
     at = np.arange(ahead.STEP - 1, T, ahead.STEP); C = ahead.cost(); b = me.blob; t = (at + 1) * SLOT + .2
     y = b.y / H + (P[:, at] if ax == 1 else v[1] * t[None] + np.zeros((len(on), 1))); x = b.x / W + (P[:, at] * H / W if ax == 0 else v[0] * H / W * t[None] * (abs(v[0]) > .1) + np.zeros((len(on), 1)))
     rx, ry = max(1, b.w / W * ahead.W / 2), max(1, b.h / H * ahead.H / 2); K = np.ones((2 * int(np.ceil(ry)) + 1, 2 * int(np.ceil(rx)) + 1), np.uint8); D = np.stack([cv2.dilate(c, K) for c in C]); wide = np.stack([cv2.blur(cv2.dilate(c, K), (5, 11)) for c in C])
-    X = np.clip((x * ahead.W).astype(int), 0, ahead.W - 1); Y = np.clip((y * ahead.H).astype(int), 0, ahead.H - 1); J = np.arange(len(at))[None]; fade = .95 ** np.arange(len(at)); hit = 1.5 * np.maximum(0, D[J, Y, X]) ** 1.7; near = wide[J, Y, X]
-    out = np.clip(np.maximum(.02 - y, y - .98) * 30, 0, 1) if ax == 1 else 0 * y; edge = ((y - .5) ** 2) if ax == 1 else ((x - .5) ** 2); c = ((hit + 1.0 * out + .3 * near) * fade).sum(1) + .25 * edge.mean(1) + .004 * (np.diff(full.astype(int), axis=1) > 0).sum(1)
+    X = np.clip((x * ahead.W).astype(int), 0, ahead.W - 1); Y = np.clip((y * ahead.H).astype(int), 0, ahead.H - 1); J = np.arange(len(at))[None]; fade = .95 ** np.arange(len(at)); hit = 1.5 * np.maximum(0, D[J, Y, X]) ** 1.7; near = np.maximum(0, wide[J, Y, X]); good = np.stack([cv2.dilate(np.maximum(0, -c), K) for c in C])[J, Y, X] if ahead.seek or C.min() < 0 else 0
+    out = np.clip(np.maximum(.02 - y, y - .98) * 30, 0, 1) if ax == 1 else 0 * y; edge = ((y - .5) ** 2) if ax == 1 else ((x - .5) ** 2); c = ((hit - .8 * good + 1.0 * out + .3 * near) * fade).sum(1) + .25 * edge.mean(1) + .004 * (np.diff(full.astype(int), axis=1) > 0).sum(1)
     i = int(np.argmin(c)); ahead.risk = float(c[i]); return [bool(q) for q in on[i][:4]]

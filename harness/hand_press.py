@@ -51,20 +51,23 @@ class Hand(Wander):
         """Who plays the next life: the best so far, with the benefit of the doubt for those who played less. Rhythms learn from their neighbours."""
         arms = [("beat", *q) for q in self.beats]
         if self.mash: arms.insert(0, ("beat", 2, 1))
-        if self.answer.rule and self.answer.blob is not None: arms.insert(0, ("body",))
+        bodies = [("body",), ("body", "seek")] if self.answer.rule and self.answer.blob is not None else []; arms = bodies + arms
         if self.guests: arms = [(k,) for k in self.guests] + arms
         if not self.answer.rule and not self.guests and not self.mash and self.purses.get(("probe",), Purse()).time < (8 if self.a.watcher.points else 16): return ("probe",)
-        if self.answer.rule and self.answer.blob is not None and ((q := self.purses.get(("body",), Purse())).turns < 3 or not any(z.points for z in self.purses.values()) and sum(z.turns for z in self.purses.values()) % 6): return ("body",)
+        got = any(z.points for z in self.purses.values()); turns = lambda k: self.purses.get(k, Purse()).turns
+        for k in bodies:                                                                                     # who sees what happens goes first
+            if turns(k) < (3 if k == ("body",) else 1 if got else 2): return k
+        if bodies and not got and sum(z.turns for z in self.purses.values()) % 6: return max(bodies, key=lambda k: self.value(self.purses[k])[1] / (1 + turns(k)))
         V = {k: self.value(q) for k, q in self.purses.items()}; top = max((v[0] for v in V.values()), default=0) or 1; far = max((v[1] for v in V.values()), default=0) or 1; known = any(v[0] for v in V.values()); worth = {k: .85 * v[0] / top + .15 * v[1] / far if known else v[1] / far for k, v in V.items()}; N = 1 + sum(q.turns for q in self.purses.values())
         def score(k):
             n = m = 0.0
             for o, q in self.purses.items():
-                w = 1.0 if o == k else 0 if len(o) < 3 or len(k) < 3 else math.exp(-((math.log(o[1] / k[1]) / .35) ** 2 + ((o[2] / o[1] - k[2] / k[1]) / .2) ** 2))
+                w = 1.0 if o == k else 0 if o[0] != "beat" or k[0] != "beat" else math.exp(-((math.log(o[1] / k[1]) / .35) ** 2 + ((o[2] / o[1] - k[2] / k[1]) / .2) ** 2))
                 n += w * q.turns; m += w * q.turns * worth[o]
             return (m + (.55 if k[0] == "body" else .3)) / (n + .6) + (.32 if k[0] == "beat" else .55) * math.sqrt(math.log(1 + N) / (n + .5)) - .012 * arms.index(k)
         return max(arms, key=score)
     def do(self):
-        e, t, b = self.eye, self.eye.t, self.b; e.pair(e.things()); self.answer.look(); self.ahead.look(); w = self.a.watcher
+        e, t, b = self.eye, self.eye.t, self.b; self.answer.rule and e.pair(e.things()); self.answer.look(); self.ahead.look(); w = self.a.watcher
         gap = t - self.last_t
         if gap > .7: self.end(True); self.down = False                                                      # the agent was busy with a menu
         if w.mine and w.mine.starts != self.starts: self.end(w.mine.starts > self.starts); self.starts = w.mine.starts
@@ -77,14 +80,14 @@ class Hand(Wander):
         if got > 0: self.gained = t
         if self.now:                                                                                         # a life that goes well is not interrupted
             idle = t - max(self.since, self.gained); gone = False
-            if self.now[0] == "body": stop = idle > 25 and w.sure; gone = t - max(self.since, self.answer.seen) > 1.2      # it is not there any more: that was a life
+            if self.now[0] == "body": stop = idle > (25 if self.won else 14); gone = t - max(self.since, self.answer.seen) > 1.2      # it is not there any more: that was a life
             elif self.now[0] != "probe" and self.now[0] in self.guests: stop = idle > 15
             else: stop = t - self.since > (9 if self.purses.get(self.now, Purse()).turns < 2 else 20) or self.trusted() and self.answer.blob is not None and self.answer.seen == t
             if stop or gone: self.end(gone)
         self.calm = self.calm + 1 if e.news < .00004 else 0; self.stirred = self.stirred or e.news > .003
         if self.calm == 6 and self.stirred and self.pressed_lately(): self.end(True); self.stirred = False; self.a.still_since = t - 99; self.a.probed = self.a.still_since      # it moved, now nothing does whatever we press: that was a life. Don't wait long
         if self.now is None: self.now = self.choose(); self.since = t; self.phase = 0
-        if self.now[0] in self.guests: g = self.guests[self.now[0]]; p = g.step(); self.why = f"{self.now[0]}: {g.why}"; self.alive = getattr(g, "alive", -9.0); return p or self.prog().hold((), 200)
+        if self.now[0] in self.guests: g = self.guests[self.now[0]]; p = g.step(); self.why = f"{self.now[0]}: {getattr(g, 'why', '')}"; self.alive = getattr(g, "alive", -9.0); return p or self.prog().hold((), 200)
         on = self.body() if self.now[0] == "body" else self.probe() if self.now[0] == "probe" else self.beat(*self.now[1:]); return self.give(on)
     def pressed_lately(self): k = self.answer.slot(self.eye.t); return any(self.answer.held.get(i) for i in range(k - 18, k))
     def beat(self, period, hold):
@@ -92,14 +95,15 @@ class Hand(Wander):
     UNEVEN = np.array([q for gap, hold in ((9, 2), (13, 2), (17, 6), (7, 2), (12, 4), (21, 2), (10, 8), (15, 2)) for q in [True] * hold + [False] * (gap - hold)])
     def trusted(self):
         """Is the body worth more than the rhythm that is on now? New ones are, until they have shown what they can do."""
-        return bool(self.answer.rule) and self.choose() == ("body",)
+        return bool(self.answer.rule) and self.choose()[0] == "body"
     def probe(self):
         """Presses of uneven length at uneven moments show best what a press does. A steady rhythm soon has us stuck at one edge."""
         n = len(self.UNEVEN); on = [bool(self.UNEVEN[(self.phase + i) % n]) for i in range(4)]; self.phase += 4; self.why = "what does a press do?"; return on
     def body(self):
+        self.ahead.seek = len(self.now) > 1
         on = plan(self.answer, self.ahead, self.down, self.rng)
         if on is None: self.why = "lost myself"; return self.beat(12, 2)
-        self.why = f"{self.answer.rule[3]} risk {self.ahead.risk:.1f}"; return on
+        self.why = f"{self.answer.rule[3]}{' seek' * self.ahead.seek} risk {self.ahead.risk:.1f}"; return on
     def give(self, on):
         """Four slots of 50 ms, from the moment this reply lands."""
         p = self.prog(); self.answer.press(self.eye.t + .2, on); self.n_given = getattr(self, "n_given", 0) + 1; ks = self.press_keys; key = ks[(self.life + len(self.purses)) % len(ks)] if len(ks) > 1 else self.key
