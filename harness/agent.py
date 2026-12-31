@@ -34,7 +34,7 @@ class Agent:
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
         self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self); self.adviser = Adviser(self)
-        if self.params.get("general"): self.coach.others = []
+        if self.params.get("general"): self.coach.others, self.coach.kind, self.coach.now = [], "wander", "wander"        # a test of the general player: nobody else may take over
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
     def adopt(self, b):

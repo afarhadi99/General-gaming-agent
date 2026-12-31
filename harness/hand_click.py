@@ -46,7 +46,7 @@ class Grid:
     SAME = 11
     def __init__(s, hand): s.h = hand; s.e = hand.eye; s.c = board.Cells(); s.looked = -9.0; s.kinds = []; s.size, s.sort, s.tool = Luck(hand.rng, .25), Luck(hand.rng, .25), Luck(hand.rng, .4); s.law = None; s.used = None; s.watched = -99.0; s.forget()
     def forget(s): s.c.at = None; s.fresh()
-    def fresh(s): s.old = None; s.calm = 0; s.last = None; s.flat = 0; s.tried = {}; s.states = {}; s.stamps = []; s.face = {}; s.cover = None; s.hid = 0; s.pair = []; s.todo = []; s.sent = -9.0; s.rested = s.found = s.e.t; s.wrong = s.alone = 0; s.trail = []; s.fast = False
+    def fresh(s): s.old = None; s.calm = 0; s.last = None; s.flat = 0; s.tried = {}; s.states = {}; s.stamps = []; s.face = {}; s.cover = None; s.hid = 0; s.pair = []; s.todo = []; s.sent = -9.0; s.rested = s.found = s.e.t; s.wrong = s.alone = 0; s.trail = []; s.fast = False; s.shelved = -9.0; s.stock = {}
     def seek(s):
         """Look for the cells, now and then only, because it takes a while."""
         e = s.e
@@ -58,12 +58,20 @@ class Grid:
         if R * C < 9 or R * C * px * py < .04 * e.W * e.H: s.c.at = None; return False
         s.fresh(); return True
     def kind(s, q):
-        for i, k in enumerate(s.kinds):
-            d = np.abs(q - k).mean(2)
-            if d.mean() < s.SAME and d.reshape(5, 2, 5, 2).mean((1, 3)).max() < 36: return i                 # alike on the whole, and no small mark on one of them
+        """The number of the kind that looks like this: alike on the whole, and no small mark on one of them."""
+        if s.kinds:
+            if s.stack is None or len(s.stack) != len(s.kinds): s.stack = np.stack(s.kinds)
+            d = np.abs(s.stack - q).mean(3); ok = (d.mean((1, 2)) < s.SAME) & (d.reshape(-1, 5, 2, 5, 2).mean((2, 4)).max((1, 2)) < 36)
+            if ok.any(): return int(ok.argmax())
         if len(s.kinds) < 80: s.kinds.append(q.copy())
         return len(s.kinds) - 1
-    def read(s, P): return np.array([[s.kind(P[r, c]) for c in range(P.shape[1])] for r in range(P.shape[0])])
+    stack = seen = None
+    def read(s, P):
+        """The kind of every cell. Only cells that have changed since the last time are compared again."""
+        if s.seen is None or s.seen[0].shape != P.shape: K = np.array([[s.kind(P[r, c]) for c in range(P.shape[1])] for r in range(P.shape[0])]); s.seen = [P.copy(), K]; return K.copy()
+        old, K = s.seen
+        for r, c in np.argwhere(board.gap(P, old) > 1.5): K[r, c] = s.kind(P[r, c]); old[r, c] = P[r, c]
+        return K.copy()
     def groups(s, K):
         """How many equal cells hang together, for every cell."""
         R, C = K.shape; out = np.zeros((R, C), int); seen = np.zeros((R, C), bool)
@@ -144,7 +152,9 @@ class Grid:
         c = max(keys, key=lambda c: value[keys[c]] + near.get(c, 0) + .05 * s.h.rng.random()); return c, f"grid: kind {keys[c][0]} in groups of {keys[c][1]}, {s.flat} duds" + f", with {s.used}" * (s.used is not None)
     def shelf(s):
         """What stands beside the board and may be taken up: seeds, pieces, tools, towers. By its looks, so that we know it again."""
-        e = s.e; x0, y0, px, py, _, R, C = s.c.at; box = (x0 - .7 * px, y0 - .7 * py, x0 + (C - .3) * px, y0 + (R - .3) * py); words = s.h.words()
+        e = s.e
+        if e.t - s.shelved < 3: return s.stock                                                  # it stays where it is, and looking takes a while
+        s.shelved = e.t; x0, y0, px, py, _, R, C = s.c.at; box = (x0 - .7 * px, y0 - .7 * py, x0 + (C - .3) * px, y0 + (R - .3) * py); words = s.h.words()
         s.stock = {s.h.look(o.x, o.y): (o.x, o.y) for o in [*e.objects(), *e.blobs((e.img.max(2).astype(int) - e.img.min(2) > 70).astype(np.uint8), 12)] if .0002 * e.W * e.H < o.area < .02 * e.W * e.H and .4 < o.w / o.h < 2.5 and not (box[0] < o.x < box[2] and box[1] < o.y < box[3]) and not any(abs(o.x - x) < .04 * e.W and abs(o.y - y) < .02 * e.H for x, y, v in words)}
         return s.stock
     # -- cells that show something and hide it again
@@ -244,6 +254,9 @@ class Hand(Wander):
             if t - self.watching < 2.4: return self.prog().hold((), 200)
             self.watched, self.watching = t, 0
         if self.last and not (e.news > .01 and t - self.did < 2.5): self.judge()
+        if self.flat > 5:                                                                      # nothing answers here either
+            p = self.anew()
+            if p: self.flat = 0; self.dud = {}; return p
         return self.follow() or self.point()
     # -- one place that pays
     def judge(self):
@@ -329,7 +342,7 @@ class Hand(Wander):
                 part.append(b)
             for q in parts + [part]:
                 if len(q) <= 4 and sum(len(w.p) for w in q) > 1: out.append([(q[0].x - q[0].w / 2 + q[-1].x + q[-1].w / 2) / 2, q[0].y, .1])
-        for names, v in ((GO + ("EASY",), .5), ([w for w, again in self.named.items() if not again], .5), ([w for w in AWAY if w not in self.named], -1)):
+        for names, v in ((GO + ("EASY",), .5), ([w for w, again in self.named.items() if not again], .5), ([w for w in AWAY if self.named.get(w, True)], -1)):
             for w in names:
                 for hit, sure in p.find(w):
                     x, y = (hit[0].x - hit[0].w / 2 + hit[-1].x + hit[-1].w / 2) / 2, hit[0].y; near = [q for q in out if abs(q[0] - x) < .5 * sum(h.w for h in hit) + 8 and abs(q[1] - y) < hit[0].h]
@@ -350,14 +363,14 @@ class Hand(Wander):
     def couple(self):
         """Something to take up, and somewhere to use it. Which kinds go together is learned by their looks."""
         import puzzles
-        e, W = self.eye, self.eye.W; things = self.choices()[:26]
-        for X, Y, A, B in puzzles.rects(e.gray, .05, .3)[:20]:                               # plots, slots and squares often differ from the ground by a shade only
+        e, W = self.eye, self.eye.W; things = self.choices()[:20]
+        for X, Y, A, B in puzzles.rects(e.gray, .05, .3)[:24]:                               # plots, slots and squares often differ from the ground by a shade only
             q = ((X + A / 2) * e.k, (Y + B / 2) * e.k, max(A, B) * e.k, .1)
-            if all(abs(q[0] - o[0]) + abs(q[1] - o[1]) > .03 * W for o in things): things.append(q)
+            if all(abs(q[0] - o[0]) + abs(q[1] - o[1]) > .03 * W for o in things) and len(things) < 28: things.append(q)
         looks = [self.look(*q[:2]) for q in things]; tired = [.4 * self.worn(q) - .5 * q[3] for q in things]; best = None
         for i, a in enumerate(things):
             for j, b in enumerate(things):
                 if i == j or abs(a[0] - b[0]) + abs(a[1] - b[1]) < .03 * W: continue
-                v = self.spots.value(("use", looks[i] + looks[j])) - tired[i] - tired[j] + .15 * (looks[i] != looks[j]) + self.rng.random() * .3
+                v = self.spots.value(("use", looks[i] + looks[j])) - tired[i] - tired[j] + .15 * (looks[i] != looks[j]) + self.rng.random() * .3       # at most 750 pairs
                 if best is None or v > best[0]: best = (v, a, b)
         out = best[1:] if best else ((W / 2, e.H / 2, .05 * W), (W / 2, e.H / 2, .05 * W)); self.both = out[0][:2]; return out[0][:3], out[1][:3]
