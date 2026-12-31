@@ -1,6 +1,9 @@
 {
  "stuck_s": 3.0,
  "chooser": "guided",
+ "qwen_talk": 0,
+ "qwen_before": 0,
+ "qwen_duds": 0,
  "turn_every_s": 1.2,
  "restart_wait_s": 1.0,
  "steer_gain": 3.0,

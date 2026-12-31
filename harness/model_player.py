@@ -5,6 +5,8 @@ Two helpers share one model, reached over the OpenAI chat format at MODEL_URL (o
   the coach   looks at the last seconds, thinks for several seconds, and writes the notes the actor plays by. In games that wait for us
               ("turns") the coach makes the moves itself
 Both work on their own threads, so a reply to the game never waits for them. Between answers the last program runs on, or the skill plays.
+Three switches in params.json, each off until it has been measured: qwen_talk (the coach keeps one conversation for the whole game), qwen_before (after a loss or a
+sudden change it also sees what came just before) and qwen_duds (both are told what did nothing on this very screen).
 Without an address nothing here does anything, and the agent plays exactly as it does without this file.
 
 The idea of a fast actor beside a slow coach, the command line and the turns mode come from public Kaggle notebooks (see
@@ -20,6 +22,7 @@ LEAD = {"unknown", "wander", "aim", "defense"}
 TRIAL = {"race", "platform", "launch", "lanes", "dungeon", "fight", "shooter"}
 ACT_OLD, TURN_OLD = 1.6, 40.0                      # an answer about a picture older than this many game seconds is thrown away
 COACH_EVERY, COACH_GAP, SETTLE, COACH_FLY, RENEW, BROKEN = 15.0, 6.0, .8, 8.0, 75.0, 3     # seconds between two visits of the coach, at least, and how long to let a move play out
+TALK, KEPT = 22000, 3                              # the coach's conversation: about so many tokens at most, and how many exchanges are left after a cut. The server holds 32,768 with the answer
 LONGEST, TAIL = 1500, 1600                         # ms: the longest program that is played to its end, and how long an open hold lasts
 
 def address():
@@ -151,6 +154,10 @@ def show(jpeg, box, side=1024):
         for p in ((round(v * W / 1000) + 2, 11), (2, round(v * H / 1000) + 11)): cv2.putText(img, str(v), p, 0, .36, (0, 0, 0), 3); cv2.putText(img, str(v), p, 0, .36, (255, 255, 255), 1)
     return {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(cv2.imencode(".jpg", img, [1, 88])[1]).decode()}}
 
+def told(q):
+    """One thing we told the coach: its pictures, drawn once and kept, and the words."""
+    if "shown" not in q: q["shown"] = [show(p[1], q["crop"]) for p in q["pics"]]
+    return [*q["shown"], {"type": "text", "text": q["text"]}]
 ACTOR = f"""You play a browser game you have never seen, from pictures of the screen. It keeps running while you think. The score is the best value reached in ten minutes; doing nothing earns nothing.
 
 {HELP}
@@ -184,14 +191,18 @@ class Pilot:
         self.link = self.LINKS[w["url"]] if w else None
         self.notes, self.mode, self.log, self.old, self.scores = {}, "live", [], [], []; self.coached = self.until = self.must = self.moved = -99.0; self.move = None; self.box, self.boxed = None, 0; self.ran = None; self.alive = -9.0; self.big = 0.0; self.why = ""; self.mistakes = 0
         self.auto, self.auto_on, self.auto_t, self.auto_sent, self.broken, self.said = None, False, -99.0, ("", -9.0), 0, ""
-        self.waiting = 0.0
+        self.waiting = 0.0; on = lambda k: bool(a.params.get(k)); self.talks, self.befores, self.dudding = on("qwen_talk"), on("qwen_before"), on("qwen_duds")
+        self.talk, self.saying, self.last, self.before, self.earlier, self.dead, self.at = [], None, None, None, None, [], (None, None)
 
     # ---- every reply --------------------------------------------------------------------------------------------------------------------
     def step(self, jpeg, t):
         """(True, program or None), or (False, None) when there is nothing from the model to play."""
         e = self.a.eye
         if self.link is None or not self.link.up: self.ran = None; return False, None
-        if self.ran: self.ran[2] = max(self.ran[2], e.change)
+        if self.ran:                                                       # what we do shows up two pictures later: until then a change belongs to the commands before
+            q = self.earlier if self.dudding and self.earlier and t < self.ran[0] + .3 else self.ran; q[2] = max(q[2], e.change)
+        if self.befores and e.change > .5 and self.last: self.remember(self.last[0], [q for q in self.old if q[0] < self.last[0] - .8][-1:] + [self.last])
+        self.last = (t, jpeg)
         if not self.old or t - self.old[-1][0] > .9: self.old = [q for q in self.old if q[0] > t - 9] + [(t, jpeg)]
         if self.boxed < 40 and t * 5 % 5 < 1: self.boxed += 1; b = playfield(e.full); self.box = b if self.boxed == 1 else None if b is None or self.box is None else (min(b[0], self.box[0]), min(b[1], self.box[1]), max(b[0] + b[2], self.box[0] + self.box[2]) - min(b[0], self.box[0]), max(b[1] + b[3], self.box[1] + self.box[3]) - min(b[1], self.box[1]))
         self.moved = t if e.news > .0004 else self.moved; self.listen(t); self.call_coach(jpeg, t); wait = self.mode == "turns" and t - self.coached < TURN_OLD + 10
@@ -214,12 +225,34 @@ class Pilot:
         got = self.link.answer("coach")
         if got and got[0][0] is self.game and got[1]:
             f = {m[1].upper(): m[2].strip()[:500] for m in re.finditer(r"(?im)^\W*(SCREEN|SCORE|LEARNED|PLAN|MODE|ACT)\W*:\s*(.*)$", got[1])}
-            if not f: self.mistakes += 1; return
+            if not f: self.mistakes += 1; self.saying = None; return
+            if self.talks and self.saying: self.talk.append({**self.saying, "answer": got[1][:3000]}); self.saying = None
             self.notes = {**self.notes, **{k: v for k, v in f.items() if v}}; ops = understand(f.get("ACT", "")); self.mode = "turns" if f.get("MODE", "").lower().startswith("turn") and ops else "live"
             self.take_code(got[1], t) if self.mode == "live" else setattr(self, "auto_on", False)
             if f.get("SCORE", "?") != "?": self.scores = self.scores[-5:] + [f"{got[0][2]:.0f}s: {f['SCORE'][:20]}"]
             if self.mode == "turns" and t - got[0][2] < TURN_OLD: self.move = ops; self.until = self.must = -99.0; self.why = f"coach's move: {f['ACT'][:50]}"
+    def remember(self, t, pics):
+        """Keep the last pictures before everything changed, until the coach has seen them."""
+        if pics and (self.before is None or t - self.before[0] > 4): self.before = (t, pics)
+    def lost(self):
+        """The agent says that the game is over. It notices a second or two after the fact."""
+        t = self.a.eye.t
+        if self.befores: self.remember(t, [q for q in self.old if t - 4 < q[0] < t - 1][-2:])
+    def screen(self):
+        """What did nothing on this very screen so far: a list that belongs to it. A screen is known again by how it looks."""
+        now = self.a.thumb(); q = next((q for q in self.dead if self.a.alike(now, q[0]) < .02), None)
+        if q is None: q = (now, []); self.dead = self.dead[-19:] + [q]
+        return q[1]
+    def settle(self, ran, at):
+        if ran and at is not None and ran[2] < .0005 and ran[1][:60] not in at: at.append(ran[1][:60])
+    def duds(self):
+        if not self.dudding: return ""
+        if self.a.eye.t > self.until + .5: self.settle(self.ran, self.at[1])                 # it has played out, and nothing came of it
+        gone = self.screen()[-6:]; last = [q for q in self.log[-4:]]; same = len(last) == 4 and len({q[1] for q in last}) == 1 and max(q[2] for q in last) < .02
+        return "\n".join(([f"On this very screen these did nothing: {' | '.join(gone)}"] if gone else []) + (["WARNING: you sent the same commands four times with almost no effect. Do something else."] if same else []))
     def note(self, ops, t):
+        if self.dudding:
+            self.settle(self.earlier, self.at[0]); self.earlier = self.ran; self.at = (self.at[1], self.screen())      # the lists of the screens on which the last two were sent
         if self.ran: self.log = self.log[-7:] + [self.ran]
         self.ran = [t, "; ".join(" ".join([o[0], *([o[1]] if isinstance(o[1], str) else o[1]), *(f"{v:g}" for v in o[2])]) for o in ops)[:120], 0.0]
 
@@ -262,7 +295,7 @@ class Pilot:
         rows = [f"  {q[0]:.0f}s: {q[1]} -> {'nothing changed' if q[2] < .0005 else f'{100 * q[2]:.1f}% of the picture changed'}" for q in self.log[-6:]]; return "Last commands:\n" + "\n".join(rows) if rows else "No commands yet."
     def actor_question(self, jpeg, t):
         notes = "\n".join(f"{k}: {self.notes[k]}" for k in ("SCREEN", "LEARNED", "PLAN") if k in self.notes)
-        text = "\n".join(q for q in (self.brief(t), "Notes from your coach:\n" + notes if notes else "", self.past(), "The picture is now. Your commands:") if q)
+        text = "\n".join(q for q in (self.brief(t), "Notes from your coach:\n" + notes if notes else "", self.past(), self.duds(), "The picture is now. Your commands:") if q)
         box = self.box; return lambda: dict(messages=[{"role": "system", "content": ACTOR}, {"role": "user", "content": [show(jpeg, box), {"type": "text", "text": text}]}], temperature=0, max_tokens=60, stop=["\n"], chat_template_kwargs={"enable_thinking": False})
     def call_coach(self, jpeg, t):
         """Regularly, soon after the picture changed completely, and in turns as soon as the last move has played out."""
@@ -271,9 +304,20 @@ class Pilot:
         if not due or not self.link.free("coach"): return
         self.coached = t; self.big = 0.0; e = self.a.eye; seen = self.old[:1] + self.old[-3:-2] + [(t, jpeg)]; seen = [q for i, q in enumerate(seen) if i == len(seen) - 1 or q[0] < t - .5 and q not in seen[:i]]; box, k = self.view(), 1000
         things = [f"{o.w * k / box[2]:.0f}x{o.h * k / box[3]:.0f} at {(o.x - box[0]) * k / box[2]:.0f},{(o.y - box[1]) * k / box[3]:.0f}" + (f" moving {o.vx * k / box[2]:.0f},{o.vy * k / box[3]:.0f} a second" if o.age and abs(o.vx) + abs(o.vy) > 9 else "") for o in e.track()[:9]]
-        text = "\n".join(q for q in (self.brief(t), "Your last notes:\n" + "\n".join(f"{k}: {v}" for k, v in self.notes.items()) if self.notes else "", "Scores you read: " + ", ".join(self.scores) if self.scores else "", self.past(), "Your program: " + (("running" if self.auto_on else self.said) + "\n" + self.auto.text if self.auto else self.said or "none"), "Things found by a simple program (width x height at x,y): " + "; ".join(things) if things else "", f"Pictures from {', '.join(f'{t - q[0]:.0f} s ago' for q in seen[:-1]) + ' and ' if len(seen) > 1 else ''}now."))
-        crop = self.box; make = lambda: dict(messages=[{"role": "system", "content": COACH}, {"role": "user", "content": [show(q[1], crop) for q in seen] + [{"type": "text", "text": text}]}], temperature=.6, top_p=.95, max_tokens=3200, chat_template_kwargs={"enable_thinking": True})
+        talk = self.talked() if self.talks else []; seen = seen[-2:] if talk else seen      # what it saw earlier is in the conversation already
+        story = f"The whole picture changed, or the game was lost, {t - self.before[0]:.0f} s ago. The first {len(self.before[1])} pictures are from just before that. Look at them: what went wrong, or what was completed? Put the cause, and how to avoid it, in LEARNED." if self.before and t - self.before[0] < 20 else ""
+        text = "\n".join(q for q in (self.brief(t) if not talk else f"Played {t:.0f} s, {max(0, self.a.length - t):.0f} s left." + self.page(), "Your last notes:\n" + "\n".join(f"{k}: {v}" for k, v in self.notes.items()) if self.notes and not talk else "", story, "Scores you read: " + ", ".join(self.scores) if self.scores else "", self.past(), self.duds(), "Your program: " + (("running" if self.auto_on else self.said) + "\n" + self.auto.text if self.auto else self.said or "none"), "Things found by a simple program (width x height at x,y): " + "; ".join(things) if things else "", ("Then pictures" if story else "Pictures") + f" from {', '.join(f'{t - q[0]:.0f} s ago' for q in seen[:-1]) + ' and ' if len(seen) > 1 else ''}now."))
+        pics = (self.before[1] if story else []) + seen; self.before = None; crop = self.box; now = {"pics": pics, "crop": crop, "text": text, "each": int(min(box[2], box[3]) / max(box[2], box[3]) * 1024) + 20};      # each: about the tokens one picture takes, a 32nd of 1024 pixels squared
+        self.saying = now if self.talks else None
+        make = lambda: dict(messages=[{"role": "system", "content": COACH}, *(m for q in talk for m in ({"role": "user", "content": told(q)}, {"role": "assistant", "content": q["answer"]})), {"role": "user", "content": told(now)}], temperature=.6, top_p=.95, max_tokens=3200, chat_template_kwargs={"enable_thinking": True})
         self.link.ask("coach", (self.game, "coach", t), make)
+    def talked(self):
+        """The conversation so far. Too long: only the last exchanges stay, without their pictures, and the brief and the newest notes are told again."""
+        size = sum(q["each"] * len(q["pics"]) + (len(q["text"]) + len(q["answer"])) // 3 for q in self.talk)
+        if size > TALK:
+            self.talk = [{**q, "pics": [], "shown": []} for q in self.talk[-KEPT:]]; first = self.talk[0]; notes = "\n".join(f"{k}: {v}" for k, v in self.notes.items())
+            self.talk[0] = {**first, "text": f"{self.brief(self.a.eye.t)}\nEarlier talk was cut. Your notes from it:\n{notes}\n\n{first['text']}"[:9000]}
+        return list(self.talk)
     def stuck(self): return len(self.log) > 3 and all(q[2] < .0005 for q in self.log[-4:])
 
 class Model(skills.Skill):
@@ -292,6 +336,7 @@ class Model(skills.Skill):
     def lost_long(self): return not self.stays and getattr(self.filler, "lost_long", False)
     @property
     def resign(self): return not self.stays and bool(getattr(self.filler, "resign", False))      # the filler may be lost, the model is not
+    def game_over(self): self.pilot.lost(); getattr(self.filler, "game_over", int)()
     def __getattr__(self, k):                                               # anything else the agent asks a skill about
         if k in ("filler", "pilot") or k.startswith("__"): raise AttributeError(k)
         return getattr(self.filler, k)
