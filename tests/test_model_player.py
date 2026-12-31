@@ -58,6 +58,43 @@ class T(unittest.TestCase):
             if got: break
             time.sleep(.05)
         self.assertEqual(got, ("x", "SCREEN: a game")); self.assertEqual(len(asked), 2); self.assertIn("the red one hurts", asked[1]["messages"][1]["content"][-1]["text"]); self.assertEqual((l.stats["cut"], l.stats["failed"]), (1, 0))
+    def coached(self, switch, seconds, answer, pic=picture, on=None):
+        """Plays against a link that answers at once, without a server. answer(kind, body) gives the text. Returns the questions, as (kind, body)."""
+        asked = []
+        class Now:
+            up = True; stats, times = {}, {}
+            def __init__(s): s.out = {}
+            def free(s, k): return k not in s.out
+            def ask(s, k, tag, make): body = make(); asked.append((k, body)); s.out[k] = (tag, answer(k, body)); return True
+            def answer(s, k): return s.out.pop(k, None)
+        a = Agent(); a.params.update({k: 1 for k in switch}); a.new_game(VAGUE); a.pilot.link = Now(); a.coach.invite(); a.adviser.link = None; a.mode = "play"
+        for i in range(int(seconds * 5)):
+            t = .2 * i; a.eye.see(pic(i), t); a.jpeg = pic(i); on and on(a, t); a.pilot.step(a.jpeg, t)
+        return [q for q in asked], a.pilot
+    words = staticmethod(lambda body: body["messages"][-1]["content"][-1]["text"]); shots = staticmethod(lambda m: sum(p["type"] == "image_url" for p in m["content"]) if isinstance(m["content"], list) else 0)
+    def test_the_coach_keeps_one_conversation(self):
+        n = [0]
+        def answer(k, body): n[0] += k == "coach"; return f"SCREEN: visit {n[0]}\nPLAN: go on\nMODE: live" if k == "coach" else "hold ArrowLeft"
+        asked, p = self.coached(["qwen_talk"], 420, answer); c = [b for k, b in asked if k == "coach"]; self.assertGreater(len(c), 20)
+        self.assertEqual([m["role"] for m in c[2]["messages"]], ["system", "user", "assistant", "user", "assistant", "user"]); self.assertIn("visit 1", c[2]["messages"][2]["content"]); self.assertIn("Brief:", c[2]["messages"][1]["content"][-1]["text"]); self.assertNotIn("Brief:", self.words(c[2]))
+        size = [len(b["messages"]) for b in c]; self.assertLess(max(size), 60); self.assertLess(min(size[10:]), 12)                          # it is cut, and goes on from the last exchanges
+        cut = next(b for b, q in zip(c[1:], size) if len(b["messages"]) < q); self.assertEqual(self.shots(cut["messages"][1]), 0); self.assertIn("Brief:", cut["messages"][1]["content"][-1]["text"]); self.assertIn("Your notes from it", cut["messages"][1]["content"][-1]["text"])
+        for b in c: self.assertLess(sum(660 * self.shots(m) + len(m["content"] if isinstance(m["content"], str) else m["content"][-1]["text"]) / 3 for m in b["messages"]) + 3200, 32768)
+        asked, _ = self.coached([], 60, answer); self.assertTrue(all(len(b["messages"]) == 2 for _, b in asked))
+    def test_the_coach_sees_what_came_before(self):
+        """A sudden change, and a loss the agent noticed: once each, with the pictures from just before."""
+        dark = cv2.imencode(".jpg", np.full((480, 640, 3), 200, np.uint8))[1].tobytes(); say = lambda k, b: "SCREEN: x\nMODE: live" if k == "coach" else "hold ArrowLeft"
+        asked, _ = self.coached(["qwen_before"], 50, say, pic=lambda i: picture(i) if i < 100 else dark); told = [b for k, b in asked if k == "coach" and "what went wrong" in self.words(b)]; self.assertEqual(len(told), 1); self.assertIn("The first 2 pictures", self.words(told[0])); self.assertGreaterEqual(self.shots(told[0]["messages"][-1]), 3)
+        asked, _ = self.coached(["qwen_before"], 50, say, on=lambda a, t: abs(t - 20) < .01 and a.skill.game_over()); self.assertEqual(sum("what went wrong" in self.words(b) for k, b in asked if k == "coach"), 1)
+        asked, _ = self.coached([], 50, say, pic=lambda i: picture(i) if i < 100 else dark, on=lambda a, t: abs(t - 20) < .01 and a.skill.game_over()); self.assertFalse(any("what went wrong" in self.words(b) for _, b in asked))
+    def test_what_did_nothing_is_listed(self):
+        """Per screen: another screen has a list of its own, and what works is not on it."""
+        still = lambda i: picture(0) if i < 150 else cv2.imencode(".jpg", np.full((480, 640, 3), 120, np.uint8))[1].tobytes(); n = [0]
+        def answer(k, body): n[0] += 1; return "SCREEN: x\nMODE: live" if k == "coach" else "tap Space" if n[0] < 40 else "tap Enter"
+        asked, _ = self.coached(["qwen_duds"], 40, answer, pic=still); act = [self.words(b) for k, b in asked if k == "act"]; self.assertTrue(any("did nothing: tap Space" in w for w in act)); self.assertTrue(any("WARNING" in w for w in act)); self.assertTrue(any("did nothing" in self.words(b) for k, b in asked if k == "coach"))
+        first = next(b for k, b in asked if k == "act" and "Played 31 s" in self.words(b)); self.assertNotIn("nothing: tap Space", self.words(first))
+        asked, _ = self.coached(["qwen_duds"], 40, answer); self.assertFalse(any("did nothing:" in self.words(b) for _, b in asked))                    # here every picture moves
+        asked, _ = self.coached([], 40, answer, pic=still); self.assertFalse(any("did nothing:" in self.words(b) or "WARNING" in self.words(b) for _, b in asked))
     def test_a_server_that_comes_late_and_dies(self):
         self.start(PORT + 1, bad=0, ready=2.0, coach=1, actor=(.05, .1), turns=0); a = Agent(); out, _ = play(a, 12); self.assertFalse(any(led(n) for _, _, n in out[:20])); out, _ = play(a, 60); self.assertTrue(any(led(n) for _, _, n in out))
         self.server.shutdown(); self.server.server_close(); self.server = None; out, ms = play(a, 40); self.assertFalse(any(led(n) for _, _, n in out[-40:])); self.assertLess(sorted(ms)[int(len(ms) * .98)], 110)

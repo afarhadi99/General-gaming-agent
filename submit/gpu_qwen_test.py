@@ -56,6 +56,7 @@ if __name__ == "__main__":
     import gpu_test as g
     from gpu_test import OUT, left, say
     base = json.loads((HERE / "qwen_baseline.json").read_text()); made = json.loads((MADE / "games.json").read_text()); names = [n for n in os.environ.get("GAMES", ",".join(FIRST + REAL + [n for n in made if n not in FIRST])).split(",") if n in base["without a model"]]
+    say("switches:", os.environ.get("PARAMS") or "none")
     link = HERE / "games/files/made+up"; link.parent.mkdir(parents=True, exist_ok=True); link.exists() or link.symlink_to(MADE)
     def guard():
         time.sleep(max(1, g.LONGEST - 25)); say("the time is up"); [os.killpg(p.pid, signal.SIGKILL) for p in playing]; sum_up(base); g.end("STOPPED: the time is up")
