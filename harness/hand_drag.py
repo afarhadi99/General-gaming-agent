@@ -56,7 +56,9 @@ class Hand(Wander):
             if self.way == "other": break
             p = self.crew.get(self.way) or self.crew.setdefault(self.way, self.make(self.way)); r = p.go()
             if not isinstance(r, str): break
-            self.turns_.tell(self.way, -.6); self.rates.setdefault(self.way, 0.0); self.way = None                  # it finds nothing to work with
+            self.turns_.tell(self.way, 0.0 if p.lends else -.6)
+            if p.lends and "volley" in self.prior: p.lends = False; self.way = "volley"; self.won = 0.0; self.from_ = (t, self.a.watcher.points); self.end = t + 1.5 * self.TURN; continue
+            self.rates.setdefault(self.way, 0.0); self.way = None                  # it finds nothing to work with
         self.settled = self.way not in (None, "other") and (self.crew[self.way].sees or self.crew[self.way].busy)
         if self.settled: self.alive = t
         if isinstance(r, str): return super().do()
@@ -74,19 +76,20 @@ class Hand(Wander):
         most of them in the same time, but each way the words allow gets one turn before that is settled, unless the first one does well from the start."""
         w, pts = self.way, self.a.watcher.points
         if w:
-            p = self.crew.get(w); self.turns_.tell(w, min(1.0, .5 * self.won) + (.3 * p.proof if p else 0)); long = max(4.0, t - self.from_[0]); now = max(0, pts - self.from_[1]) / long
+            p = self.crew.get(w); self.turns_.tell(w, min(1.0, .5 * self.won) + (.3 * p.proof if p else 0) - .5 * (w == "volley" and self.won <= 0)); long = max(4.0, t - self.from_[0]); now = max(0, pts - self.from_[1]) / long
             self.rates[w] = now if w not in self.rates else .6 * self.rates[w] + .4 * now
         top = max(self.rates.values(), default=0); new = [q for q in self.prior if self.prior[q] >= .3 and q not in self.rates]
         if top > 0 and new and t > 60: self.way = new[0]
         elif top > 0:
             best = max(self.rates, key=self.rates.get); self.steady += 1; self.way = best if self.steady % 6 else self.turns_.pick(list(self.rates), lambda q: self.prior[q])
+        elif new and w: self.way = max(new, key=self.prior.get)                              # a whole turn without a point: somebody else
         else: self.way = self.turns_.pick(list(self.prior), lambda q: self.prior[q])
-        self.won = 0.0; self.from_ = (t, pts); self.end = t + self.TURN * (2 if self.way == "fly" else 1); self.last = None
+        self.won = 0.0; self.from_ = (t, pts); self.end = t + self.TURN * (1.5 if self.way in ("fly", "volley") else 1); self.last = None
     from_, steady = (0.0, 0), 0
 
 class Player:
     """One way of dragging. go() returns a program, None to wait, or NONE. sees: it knows what it plays with. proof: 0 to 1, how well the picture answers."""
-    sees, proof, why, busy, playing = False, 0.0, "", False, False
+    sees, proof, why, busy, playing, lends = False, 0.0, "", False, False, False      # lends: it lets another way try, without having failed
     def __init__(s, h): s.h, s.eye, s.b = h, h.eye, h.b
     def prog(s): p = s.h.prog(); return p
 
@@ -111,8 +114,8 @@ class Shoot(Player):
     @property
     def busy(s): return s.hand.phase == "watch"
     def go(s):
-        s.rest = .97 * s.rest + .03 * (s.hand.quiet >= 1)
-        if s.rest < .2 and s.eye.t - s.begun > 10 and s.last < 2 and len(s.hand.speeds) < 2: s.last += 1; s.rest = .6; s.begun = s.eye.t; s.why = 'nothing ever rests here'; return NONE
+        s.rest = .97 * s.rest + .03 * (s.h.quiet >= 2 and float((s.h.haunt > .12).mean()) < .12)      # where much of the picture is in motion all the time, that is no scenery
+        if s.rest < .2 and s.eye.t - s.begun > 10 and s.last < 1 and not s.h.a.watcher.points: s.last += 1; s.rest = .6; s.begun = s.eye.t; s.why, s.lends = 'nothing ever rests here', True; return NONE
         k = s.hand; r = k.step(); s.why = getattr(k, "why", ""); s.n += r is not None and k.phase == "watch"; hits = len(k.speeds); s.proof = min(1.0, hits / max(3, s.n)); s.sees = k.fails < 6
         if k.fails > 8 and s.n % 3 == 0: k.fails = 3; return NONE
         return r
