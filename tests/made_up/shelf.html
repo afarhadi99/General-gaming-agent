@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><body><script>
+const kinds = [['#e33', 0], ['#39f', 1], ['#fc3', 2], ['#3c6', 0], ['#c5e', 1]];
+const shape = (X, Y, k, r, fill) => { x.beginPath(); if (k[1] == 0) x.arc(X, Y, r, 0, 7); else if (k[1] == 1) x.rect(X - r, Y - r, 2 * r, 2 * r); else { x.moveTo(X, Y - r); x.lineTo(X + r, Y + r); x.lineTo(X - r, Y + r); x.closePath(); } if (fill) { x.fillStyle = k[0]; x.fill(); } else { x.lineWidth = 4; x.strokeStyle = k[0]; x.stroke(); } };
+const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const opt = {title: 'Shelf', play: ['Tidy up', 400, 330], back: '#354052',
+start(G) { opt.deal(G); }, deal(G) { G.slots = mix([0, 1, 2, 3, 4]).map((k, i) => ({k, x: 120 + 140 * i, y: 170, full: false})); G.toys = mix([0, 1, 2, 3, 4]).map((k, i) => ({k, x: 120 + 140 * i, y: 470, hx: 120 + 140 * i, hy: 470})); G.held = null; },
+click(G) { G.held = G.toys.find(o => Math.hypot(o.x - mouse.x, o.y - mouse.y) < 42 && !o.done) || null; },
+up(G) { const o = G.held; if (!o) return; G.held = null; const s = G.slots.find(s => Math.hypot(s.x - o.x, s.y - o.y) < 50); if (s && s.k == o.k) { o.x = s.x; o.y = s.y; o.done = true; add(1); if (G.toys.every(o => o.done)) opt.deal(G); } else { o.x = o.hx; o.y = o.hy; } },
+step(G) { if (G.held) { G.held.x = mouse.x; G.held.y = mouse.y; } for (const s of G.slots) shape(s.x, s.y, kinds[s.k], 36, false); for (const o of G.toys) shape(o.x, o.y, kinds[o.k], 30, true); }, hud(G) { text('Tidied: ' + G.score, 16, 34); }
+};
+</script><script src=lib.js></script>

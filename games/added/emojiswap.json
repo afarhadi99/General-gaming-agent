@@ -1,0 +1,25 @@
+{
+ "repo": "js13kGames/games",
+ "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
+ "group": "added",
+ "entry": "games/emoji-swap/index.html",
+ "title": "Emoji Swap",
+ "genre": "Match",
+ "link": "https://play.js13kgames.com/emoji-swap/",
+ "description": "Swap two neighbouring tiles to line up three or more equal ones. They merge into a stronger building. When the swaps are used up monsters attack, and the buildings fight them off. Then the next day begins. Score is the number of merges in the best game.",
+ "controls": "Drag a tile onto its neighbour with the mouse to swap them. Click to start again after a game over.",
+ "read": "globalThis.__s||0",
+ "human": 60,
+ "human10": 600,
+ "patch": [
+  [
+   "games/emoji-swap/index.html",
+   "w.gtileupgrade=e=>{",
+   "w.gtileupgrade=e=>{globalThis.__s=(globalThis.__s||0)+1,"
+  ]
+ ],
+ "viewport": [
+  480,
+  640
+ ]
+}
