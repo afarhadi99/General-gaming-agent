@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]; sys.path[:0] = [str(ROOT / "harness"), str(ROOT / "lab")]
 import games
 BOX = "(c=>{const r=c.getBoundingClientRect();return [r.left,r.top,r.width/c.width,r.height/c.height]})"
-def on(canvas, x, y, w, h): return f"(()=>{{const [l,t,a,b]={BOX}({canvas});return [l+a*({x}),t+b*({y}),a*({w}),b*({h})]}})()"       # middle and size in the picture
+def on(canvas, x, y, w, h): return f"(()=>{{const [L_,T_,a_,b_]={BOX}({canvas});return [L_+a_*({x}),T_+b_*({y}),a_*({w}),b_*({h})]}})()"       # middle and size in the picture
 TRUTH = {
     "pacman": ([["pacman.js", "nextWhole = next(position, direction);", "nextWhole = next(position, direction); globalThis.__b=[position.x/10*map.blockSize,position.y/10*map.blockSize,map.blockSize,+new Date];"]],
                "globalThis.__b&&new Date-__b[3]<1500?" + on("document.querySelector('canvas')", "__b[0]+__b[2]/2", "__b[1]+__b[2]/2", "__b[2]", "__b[2]") + ":null"),
@@ -18,7 +18,7 @@ TRUTH = {
     "gauntlet": ([["js/gauntlet.js", "this.player      = new Player();", "this.player      = new Player(); globalThis.__b=this;"]],
                  "globalThis.__b&&__b.is('playing')&&__b.viewport?" + on("[...document.querySelectorAll('canvas')].sort((a,b)=>b.width*b.height-a.width*a.height)[0]", "__b.player.x-__b.viewport.x+16", "__b.player.y-__b.viewport.y+16", "32", "32") + ":null"),
     "snakes": ([], "game&&game.current=='game'&&game.snake?(()=>{const r=game.runner.canvas.getBoundingClientRect(),a=r.width/game.w,b=r.height/game.h,p=game.snake.head;return [r.left+a*(p.x+.5),r.top+b*(p.y+.5),1.5*a,1.5*b]})():null"),
-    "tetris": ([], "playing&&current?(()=>{const X=[],Y=[];eachblock(current.type,current.x,current.y,current.dir,(x,y)=>{X.push(x);Y.push(y)});const a=Math.min(...X),b=Math.max(...X)+1,c=Math.min(...Y),d=Math.max(...Y)+1;return " + on("canvas", "(a+b)/2*dx", "(c+d)/2*dy", "(b-a)*dx", "(d-c)*dy").replace("[l,t,a,b]", "[l,t,sx,sy]").replace("l+a*", "l+sx*").replace("t+b*", "t+sy*").replace(",a*(", ",sx*(").replace(",b*(", ",sy*(") + "})():null"),
+    "tetris": ([], "playing&&current?(()=>{const X=[],Y=[];eachblock(current.type,current.x,current.y,current.dir,(x,y)=>{X.push(x);Y.push(y)});const a=Math.min(...X),b=Math.max(...X)+1,c=Math.min(...Y),d=Math.max(...Y)+1;return " + on("canvas", "(a+b)/2*dx", "(c+d)/2*dy", "(b-a)*dx", "(d-c)*dy") + "})():null"),
     "astray": ([["index.html", "camera.position.z += (5 - camera.position.z) * 0.1;", "camera.position.z += (5 - camera.position.z) * 0.1; globalThis.__b=[ballMesh.position.x-camera.position.x,ballMesh.position.y-camera.position.y,camera.position.z-ballRadius];"]],
                "globalThis.__b?(()=>{const f=innerHeight/2/Math.tan(Math.PI/6)/__b[2];return [innerWidth/2+f*__b[0],innerHeight/2-f*__b[1],f/2,f/2]})():null"),
     "blackcatsurvivor": ([], "H&&H.x?[innerWidth/2,innerHeight/2,50,60]:null"),
@@ -80,7 +80,7 @@ if __name__ == "__main__":
     if what == "record":
         seeds = (rest[1] if len(rest) > 1 else "10,11").split(","); secs = rest[2] if len(rest) > 2 else "40"
         run = lambda j: print(subprocess.run([sys.executable, __file__, "one", folder, *j, secs], capture_output=True, text=True, env={**os.environ, "OMP_NUM_THREADS": "1", "PYTHONHASHSEED": "0"}).stdout.strip() or f"{j} FAILED", flush=True)
-        with ThreadPoolExecutor(4) as ex: list(ex.map(run, [(g, s) for s in seeds for g in names]))
+        with ThreadPoolExecutor(3) as ex: list(ex.map(run, [(g, s) for s in seeds for g in names]))
     if what == "score":
         from multiprocessing import Pool
         old = "--old" in sys.argv; stems = [f.stem for f in sorted(Path(folder).glob("*.jsonl")) if f.stem.rsplit("-s", 1)[0] in names or rest == []]
