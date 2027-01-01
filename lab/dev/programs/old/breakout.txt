@@ -1,0 +1,9 @@
+bats = [b for b in find("orange") if b.y > 500 and b.w > 60]
+balls = [b for b in find("black") if b.w < 20 and b.h < 30 and b.y > 130]
+if not bats: return ""
+if not balls: return "tap Space"
+bat = bats[0]
+aim = balls[0].x + balls[0].vx * 0.3
+if aim < bat.x - 15: return "hold ArrowLeft"
+if aim > bat.x + 15: return "hold ArrowRight"
+return "wait 100"

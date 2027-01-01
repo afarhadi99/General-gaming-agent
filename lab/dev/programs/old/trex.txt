@@ -1,0 +1,7 @@
+cacti = [c for c in find((83, 83, 83)) if c.x > 130 and c.y > 330 and c.h > 40]
+if not cacti: return ""
+c = nearest(cacti, cacti[0])
+for o in cacti:
+    if o.x < c.x: c = o
+if c.x < 330: return "tap Space"
+return ""

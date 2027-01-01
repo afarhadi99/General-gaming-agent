@@ -1,0 +1,13 @@
+m = me()
+if not m: return "hold ArrowRight 200; hold ArrowLeft 200"
+balls = [b for b in things() if b != m and b.y > 120 and dist(b, m) > 15]
+if not balls: return ""
+b = nearest(balls, m)
+if dist(b, m) > 250: return "wait 100"
+h = "ArrowLeft" if b.x > m.x else "ArrowRight"
+v = "ArrowUp" if b.y > m.y else "ArrowDown"
+if m.x < 120: h = "ArrowRight"
+if m.x > 880: h = "ArrowLeft"
+if m.y < 150: v = "ArrowDown"
+if m.y > 850: v = "ArrowUp"
+return f"hold {h}+{v}"

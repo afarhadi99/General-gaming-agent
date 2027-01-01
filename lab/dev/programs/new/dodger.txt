@@ -1,0 +1,4 @@
+us = me()
+if not us: return "hold ArrowRight" if t % .8 < .4 else "hold ArrowDown"
+balls = [b for b in things() if b.y > 130 and b.w < 200]
+return hold(dodge(us, balls, (500, 550)))

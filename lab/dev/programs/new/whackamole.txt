@@ -1,0 +1,8 @@
+# picture: 14
+moles = like(500, 200, 95, 140)
+if not moles: return ""
+m = moles[0]
+if since > 1 or dist(m, old) > 50:
+    old = m
+    return f"click {m.x} {m.y}"
+return ""

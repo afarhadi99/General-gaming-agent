@@ -1,0 +1,7 @@
+# picture: 1
+ship = me(like(280, 360, 80, 50))
+if not ship: return ""
+room = gap_down((102, 102, 102), 430)
+aim = room.y - 130 if room else 380
+if soon(ship, .8).y > aim: return hold("Space")
+return hold()

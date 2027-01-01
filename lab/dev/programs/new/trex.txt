@@ -1,0 +1,7 @@
+# picture: 5
+us = me(like(76, 760, 65, 290))
+if not us: return ""
+cacti = [c for c in like(648, 805, 55, 220) if c.x > 120 and c.y > 700]
+for c in cacti:
+    if eta(us, c) < .6 and since > .6: return "tap Space"
+return ""

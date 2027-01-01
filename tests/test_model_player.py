@@ -174,7 +174,7 @@ class T(unittest.TestCase):
         """It may wait for something, but not for ever. An empty answer after an open hold means that the key stays down."""
         mute = "SCREEN: x\nMODE: live\nCODE:\n```\nif first: return 'tap Enter'\nreturn ''\n```"; down = "SCREEN: x\nMODE: live\nCODE:\n```\nif first: return 'hold ArrowUp'\nreturn ''\n```"; say = lambda code: lambda k, b: code if k == "coach" else "tap a"
         asked, p = self.coached(["qwen_idle"], 30, say(mute)); off = [b for k, b in asked if k == "act" and "Played" in self.words(b)]; self.assertGreater(len(off), 12); self.assertTrue(any("returned nothing for 6 seconds" in self.words(b) for k, b in asked if k == "coach")); self.assertTrue(any(who == "program" and "nothing" in text for _, who, text in p.diary))
-        asked, _ = self.coached([], 30, say(mute)); self.assertLess(sum(k == "act" for k, _ in asked), 5)                                      # as it was
+        asked, _ = self.coached([], 30, say(mute)); self.assertGreater(sum(k == "act" for k, _ in asked), 12); self.assertFalse(any("returned nothing for 6 seconds" in self.words(b) for k, b in asked if k == "coach"))      # without the switch the actor plays, too, but the program is not stopped
         asked, p = self.coached(["qwen_idle"], 30, say(down)); self.assertLess(sum(k == "act" for k, _ in asked), 5); self.assertTrue(p.auto_on)
     def test_a_program_that_earns_nothing(self):
         def on(a, t): a.watcher = type("W", (), {"sure": True, "doubtful": False, "changed": 0.0, "page": None, "said": (), "ways": lambda *q: [], "mine": type("M", (), {"seen": t, "v": 3})()})()
@@ -224,6 +224,21 @@ class T(unittest.TestCase):
         p.take_code(good, t); self.assertTrue(p.auto_on); keys = {k for q in go(20) if q and q[0] for s in q[0].steps for k in s["keys"]}; self.assertEqual(keys, {"ArrowLeft", "ArrowRight"}); p.take_code("CODE: none", t); self.assertFalse(p.auto_on); p.take_code("CODE: keep", t); self.assertTrue(p.auto_on)
         p.take_code(late, t); self.assertTrue(p.auto_on); go(12); self.assertFalse(p.auto_on); self.assertIsNone(p.auto); self.assertIn("nothing is not known", p.said); p.take_code("CODE: keep", t); self.assertFalse(p.auto_on)
         p.take_code(evil, t); self.assertIn("Import does not exist", p.said); p.take_code(evil, t); p.take_code(good, t); self.assertFalse(p.auto_on); self.assertEqual(p.broken, 3)
+    def test_a_program_survives_a_pause_and_a_missing_thing(self):
+        """A flash pauses it and movement wakes it. Nothing found for one picture is no mistake, and two commands in one line are played to their end."""
+        os.environ["MODEL_URL"] = "http://127.0.0.1:9"; a = Agent(); play(a, 2, pace=0); p = a.pilot; e = a.eye; t = 2.0; sent = []
+        def go(n, pic=None):
+            nonlocal t; out = []
+            for _ in range(n):
+                t += .2; e.see(pic if pic is not None else picture(int(t * 5)), t); p.moved = t if e.news > .0004 else p.moved
+                if p.resting is not None: p.wake(t)
+                out.append(p.fly(t) if p.auto_on else None)
+            return out
+        white = cv2.imencode(".jpg", np.full((480, 640, 3), 250, np.uint8))[1].tobytes()
+        p.take_code("CODE:\n```\nb = find('yellow')\nreturn f'move {b[0].x} {b[0].y}'\n```", t); self.assertTrue(all(q for q in go(5))); go(1, white); self.assertFalse(p.auto_on); self.assertIn("paused", p.said); go(3, white); self.assertFalse(p.auto_on); go(8); self.assertTrue(p.auto_on); self.assertEqual(p.broken, 0)
+        p.take_code("CODE:\n```\nb = find('green')\nreturn f'move {b[0].x} {b[0].y}'\n```", t); self.assertIn("accepted, but line 2", p.said); go(20); self.assertTrue(p.auto_on); self.assertIn("so the player plays instead", p.said); self.assertEqual(p.fly(t), None)
+        p.take_code("CODE:\n```\nreturn 'hold ArrowLeft 400; hold ArrowRight 300'\n```", t); got = [bool(q and q[0]) for q in go(8)]; self.assertEqual(sum(got), 2, got)
+        p.take_code("CODE:\n```\nif t > 99: return towards(1)\nreturn 'tap Space'\n```", t); self.assertTrue(p.auto_on); self.assertIn("accepted, but line 1: towards() does not exist", p.said)
     def test_who_may_press_the_restart_key(self):
         """The model may, because it can read a page. The fallback that fills in for it may not, and nobody may press pause."""
         info = dict(VAGUE, controls="Arrow keys walk, Space waters. R restarts. P pauses."); os.environ["MODEL_URL"] = "http://127.0.0.1:9"; a = Agent(); play(a, 3, info, pace=0); self.assertEqual(a.skill.name, "model"); self.assertIn("r", a.hands_off)

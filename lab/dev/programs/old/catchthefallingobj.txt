@@ -1,0 +1,10 @@
+basket = [b for b in find("brown") if b.y > 680 and b.y < 800]
+good = [o for o in moving() if o.y > 300 and o.y < 740]
+if not basket or not good: return ""
+b = basket[0]
+g = good[0]
+for o in good:
+    if o.y > g.y: g = o
+if g.x < b.x - 20: return "tap ArrowLeft"
+if g.x > b.x + 20: return "tap ArrowRight"
+return ""

@@ -36,8 +36,9 @@ Kaggle. We could not find a licence stated in these notebooks, so nothing was co
 - nihilisticneuralnet, [GGA: QwenFN agent](https://www.kaggle.com/code/nihilisticneuralnet/gga-qwenfn-agent): a planner and an actor on this model
 - lightningv08, [Qwen3.8-Flash-Next 125B + Background Coach](https://www.kaggle.com/code/lightningv08/0-294-qwen3-8-flash-next-125b-background-coach): the coach in the background
 - kindasomethin, [Thinking Coach, Fast Actor, Turn Mode](https://www.kaggle.com/code/kindasomethin/gga-0-415-thinking-coach-fast-actor-turn-mode): games in turns belong to the coach, and a coach cut off while thinking is asked once more to finish. From the versions built on it, also the coach's one conversation for the whole game, the pictures from just before a sudden change, the list of inputs that did nothing on a screen, the picture of changes, and turns only for moves with the mouse (harness/model_player.py; switched off until measured)
+  The coach's small programs that play five times a second, and what they can see (colours, what moves, the thing that obeys the keys), also follow theirs; the language, its interpreter and all helpers are our own (harness/autopilot.py)
 - ozertuu, [GGA Agent 0.429+](https://www.kaggle.com/code/ozertuu/gga-agent-0-429) and [SGLang Cache Builder](https://www.kaggle.com/code/ozertuu/gga-0-414-sglang-cache-builder): the ready-made server
-- goodpjw2008, [Many Versions, No Clear Gain](https://www.kaggle.com/code/goodpjw2008/gga-many-versions-no-clear-gain): measurements of what does not help
+- goodpjw2008, [Many Versions, No Clear Gain](https://www.kaggle.com/code/goodpjw2008/gga-many-versions-no-clear-gain): measurements of what does not help, and the measured idea that a thing is found again better by a box drawn round it than by a colour in numbers (`like` in harness/autopilot.py, written from scratch)
 - dfranzen: the server build (`pennyroyal-v253`), the 4-bit model and its helper, and how to start them
 
 The model (Qwen3.8-Flash-Next) and the server are attached on Kaggle under their own terms and are not part of this repository.

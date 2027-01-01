@@ -1,0 +1,11 @@
+birds = [b for b in find("yellow") if b.x < 200 and b.w < 120]
+pipes = [p for p in find((130, 190, 50)) if p.x > 60 and p.w > 60 and p.h > 60 and p.y < 830]
+if not birds: return ""
+bird = birds[0]
+goal = 480
+for p in pipes:
+    top = p.y - p.h / 2
+    bottom = p.y + p.h / 2
+    if top < 30 and p.x < 800: goal = bottom + 160
+if bird.y + bird.vy * 0.3 > goal: return "tap Space"
+return ""

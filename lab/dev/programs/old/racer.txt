@@ -1,0 +1,6 @@
+road = [r for r in find((110, 110, 110)) if r.w > 200 and r.y > 400]
+if not road: return "hold ArrowUp"
+mid = 650
+if road[0].x < mid - 30: return "hold ArrowUp+ArrowLeft"
+if road[0].x > mid + 30: return "hold ArrowUp+ArrowRight"
+return "hold ArrowUp"
