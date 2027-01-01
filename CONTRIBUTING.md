@@ -1,7 +1,8 @@
 # Contributing
 
-**Looking for a game to add?** [games/more_games.csv](games/more_games.csv) lists 1,073 openly licensed browser games of about 100 kinds that are not in the lab yet, with licence, link and
+**Looking for a game to add?** [games/more_games.csv](games/more_games.csv) lists 1,070 openly licensed browser games of about 100 kinds that are not in the lab yet, with licence, link and
 what is known about their controls. "runs and answers" means that it loaded in our test and reacted to keys or clicks. Kinds and controls were read from the code by a program: check them.
+Please add no games from the js13k competitions: our exam for finished versions contains some of them.
 
 ## Get your own copy
 
