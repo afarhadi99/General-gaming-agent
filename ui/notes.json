@@ -23,8 +23,8 @@
    {
     "when": "1 Jan 2027",
     "what": "Version 21",
-    "score": "waiting",
-    "note": "Waiting for the score. The first version with a vision model (Qwen3.8-Flash-Next): our skill starts where it knows the kind of game, and if it earns nothing soon, the model plays. In our tests it beat the version without the model in 6 of 8 real games no skill was built for"
+    "score": "0.353",
+    "note": "Rank 1,793 of 4,185. The median team has 0.335, the best 0.598. The first version with a vision model (Qwen3.8-Flash-Next): our skill starts where it knows the kind of game, and if it earns nothing soon, the model plays. If the 4 published games bring about 3.9 of 16 points as before, each of the 12 secret games brings about 0.15 now, against 0.06 with version 20"
    }
   ],
   "games": [
