@@ -22,8 +22,8 @@ class Coach:
         s.makers[name] = make; s.others.append(name)
     def invite(s):
         """There is a model. In some kinds of game it starts and our skill is its first guest, in the others it is the other way round."""
-        s.TURN = 65.0; s.trial = s.kind in model_player.LEAD | model_player.TRIAL                               # its answers take seconds and its notes come every quarter of a minute, so everybody's turns are longer
-        if s.kind in model_player.LEAD: s.others.insert(0, s.kind); s.kind = s.now = "model"; s.a.skill = model_player.Model(s.a)
+        s.TURN = 65.0; everywhere = s.a.params.get("qwen_lead") == "all" and s.kind not in model_player.OURS; s.trial = everywhere or s.kind in model_player.LEAD | model_player.TRIAL                               # its answers take seconds and its notes come every quarter of a minute, so everybody's turns are longer
+        if everywhere or s.kind in model_player.LEAD: s.others.insert(0, s.kind); s.kind = s.now = "model"; s.a.skill = model_player.Model(s.a)
         else: s.others.insert(0, "model")
     DUEL = 50.0                                        # seconds each of the two general players gets at first, where a score can be read
     def make(s, k): return s.makers[k](s.a) if k in s.makers else s.a.make(k)
