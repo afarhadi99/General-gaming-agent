@@ -16,8 +16,15 @@ ap = argparse.ArgumentParser(); ap.add_argument("programs"); ap.add_argument("--
 o = ap.parse_args(); os.environ["MODEL_URL"] = "http://pretend"; sys.path[:0] = [o.harness, str(ROOT / "lab")]
 from playwright.sync_api import sync_playwright
 import cv2, numpy as np
-import arena, games, model_player, skills
+import arena, autopilot, games, model_player, skills
 from agent import Agent
+
+TOOK, CALL = [], autopilot.Autopilot.call
+def timed(s, t):
+    u = time.process_time()
+    try: return CALL(s, t)
+    finally: TOOK.append(1000 * (time.process_time() - u))
+autopilot.Autopilot.call = timed
 
 class Coach:
     """Stands in for the link to the model: answers only the coach's questions, always with the same program."""
@@ -71,7 +78,7 @@ if __name__ == "__main__":
         if o.look: print(picture(b, o.look[0], float(o.look[1]))[1], ROOT / "runs/fly" / f"{o.look[0]}-{float(o.look[1]):g}.jpg"); sys.exit()
         for g in o.games.split(",") if o.games else files:
             for seed in map(int, o.seeds.split(",")):
-                text = files[g].read_text().strip("\n"); m = re.match(r"# picture: ([\d.]+)\n", text); r, n, said = fly(b, g, text[m.end():] if m else text, seed, seen=picture(b, g, float(m[1])) if m else None); share = min(1, r["raw"] / (G[g]["human"] or 1e9)); total.append(share)
-                print(f"{g:20} s{seed} {r['raw']:<9g} {share:.2f}  played {100 * n['flown'] / n['all']:.0f}% of the time, lost {n['lost']}, slowest {n['slow']:.0f} ms  {said[-4:]} {r['crashes'] or ''}", flush=True)
+                text = files[g].read_text().strip("\n"); m = re.match(r"# picture: ([\d.]+)\n", text); TOOK.clear(); r, n, said = fly(b, g, text[m.end():] if m else text, seed, seen=picture(b, g, float(m[1])) if m else None); share = min(1, r["raw"] / (G[g]["human"] or 1e9)); total.append(share)
+                print(f"{g:20} s{seed} {r['raw']:<9g} {share:.2f}  played {100 * n['flown'] / n['all']:.0f}% of the time, lost {n['lost']}, a call took {sorted(TOOK)[len(TOOK) // 2] if TOOK else 0:.0f} ms, at most {max(TOOK, default=0):.0f}, a whole reply at most {n['slow']:.0f}  {said[-4:]} {r['crashes'] or ''}", flush=True)
         b.close()
     print(f"MEAN {sum(total) / len(total):.3f}")

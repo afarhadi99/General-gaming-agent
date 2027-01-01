@@ -173,7 +173,7 @@ Things that catch people out:
 | `deciders.py` | Puts a choice between a few options to a decision model in the background. Our own answer is the default. Does nothing without an address. `python tests/test_deciders.py` checks it |
 | `page_judge.py` | Asks that model what kind of page we see: the game, a menu, the end, or something that waits for us |
 | `chooser.py` | The general player, for games no skill knows, when that model is there: the model chooses aims, our code moves. `coach.py` compares it with our own general player where a score can be read. `python tests/test_chooser.py` checks both |
-| `autopilot.py` | Runs small programs the model writes for fast games. They are never handed to Python: a strict little interpreter reads them. `python tests/test_autopilot.py` checks that nothing gets out |
+| `autopilot.py` | Runs small programs the model writes for fast games. They are never handed to Python: a strict little interpreter reads them. `python tests/test_autopilot.py` checks that nothing gets out, `python lab/dev/fly.py lab/dev/programs/new --games trex` plays a program you wrote, without a model |
 | `params.json` | Numbers worth tuning. `python lab/sweep.py <name> 10-13 "key=value" "key=value"` compares settings |
 
 Only the maintainer runs `loop.py round`, after merging.
