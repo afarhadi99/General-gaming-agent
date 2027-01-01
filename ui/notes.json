@@ -23,7 +23,7 @@
    {
     "when": "1 Jan 2027",
     "what": "Version 21",
-    "score": null,
+    "score": "waiting",
     "note": "Waiting for the score. The first version with a vision model (Qwen3.8-Flash-Next): our skill starts where it knows the kind of game, and if it earns nothing soon, the model plays. In our tests it beat the version without the model in 6 of 8 real games no skill was built for"
    }
   ],
