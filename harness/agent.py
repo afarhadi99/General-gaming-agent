@@ -170,8 +170,8 @@ class Agent:
                 else: self.hunt += 1
             self.proof.began("lost" if lost else "still", t, self.proof.strange or not lost); self.last_restart, self.mode, self.tries, self.frozen = t, "start", 0, True; self.note = "nothing to play with: restarting" if lost else "screen is frozen: restarting"
             self.game_over(); return self.start_try()
-        told = self.proof.words(self.heed(self.not_decor(self.watcher.message(), t), t), t, OVER_FOR_SURE)                               # the page says that the game is over, or which key goes on
-        if told and t - self.last_restart > .7: self.proof.began("says", t, told[0] in OVER_FOR_SURE); self.signs[told[0]] = (self.signs.get(told[0], (0, None))[0] + 1, None); self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
+        told = self.proof.words(self.heed(self.not_decor(self.watcher.message(), t), t), t)                               # the page says that the game is over, or which key goes on
+        if told and t - self.last_restart > .7: self.signs[told[0]] = (self.signs.get(told[0], (0, None))[0] + 1, None); self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
         kind = self.judge.page(t)
         if kind:
             self.mode, self.tries, self.frozen, self.hunting = "start", 0, kind != "menu", False; self.last_restart = t; self.note = f"the model sees a page: {kind}"

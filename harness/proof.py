@@ -6,7 +6,7 @@
 Each rule has a switch in params.json: lost_proof, panel_proof, says_proof, still_proof, restart_trust, and qwen_pages for the vision model."""
 import skills, watcher
 
-PAGE = tuple(dict.fromkeys(watcher.OVER + watcher.GO + ("MENU", "MAINMENU")))
+PAGE = tuple(k for k in dict.fromkeys(watcher.OVER + watcher.GO + ("MENU", "MAINMENU")) if len(k) > 3)      # two letters are too easily misread
 class Proof:
     CUT, SAME = .25, .15                        # shares of the picture: so much differs after a cut, so little between two pictures of one scene
     PATIENCE = 20.0                             # seconds without obedience, points or a cut, before we may start again anyway
@@ -58,9 +58,9 @@ class Proof:
         """Words of a page on this panel."""
         w = s.a.watcher; k = s.a.eye.W / s.a.panels.WIDE; x, y, a, b = (v * k for v in q["box"])
         return [c for c in PAGE for h, _ in (w.page.find(c) if w.page else ()) if x <= h[0].x <= x + a and y <= h[0].y <= y + b and sum(len(o.p) for o in w.page.line(h[0])) < (32 if c in watcher.OVER else len(c) + 7)]      # on a button it stands alone, in a sentence it means nothing
-    def words(s, told, t, sure):
+    def words(s, told, t):
         """What we read was pieced together from the last pictures, and some words stand beside a running game. So: do no points come, and is it still there?"""
         w = s.a.watcher
         if not told or not s.on("says_proof"): return told
-        if t - w.changed < 1.5 or told[0] not in sure and s.tired("says", t): return None
+        if t - w.changed < 1.5: return None
         w.page = watcher.Page(w.scan(), t); return w.message()
