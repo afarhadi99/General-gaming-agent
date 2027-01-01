@@ -12,7 +12,8 @@ Switches in params.json, each off until it has been measured:
   qwen_mouse    the coach makes the moves itself only if its move is made with the mouse; with keys, many quick moves win
   qwen_eyes     the coach gets colours as numbers and what its program's searches found, and a broken program goes back to it at once
   qwen_lesson   after a loss it writes one line, cause and change; the last three stay in both prompts
-  qwen_tactics  short rules for this way of playing (tactics.py)             qwen_calm     no blind clicks of ours on a page that moves (agent.py)
+  qwen_tactics  1: short rules for this way of playing (tactics.py)          qwen_calm     no blind clicks of ours on a page that moves (agent.py)
+                2: rules for this kind of game instead, and one line for the time left
 Without an address nothing here does anything, and the agent plays exactly as it does without this file.
 
 The idea of a fast actor beside a slow coach, the command line and the turns mode come from public Kaggle notebooks (see
@@ -223,7 +224,7 @@ class Pilot:
         self.notes, self.mode, self.log, self.old, self.scores = {}, "live", [], [], []; self.coached = self.until = self.must = self.moved = -99.0; self.move = None; self.box, self.boxed = None, 0; self.ran = None; self.alive = -9.0; self.big = 0.0; self.why = ""; self.mistakes = 0
         self.auto, self.auto_on, self.auto_t, self.auto_sent, self.broken, self.said = None, False, -99.0, ("", -9.0), 0, ""
         self.waiting = 0.0; on = lambda k: bool(a.params.get(k)); self.talks, self.befores, self.dudding = on("qwen_talk"), on("qwen_before"), on("qwen_duds"); self.changing, self.mousing, self.eyes, self.lessoned = on("qwen_changes"), on("qwen_mouse"), on("qwen_eyes"), on("qwen_lesson"); self.rule = limits(a.brief)
-        self.seen, self.fell, self.lessons, self.mend, self.mends = None, None, [], False, 0; self.hints = {k: "How such games are played, as a rule:\n" + "\n".join("- " + q for q in tactics.lines(a.brief, k == "act")) if on("qwen_tactics") else "" for k in ("act", "coach")}
+        self.seen, self.fell, self.lessons, self.mend, self.mends = None, None, [], False, 0; self.tactics = int(a.params.get("qwen_tactics") or 0); self.hints = {k: tactics.hint(a.brief, k == "act") if self.tactics == 2 else "How such games are played, as a rule:\n" + "\n".join("- " + q for q in tactics.lines(a.brief, k == "act")) if self.tactics else "" for k in ("act", "coach")}
         self.talk, self.saying, self.last, self.before, self.earlier, self.dead, self.at = [], None, None, None, None, [], (None, None)
 
     # ---- every reply --------------------------------------------------------------------------------------------------------------------
@@ -332,7 +333,7 @@ class Pilot:
         rows = [f"  {q[0]:.0f}s: {q[1]} -> {'nothing changed' if q[2] < .0005 else f'{100 * q[2]:.1f}% of the picture changed'}" for q in self.log[-6:]]; return "Last commands:\n" + "\n".join(rows) if rows else "No commands yet."
     def actor_question(self, jpeg, t):
         notes = "\n".join(f"{k}: {self.notes[k]}" for k in ("SCREEN", "LEARNED", "PLAN") if k in self.notes)
-        text = "\n".join(q for q in (self.brief(t), "Notes from your coach:\n" + notes if notes else "", self.past(), self.duds(), self.learnt(), self.hints["act"], "The picture is now. Your commands:") if q)
+        text = "\n".join(q for q in (self.brief(t), "Notes from your coach:\n" + notes if notes else "", self.past(), self.duds(), self.learnt(), self.hints["act"], self.clock(t, True), "The picture is now. Your commands:") if q)
         box = self.box; return lambda: dict(messages=[{"role": "system", "content": ACTOR}, {"role": "user", "content": [show(jpeg, box), {"type": "text", "text": text}]}], temperature=0, max_tokens=60, stop=["\n"], chat_template_kwargs={"enable_thinking": False})
     def call_coach(self, jpeg, t):
         """Regularly, soon after the picture changed completely, and in turns as soon as the last move has played out."""
@@ -343,7 +344,7 @@ class Pilot:
         hue = lambda o: f" colour ({', '.join(str(int(v)) for v in o.color[::-1])})" if self.eyes else ""; things = [f"{o.w * k / box[2]:.0f}x{o.h * k / box[3]:.0f} at {(o.x - box[0]) * k / box[2]:.0f},{(o.y - box[1]) * k / box[3]:.0f}" + (f" moving {o.vx * k / box[2]:.0f},{o.vy * k / box[3]:.0f} a second" if o.age and abs(o.vx) + abs(o.vy) > 9 else "") + hue(o) for o in e.track()[:9]]
         talk = self.talked() if self.talks else []; seen = seen[-2:] if talk else seen      # what it saw earlier is in the conversation already
         story = f"The whole picture changed, or the game was lost, {t - self.before[0]:.0f} s ago. The first {len(self.before[1])} pictures are from just before that. Look at them: what went wrong, or what was completed? Put the cause, and how to avoid it, in LEARNED." if self.before and t - self.before[0] < 20 else ""
-        text = "\n".join(q for q in (self.brief(t) if not talk else f"Played {t:.0f} s, {max(0, self.a.length - t):.0f} s left." + self.page(), "Your last notes:\n" + "\n".join(f"{k}: {v}" for k, v in self.notes.items()) if self.notes and not talk else "", story, "Scores you read: " + ", ".join(self.scores) if self.scores else "", self.past(), self.duds(), self.learnt(), self.hints["coach"] if not talk else "", f"We lost the game {t - self.fell:.0f} s ago. Add one more line after LEARNED:\nLESSON: the cause; what to do differently" if self.fell is not None else "", self.looked(), "Your program: " + (("running" if self.auto_on else self.said) + "\n" + self.auto.text if self.auto else self.said or "none"), "Things found by a simple program (width x height at x,y): " + "; ".join(things) if things else "", ("Then pictures" if story else "Pictures") + f" from {', '.join(f'{t - q[0]:.0f} s ago' for q in seen[:-1]) + ' and ' if len(seen) > 1 else ''}now."))
+        text = "\n".join(q for q in (self.brief(t) if not talk else f"Played {t:.0f} s, {max(0, self.a.length - t):.0f} s left." + self.page(), "Your last notes:\n" + "\n".join(f"{k}: {v}" for k, v in self.notes.items()) if self.notes and not talk else "", story, "Scores you read: " + ", ".join(self.scores) if self.scores else "", self.past(), self.duds(), self.learnt(), self.hints["coach"] if not talk else "", self.clock(t), f"We lost the game {t - self.fell:.0f} s ago. Add one more line after LEARNED:\nLESSON: the cause; what to do differently" if self.fell is not None else "", self.looked(), "Your program: " + (("running" if self.auto_on else self.said) + "\n" + self.auto.text if self.auto else self.said or "none"), "Things found by a simple program (width x height at x,y): " + "; ".join(things) if things else "", ("Then pictures" if story else "Pictures") + f" from {', '.join(f'{t - q[0]:.0f} s ago' for q in seen[:-1]) + ' and ' if len(seen) > 1 else ''}now."))
         pics = (self.before[1] if story else []) + seen; self.before = self.fell = None
         if self.changing and self.seen and self.seen[0] > t - 60: pics = pics + [(self.seen[0], self.seen[1], jpeg)]; text += f" The last picture is made by a program: in colour what changed since {t - self.seen[0]:.0f} s ago, the rest dark."
         self.seen = (t, jpeg); crop = self.box; now = {"pics": pics, "crop": crop, "text": text, "each": int(min(box[2], box[3]) / max(box[2], box[3]) * 1024) + 20};      # each: about the tokens one picture takes, a 32nd of 1024 pixels squared
@@ -352,6 +353,7 @@ class Pilot:
         think = 3200 if not self.a.params.get("qwen_think") else 600 if not self.coachings else 1800 if story or "We lost the game" in text or self.stuck() else 1200; self.coachings += 1
         make = lambda: dict(messages=[{"role": "system", "content": COACH}, *(m for q in talk for m in ({"role": "user", "content": told(q)}, {"role": "assistant", "content": q["answer"]})), {"role": "user", "content": told(now)}], temperature=.6, top_p=.95, max_tokens=think, chat_template_kwargs={"enable_thinking": True})
         self.link.ask("coach", (self.game, "coach", t), make)
+    def clock(self, t, few=False): return tactics.clock(self.a.brief, t, self.a.length - t, few) if self.tactics == 2 else ""
     def learnt(self): return "What earlier losses taught us:\n" + "\n".join("- " + q for q in self.lessons) if self.lessons else ""
     def looked(self):
         """What the searches of its program found in the last picture: a search that finds nothing, or the whole background, is a mistake it cannot see by itself."""

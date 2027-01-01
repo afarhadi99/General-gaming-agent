@@ -163,7 +163,7 @@ Things that catch people out:
 | `kinds.py` | Which skill suits the brief: every kind lists what it needs and what speaks for it. `words.json` adds what was learned from test briefs. `python tests/score_briefs.py` measures both |
 | `vision.py` | Finds things and movement in the picture |
 | `model_player.py` | A vision model behind the skills, for games none of them know. Does nothing unless `MODEL_URL` is set. Try it without a GPU: `python tests/stand_in_model.py` pretends to be one, `python tests/test_model_player.py` checks it |
-| `tactics.py` | A few rules for that model, by the way a game is played. They come from `docs/genres/` |
+| `tactics.py` | A few rules for that model. `qwen_tactics` 1: by the way a game is played (from `docs/genres/`). 2: by the kind of game, 47 of them, found in the brief, and one line for the time left. `genre_words.json` adds what was learned from test briefs. `python tests/score_genres.py` measures how surely the kind is found |
 | `skills.py` and most other files: `chase.py`, `paddle.py`, `match.py`, `board.py`, `side_scroll.py`, ... | One class for each kind of game. `route()` in `skills.py` matches them up |
 | `reader.py`, `letters.json` | Reads words and numbers on the screen in any ordinary font. `lab/train_reader.py` trains it |
 | `watcher.py` | Which number is the score, and what a menu or a "game over" page says |
