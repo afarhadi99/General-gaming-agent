@@ -79,6 +79,6 @@ if __name__ == "__main__":
         for g in o.games.split(",") if o.games else files:
             for seed in map(int, o.seeds.split(",")):
                 text = files[g].read_text().strip("\n"); m = re.match(r"# picture: ([\d.]+)\n", text); TOOK.clear(); r, n, said = fly(b, g, text[m.end():] if m else text, seed, seen=picture(b, g, float(m[1])) if m else None); share = min(1, r["raw"] / (G[g]["human"] or 1e9)); total.append(share)
-                print(f"{g:20} s{seed} {r['raw']:<9g} {share:.2f}  played {100 * n['flown'] / n['all']:.0f}% of the time, lost {n['lost']}, a call took {sorted(TOOK)[len(TOOK) // 2] if TOOK else 0:.0f} ms, at most {max(TOOK, default=0):.0f}, a whole reply at most {n['slow']:.0f}  {said[-4:]} {r['crashes'] or ''}", flush=True)
+                print(f"{g:20} s{seed} {r['raw']:<9g} {share:.2f}  played {100 * n['flown'] / n['all']:.0f}% of the time, lost {n['lost']}, a call took {sorted(TOOK)[len(TOOK) // 2] if TOOK else 0:.0f} ms, at most {max(TOOK[3:], default=0):.0f} (the first {max(TOOK[:3], default=0):.0f}), a whole reply at most {n['slow']:.0f}  {said[-4:]} {r['crashes'] or ''}", flush=True)
         b.close()
     print(f"MEAN {sum(total) / len(total):.3f}")
