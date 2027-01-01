@@ -201,7 +201,7 @@ class Autopilot:
                     except Next: continue
                     except Break: break
             elif isinstance(q, ast.Return): raise Done(s.value(q.value) if q.value else "")
-            elif isinstance(q, ast.Expr): s.alone(q.value, q is body[-1])
+            elif isinstance(q, ast.Expr): s.alone(q.value, all(isinstance(z, ast.Pass) for z in body[body.index(q) + 1:]))
             elif isinstance(q, ast.Break): raise Break()
             elif isinstance(q, ast.Continue): raise Next()
     def alone(s, v, last):
