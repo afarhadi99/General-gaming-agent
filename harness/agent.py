@@ -12,7 +12,7 @@ from program import Program
 from vision import Eye
 from model_player import Pilot
 from adviser import Adviser
-from watcher import Watcher
+from watcher import OVER, Watcher
 from coach import Coach
 from pages import Panels
 from chooser import Chooser
@@ -34,7 +34,7 @@ class Agent:
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
-        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.signs = {}; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self); self.adviser = Adviser(self); self.proof = Proof(self)
+        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.signs = {}; self.once, self.held_now, self.jolt, self.last_press = {}, set(), -9.0, -9.0; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self); self.adviser = Adviser(self); self.proof = Proof(self)
         self.only_general()
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
@@ -77,11 +77,25 @@ class Agent:
         if self.mode == "play":                                                 # pause and mute are not for playing with. Neither is a restart key, unless a skill that knows its game presses it on purpose
             off = self.hands_off if isinstance(getattr(self.skill, "filler", self.skill), skills.Wander) and not getattr(p, "free", False) else set(self.brief.avoid)
             for s in p.steps: s["keys"] = [k for k in s["keys"] if k not in off]
+        if self.params.get("gentle"): self.gently(t, p.steps)
         self.busy = t + .2 + p.ms / 1000 if getattr(p, "commit", False) else 0; self.sent = p.steps, bool(self.busy)
         for s in p.steps: self.used.update({k: t for k in s["keys"]}); self.used.update({"@" + ("click" if q == "left" else "right-click"): t for q in s["buttons"]})
         self.log = self.log[-15:] + [(t + .2, {k for s in p.steps[:4] for k in s["keys"]})]
         return Action("sequence", {"steps": p.steps})
 
+    jolt, last_press = -9.0, -9.0
+    def gently(self, t, steps):
+        """Between two games a start key is pressed once, and then we wait. Hammering it while the page changes breaks some games for good: nothing
+        but the background is left, for all of the ten minutes. Once the game runs, nothing is held back."""
+        if self.eye.change > .5: self.jolt = t
+        w = self.watcher; over = bool(w.page) and t - w.page.t < 1 and any(k[0] in OVER for k in w.said); b = self.brief; held = set(self.held_now); keys = {k for g, k in [*b.first, *b.again] if g == "key"} | set(b.start) | {"Enter", "Escape"}
+        for q in steps:
+            new = set(q["keys"]) - held
+            for k in sorted(new & keys):
+                if (over or t - self.jolt < 1) and (t - self.once.get(k, -9) < 1.2 or t - self.last_press < .6): q["keys"] = [x for x in q["keys"] if x != k]
+                else: self.once[k] = self.last_press = t
+            held = set(q["keys"])
+        self.held_now = held
     def game_over(self): getattr(self.skill, "game_over", int)(); self.coach.ended()
     def neglected(self, t):
         """The brief names a control for playing that nobody has used for a minute, and we are not doing well: try it. First a tap, next time held,

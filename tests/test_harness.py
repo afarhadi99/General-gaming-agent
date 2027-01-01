@@ -192,6 +192,15 @@ class T(unittest.TestCase):
             if a.note != last and a.note.startswith(("nothing to play", "a panel", "it says")): out.append((t, a.note))
             last = a.note
         return out
+    def test_a_start_key_is_pressed_once_between_two_games(self):
+        """Hammering the keys while the page changes broke a game for good."""
+        from types import SimpleNamespace as N
+        def sent(over, **switch):
+            a = Agent(); a.params.update(**switch); a.new_game({"description": "Flap between the pipes.", "controls": "Press Space to start and to flap. After a crash press Enter, then Space."}); a.last_t = 0.0; a.mode = "play"; a.skill = N(step=lambda: Program(800, 600).tap("Space", 50, 50).tap("Enter", 50, 50), name="x", filler=None, game_over=int); a.act = lambda t: a.skill.step(); n = 0
+            for i in range(50):
+                t = .2 * i; a.watcher.look = lambda *q: None; a.watcher.page = N(t=t, words=[]); a.watcher.said = {("GAMEOVER", 1)} if over else set(); p = a.step(Observation(frame(800, 600, 3, None), t, {"description": "", "controls": "", "remaining_s": 50, "width": 800, "height": 600}, [], [], {}), TOOLS).params; n += sum("Space" in q["keys"] for q in p.get("steps", []))
+            return n
+        self.assertTrue(4 <= sent(True) <= 9, sent(True)); self.assertEqual(sent(False), 50); self.assertEqual(sent(True, gentle=0), 50)
     def test_a_running_game_is_not_restarted(self):
         """Not finding ourselves is no proof that play has ended. A page that comes suddenly is, and the vision model sees pages itself."""
         old = self.restarts(lost_proof=0, panel_proof=0, restart_trust=0); new = self.restarts(); self.assertGreater(len(old), 3); self.assertLess(len(new), 3)
