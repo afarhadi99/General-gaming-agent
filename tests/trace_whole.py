@@ -7,6 +7,10 @@ WAYS = {"go left", "go right", "go up", "go down"}
 
 class Agent(agent.Agent):
     trace = None
+    @property
+    def talk(self):
+        """What the vision model said, and why its programs ended: (time, who, text)."""
+        return self.pilot.diary if self.last_t is not None else []
     def step(self, obs, tools):
         if self.last_t is None or obs.elapsed_s < self.last_t: self.trace = []
         tip = self.coach.tip if self.last_t is not None else None; was = self.coach.now if self.last_t is not None else None
