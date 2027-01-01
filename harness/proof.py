@@ -10,7 +10,7 @@ PAGE = tuple(k for k in dict.fromkeys(watcher.OVER + watcher.GO + ("MENU", "MAIN
 class Proof:
     CUT, SAME = .25, .15                        # shares of the picture: so much differs after a cut, so little between two pictures of one scene
     PATIENCE = 20.0                             # seconds without obedience, points or a cut, before we may start again anyway
-    STANDS = 6.0                                # a panel that stands this long, with nothing alive, needs no other proof
+    STANDS = 12.0                                # a panel that stands this long, with nothing alive, needs no other proof
     def __init__(s, a): s.a = a; s.past, s.plays, s.cut, s.strange, s.strikes, s.open, s.kept, s.usual, s.early = [], [], -99.0, False, {}, None, -9.0, [], False
     def on(s, k): return bool(s.a.params.get(k)) and (s.leads() or isinstance(s.a.skill, skills.Wander))      # skills that know their game have their own signs
     def leads(s):
@@ -51,7 +51,7 @@ class Proof:
         """Something solid stands there that was not there before. Is it a page, or a piece of the game?"""
         if s.silent(): return False
         if not s.on("panel_proof"): return True
-        q = s.a.panels.now; small = q["box"][2] < s.a.panels.WIDE; page = s.strange and (small or not s.early) or s.inside(q)      # what fills the width is a scene and no panel
+        q = s.a.panels.now; small = q["box"][2] < s.a.panels.WIDE; page = s.strange and small or s.inside(q)      # what fills the width is a scene and no panel
         if s.alive() > q["t"] + .2 or s.tired("panel", t) and not s.strange: return False      # we went on playing behind it, or this place looked the same before
         return bool(page and (q["known"] > .5 or s.inside(q))) or q["known"] > .6 and q["pics"] > 4 and small and t - q["t"] > s.STANDS
     def inside(s, q):
