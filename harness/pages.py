@@ -26,7 +26,7 @@ class Panels:
         for i in np.argsort(-st[1:, 4])[:2] + 1 if n > 1 else ():
             x, y, a, b, area = (int(v) for v in st[i])
             if a > .22 * w and b > .1 * h and area > .035 * w * h and area > .62 * a * b and area < .75 * w * h and .25 < (x + a / 2) / w < .75 and .15 < (y + b / 2) / h < .85:
-                q = dict(box=(x, y, a, b), look=g[y:y + b, x:x + a].copy(), mask=lab[y:y + b, x:x + a] == i, t=t)
+                q = dict(box=(x, y, a, b), look=g[y:y + b, x:x + a].copy(), mask=lab[y:y + b, x:x + a] == i, t=t, pics=len(s.album))
                 q["known"] = min((float((cv2.absdiff(q["look"], o[y:y + b, x:x + a]) > 14)[q["mask"]].mean()) for o in s.album), default=1.0)      # the share that looks unlike every older picture
                 if picky and q["known"] < .35: continue
                 s.now = q; return True

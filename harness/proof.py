@@ -4,7 +4,6 @@
     strange   the picture was cut (another page within a second), does not look like play since, and nothing has obeyed or paid since
     strikes   how often a cause of restarts was wrong: it changed nothing, or threw away a score that was rising. It is then asked less often
 Each rule has a switch in params.json: lost_proof, panel_proof, says_proof, still_proof, restart_trust, and qwen_pages for the vision model."""
-import json, os
 import skills, watcher
 
 PAGE = tuple(dict.fromkeys(watcher.OVER + watcher.GO + ("MENU", "MAINMENU")))
@@ -12,7 +11,7 @@ class Proof:
     CUT, SAME = .25, .15                        # shares of the picture: so much differs after a cut, so little between two pictures of one scene
     PATIENCE = 20.0                             # seconds without obedience, points or a cut, before we may start again anyway
     STANDS = 6.0                                # a panel that stands this long, with nothing alive, needs no other proof
-    def __init__(s, a): s.a = a; s.past, s.plays, s.cut, s.strange, s.strikes, s.open, s.kept = [], [], -99.0, False, {}, None, -9.0
+    def __init__(s, a): s.a = a; s.past, s.plays, s.cut, s.strange, s.strikes, s.open, s.kept, s.usual, s.early = [], [], -99.0, False, {}, None, -9.0, [], False
     def on(s, k): return bool(s.a.params.get(k)) and (s.leads() or isinstance(s.a.skill, skills.Wander))      # skills that know their game have their own signs
     def leads(s):
         """The vision model is in charge and answers: it sees a page itself."""
@@ -25,7 +24,10 @@ class Proof:
         """Once for every reply."""
         a = s.a; now = a.thumb(); s.past = [q for q in s.past if q[0] > t - 1.3] + [(t, now)]; s.judge(t, now)
         if a.mode != "play": s.strange = False; s.cut = t; return                                          # what comes after a page is taken for play until it is cut
-        if t - s.cut > 1.3 and a.alike(now, s.past[0][1]) > s.CUT: s.cut, s.strange = t, True
+        if t - s.cut > 1.3:                                                                               # a world that scrolls past us changes a lot all the time: a cut must be more than that
+            new = a.alike(now, s.past[0][1]); far = sorted(q for when, q in s.usual if when < t - 1.5)
+            if new > max(s.CUT, 1.5 * far[int(.8 * len(far))] if len(far) > 5 else 0): s.cut, s.strange, s.early = t, True, t - a.play_since < 5      # early: perhaps the game is only coming up, after a title
+            if not s.strange and (not s.usual or t - s.usual[-1][0] > .5): s.usual = s.usual[-39:] + [(t, new)]
         if s.strange and (s.alive() > s.cut + .4 or any(a.alike(now, q) < s.SAME for q in s.plays)): s.strange = False
         if not s.strange and t - s.cut > 1.3 and t - s.kept > 2: s.kept = t; s.plays = s.plays[-11:] + [s.past[0][1]]
     def began(s, cause, t, good=True):
@@ -44,15 +46,14 @@ class Proof:
         """Nothing obeys us. Is this a page, or a game in which we do not find ourselves?"""
         if s.silent(): return False
         if not s.on("lost_proof"): return True
-        return t - s.a.watcher.changed > 8 and not s.tired("lost", t) and (s.strange or t - max(s.alive(), s.a.play_since) > s.PATIENCE * 2 ** min(3, s.strikes.get("lost", 0)))
+        return t - s.a.watcher.changed > 8 and not s.tired("lost", t) and (s.strange and not s.early or t - max(s.alive(), s.a.play_since) > s.PATIENCE * 2 ** min(3, s.strikes.get("lost", 0)))
     def panel(s, t):
         """Something solid stands there that was not there before. Is it a page, or a piece of the game?"""
         if s.silent(): return False
         if not s.on("panel_proof"): return True
-        q = s.a.panels.now; page = s.strange or s.inside(q)
-        if os.environ.get("RS_LOG"): open(os.environ["RS_LOG"], "a").write(json.dumps(dict(what="panel", text=s.a.brief.text[:30], t=round(t, 1), stood=round(t - q["t"], 1), known=round(q["known"], 2), alive=round(t - s.alive(), 1), strange=s.strange, inside=s.inside(q), tired=s.tired("panel", t))) + "\\n")
+        q = s.a.panels.now; small = q["box"][2] < s.a.panels.WIDE; page = s.strange and (small or not s.early) or s.inside(q)      # what fills the width is a scene and no panel
         if s.alive() > q["t"] + .2 or s.tired("panel", t) and not s.strange: return False      # we went on playing behind it, or this place looked the same before
-        return bool(page and (q["known"] > .5 or s.inside(q))) or q["known"] > .6 and t - q["t"] > s.STANDS
+        return bool(page and (q["known"] > .5 or s.inside(q))) or q["known"] > .6 and q["pics"] > 4 and small and t - q["t"] > s.STANDS
     def inside(s, q):
         """Words of a page on this panel."""
         w = s.a.watcher; k = s.a.eye.W / s.a.panels.WIDE; x, y, a, b = (v * k for v in q["box"])
