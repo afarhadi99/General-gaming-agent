@@ -86,7 +86,7 @@ class Look:
         if sum(inside[c] for c in own) < (.05 if small else .12): raise Wrong("nothing in that box stands out from what is around it")
         codes = np.arange(4096); mid = np.stack([codes >> 8 & 15, codes >> 4 & 15, codes & 15], 1); lut = np.zeros(4096, np.uint8)
         for c in own: lut[np.abs(mid - mid[c]).max(1) <= 1] = 1
-        lut[(around > .03) & (around > inside) | (common > .06) & (inside < .4) & (not s.alone)] = 0; s.lut = lut; s.like = .35 if small else s.LIKE; s.w, s.h = float(w), float(h); s.hist = None; near = [q for q in s.boxes(img) if abs(q[0] - x) < .6 * w and abs(q[1] - y) < .6 * h and .3 * w < q[2] < 2 * w and .3 * h < q[3] < 2 * h]
+        lut[(around > .03) & (around > inside) | (common > .06) & (inside < .4) & (not s.alone)] = 0; s.lut = lut; s.like = .35 if small else s.LIKE; s.w, s.h = float(w), float(h); s.hist = None; near = [q for q in s.boxes(img) if abs(q[0] - x) < .6 * w and abs(q[1] - y) < .6 * h and .45 * w < q[2] < 1.45 * w and .45 * h < q[3] < 1.45 * h]
         if near: x, y, s.w, s.h = max(near, key=lambda q: q[2] * q[3])[:4]                     # a box drawn by eye is never exact
         codes = s.code(img); s.hist = s.colours(codes, x, y, s.w, s.h); s.outline = s.form(s.lut[codes], x, y, s.w, s.h); p = s.peaks(img); H, W = p.shape; s.zoom = z = 2 if min(s.w, s.h) >= 14 else 1; s.peak = max(.1, float(p[max(0, min(H - 1, int(y / z))), max(0, min(W - 1, int(x / z)))]))
     last = (None, None)
@@ -111,12 +111,12 @@ class Look:
         a, b = s.outline, s.form(mask, x, y, w, h); return float(np.minimum(s.hist, s.colours(codes, x, y, w, h)).sum()) * (.5 + .5 * float(np.minimum(a, b).sum() / (np.maximum(a, b).sum() + 1e-6)))
     def find(s, img, hints=()):
         """Everything of about its size and colours, the most alike first. At the edge of the picture a part is enough, and if there is none at all, something less alike near the hints, where one is expected."""
-        H, W = img.shape[:2]; out = []; codes = s.code(img); mask = s.lut[codes]
+        H, W = img.shape[:2]; out, big = [], []; codes = s.code(img); mask = s.lut[codes]
         for x, y, w, h, a in s.boxes(img):
             edge = x - w / 2 < 2 or y - h / 2 < 2 or x + w / 2 > W - 2 or y + h / 2 > H - 2; low = .15 if edge else .45
             if low * s.w <= w <= 1.9 * s.w and low * s.h <= h <= 1.9 * s.h:
                 fit = s.fit(codes, mask, x, y, w, h)
-                if fit > s.like: out.append((-fit, x, y, w, h))
+                if fit > s.like: (big if not s.alone and (w > 1.35 * s.w or h > 1.35 * s.h) else out).append((-fit, x, y, w, h))
         if s.alone: return [q[1:] for q in sorted(out)]
         p = s.peaks(img); top = cv2.dilate(p, np.ones((int(s.h / s.zoom) | 1, int(s.w / s.zoom) | 1), np.uint8)); ys, xs = np.nonzero((p >= top) & (p > (.3 if hints else .6) * s.peak)); spots = []      # some touch things of their own colours: also the densest places of its size
         for i in np.argsort(-p[ys, xs], kind="stable")[:400]:
@@ -129,6 +129,7 @@ class Look:
             fit = s.fit(codes, mask, x, y, s.w, s.h)
             if fit > s.like + .1 and p[int(y / s.zoom), int(x / s.zoom)] > .6 * s.peak: out.append((-fit, float(x), float(y), s.w, s.h))
             elif fit > .6 * s.like and any(abs(x - u) < 1.5 * s.w and abs(y - v) < 1.5 * s.h for u, v in hints): weak.append((-fit, float(x), float(y), s.w, s.h))
+        out += [q for q in big if not any(abs(q[1] - o[1]) < .5 * (q[3] + o[3]) and abs(q[2] - o[2]) < .5 * (q[4] + o[4]) for o in out)]      # much bigger: it touches something else, so a place of the right size inside it is better
         out = out or weak[:1]
         return [q[1:] for q in sorted(out)]
     def peaks(s, img):
