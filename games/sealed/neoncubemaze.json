@@ -1,0 +1,19 @@
+{
+ "human": 14,
+ "human10": 120,
+ "repo": "SujanPurkait/Free-HTML5-Games-Collection",
+ "commit": "a42c1808e8405417f220508b26f9585fa157312d",
+ "entry": "games/neon-cube-maze-3d/index.html",
+ "title": "Neon Cube Maze 3D",
+ "genre": "Maze",
+ "link": "https://github.com/SujanPurkait/Free-HTML5-Games-Collection/tree/a42c1808e8405417f220508b26f9585fa157312d/games/neon-cube-maze-3d",
+ "description": "Roll a ball through a maze drawn as a diamond. Pick up three stars and the key. The locked goal opens only with the key, and reaching it completes the level. There are 30 levels and no way to lose. Score is 10 for every completed level, plus 1 for each star and the key picked up in the current level.",
+ "controls": "The game starts by itself. Arrow keys move one cell per press, along the tilted maze: up goes to the upper right, right to the lower right, down to the lower left and left to the upper left. After a level, click Next Level. Hint shows part of the way, three times per level. Restart begins the level again.",
+ "read": "(()=>{const n=Number(localStorage.getItem('neon-cube-maze-3d-unlocked')||1)-1,t=i=>document.getElementById(i).textContent;return document.getElementById('win').style.display==='flex'?n*10:n*10+(Number(t('sc'))||0)+(t('key')==='Yes'?1:0)})()",
+ "viewport": [
+  960,
+  860
+ ],
+ "patch": [],
+ "group": "added"
+}

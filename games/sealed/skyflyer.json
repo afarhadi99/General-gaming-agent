@@ -1,0 +1,19 @@
+{
+ "human": 2500,
+ "human10": 15000,
+ "repo": "prateek121/90s-games",
+ "commit": "96fdf68eb30404d315bcb77bde3b2585c7e9844d",
+ "entry": "games/sky-flyer.html",
+ "title": "Sky Flyer",
+ "genre": "Flying",
+ "link": "https://github.com/prateek121/90s-games/blob/96fdf68eb30404d315bcb77bde3b2585c7e9844d/games/sky-flyer.html",
+ "description": "A yellow bird flies through the sky while green blocks come from the right, faster and faster. Fly around them. The bird has three lives, and every moment it touches a block takes one, so a full hit ends the game at once. Score is 100 points for every block that has passed the bird.",
+ "controls": "The game runs as soon as the page opens. Hold Up to climb; without it the bird sinks, and Down does nothing. Hold Left or Right to move sideways. Space pauses, and Space again goes on. After Game Over click Play Again. The Home button leaves the game.",
+ "read": "typeof game==='object'?Number(game.score)||0:0",
+ "viewport": [
+  960,
+  800
+ ],
+ "patch": [],
+ "group": "added"
+}

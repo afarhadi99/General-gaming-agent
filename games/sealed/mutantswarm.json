@@ -1,0 +1,25 @@
+{
+ "human": 250,
+ "human10": 1500,
+ "repo": "bondandpollard/games-web",
+ "commit": "d8dfd8ecfc420ac77f9fb2e41550cadac3b80012",
+ "entry": "games/mutant-swarm/index.html",
+ "title": "Mutant Swarm",
+ "genre": "shooter",
+ "link": "https://bondandpollard.github.io/games-web/games/mutant-swarm/",
+ "description": "Aliens drop toward your ship on the ground; one landing on you costs one of 4 ships. Score is 10 points per alien shot. Green ones can be shot, red mutants can't, and mutants leave hazards on the ground that cost a ship when touched. In a mutation wave all are red and only the outlined one counts. Hitting the bonus ship gives an extra ship.",
+ "controls": "Press Enter to start and to restart after a game over. Hold Z or Left, X or Right to move. M or Up fires one beam straight up; you can't move or fire until it is gone. Space doesn't fire: it jumps to a random place. P pauses.",
+ "read": "parseInt(globalThis.__s||0)",
+ "viewport": [
+  1000,
+  900
+ ],
+ "patch": [
+  [
+   "games/mutant-swarm/js/swarm.js",
+   "text(String(s.score).padStart(5,'0'),5,3);",
+   "text(String(s.score).padStart(5,'0'),5,3);globalThis.__s=s.score;"
+  ]
+ ],
+ "group": "added"
+}

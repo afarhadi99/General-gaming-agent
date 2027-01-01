@@ -1,0 +1,19 @@
+{
+ "human": 2,
+ "human10": 10,
+ "repo": "machinewright/imps-scale",
+ "commit": "5e9743b082098a1bddcc8b7193b35cfb2efb558c",
+ "entry": "index.html",
+ "title": "The Imp's Scale",
+ "genre": "Logic",
+ "link": "https://github.com/machinewright/imps-scale/tree/5e9743b082098a1bddcc8b7193b35cfb2efb558c",
+ "description": "Find the heaviest weight, the second heaviest, the whole order or a fake coin with a balance and a fixed number of weighings. The balance always gives the answer that is worst for you. If nothing is settled after the last weighing, the level is lost. Score is the number of the 20 levels solved.",
+ "controls": "Click two weights, then click Weigh. Lower rows hold weights known to be lighter. With coins, one click puts a coin on the left pan, a second click on the right, a third takes it off; both pans need the same number. Click Next level after a win. After a loss, click Go back or Start again. The numbers at the top open any level.",
+ "read": "document.querySelectorAll('#levels .solved').length",
+ "viewport": [
+  660,
+  1000
+ ],
+ "patch": [],
+ "group": "added"
+}

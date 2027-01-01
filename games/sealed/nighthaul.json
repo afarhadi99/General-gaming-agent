@@ -1,0 +1,19 @@
+{
+ "human": 35,
+ "human10": 45,
+ "repo": "openzot/arcade",
+ "commit": "98a187d0733acb4d18779b417216d943006df226",
+ "entry": "site/games/night-haul/index.html",
+ "title": "Night Haul",
+ "genre": "Fishing",
+ "link": "https://github.com/openzot/arcade/tree/98a187d0733acb4d18779b417216d943006df226/site/games/night-haul",
+ "description": "Catch fish from a rowboat at night. Lower the net and close it with fish inside. Sprats are worth 1 coin, perch 2, eels 3, moonfish 5, the old carp 20. Boots give nothing and keep the net busy. Fish flee from the ropes. The night ends after 95 seconds, or at 45 coins. Score is the coins caught this night.",
+ "controls": "Press Enter or click Push off to start. Left and right arrows move the boat. Hold Space or the down arrow to sink the net and let go to close it; a short tap catches nothing. The Net button does the same. After the night press Enter to play again. R starts a new night, P pauses.",
+ "read": "Number((document.getElementById('coins').textContent.match(/\\d+/)||[0])[0])||0",
+ "viewport": [
+  640,
+  1000
+ ],
+ "patch": [],
+ "group": "added"
+}

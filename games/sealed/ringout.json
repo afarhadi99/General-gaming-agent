@@ -1,0 +1,25 @@
+{
+ "human": 900,
+ "human10": 3000,
+ "repo": "openzot/arcade",
+ "commit": "98a187d0733acb4d18779b417216d943006df226",
+ "entry": "site/games/ring-out/index.html",
+ "title": "Ring Out",
+ "genre": "Rhythm",
+ "link": "https://github.com/openzot/arcade/tree/98a187d0733acb4d18779b417216d943006df226/site/games/ring-out",
+ "description": "Ring numbered tower bells on the beat. The parchment shows a row of digits; when the glow reaches a digit, pull that rope. The order changes after every row. A wrong or late pull snuffs one of five candles, and with none left the run is over. Score is 11 to 25 points per good pull, more in a long streak, plus a bonus for a clean row.",
+ "controls": "Press Space or click Look to! to start; four beats count in. Keys 1 to 6 ring the ropes, or click a rope's handle. One tap per digit. Later stages have five and six bells. After a loss press Space or click Try again. P pauses, R restarts.",
+ "read": "Number(globalThis.__s)||0",
+ "viewport": [
+  760,
+  1000
+ ],
+ "patch": [
+  [
+   "site/games/ring-out/game.js",
+   "    G.lastNow = ts / 1000;",
+   "    G.lastNow = ts / 1000; globalThis.__s = G.score;"
+  ]
+ ],
+ "group": "added"
+}

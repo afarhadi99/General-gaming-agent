@@ -1,0 +1,19 @@
+{
+ "human": 9,
+ "human10": 40,
+ "repo": "machinewright/no-fewer",
+ "commit": "66de898f3b1ee57d36eb01e70bd7ff9a13da958a",
+ "entry": "index.html",
+ "title": "No Fewer",
+ "genre": "Logic",
+ "link": "https://github.com/machinewright/no-fewer/tree/66de898f3b1ee57d36eb01e70bd7ff9a13da958a",
+ "description": "Light from a lamp must reach every target by way of mirrors. You don't solve the board: you prove which mirrors must flip. A claim is proven when the opposite would leave a target without even dashed light. Prove as many flips as asked to finish the level. Score is the stars of all 28 levels: 3 without a wrong claim, 2 with up to two, else 1.",
+ "controls": "The first level is open at once. Click a mirror to select it, then press F or click Must flip, or press S or click Must stay. Without a selected mirror they do nothing. Click Next level after a proof. U takes back a claim. Restart begins again and forgets wrong claims.",
+ "read": "(()=>{try{return Object.values(JSON.parse(localStorage.getItem('prove-it-v2')||'{}')).reduce((a,b)=>a+b,0)}catch(e){return 0}})()",
+ "viewport": [
+  1100,
+  1000
+ ],
+ "patch": [],
+ "group": "added"
+}

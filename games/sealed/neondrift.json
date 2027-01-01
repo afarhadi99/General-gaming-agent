@@ -1,0 +1,19 @@
+{
+ "human": 35000,
+ "human10": 200000,
+ "repo": "BeatAPI/awesome-ai-games",
+ "commit": "45f779be5b1fc6bfa5e305bff86ceef6ca29eb54",
+ "entry": "games/neon-drift-3d/index.html",
+ "title": "Neon Drift 3D",
+ "genre": "Racing",
+ "link": "https://github.com/BeatAPI/awesome-ai-games/blob/45f779be5b1fc6bfa5e305bff86ceef6ca29eb54/games/neon-drift-3d/index.html",
+ "description": "Race a blue car along an endless neon highway and weave through the traffic. Touching another car ends the run. Leaving the road does no harm. Score grows with the distance, faster at high speed, and starts at 0 in every run.",
+ "controls": "The game runs at once. Hold Up or W to accelerate; without it the car slows to a crawl. Down and S do nothing. Hold Left or Right (or A and D) to steer. Hold Space or Shift together with Up for nitro, which lasts about two seconds and fills again slowly. After a crash, press Space to race again. The links at the top are not part of the game.",
+ "read": "Number(score)||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

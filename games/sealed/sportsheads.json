@@ -1,0 +1,19 @@
+{
+ "human": 5,
+ "human10": 10,
+ "repo": "sausi-7/games",
+ "commit": "c97ef8bec4a4ce3154b4345a79aeda3ea2a6a465",
+ "entry": "games/sports/football/index.html",
+ "title": "Sports Heads Football",
+ "genre": "Sports",
+ "link": "https://github.com/sausi-7/games/blob/c97ef8bec4a4ce3154b4345a79aeda3ea2a6a465/games/sports/football/index.html",
+ "description": "One on one football from the side. You are the green head on the left. Get the ball under the crossbar into the goal on the right and keep it out of the left one. A match lasts 60 seconds. Score is the number of goals on your side in the current match.",
+ "controls": "Click Start. Hold Left or Right (or A and D) to run, Up or W jumps. Space kicks the ball up and to the right, but only when it is low and close to you; running into it pushes it as well. The buttons below the pitch do the same. After the match, click Replay. The Next button after a win does nothing.",
+ "read": "Number(scoreLeft)||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

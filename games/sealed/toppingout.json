@@ -1,0 +1,19 @@
+{
+ "human": 300,
+ "human10": 1600,
+ "repo": "openzot/arcade",
+ "commit": "98a187d0733acb4d18779b417216d943006df226",
+ "entry": "site/games/topping-out/index.html",
+ "title": "Topping Out",
+ "genre": "Stacking",
+ "link": "https://github.com/openzot/arcade/tree/98a187d0733acb4d18779b417216d943006df226/site/games/topping-out",
+ "description": "Work a crane and drop swinging timbers onto the marked place on a wall. Score is 60 for a drop close to the middle, 25 for one a little off, and 2 per second left when the wall is done. A miss breaks the timber; three breaks, or no time left, end the day. Five days, more wind each day.",
+ "controls": "Press Space or click Raise the walls to start. Left and right arrows run the trolley, up and down shorten and lengthen the cable. Space, Enter, Drop or a click on the picture lets the timber go. After a wall or a loss press Space or click the button. R goes back to the menu and clears the score.",
+ "read": "Number((document.getElementById('hud-score').textContent.match(/\\d+/)||[0])[0])||0",
+ "viewport": [
+  1020,
+  860
+ ],
+ "patch": [],
+ "group": "added"
+}

@@ -1,0 +1,19 @@
+{
+ "human": 100,
+ "human10": 800,
+ "repo": "SujanPurkait/Free-HTML5-Games-Collection",
+ "commit": "a42c1808e8405417f220508b26f9585fa157312d",
+ "entry": "games/stack-balance-brain/index.html",
+ "title": "Stack Balance Brain",
+ "genre": "Stacking",
+ "link": "https://github.com/SujanPurkait/Free-HTML5-Games-Collection/tree/a42c1808e8405417f220508b26f9585fa157312d/games/stack-balance-brain",
+ "description": "Shapes swing from a crane. Drop them onto the tower until it has as many pieces as the goal. A miss costs one of three hearts, and a tower that leans too far collapses. Score is the coins: 10 for a drop right on the middle of the piece below, and 40 to 70 for finishing a level. An off-centre drop gives no coins.",
+ "controls": "Click Play to start. Press Space or the down arrow, or click the picture or Drop, to let the shape fall. R turns it, H shows the best spot and slows the swing. After a level click Next level; after a loss click Try again. Menus need the mouse.",
+ "read": "Number(save.coins)||0",
+ "viewport": [
+  620,
+  960
+ ],
+ "patch": [],
+ "group": "added"
+}

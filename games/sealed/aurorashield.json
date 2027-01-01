@@ -1,0 +1,19 @@
+{
+ "human": 3500,
+ "human10": 22000,
+ "repo": "bondandpollard/games-web",
+ "commit": "d8dfd8ecfc420ac77f9fb2e41550cadac3b80012",
+ "entry": "games/aurora-shield/index.html",
+ "title": "Aurora Shield",
+ "genre": "Defence",
+ "link": "https://github.com/bondandpollard/games-web/tree/d8dfd8ecfc420ac77f9fb2e41550cadac3b80012/games/aurora-shield",
+ "description": "Comets fall towards four stations on the ground. Place round shields in the sky to catch them. Two hits destroy a station, and when all four are gone the game is over. A shield costs energy, which refills slowly. Score is the points of the current game: 100 to 180 for each catch, more for several with one shield, and a bonus after each wave.",
+ "controls": "Press Enter or click Start game; do the same for the next wave and after a loss. Move the mouse to aim and click to place a shield there. Or hold the arrow keys to move the aim and press Space to place the shield. It lasts about a second. Violet crystals need two shields.",
+ "read": "Number(document.getElementById('score').textContent)||0",
+ "viewport": [
+  1100,
+  900
+ ],
+ "patch": [],
+ "group": "added"
+}

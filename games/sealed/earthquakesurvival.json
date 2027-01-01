@@ -1,0 +1,19 @@
+{
+ "human": 60,
+ "human10": 250,
+ "repo": "prateek121/90s-games",
+ "commit": "96fdf68eb30404d315bcb77bde3b2585c7e9844d",
+ "entry": "games/earthquake-survival.html",
+ "title": "Earthquake Survival",
+ "genre": "dodge",
+ "link": "https://prateek121.github.io/90s-games/games/earthquake-survival.html",
+ "description": "Rocks of different sizes fall from the top, and you are the green square at the bottom. Rocks fall more often and faster over time, and the picture shakes during earthquakes. Cracks in the ground are harmless. Touching a rock ends the game at once. Score is 1 point for every rock that falls past the bottom.",
+ "controls": "The game starts at once. Hold Left or A to move left, Right or D to move right; there is no jump. After GAME OVER no key helps: click the PAUSE button below the field to start a new game. While playing, the same button pauses. BACK leaves the game.",
+ "read": "game.score",
+ "viewport": [
+  700,
+  900
+ ],
+ "patch": [],
+ "group": "added"
+}

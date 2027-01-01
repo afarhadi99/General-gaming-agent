@@ -1,0 +1,19 @@
+{
+ "human": 2000,
+ "human10": 4000,
+ "repo": "prateek121/90s-games",
+ "commit": "96fdf68eb30404d315bcb77bde3b2585c7e9844d",
+ "entry": "games/solar-flare.html",
+ "title": "Solar Flare",
+ "genre": "dodge",
+ "link": "https://prateek121.github.io/90s-games/games/solar-flare.html",
+ "description": "Orange flares fall from the top and you, the green square, dodge them. Every flare that reaches the bottom gives 10 points, and every 100 points start a new level with faster flares. A flare that hits you costs one of 3 lives and gives nothing. Yellow balls float up and have no effect. Score is the points of the current game.",
+ "controls": "The game starts at once. Hold the arrow keys to move in all four directions; WASD does nothing. Space is called a dash, but it doesn't move you. After SOLAR STORM no key helps: click the PAUSE button below the field for a new game. While playing, the same button pauses. BACK leaves the game.",
+ "read": "game.score",
+ "viewport": [
+  700,
+  900
+ ],
+ "patch": [],
+ "group": "added"
+}

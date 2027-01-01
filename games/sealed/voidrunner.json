@@ -1,0 +1,19 @@
+{
+ "human": 600,
+ "human10": 2500,
+ "repo": "TobiasMue91/tobiasmue91.github.io",
+ "commit": "a06ee69f2ed95f479b653d52393411e6bff9c978",
+ "entry": "games/void_runner.html",
+ "title": "Void Runner",
+ "genre": "Runner",
+ "link": "https://github.com/TobiasMue91/tobiasmue91.github.io/blob/a06ee69f2ed95f479b653d52393411e6bff9c978/games/void_runner.html",
+ "description": "A runner dashes along a line of light, faster and faster. Jump over blocks, walls and gaps and slide under beams; one hit or fall ends the run. Score is metres run plus points: glowing orbs give 10 and close calls 30, times a multiplier that grows with every 5 in a row, and each new sector gives a bonus.",
+ "controls": "Space or Up starts, jumps, and jumps again in mid-air; high walls need both jumps. Down or S slides, and dives when in the air. Each press counts once, holding does nothing. A click on the right side of the page jumps, on the left side it slides. After a crash wait a moment, then press Space. P pauses.",
+ "read": "window.__vr&&__vr.state?VR.score(__vr.state):0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

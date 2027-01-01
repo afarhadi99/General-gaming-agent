@@ -1,0 +1,25 @@
+{
+ "human": 2500,
+ "human10": 12000,
+ "repo": "waynetd777/arcade-games",
+ "commit": "70f39ffbe04b3a54e17c20ab870c8786468e64bb",
+ "entry": "donkeykong.html",
+ "title": "Donkey Kong Deluxe",
+ "genre": "Platformer",
+ "link": "https://github.com/waynetd777/arcade-games/blob/70f39ffbe04b3a54e17c20ab870c8786468e64bb/donkeykong.html",
+ "description": "Climb girders and ladders to the woman at the top while a gorilla rolls barrels down. A barrel costs one of three lives. Score is points: 100 for jumping a barrel, 300 for smashing one with the hammer, 300 or 500 for hats and purses, and a time bonus plus 1000 times the new level number for reaching the top.",
+ "controls": "Space or Enter starts, and starts again after Game Over. Left and Right arrows walk, Space jumps. Hold Up or Down at a ladder to climb. Touch a hammer to carry it for 8 seconds. P pauses. A or the AI button toggles a computer player, whose points don't count. Escape on the title page leaves the game.",
+ "read": "globalThis.__s||0",
+ "viewport": [
+  800,
+  800
+ ],
+ "patch": [
+  [
+   "donkeykong.html",
+   "function updateHUD() {",
+   "function updateHUD() { const won = score - (globalThis.__last||0); globalThis.__last = score; if (score === 0) globalThis.__s = 0; else if (!aiMode) globalThis.__s = (globalThis.__s||0) + won;"
+  ]
+ ],
+ "group": "added"
+}

@@ -1,0 +1,19 @@
+{
+ "human": 30,
+ "human10": 45,
+ "repo": "KilledByAPixel/LittleJSArcade",
+ "commit": "d9d874adc8e898d31b7d6689c9c25974e191d983",
+ "entry": "games/freeThrow.html",
+ "title": "Free Throw",
+ "genre": "Sports",
+ "link": "https://github.com/KilledByAPixel/LittleJSArcade/blob/d9d874adc8e898d31b7d6689c9c25974e191d983/games/freeThrow.html",
+ "description": "Throw basketballs into a hoop that slides from side to side. A game lasts 60 seconds. A basket is worth 2 points, or 3 if the ball touches neither rim nor board. After three baskets in a row each gives 1 more, until you miss. Score is the points in the current game.",
+ "controls": "Click Play. Press the mouse button on the ball, drag in the direction it should fly, up and to the right, and let go. It does not work like a slingshot. A longer drag throws harder, a very short one cancels the throw. Dots show the first part of the path. Escape pauses. When time is up, click Play Again.",
+ "read": "Number(score)||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

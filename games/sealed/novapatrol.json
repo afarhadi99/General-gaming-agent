@@ -1,0 +1,19 @@
+{
+ "human": 1500,
+ "human10": 7000,
+ "repo": "bytenimble/free-html5-games",
+ "commit": "bb2ec9a77439617f7162c92339c93ead057e8405",
+ "entry": "games/space-shooter/index.html",
+ "title": "Nova Patrol",
+ "genre": "shooter",
+ "link": "https://bytenimble.github.io/free-html5-games/games/space-shooter/",
+ "description": "A fleet of drones sweeps sideways and steps down; if it crosses the red line, the game is over. Falling rocks and enemy shots cost one of 3 lives. Score is 10 to 50 points per drone, more for the upper rows, 20 to 40 per rock (rocks split when hit), 15 per orange missile and 100 times the wave number for a cleared wave.",
+ "controls": "Press Space or click to start, and to play again after a game over. Arrow keys or WASD move the ship, also up and down in the lowest part of the screen. Hold Space (or Z or J) to keep firing. Holding the mouse button fires too, and dragging moves the ship.",
+ "read": "score",
+ "viewport": [
+  900,
+  700
+ ],
+ "patch": [],
+ "group": "added"
+}

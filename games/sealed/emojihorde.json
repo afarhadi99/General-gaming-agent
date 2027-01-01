@@ -1,0 +1,19 @@
+{
+ "human": 20,
+ "human10": 350,
+ "repo": "TobiasMue91/tobiasmue91.github.io",
+ "commit": "a06ee69f2ed95f479b653d52393411e6bff9c978",
+ "entry": "games/emoji_horde.html",
+ "title": "Emoji Horde",
+ "genre": "Clicker",
+ "link": "https://github.com/TobiasMue91/tobiasmue91.github.io/tree/a06ee69f2ed95f479b653d52393411e6bff9c978/games",
+ "description": "Angry faces walk towards a heart in the middle and bite it. Each heartbeat sends out a ring that hurts the faces it reaches. Beaten faces leave love, which buys upgrades. If the heart runs out of health, you fall back two waves but keep your love and upgrades. Score is the number of faces beaten.",
+ "controls": "Click Begin or press Enter. Click the field or press Space for a beat, at most twice a second; holding does nothing. After the first wave the heart also beats by itself. Click an upgrade card or press 1 to 6 to buy it with enough love. From wave 6, R calls the next wave early. K opens the skills once they appear, Escape closes them.",
+ "read": "(window.__horde&&__horde.S.kills)||0",
+ "viewport": [
+  800,
+  900
+ ],
+ "patch": [],
+ "group": "added"
+}

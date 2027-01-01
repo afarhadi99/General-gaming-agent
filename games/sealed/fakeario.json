@@ -1,0 +1,25 @@
+{
+ "human": 100,
+ "human10": 400,
+ "repo": "Koubae/Javascript-Games",
+ "commit": "803ae74b1c19466c93e531472963d7cd4b7a6717",
+ "entry": "fake_ario/public/index.html",
+ "title": "Fake-Ario",
+ "genre": "Arcade",
+ "link": "https://github.com/Koubae/Javascript-Games/blob/803ae74b1c19466c93e531472963d7cd4b7a6717/fake_ario/public/index.html",
+ "description": "You are the red cell on a large grid seen from above, and the view follows you. Touch the small dots to eat them and grow; other cells can be eaten too, for more growth, if they are clearly smaller. A clearly bigger cell eats you, and then the game is over for good. Score is how many pixels your radius has grown since the start.",
+ "controls": "The game runs as soon as the page opens, and there is no restart. Every move or click of the mouse sends the cell towards the pointer, and it keeps that direction until the mouse moves again. The further away the pointer, the faster it goes. The walls stop it.",
+ "read": "globalThis.__g&&!__g.cell.isDead()?Math.max(0,Math.round(__g.cell.mass-50)):0",
+ "viewport": [
+  800,
+  600
+ ],
+ "patch": [
+  [
+   "fake_ario/public/static/js/main.js",
+   "let game = new Game(canvas);",
+   "let game = new Game(canvas); globalThis.__g = game;"
+  ]
+ ],
+ "group": "added"
+}

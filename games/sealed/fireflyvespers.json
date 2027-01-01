@@ -1,0 +1,19 @@
+{
+ "human": 1300,
+ "human10": 7000,
+ "repo": "openzot/arcade",
+ "commit": "98a187d0733acb4d18779b417216d943006df226",
+ "entry": "site/games/firefly-vespers/index.html",
+ "title": "Firefly Vespers",
+ "genre": "Rhythm",
+ "link": "https://github.com/openzot/arcade/tree/98a187d0733acb4d18779b417216d943006df226/site/games/firefly-vespers",
+ "description": "You are the small gold firefly. Each flash pulls the others toward your beat. Get the unison meter past the gold mark and hold it there to clear the night. Flashing alone or too fast angers the frog. A frog strike, or the fog bar running out, costs one of three hearts. Score is added when a night is cleared: 400 times the night's number, plus time left and your best run of shared flashes.",
+ "controls": "Press Space or click Begin the vespers to start. Tap Space or click the swamp to flash once; holding does nothing more. Space or the button starts the next night, and a new game after the last heart. P pauses, R restarts.",
+ "read": "Number((document.getElementById('score').textContent.match(/\\d+/)||[0])[0])||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

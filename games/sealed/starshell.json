@@ -1,0 +1,19 @@
+{
+ "human": 3500,
+ "human10": 30000,
+ "repo": "openzot/arcade",
+ "commit": "98a187d0733acb4d18779b417216d943006df226",
+ "entry": "site/games/star-shell/index.html",
+ "title": "Star Shell",
+ "genre": "shooter",
+ "link": "https://openzot.github.io/arcade/games/star-shell/",
+ "description": "Fireworks for five nights. Burst shells of the asked color inside the dashed rings before time or shells run out. Wind carries shells sideways. Score is 100 per burst in a ring of its color, times the number of hits in a row up to 5, plus 10 per second and 15 per shell left after each night. It is kept after a loss.",
+ "controls": "Click the button on each card, or press Enter, to start, go on and begin again after a loss. Click the sky to fire there, or aim with the arrow keys and fire with Space. C changes the color. Minus and plus set the fuse, the seconds until the burst. R starts over.",
+ "read": "Number(document.getElementById('score').textContent)||0",
+ "viewport": [
+  900,
+  650
+ ],
+ "patch": [],
+ "group": "added"
+}
