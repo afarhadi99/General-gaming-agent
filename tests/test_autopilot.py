@@ -34,6 +34,12 @@ class T(unittest.TestCase):
         for bad in ("x = 3\nx.append(1)", "x = []\nfor a in range(20):\n    for b in range(20): x.append(a)\nreturn 'a'", "__import__('os').system('ls')", "find.__globals__", "x = []\nx.append(().__class__)", "x = []\nx.pop.__self__"): self.assertRaises(Wrong, run, bad)
         self.assertEqual(run("if first and t > 99: last = 5\nreturn 'tap a' if last == 0 else 'tap b'"), "tap a"); self.assertEqual(run("return 'tap a' if find('bright red') else 'tap b'"), "tap a"); self.assertEqual(run("return 'tap a' if max(o.w for o in find('red')) > 5 else 'tap b'"), "tap a"); self.assertRaises(Wrong, run, "return 'tap a' if nothing_known > 3 else 'tap b'")
         self.assertRaises(Missing, run, "return 'tap a' if find('Cast off') else 'tap b'")
+    def test_long_commands_and_places(self):
+        """Both were refused, and the coach was told something about numbers."""
+        long = "; ".join(["click 342 860; wait 150"] * 8); self.assertEqual(run(f"return '{long}'"), long); self.assertEqual(run(f"n = 5\nreturn f'{long}; click {{n}} 5'"), long + "; click 5 5"); self.assertRaisesRegex(Wrong, "text too long", run, f"return '{'a' * 601}'"); self.assertRaises(Wrong, run, "x = 'aaaaaaaaaa'\nfor i in range(99): x = x + x\nreturn x")
+        self.assertEqual(run("s = (3, 4.4)\nreturn 'click %d %d; tap %s' % (s[0], s[1], 'a')"), "click 3 4; tap a"); self.assertEqual(run("return 'tap %d' % 7"), "tap 7"); self.assertRaisesRegex(Wrong, "as many", run, "return 'tap %d' % (1, 2)"); self.assertRaises(Wrong, run, "x = 'a' * 9"); self.assertRaises(Wrong, run, "x = '%s' * 9")
+        self.assertEqual(run("b = [[1], [2]]\nc = None\nreturn 'tap a' if b is not None and c is None and b != None and find('red')[0] is not None else 'tap b'"), "tap a")
+        self.assertEqual(run("spots = [(1, 2), (3, 4)]\nused = [(1, 2)]\nfree = [p for p in spots if p not in used]\nreturn f'click {free[0][0]} {free[0][1]}'"), "click 3 4"); self.assertEqual(run("return 'tap a' if [1, 2] == (1, 2) and (1, 2) in [[1, 2]] else 'tap b'"), "tap a"); self.assertRaisesRegex(Wrong, "compared", run, "return 'a' if [[1], [2]] == [[1], [2]] else ''")
     def test_it_cannot_touch_anything_outside(self):
         """Whatever a program does, only its own variables change."""
         a = Autopilot("n = 1 if first else n + 1\nxs = [o.x for o in find('red') if o.size > 1]\nreturn f'click {len(xs)} {n}'", ready(), (0, 0, 640, 480)); self.assertEqual([a.call(.4), a.call(.6)], ["click 1 1", "click 1 2"]); self.assertTrue(set(a.env) <= {"n", "xs", "o", "t", "first"})

@@ -26,6 +26,7 @@
  "qwen_idle": 0,
  "qwen_quick": 0,
  "qwen_whole": 0,
+ "qwen_fresh": 0,
  "qwen_clear": 0,
  "turn_every_s": 1.2,
  "restart_wait_s": 1.0,

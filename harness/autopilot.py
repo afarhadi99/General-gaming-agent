@@ -12,7 +12,7 @@ import ast, math, random, re
 import cv2, numpy as np
 import finder, follow
 
-LIMIT, LOOKS, LONG = 3000, 8, 120           # steps and different searches allowed in one call, and the longest list or text
+LIMIT, LOOKS, LONG, WORDS = 3000, 8, 120, 600     # steps and different searches allowed in one call, the longest list, and the longest text: a list of commands may be long
 FIELDS = ("x", "y", "w", "h", "vx", "vy", "size", "still", "left", "right", "top", "bottom")
 LOST = .5                                   # when a search misses things on the move, they are taken to go on as they did, for so many seconds at most
 DELAY = .3                                  # seconds until what a program returns can be seen in the picture
@@ -220,6 +220,12 @@ class Autopilot:
         elif isinstance(to, ast.Tuple) and len(to.elts) == len(s.many(v)): [s.put(a, b) for a, b in zip(to.elts, v)]
         else: raise Wrong("only names can be set")
     @staticmethod
+    def flat(v): return isinstance(v, tuple) and len(v) <= 8 and all(isinstance(k, (int, float, str)) for k in v)
+    @classmethod
+    def spot(s, v):
+        """A place like (375, 355) or [375, 355] can be compared, and looked up in a list of places."""
+        return tuple(v) if isinstance(v, list) and s.flat(tuple(v)) else v
+    @staticmethod
     def many(v):
         if v is None: raise Missing("nothing here (None), a list was needed: test it first")
         if not isinstance(v, (list, tuple)): raise Wrong("not a list")
@@ -230,8 +236,14 @@ class Autopilot:
         if not isinstance(v, (int, float)) or not -1e9 < v < 1e9: raise Wrong("not a usable number")
         return v
     def sum(s, op, a, b):
+        if isinstance(op, ast.Mod) and isinstance(a, str):                      # "click %d %d" % (x, y)
+            b = [*(b if isinstance(b, tuple) else (b,))]; n = len(re.findall("%[disf]", a))
+            if n != len(b) or n > 20: raise Wrong("not as many values as places in the text")
+            out = re.sub("%[disf]", lambda m: v if isinstance(v := b.pop(0), str) else f"{round(s.number(v))}", a)
+            if len(out) > WORDS: raise Wrong("text too long")
+            return out
         if isinstance(op, ast.Add) and isinstance(a, str) and isinstance(b, str):
-            if len(a) + len(b) > LONG: raise Wrong("text too long")
+            if len(a) + len(b) > WORDS: raise Wrong("text too long")
             return a + b
         if isinstance(op, ast.Add) and isinstance(a, list) and isinstance(b, list): return (a + b)[:LONG]
         a, b = s.number(a), s.number(b)
@@ -242,7 +254,9 @@ class Autopilot:
         s.tick(); k = type(q)
         if k is ast.Constant:
             if q.value is None or isinstance(q.value, bool): return q.value
-            if isinstance(q.value, str) and len(q.value) <= LONG: return q.value
+            if isinstance(q.value, str):
+                if len(q.value) > WORDS: raise Wrong("text too long")
+                return q.value
             return s.number(q.value)
         if k is ast.Name:
             if q.id in s.env: return s.env[q.id]
@@ -265,11 +279,15 @@ class Autopilot:
                 if bool(v) != isinstance(q.op, ast.And): return v
             return v
         if k is ast.Compare:
-            a = s.value(q.left)
+            a = s.spot(s.value(q.left))
             for op, p in zip(q.ops, q.comparators):
                 b = s.value(p); o = type(op)
+                if (a is None or b is None) and o in (ast.Is, ast.IsNot, ast.Eq, ast.NotEq):
+                    if (a is b) != (o in (ast.Is, ast.Eq)): return False
+                    a = b; continue
+                b = [s.spot(v) for v in s.many(b)] if o in (ast.In, ast.NotIn) else s.spot(b)
                 for v in (a, *(s.many(b) if o in (ast.In, ast.NotIn) else [b])):
-                    if v is not None and not isinstance(v, (int, float, str, Thing)): raise Wrong("lists cannot be compared")      # comparing nested lists could take for ever
+                    if v is not None and not isinstance(v, (int, float, str, Thing)) and not s.flat(v): raise Wrong("lists cannot be compared")      # comparing nested lists could take for ever
                 if o in (ast.Eq, ast.Is): ok = same(a, b) if isinstance(a, Thing) or isinstance(b, Thing) or a is None or b is None else a == b
                 elif o in (ast.NotEq, ast.IsNot): ok = not same(a, b) if isinstance(a, Thing) or isinstance(b, Thing) or a is None or b is None else a != b
                 elif o in (ast.In, ast.NotIn): ok = any(same(a, v) if isinstance(a, Thing) or isinstance(v, Thing) else a == v for v in s.many(b)) == (o is ast.In)
@@ -301,7 +319,7 @@ class Autopilot:
                 else:
                     if p.format_spec is not None or p.conversion != -1: raise Wrong("no formats in { }")
                     v = s.value(p.value); out += v if isinstance(v, str) else f"{round(s.number(v))}"
-                if len(out) > LONG: raise Wrong("text too long")
+                if len(out) > WORDS: raise Wrong("text too long")
             return out
         if k is ast.Call and (isinstance(q.func, ast.Name) or isinstance(q.func, ast.Attribute) and isinstance(q.func.value, ast.Name) and q.func.value.id == "math" and q.func.attr in MATHS):
             name = q.func.id if isinstance(q.func, ast.Name) else q.func.attr

@@ -180,6 +180,49 @@ class T(unittest.TestCase):
         def on(a, t): a.watcher = type("W", (), {"sure": True, "doubtful": False, "changed": 0.0, "page": None, "said": (), "ways": lambda *q: [], "mine": type("M", (), {"seen": t, "v": 3})()})()
         say = lambda k, b: "SCREEN: x\nMODE: live\nCODE:\n```\nreturn 'tap Tab'\n```" if k == "coach" else "tap a"
         asked, p = self.coached(["qwen_idle"], 40, say, on=on); self.assertTrue(any("earned nothing for 20 seconds" in self.words(b) for k, b in asked if k == "coach")); self.assertFalse(any("earned nothing" in self.words(b) for _, b in self.coached([], 40, say, on=on)[0]))
+    def test_a_coach_that_repeats_itself_looks_afresh(self):
+        """Twenty-two times the same move that did nothing, in one game: its old answers stood in the question, and it copied them."""
+        say = lambda k, b: "hold ArrowLeft 300" if k == "act" else "SCREEN: a board with a pink block\nSCORE: 50\nLEARNED: drag the block\nPLAN: put it on the right\nMODE: turns\nACT: drag 840 680 600 188\nCODE: none"; still = lambda i: picture(0)
+        for on, most in ((["qwen_talk"], 1), (["qwen_talk", "qwen_fresh"], 0)):
+            asked, p = self.coached(on, 60, say, still); c = [b for k, b in asked if k == "coach"]; self.assertGreater(len(c), 4); told = ["word for word" in self.words(b) for b in c]; self.assertEqual(any(told), not most)
+        i = told.index(True); self.assertEqual(i, 2); self.assertEqual(len(c[i]["messages"]), 2); self.assertIn("In vain so far: drag 840 680 600 188", self.words(c[i])); self.assertIn("Brief:", self.words(c[i])); self.assertNotIn("PLAN: put it", self.words(c[i]))
+        n = [0]
+        def vary(k, b): n[0] += 1; return say(k, b).replace("a board with a pink block", "%030d" % (n[0] * 7919 ** 5) * 9)
+        asked, p = self.coached(["qwen_talk", "qwen_fresh"], 60, vary, still); self.assertFalse(any("word for word" in self.words(b) for k, b in asked if k == "coach"))
+    def test_a_cut_answer_does_not_see_the_old_ones(self):
+        say = lambda k, b: "hold ArrowLeft 300" if k == "act" else f"SCREEN: {'%030d' % (time.time_ns() * 7919 ** 3) * 9}\nLEARNED: red hurts\nPLAN: an old plan\nMODE: live\nACT: none\nCODE: none"
+        asked, p = self.coached(["qwen_talk", "qwen_fresh"], 60, say); last = [b for k, b in asked if k == "coach"][-1]; self.assertGreater(len(last["messages"]), 3); self.assertEqual(len(last["alone"]), 2); words = last["alone"][1]["content"][-1]["text"]
+        self.assertIn("Brief:", words); self.assertIn("red hurts", words); self.assertNotIn("an old plan", words); self.assertEqual(self.shots(last["alone"][1]), self.shots(last["messages"][-1]))
+        self.start(PORT + 9, bad=0); got = []; out = None
+        def answer(body): got.append(body); return 200, "<think>go left" if body["chat_template_kwargs"]["enable_thinking"] else "SCREEN: a game"
+        self.pretend.answer = answer; l = mp.Link(mp.address())
+        for _ in range(100):
+            if l.up: break
+            time.sleep(.05)
+        l.ask("coach", "x", lambda: last)
+        for _ in range(100):
+            out = out or l.answer("coach")
+            if out: break
+            time.sleep(.05)
+        self.assertEqual(out, ("x", "SCREEN: a game")); self.assertNotIn("alone", got[0]); self.assertEqual(len(got[1]["messages"]), 2); self.assertEqual(got[1]["temperature"], .6); self.assertIn("go left", self.words(got[1]))
+    def test_an_answer_that_broke_off_is_written_again(self):
+        from unittest import mock
+        l = mp.Link.__new__(mp.Link); l.where, l.stats, l.times, l.fails, l.up, l.done = dict(name="x"), dict(asked=0, answered=0, failed=0, seconds=0.0), {"coach": []}, 0, True, {}; got = []
+        class Stop(Exception): pass
+        ask = dict(messages=[{"role": "user", "content": [{"type": "text", "text": "q"}]}]); left = [("tag", lambda: ask)]
+        def post(body, wait): got.append(json.dumps(body)); l.broke = len(got) == 1; return ("SCREEN: a\nCODE:\nif x" if l.broke else "SCREEN: a\nCODE: whole"), ""
+        class Jobs:
+            def get(self):
+                if not left: raise Stop
+                return left.pop()
+        l.post, l.jobs = post, {"coach": Jobs()}; self.assertRaises(Stop, l.work, "coach"); self.assertEqual(l.done["coach"], ("tag", "SCREEN: a\nCODE: whole")); self.assertEqual((len(got), l.stats["short"]), (2, 1)); self.assertIn("if x", got[1]); self.assertIn("whole and shorter", got[1])
+    def test_broken_programs_are_forgiven(self):
+        """Three mistakes in the first minute must not end all programs for the other nine."""
+        n = [0]
+        def say(k, b):
+            if k == "act": return "hold ArrowLeft 300"
+            n[0] += 1; return f"SCREEN: {n[0]}\nMODE: live\nACT: none\nCODE:\n```\n{'return ((' if n[0] < 6 else 'return ' + repr('hold ArrowLeft 200')}\n```"
+        asked, p = self.coached([], 200, say); self.assertGreaterEqual(len(p.broken), 3); self.assertTrue(p.auto)
     def test_quick_questions(self):
         """Short moves in a game that moves: the next question leaves with the move. Not after a click or a start key, nor where the picture stands still."""
         n = lambda switch, act, pic=picture: sum(k == "act" for k, _ in self.coached(switch, 20, lambda k, b: "SCREEN: x\nMODE: live" if k == "coach" else act, pic=pic)[0]); slow = n([], "tap a"); self.assertGreater(n(["qwen_quick"], "tap a"), 1.3 * slow); self.assertGreater(n(["qwen_quick"], "hold a"), 1.3 * slow)
@@ -214,7 +257,7 @@ class T(unittest.TestCase):
         first, share = game("shooter", 1, 5); self.assertEqual(first, "shooter"); self.assertGreater(share, .8); self.assertLess(game("shooter", 5, 1)[1], .2); self.assertEqual(game("shooter", 5, 9, label=0)[1], 0); self.assertGreater(game("shooter", 5, 9, label=0, sure=True)[1], .3); self.assertEqual(game("maze", 1, 9), ("maze", 0)); first, share = game("maze", 0, 1); self.assertEqual(first, "maze"); self.assertGreater(share, .8)
         self.assertEqual(game("aim", 5, 0, 200, up=False)[1], 1)          # no model yet: its filler plays, and nobody is judged by that
     def test_programs_of_the_coach(self):
-        """Good ones play between the answers, one that breaks is dropped for good, and after three of those no more are taken."""
+        """Good ones play between the answers, one that breaks is dropped for good, and after three of those none is taken for a minute and a half."""
         good, late, evil = "CODE: ```\nreturn 'hold ArrowLeft' if t % 2 < 1 else 'hold ArrowRight'\n```", "CODE:\n```python\nif t > 1: return nothing\nreturn 'tap Space'\n```", "CODE: ```\nimport os\n```"
         os.environ["MODEL_URL"] = "http://127.0.0.1:9"; a = Agent(); play(a, 2, pace=0); p = a.pilot; e = a.eye; t = 2.0
         def go(n):
@@ -223,7 +266,7 @@ class T(unittest.TestCase):
             return out
         p.take_code(good, t); self.assertTrue(p.auto_on); keys = {k for q in go(20) if q and q[0] for s in q[0].steps for k in s["keys"]}; self.assertEqual(keys, {"ArrowLeft", "ArrowRight"}); p.take_code("CODE: none", t); self.assertFalse(p.auto_on); p.take_code("CODE: keep", t); self.assertTrue(p.auto_on)
         p.take_code(late, t); self.assertTrue(p.auto_on); go(12); self.assertFalse(p.auto_on); self.assertIsNone(p.auto); self.assertIn("nothing is not known", p.said); p.take_code("CODE: keep", t); self.assertFalse(p.auto_on)
-        p.take_code(evil, t); self.assertIn("Import does not exist", p.said); p.take_code(evil, t); p.take_code(good, t); self.assertFalse(p.auto_on); self.assertEqual(p.broken, 3)
+        p.take_code(evil, t); self.assertIn("Import does not exist", p.said); p.take_code(evil, t); p.take_code(good, t); self.assertFalse(p.auto_on); self.assertEqual(len(p.broken), 3); p.take_code(good, t + 80); self.assertFalse(p.auto_on); p.take_code(good, t + 99); self.assertTrue(p.auto_on)
     def test_a_program_survives_a_pause_and_a_missing_thing(self):
         """A flash pauses it and movement wakes it. Nothing found for one picture is no mistake, and two commands in one line are played to their end."""
         os.environ["MODEL_URL"] = "http://127.0.0.1:9"; a = Agent(); play(a, 2, pace=0); p = a.pilot; e = a.eye; t = 2.0; sent = []
@@ -235,7 +278,7 @@ class T(unittest.TestCase):
                 out.append(p.fly(t) if p.auto_on else None)
             return out
         white = cv2.imencode(".jpg", np.full((480, 640, 3), 250, np.uint8))[1].tobytes()
-        p.take_code("CODE:\n```\nb = find('yellow')\nreturn f'move {b[0].x} {b[0].y}'\n```", t); self.assertTrue(all(q for q in go(5))); go(1, white); self.assertFalse(p.auto_on); self.assertIn("paused", p.said); go(3, white); self.assertFalse(p.auto_on); go(8); self.assertTrue(p.auto_on); self.assertEqual(p.broken, 0)
+        p.take_code("CODE:\n```\nb = find('yellow')\nreturn f'move {b[0].x} {b[0].y}'\n```", t); self.assertTrue(all(q for q in go(5))); go(1, white); self.assertFalse(p.auto_on); self.assertIn("paused", p.said); go(3, white); self.assertFalse(p.auto_on); go(8); self.assertTrue(p.auto_on); self.assertFalse(p.broken)
         p.take_code("CODE:\n```\nb = find('green')\nreturn f'move {b[0].x} {b[0].y}'\n```", t); self.assertIn("accepted, but line 2", p.said); go(20); self.assertTrue(p.auto_on); self.assertIn("so the player plays instead", p.said); self.assertEqual(p.fly(t), None)
         p.take_code("CODE:\n```\nreturn 'hold ArrowLeft 400; hold ArrowRight 300'\n```", t); got = [bool(q and q[0]) for q in go(8)]; self.assertEqual(sum(got), 2, got)
         p.take_code("CODE:\n```\nif t > 99: return towards(1)\nreturn 'tap Space'\n```", t); self.assertTrue(p.auto_on); self.assertIn("accepted, but line 1: towards() does not exist", p.said)
