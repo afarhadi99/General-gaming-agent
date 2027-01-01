@@ -27,7 +27,7 @@ class Proof:
         if a.mode != "play": s.strange = False; s.cut = t; return                                          # what comes after a page is taken for play until it is cut
         if t - s.cut > 1.3:                                                                               # a world that scrolls past us changes a lot all the time: a cut must be more than that
             new = a.alike(now, s.past[0][1]); far = sorted(q for when, q in s.usual if when < t - 1.5)
-            if new > max(s.CUT, 1.5 * far[int(.8 * len(far))] if len(far) > 5 else 0): 
+            if new > max(s.CUT, 1.5 * far[int(.8 * len(far))] if len(far) > 5 else 0):
                 s.cut, s.strange, s.early = t, True, t - a.play_since < 5      # early: perhaps the game is only coming up, after a title
                 if getattr(a.skill, "pointing", False) and s.alive() < a.play_since: s.plays = []; a.panels.album = []      # nothing ever paid in the scene we leave: it may have been a title, and is no proof of play
             if not s.strange and (not s.usual or t - s.usual[-1][0] > .5): s.usual = s.usual[-39:] + [(t, new)]
@@ -62,7 +62,8 @@ class Proof:
         w = s.a.watcher; k = s.a.eye.W / s.a.panels.WIDE; x, y, a, b = (v * k for v in q["box"])
         return [c for c in PAGE for h, _ in (w.page.find(c) if w.page else ()) if x <= h[0].x <= x + a and y <= h[0].y <= y + b and sum(len(o.p) for o in w.page.line(h[0])) < (32 if c in watcher.OVER else len(c) + 7)]      # on a button it stands alone, in a sentence it means nothing
     def words(s, told, t):
-        """What we read was pieced together from the last pictures, and some words stand beside a running game. So: do no points come, and is it still there?"""
+        """What we read was pieced together from the last pictures, and some words stand beside a running game. So: do no points come, and is it still there?
+        Because we look again, a reading may be two seconds old: one that had to fall on the picture we answer could be missed for twenty seconds."""
         w = s.a.watcher
         if not told or not s.on("says_proof"): return told
         if t - w.changed < 1.5: return None

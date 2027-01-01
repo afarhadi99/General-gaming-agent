@@ -175,11 +175,11 @@ class Watcher:
                     if len(line) > len(hit) + 1 or sure < .75 or t - last < 3 * 2 ** n: continue
                     s.pressed[k] = (n + 1, t); return w, (x, hit[0].y)
         return None
-    def message(s):
+    def message(s, old=0.0):
         """Something on the screen says that play has stopped. Returns a name for what we read, or None. Words that stay whatever we do
-        belong to the furniture, so each is acted on only twice until it has been away for a while."""
+        belong to the furniture, so each is acted on only twice until it has been away for a while. old: how many seconds ago it may have been read."""
         p = s.page
-        if p is None or p.t != s.e.t: return None
+        if p is None or s.e.t - p.t > old: return None
         said = {(w, round(hit[0].y / 40)) for w in OVER + HALT * (s.e.news < .0003) for hit, _ in p.find(w) if (w not in HALT or len(hit) == 1) and sum(len(q.p) for q in p.line(hit[0])) < 32}      # a long line is an explanation, not an announcement
         for w in ASK:
             for hit, _ in p.find(w):
