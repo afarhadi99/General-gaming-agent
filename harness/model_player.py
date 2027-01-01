@@ -267,6 +267,7 @@ class Pilot:
     def remember(self, t, pics):
         """Keep the last pictures before everything changed, until the coach has seen them."""
         if pics and (self.before is None or t - self.before[0] > 4): self.before = (t, pics)
+    coachings = 0
     def lost(self):
         """The agent says that the game is over. It notices a second or two after the fact."""
         t = self.a.eye.t
@@ -347,7 +348,9 @@ class Pilot:
         if self.changing and self.seen and self.seen[0] > t - 60: pics = pics + [(self.seen[0], self.seen[1], jpeg)]; text += f" The last picture is made by a program: in colour what changed since {t - self.seen[0]:.0f} s ago, the rest dark."
         self.seen = (t, jpeg); crop = self.box; now = {"pics": pics, "crop": crop, "text": text, "each": int(min(box[2], box[3]) / max(box[2], box[3]) * 1024) + 20};      # each: about the tokens one picture takes, a 32nd of 1024 pixels squared
         self.saying = now if self.talks else None
-        make = lambda: dict(messages=[{"role": "system", "content": COACH}, *(m for q in talk for m in ({"role": "user", "content": told(q)}, {"role": "assistant", "content": q["answer"]})), {"role": "user", "content": told(now)}], temperature=.6, top_p=.95, max_tokens=3200, chat_template_kwargs={"enable_thinking": True})
+        # It thinks until it is cut off and then has to answer, at some 140 tokens a second. With 3200 every answer took half a minute, and a game was over before it had a plan.
+        think = 3200 if not self.a.params.get("qwen_think") else 600 if not self.coachings else 1800 if story or "We lost the game" in text or self.stuck() else 1200; self.coachings += 1
+        make = lambda: dict(messages=[{"role": "system", "content": COACH}, *(m for q in talk for m in ({"role": "user", "content": told(q)}, {"role": "assistant", "content": q["answer"]})), {"role": "user", "content": told(now)}], temperature=.6, top_p=.95, max_tokens=think, chat_template_kwargs={"enable_thinking": True})
         self.link.ask("coach", (self.game, "coach", t), make)
     def learnt(self): return "What earlier losses taught us:\n" + "\n".join("- " + q for q in self.lessons) if self.lessons else ""
     def looked(self):

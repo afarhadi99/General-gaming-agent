@@ -33,7 +33,7 @@ class Agent:
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
-        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self); self.adviser = Adviser(self)
+        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.signs = {}; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self); self.adviser = Adviser(self)
         self.only_general()
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
@@ -111,6 +111,16 @@ class Agent:
         if not out or t - self.asked_at > .5: self.lost_from = None if not out else t
         self.asked_at = t; self.lost_from = self.lost_from if self.lost_from is not None or not out else t; return out and t - self.lost_from > 3
     asked_at, lost_from = -9.0, None
+    def not_decor(self, told, t):
+        """"Tap to restart" can stand on the page all the time, and each restart hides it for a moment, as if that had helped. So after doing as it
+        says four times, leave it alone for a few seconds: if points come meanwhile, the game was running and the words mean nothing."""
+        k = told[0] if told else None
+        if not k or not self.params.get("decor"): return told
+        n, until = self.signs.get(k, (0, None))
+        if until is None: return told if n < 4 else (self.signs.update({k: (n, t + 5)}), None)[1]
+        if self.watcher.changed > until - 5: self.signs[k] = (n, 1e9)                       # points came although we did nothing about it
+        if t < until: return None
+        self.signs[k] = (1, None); return told
     over_since = None
     def heed(self, told, t):
         """Whether to act on what the page says. Instructions printed on the page and "next level" signs are no concern of a skill that is doing
@@ -144,7 +154,7 @@ class Agent:
             if p: self.note = f"start: try {self.tries}"; return p
             self.mode = "play"; self.still_since = self.play_since = t
         self.still_since = max(self.still_since, getattr(self.skill, "alive", -9), min(t, self.adviser.alive), min(t, self.judge.alive)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
-        lost = getattr(self.skill, "lost_long", False) and (self.brief.start or self.brief.first) and not self.judge.playing(t)                    # the skill cannot find what it plays with: probably a menu
+        lost = getattr(self.skill, "lost_long", False) and (self.brief.start or self.brief.first) and not self.judge.playing(t) and not (self.params.get("decor") and t - self.watcher.changed < 8)                    # the skill cannot find what it plays with: probably a menu
         if t - self.still_since > min(wait, 1.4) and not self.thaws and self.probed != self.still_since and not lost:
             p = self.probe(t)                                                   # perhaps it only waits for us
             if p: return p
@@ -156,8 +166,8 @@ class Agent:
                 else: self.hunt += 1
             self.last_restart, self.mode, self.tries, self.frozen = t, "start", 0, True; self.note = "nothing to play with: restarting" if lost else "screen is frozen: restarting"
             self.game_over(); return self.start_try()
-        told = self.heed(self.watcher.message(), t)                               # the page says that the game is over, or which key goes on
-        if told and t - self.last_restart > .7: self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
+        told = self.heed(self.not_decor(self.watcher.message(), t), t)                               # the page says that the game is over, or which key goes on
+        if told and t - self.last_restart > .7: self.signs[told[0]] = (self.signs.get(told[0], (0, None))[0] + 1, None); self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
         kind = self.judge.page(t)
         if kind:
             self.mode, self.tries, self.frozen, self.hunting = "start", 0, kind != "menu", False; self.last_restart = t; self.note = f"the model sees a page: {kind}"
