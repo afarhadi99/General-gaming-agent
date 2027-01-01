@@ -1,0 +1,4 @@
+m = me()
+if not m: return "hold Space 150; wait 50"
+if m.y + m.vy * 0.3 > 480: return "hold Space"
+return "wait 100"
