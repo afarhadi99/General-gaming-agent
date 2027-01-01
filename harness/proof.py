@@ -11,6 +11,7 @@ class Proof:
     CUT, SAME = .25, .15                        # shares of the picture: so much differs after a cut, so little between two pictures of one scene
     PATIENCE = 20.0                             # seconds without obedience, points or a cut, before we may start again anyway
     STANDS = 12.0                                # a panel that stands this long, with nothing alive, needs no other proof
+    WIDE = 5.0                                  # the same for a whole new scene that came with a cut
     def __init__(s, a): s.a = a; s.past, s.plays, s.cut, s.strange, s.strikes, s.open, s.kept, s.usual, s.early = [], [], -99.0, False, {}, None, -9.0, [], False
     def on(s, k): return bool(s.a.params.get(k)) and (s.leads() or isinstance(s.a.skill, skills.Wander))      # skills that know their game have their own signs
     def leads(s):
@@ -26,7 +27,9 @@ class Proof:
         if a.mode != "play": s.strange = False; s.cut = t; return                                          # what comes after a page is taken for play until it is cut
         if t - s.cut > 1.3:                                                                               # a world that scrolls past us changes a lot all the time: a cut must be more than that
             new = a.alike(now, s.past[0][1]); far = sorted(q for when, q in s.usual if when < t - 1.5)
-            if new > max(s.CUT, 1.5 * far[int(.8 * len(far))] if len(far) > 5 else 0): s.cut, s.strange, s.early = t, True, t - a.play_since < 5      # early: perhaps the game is only coming up, after a title
+            if new > max(s.CUT, 1.5 * far[int(.8 * len(far))] if len(far) > 5 else 0): 
+                s.cut, s.strange, s.early = t, True, t - a.play_since < 5      # early: perhaps the game is only coming up, after a title
+                if getattr(a.skill, "pointing", False) and s.alive() < a.play_since: s.plays = []; a.panels.album = []      # nothing ever paid in the scene we leave: it may have been a title, and is no proof of play
             if not s.strange and (not s.usual or t - s.usual[-1][0] > .5): s.usual = s.usual[-39:] + [(t, new)]
         if s.strange and (s.alive() > s.cut + .4 or any(a.alike(now, q) < s.SAME for q in s.plays)): s.strange = False
         if not s.strange and t - s.cut > 1.3 and t - s.kept > 2: s.kept = t; s.plays = s.plays[-11:] + [s.past[0][1]]
@@ -53,7 +56,7 @@ class Proof:
         if not s.on("panel_proof"): return True
         q = s.a.panels.now; small = q["box"][2] < s.a.panels.WIDE; page = s.strange and small or s.inside(q)      # what fills the width is a scene and no panel
         if s.alive() > q["t"] + .2 or s.tired("panel", t) and not s.strange: return False      # we went on playing behind it, or this place looked the same before
-        return bool(page and (q["known"] > .5 or s.inside(q))) or q["known"] > .6 and q["pics"] > 4 and small and t - q["t"] > s.STANDS
+        return bool(page and (q["known"] > .5 or s.inside(q))) or s.strange and not small and t - q["t"] > s.WIDE or q["known"] > .6 and q["pics"] > 4 and small and t - q["t"] > s.STANDS
     def inside(s, q):
         """Words of a page on this panel."""
         w = s.a.watcher; k = s.a.eye.W / s.a.panels.WIDE; x, y, a, b = (v * k for v in q["box"])

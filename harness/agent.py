@@ -177,7 +177,7 @@ class Agent:
             self.mode, self.tries, self.frozen, self.hunting = "start", 0, kind != "menu", False; self.last_restart = t; self.note = f"the model sees a page: {kind}"
             if kind == "over": self.game_over()
             return self.start_try()
-        if self.new_panel(t): self.proof.began("panel", t, self.proof.strange or bool(self.proof.inside(self.panels.now))); self.mode, self.tries, self.frozen, self.hunting, self.told, self.panel = "start", 0, True, False, False, True; self.last_restart = t; self.note = "a panel has appeared"; self.game_over(); return self.start_try()
+        if self.new_panel(t): self.proof.began("panel", t, self.proof.strange and self.panels.now["box"][2] < self.panels.WIDE or bool(self.proof.inside(self.panels.now))); self.mode, self.tries, self.frozen, self.hunting, self.told, self.panel = "start", 0, True, False, False, True; self.last_restart = t; self.note = "a panel has appeared"; self.game_over(); return self.start_try()
         if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; self.game_over(); return self.start_try()
         led = self.proof.silent(); way = None if led or getattr(self.skill, "in_game", False) or not (self.adrift(t) or t - self.play_since > 10) else self.watcher.menu(self.play_since)
         if way: self.note = f"still in a menu: {way[0]}"; p = self.prog().click(*way[1]).hold((), 500); p.commit = True; return p
