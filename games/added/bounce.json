@@ -1,0 +1,19 @@
+{
+ "human": 20,
+ "human10": 60,
+ "repo": "TomMalbran/games",
+ "commit": "ad25e5be146850942cb42cf98c2c342a8a45cea2",
+ "entry": "bounce/index.html",
+ "title": "Bounce",
+ "genre": "Paddle",
+ "link": "https://github.com/TomMalbran/games/blob/ad25e5be146850942cb42cf98c2c342a8a45cea2/bounce/index.html",
+ "description": "Keep a ball in the air with a paddle; if it gets past, the game is over. In Bricks every brick hit counts one, and after all 20 new ones come and the paddle gets shorter. In Speed and Random every bounce off a shorter paddle counts one. Score is the big number in the background, for the current game.",
+ "controls": "Click Bricks, Speed or Random (or press K, E or R). Move the paddle with the mouse, or hold Left or Right. Click or press Space to release the ball. Do not click after that: it pauses the game; click Continue or press C to go on. After a loss, click New Game and choose again; no name is needed.",
+ "read": "Number(document.querySelector('.count').textContent)||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

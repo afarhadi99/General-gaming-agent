@@ -1,0 +1,25 @@
+{
+ "human": 40,
+ "human10": 1200,
+ "repo": "KilledByAPixel/LittleJSArcade",
+ "commit": "d9d874adc8e898d31b7d6689c9c25974e191d983",
+ "entry": "games/emojiSurvivors.html",
+ "title": "Emoji Survivors",
+ "genre": "survivor",
+ "link": "https://github.com/KilledByAPixel/LittleJSArcade/blob/main/games/emojiSurvivors.html",
+ "description": "A horde of emoji monsters walks toward you from all sides. Your weapons fire by themselves; touching monsters costs health, and at zero the run ends. Gems from beaten monsters fill the bar at the bottom; a full bar opens a menu with a new weapon or a bonus. Score is the number of monsters beaten in the current run, shown next to the skull.",
+ "controls": "Click PLAY, then a hero, then a stage. Arrow keys or WASD move; hold them. There is no attack key. When the level-up menu opens the game waits: click one of the choices to go on. Esc pauses. After a loss click BACK TO TITLE and choose again.",
+ "read": "killCount",
+ "viewport": [
+  800,
+  600
+ ],
+ "patch": [
+  [
+   "games/emojiSurvivors.html",
+   "engineInit(gameInit, ",
+   "setGLEnable(false); engineInit(gameInit, "
+  ]
+ ],
+ "group": "added"
+}

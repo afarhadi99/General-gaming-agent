@@ -1,0 +1,19 @@
+{
+ "human": 30000,
+ "human10": 300000,
+ "repo": "BeatAPI/awesome-ai-games",
+ "commit": "45f779be5b1fc6bfa5e305bff86ceef6ca29eb54",
+ "entry": "games/pulse-rhythm-beat/index.html",
+ "title": "Pulse Beat 4K",
+ "genre": "Rhythm",
+ "link": "https://github.com/BeatAPI/awesome-ai-games/tree/45f779be5b1fc6bfa5e305bff86ceef6ca29eb54/games/pulse-rhythm-beat",
+ "description": "Notes fall down four lanes toward a bar near the bottom. Hit the lane's key when a note is on the bar. Score is 300 for a perfect hit, 150 for a near one, plus 10 times the combo. A missed note, or a press with no note near the bar, sets the combo to zero but takes no points. There is no game over.",
+ "controls": "Notes fall as soon as the page opens; no start is needed. Keys D, F, J and K play the lanes from left to right, or click inside a lane. Tap once per note; holding does nothing more. The Start / Restart button sets the score back to 0.",
+ "read": "Number(score)||0",
+ "viewport": [
+  960,
+  660
+ ],
+ "patch": [],
+ "group": "added"
+}

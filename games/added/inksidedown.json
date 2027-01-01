@@ -1,0 +1,30 @@
+{
+ "human": 3,
+ "human10": 22,
+ "repo": "646826/arkai-games",
+ "commit": "b9f597a824896eaf4696b473ae8f502fd00def31",
+ "entry": "games/ink-side-down/index.html",
+ "title": "Ink Side Down",
+ "genre": "Puzzle",
+ "link": "https://github.com/646826/arkai-games/tree/b9f597a824896eaf4696b473ae8f502fd00def31/games/ink-side-down",
+ "description": "Roll a cube over a board of 6 by 6 squares. One side is inked and prints the square it lands on. Ink may only touch the marked squares: a roll that would ink another square doesn't happen. Print all marks to solve the puzzle. Score is the marks printed, the most in each puzzle, added up over all puzzles.",
+ "controls": "Click Play or press Space. Each press of an arrow key rolls the cube one square; holding does nothing more. U takes back a roll, R starts the puzzle again. After solving, press N or click Next for the next of three puzzles, easy, medium and hard. Comma opens the three puzzles of the day before.",
+ "read": "Object.values(globalThis.__m||{}).reduce((a,b)=>a+b,0)",
+ "viewport": [
+  800,
+  900
+ ],
+ "patch": [
+  [
+   "games/ink-side-down/index.html",
+   "const EPOCH_UTC = Date.UTC(2026, 8, 16);",
+   "const EPOCH_UTC = Date.UTC(2023, 6, 29);"
+  ],
+  [
+   "games/ink-side-down/index.html",
+   "      S.printed.add(r.printed);\n      stamp(",
+   "      S.printed.add(r.printed); { const m = globalThis.__m = globalThis.__m || {}, k = S.day * 3 + S.tier; m[k] = Math.max(m[k] || 0, S.printed.size); }\n      stamp("
+  ]
+ ],
+ "group": "added"
+}

@@ -1,0 +1,45 @@
+{
+ "human": 12,
+ "human10": 30,
+ "repo": "selenebun/combat",
+ "commit": "0b6453eb1fa6647ecf51f919c31af7619cd505db",
+ "entry": "index.html",
+ "title": "Combat",
+ "genre": "shooter",
+ "link": "https://github.com/selenebun/combat",
+ "description": "Tank battle on a large field seen from above, with your blue tank in the middle of the view. Eleven enemy tanks hunt you, and more come when all are gone. Armor takes hits; a hit without armor ends the run. Colored squares are upgrades. Score is the number of enemy tanks destroyed in the current run, also by each other's shells.",
+ "controls": "The game starts at once. W or Up drives forward, S or Down backward, A/D or Left/Right only turn the tank. The mouse aims the gun. Each click fires one shell toward the pointer; holding the button doesn't repeat. After a loss a new run starts by itself and the score begins again at 0.",
+ "read": "(globalThis.__waves||0)*11+(tanks?11-tanks.length:0)",
+ "viewport": [
+  1200,
+  800
+ ],
+ "patch": [
+  [
+   "scripts/lib/p5.min.js",
+   "window.performance.now=function(){var a=Date.now()",
+   "window.performance.__now=function(){var a=Date.now()"
+  ],
+  [
+   "scripts/map.js",
+   "class Map {",
+   "class TileMap {"
+  ],
+  [
+   "scripts/game.js",
+   "return new Map(tiles)",
+   "return new TileMap(tiles)"
+  ],
+  [
+   "scripts/game.js",
+   "    if (tanks.length === 0) {",
+   "    if (tanks.length === 0) { globalThis.__waves = (globalThis.__waves||0) + 1;"
+  ],
+  [
+   "scripts/game.js",
+   "function playerDead() {",
+   "function playerDead() { globalThis.__waves = 0;"
+  ]
+ ],
+ "group": "added"
+}

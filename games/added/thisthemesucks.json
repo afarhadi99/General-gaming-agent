@@ -1,0 +1,19 @@
+{
+ "human": 15,
+ "human10": 30,
+ "repo": "gelatolabs/thisthemesucks",
+ "commit": "b5188deb75a485a5b8917c482adc4fa583bed4e5",
+ "entry": "game.html",
+ "title": "This Theme Sucks",
+ "genre": "Arcade",
+ "link": "https://github.com/gelatolabs/thisthemesucks",
+ "description": "Small blue figures walk along the pavement from left to right, 38 in all. Lift them into the big open box, The Idiot Box, before they leave on the right. Go in over the open top: the box's side walls and floor must not be touched. Score is the number of figures lying in the box.",
+ "controls": "The game starts by itself. Press the left mouse button on a walking figure, drag it up over the box and down into it, and let go. A figure dropped outside the box is gone, and one in the box cannot be picked up again. There are no keys, no game over page and no restart.",
+ "read": "dudes.filter(d=>!d.dragging&&d.y!==canvas.width*0.675&&touching(d,room)).length",
+ "viewport": [
+  960,
+  720
+ ],
+ "patch": [],
+ "group": "added"
+}

@@ -1,0 +1,25 @@
+{
+ "human": 5,
+ "human10": 25,
+ "repo": "markusfisch/GalEx",
+ "commit": "d882e44ad37ba8436805487715614a659bd3dc57",
+ "entry": "htdocs/index.html",
+ "title": "GalEx",
+ "genre": "Space",
+ "link": "https://github.com/markusfisch/GalEx/blob/d882e44ad37ba8436805487715614a659bd3dc57/htdocs/index.html",
+ "description": "Fly a mail rocket through space. Every planet pulls on you. Passing close to a planet drops its letter by itself; touching a planet or a black hole destroys the rocket. When every planet has its letter, the next system follows. Score is the number of letters delivered, in finished systems and in the current try.",
+ "controls": "Click Start or press any key. Left and Right turn the rocket, hold Up for thrust. There is no brake: turn around and thrust. Holding the mouse button turns towards the pointer and thrusts. An arrow points to a planet without mail. After a crash or a finished system, press Space or click the button. R restarts the system and takes back its letters.",
+ "read": "(globalThis.__mail||0)+(shipAlive?mailsDelivered:0)||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [
+  [
+   "htdocs/index.html",
+   "playTime += now-levelStart",
+   "playTime += now-levelStart, globalThis.__mail = (globalThis.__mail||0)+mailsDelivered"
+  ]
+ ],
+ "group": "added"
+}

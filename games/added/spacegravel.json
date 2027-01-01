@@ -1,0 +1,19 @@
+{
+ "human": 5000,
+ "human10": 20000,
+ "repo": "1560-Games/1560-games.github.io",
+ "commit": "f4930a79f9b3e40c97f359097496895fffe0b2fc",
+ "entry": "games/gravel/index.html",
+ "title": "Space Gravel",
+ "genre": "shooter",
+ "link": "https://1560-games.github.io/games/gravel/",
+ "description": "Your rocket flies between drifting rocks and fires by itself. Large and middle rocks break in two. Everything that leaves on one side returns on the other. Touching a rock, a drone or its shots costs a rocket. Score is 20, 50 or 100 points per rock, more for smaller ones, 200 per drone, 50 per shield and 100 per cleared wave.",
+ "controls": "Click the play button next to Classic and pick a level; the game waits for the first key. Left and Right (or A and D) turn, hold Up (or W) for the engine. Or hold the mouse button and push in a direction. Space only pauses. Click Play again after a game over.",
+ "read": "game&&game.world?game.world.score:0",
+ "viewport": [
+  900,
+  900
+ ],
+ "patch": [],
+ "group": "added"
+}

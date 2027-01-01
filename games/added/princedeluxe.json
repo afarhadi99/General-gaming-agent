@@ -1,0 +1,19 @@
+{
+ "human": 1500,
+ "human10": 8000,
+ "repo": "waynetd777/arcade-games",
+ "commit": "70f39ffbe04b3a54e17c20ab870c8786468e64bb",
+ "entry": "princeofpersia.html",
+ "title": "Prince of Persia Deluxe",
+ "genre": "Platformer",
+ "link": "https://github.com/waynetd777/arcade-games/blob/70f39ffbe04b3a54e17c20ab870c8786468e64bb/princeofpersia.html",
+ "description": "Cross a dungeon to its exit door within two minutes, past spikes, pits, crumbling floors and guards. Losing all health or running out of time costs one of three lives. Score is points: 1000 plus 10 per second left for each exit, 500 per gem, 2000 per treasure chest, 200 per potion, 50 per sword hit and 200 per guard beaten.",
+ "controls": "Space starts, and starts again after Game Over. Left and Right arrows run, Space jumps; a running jump goes higher and further. Up climbs onto a ledge in front of you. Down crouches, walks carefully and blocks a guard's blow. Z swings the sword. P pauses, S switches the sound. Escape on the title page leaves the game.",
+ "read": "location.pathname.endsWith('princeofpersia.html')?Number(document.getElementById('s').textContent)||0:0",
+ "viewport": [
+  800,
+  800
+ ],
+ "patch": [],
+ "group": "added"
+}

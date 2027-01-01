@@ -1,0 +1,25 @@
+{
+ "human": 9000,
+ "human10": 40000,
+ "repo": "KilledByAPixel/LittleJSArcade",
+ "commit": "d9d874adc8e898d31b7d6689c9c25974e191d983",
+ "entry": "games/roboRescue.html",
+ "title": "Robo Rescue",
+ "genre": "shooter",
+ "link": "https://github.com/KilledByAPixel/LittleJSArcade/blob/main/games/roboRescue.html",
+ "description": "Robots close in from all sides; destroy them all to reach the next wave. Walk into humans to save them. Robots, their shots and electrodes kill you; the big green hulks can't be destroyed, only pushed back. Score is 100 per red robot, 150 to 1000 for other kinds, and 1000 for the first human saved, rising by 1000 up to 5000.",
+ "controls": "Click PLAY to start. WASD or arrow keys move. Hold the left mouse button to keep shooting toward the pointer, in one of eight directions; no key shoots. You can't move during the short pause before each wave. Esc pauses, R throws the run away and starts at 0. Click PLAY AGAIN after a game over.",
+ "read": "score",
+ "viewport": [
+  900,
+  620
+ ],
+ "patch": [
+  [
+   "games/roboRescue.html",
+   "engineInit(gameInit, ",
+   "setGLEnable(false); engineInit(gameInit, "
+  ]
+ ],
+ "group": "added"
+}

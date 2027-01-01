@@ -1,0 +1,19 @@
+{
+ "human": 120,
+ "human10": 800,
+ "repo": "iamGNU/giggaboo",
+ "commit": "c40c0e9c5d5e2359cf8b22d859031e4d2949af79",
+ "entry": "neon-blocks/index.html",
+ "title": "Neon Blocks",
+ "genre": "Puzzle",
+ "link": "https://github.com/iamGNU/giggaboo/tree/c40c0e9c5d5e2359cf8b22d859031e4d2949af79/neon-blocks",
+ "description": "Place block pieces on an 8 by 8 board. A full row or column clears. You get three pieces at a time and cannot turn them. There is no timer. The game ends when no piece fits. Score is one point per cell placed and 10 for a cleared line, more for several at once and for clearing again within three pieces.",
+ "controls": "Click Classic or press Enter to start. Drag a piece from the right onto the board. Or press 1, 2 or 3 to pick up a piece, arrow keys to move it, and Space or Enter to place it. Esc puts it back, or pauses when you hold nothing. After the end click Play again or press Enter.",
+ "read": "Number(G.score)||0",
+ "viewport": [
+  960,
+  600
+ ],
+ "patch": [],
+ "group": "added"
+}

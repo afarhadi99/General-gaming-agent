@@ -1,0 +1,19 @@
+{
+ "human": 70,
+ "human10": 220,
+ "repo": "bondandpollard/games-web",
+ "commit": "d8dfd8ecfc420ac77f9fb2e41550cadac3b80012",
+ "entry": "games/dodgems/index.html",
+ "title": "Dodgems",
+ "genre": "Arcade",
+ "link": "https://github.com/bondandpollard/games-web/tree/d8dfd8ecfc420ac77f9fb2e41550cadac3b80012/games/dodgems",
+ "description": "Your red car drives by itself around five square roads and eats the dots on its way. A magenta car drives the other way round. A crash with it ends the game. Clearing all dots leads to the next level, where the other car is faster. Score is dots eaten in the current game, kept from level to level.",
+ "controls": "Press Space or click Start game to start, and again after a crash or a cleared level. You can't brake or turn round. Hold an arrow key towards another road to change lanes; this works only at the gap in the middle of each side, by up to two roads, or one while accelerating. Hold Space to drive faster. P pauses.",
+ "read": "Number(document.getElementById('score').textContent)||0",
+ "viewport": [
+  900,
+  960
+ ],
+ "patch": [],
+ "group": "added"
+}

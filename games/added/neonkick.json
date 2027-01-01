@@ -1,0 +1,19 @@
+{
+ "human": 1,
+ "human10": 6,
+ "repo": "iamGNU/giggaboo",
+ "commit": "c40c0e9c5d5e2359cf8b22d859031e4d2949af79",
+ "entry": "neon-kick/index.html",
+ "title": "Neon Kick",
+ "genre": "Sports",
+ "link": "https://github.com/iamGNU/giggaboo/blob/c40c0e9c5d5e2359cf8b22d859031e4d2949af79/neon-kick/index.html",
+ "description": "Five a side football seen from above. You are the blue team, attack to the right and control the player with the white ring. A match has two halves of 90 seconds. Score is the number of goals you have scored in the current match.",
+ "controls": "Press Enter on Match vs CPU to start. Arrow keys or WASD move. With the ball, hold Space or K for power and let go to shoot at the goal, with Up or Down for a corner; J passes. Without the ball, Space or K slides and J or Q switches player. Shift sprints, Escape pauses. After the match, press Enter for a rematch; after a draw choose Rematch.",
+ "read": "Number(M.score[0])||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}
