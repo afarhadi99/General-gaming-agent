@@ -124,6 +124,10 @@ def understand(text):
         if name == "hold" and not words and nums and len(rest[0]) == 1: words, nums = [rest[0]], nums[1:]
         need = {"click": 2, "rclick": 2, "move": 2, "drag": 4, "wait": 1}.get(name, 0)
         if name in ("click", "rclick", "move", "drag", "wait", "tap", "hold") and len(nums) >= need and (need or words): out.append([name, words, nums])
+    if not out:                                                                       # only the name of a key, or "hold" without one
+        w = text.strip().strip("`'\".").split()
+        if len(w) == 1 and len(w[0]) > 1 and all(key(q) for q in w[0].split("+")): out.append(["hold", w, [300.0]])
+        elif re.match(r"(?i)\s*hold\b\W*$", text): out.append(["wait", [], [100.0]])
     return out
 
 NAMED = {"space": "Space", "spacebar": "Space", "space bar": "Space", "enter": "Enter"}

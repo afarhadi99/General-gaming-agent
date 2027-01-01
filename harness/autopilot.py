@@ -147,7 +147,7 @@ class Autopilot:
         try: s.body = ast.parse("def play():\n" + "\n".join("    " + l for l in body.splitlines()) + "\n    pass").body
         except (SyntaxError, ValueError, RecursionError, MemoryError) as e: raise Wrong(f"line {getattr(e, 'lineno', 1) and (getattr(e, 'lineno', None) or 2) - 1}: {getattr(e, 'msg', 'cannot be read')}")
         if len(s.body) != 1: raise Wrong("only plain lines, no def")
-        s.body = s.body[0].body; s.check(s.body, 0); s.warning = s.warn()
+        s.body = s.body[0].body; s.check(s.body, 0); s.given = {q.id for b in s.body for q in ast.walk(b) if isinstance(q, ast.Name) and isinstance(q.ctx, ast.Store)}; s.warning = s.warn()
     def check(s, body, deep):
         """Every statement must be of a known sort before anything runs. Expressions are checked as they are worked out."""
         if deep > 8: raise Wrong("too many levels")
@@ -247,6 +247,7 @@ class Autopilot:
         if k is ast.Name:
             if q.id in s.env: return s.env[q.id]
             if q.id == "since": return min(99.0, s.now - s.pressed)
+            if q.id in s.given: return 0                                       # the program sets it somewhere, only not yet
             raise Wrong(f"{q.id} is not known" + (f": write {q.id}()" if q.id in SENSES else ""))
         if k is ast.Attribute:
             v = s.value(q.value)
@@ -287,7 +288,7 @@ class Autopilot:
             i = s.value(q.slice)
             if not isinstance(i, int): raise Wrong("only whole numbers in [ ]")
             return s.many(s.value(q.value))[i]
-        if k is ast.ListComp and len(q.generators) == 1 and not q.generators[0].is_async:
+        if k in (ast.ListComp, ast.GeneratorExp) and len(q.generators) == 1 and not q.generators[0].is_async:
             g, out = q.generators[0], []
             for v in s.many(s.value(g.iter)):
                 s.tick(); s.put(g.target, v)
@@ -357,6 +358,7 @@ class Autopilot:
     def paint(s, colour, img):
         """Which pixels have this colour: a name, or three numbers."""
         if isinstance(colour, str):
+            if colour.lower() not in follow.HUES: colour = next((w for w in reversed(re.findall("[a-z]+", colour.lower())) if w in follow.HUES), colour)      # light grey, dark blue
             if colour.lower() not in follow.HUES: raise Missing(f"colour {colour[:20]} is not known: use three numbers. find() looks for colours, not for words")
             return follow.paint(cv2.cvtColor(img, cv2.COLOR_BGR2HSV), [colour.lower()])
         c = np.array([max(0, min(255, s.number(v))) for v in s.many(colour)])
