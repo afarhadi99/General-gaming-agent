@@ -181,4 +181,20 @@ class T(unittest.TestCase):
             K = r.choice([0, 1, 2], (128, 128), p=[.5, .35, .15]).astype(int); me = tuple(int(v) for v in r.integers(1, 127, 2)); K[me[1], me[0]] = 1
             ballmaze.plan(K, me, ((1, 1), (-1, 1), (1, -1), (-1, -1))[i % 4], int(r.integers(8, 60)))
 
+    def restarts(self, page=None, led=False, seconds=50, **switch):
+        """A game in which nothing obeys us while things drift about. From second 30 on a page may cover it. Returns when and why we started again."""
+        a = Agent(); a.params.update(general="wander", **switch); out = []; rng = np.random.default_rng(0); last = ""
+        for i in range(seconds * 5):
+            t = i * .2; im = cv2.imdecode(np.frombuffer(frame(640, 480, i, rng), np.uint8), 1)
+            if page and t > 30: im[:] = (150, 110, 60); cv2.putText(im, page, (60, 240), 0, 1.6, (255, 255, 255), 4); cv2.circle(im, (100 + 8 * i % 400, 400), 20, (90, 200, 90), -1)
+            a.step(Observation(cv2.imencode(".jpg", im)[1].tobytes(), t, {"description": "Lead the fox home. Score is berries eaten.", "controls": "Arrow keys walk. Press Space to start.", "width": 640, "height": 480, "remaining_s": 600 - t}), [])
+            if led and not i: a.proof.leads = lambda: True
+            if a.note != last and a.note.startswith(("nothing to play", "a panel", "it says")): out.append((t, a.note))
+            last = a.note
+        return out
+    def test_a_running_game_is_not_restarted(self):
+        """Not finding ourselves is no proof that play has ended. A page that comes suddenly is, and the vision model sees pages itself."""
+        old = self.restarts(lost_proof=0, panel_proof=0, restart_trust=0); new = self.restarts(); self.assertGreater(len(old), 3); self.assertLess(len(new), 3)
+        page = self.restarts("wombat xylo"); self.assertTrue(any(30 < t < 45 for t, _ in page), page); self.assertFalse(self.restarts("wombat xylo", led=True))
+
 if __name__ == "__main__": unittest.main()

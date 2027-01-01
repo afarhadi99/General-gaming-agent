@@ -18,6 +18,7 @@ from pages import Panels
 from chooser import Chooser
 from deciders import Deciders
 from page_judge import Judge
+from proof import Proof
 import hands, skills
 
 OVER_FOR_SURE = ("GAMEOVER", "YOUDIED", "YOULOSE", "YOULOST", "YOUAREDEAD", "YOUREDEAD", "YOUCRASHED", "TIMEISUP", "TIMESUP", "TIMEUP", "OUTOFTIME", "TRYAGAIN", "PLAYAGAIN", "FINALSCORE")
@@ -33,7 +34,7 @@ class Agent:
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
-        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.signs = {}; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self); self.adviser = Adviser(self)
+        self.next_look, self.pressed, self.looked, self.play_since = 0.0, {}, None, 0.0; self.watcher, self.told = Watcher(b, self.eye), False; self.panels, self.panel, self.acted_on, self.probed, self.thaws = Panels(), False, {}, None, 0; self.signs = {}; self.used, self.tried_at, self.trials = {}, 0.0, {}; self.pilot = Pilot(self); self.skill = self.choose(); self.coach = Coach(self); self.adviser = Adviser(self); self.proof = Proof(self)
         self.only_general()
         if getattr(self.skill, "own_start", False): self.mode = "play"
 
@@ -68,10 +69,10 @@ class Agent:
         self.last_t = t; self.jpeg = obs.image; self.eye.see(obs.image, t)
         self.still_since = t if self.still_since is None or self.eye.news > .00004 else self.still_since; self.lively = self.lively + 1 if self.eye.news > .0004 else 0
         if (obs.last_action or {}).get("ok") is False: self.busy = 0
-        ready = t >= self.busy - .2001; self.panels.look(self.eye, t)
+        ready = t >= self.busy - .2001; self.panels.look(self.eye, t, self.mode == "play", self.proof.on("panel_proof"))
         if ready or self.mode == "play": self.watcher.look(t, self.mode == "play", self.mode == "play" and t - self.play_since > 1.5)
         if not ready: return Action("skip", {})
-        self.follow(); self.judge.look(t); p = self.act(t)
+        self.follow(); self.judge.look(t); self.proof.look(t); p = self.act(t)
         if p is None or not p.steps: self.sent = None; return Action("skip", {})
         if self.mode == "play":                                                 # pause and mute are not for playing with. Neither is a restart key, unless a skill that knows its game presses it on purpose
             off = self.hands_off if isinstance(getattr(self.skill, "filler", self.skill), skills.Wander) and not getattr(p, "free", False) else set(self.brief.avoid)
@@ -106,6 +107,7 @@ class Agent:
         k = keys[self.probe_n]; self.probe_n += 1; self.note = f"it stands still: trying {k}"; p = self.prog().tap(k, 100, 100); p.commit = True; return p
     def adrift(self, t):
         """Has the skill said for three seconds on end that it cannot find what it plays with? Between two shots or two balls that is normal."""
+        if self.proof.silent(): return False                          # the model sees a page itself
         if isinstance(self.skill, skills.Wander) and not getattr(self.skill, "settled", False): return True      # a general part may say that it sees what it plays with
         out = any(getattr(self.skill, k, False) in (True,) for k in ("lost", "lost_long", "resign"))      # in some skills "lost" is a function
         if not out or t - self.asked_at > .5: self.lost_from = None if not out else t
@@ -135,7 +137,8 @@ class Agent:
         if not self.adrift(t): return False                                                # a skill that sees what it plays with knows better
         k = self.panels.key(); n, last = self.acted_on.get(k, (0, -99.0))
         if t - last < min(60, 4 * 2 ** n): return False
-        self.acted_on[k] = (n + 1, t); return True
+        if not self.proof.panel(t): return False
+        q["acted"] = True; self.acted_on[k] = (n + 1, t); return True
     def follow(self):
         """Where the pointer will be when this reply lands: a program is cut off after 200 ms unless we let it finish."""
         left = 1e9 if self.sent and self.sent[1] else 200
@@ -153,8 +156,9 @@ class Agent:
             p = self.through(True) if self.tries and (self.judge.playing(t) or self.calm(t)) else self.start_try()
             if p: self.note = f"start: try {self.tries}"; return p
             self.mode = "play"; self.still_since = self.play_since = t
-        self.still_since = max(self.still_since, getattr(self.skill, "alive", -9), min(t, self.adviser.alive), min(t, self.judge.alive)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
-        lost = getattr(self.skill, "lost_long", False) and (self.brief.start or self.brief.first) and not self.judge.playing(t) and not (self.params.get("decor") and t - self.watcher.changed < 8)                    # the skill cannot find what it plays with: probably a menu
+        self.still_since = max(self.still_since, getattr(self.skill, "alive", -9), min(t, self.adviser.alive), min(t, self.judge.alive), self.watcher.changed if self.proof.on("still_proof") else -9.0); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
+        lost = getattr(self.skill, "lost_long", False) and (self.brief.start or self.brief.first) and not self.judge.playing(t) and not (self.params.get("decor") and t - self.watcher.changed < 8)  # the skill cannot find what it plays with: probably a menu
+        lost = lost and self.proof.lost(t)
         if t - self.still_since > min(wait, 1.4) and not self.thaws and self.probed != self.still_since and not lost:
             p = self.probe(t)                                                   # perhaps it only waits for us
             if p: return p
@@ -164,20 +168,20 @@ class Agent:
             if self.hunting:                                                    # one try at a time, then see whether anything obeys us again
                 if held > self.last_restart and self.asked: self.luck[self.asked] = max(0, self.luck.get(self.asked, 0)) + 3; self.hunt = 0
                 else: self.hunt += 1
-            self.last_restart, self.mode, self.tries, self.frozen = t, "start", 0, True; self.note = "nothing to play with: restarting" if lost else "screen is frozen: restarting"
+            self.proof.began("lost" if lost else "still", t, self.proof.strange or not lost); self.last_restart, self.mode, self.tries, self.frozen = t, "start", 0, True; self.note = "nothing to play with: restarting" if lost else "screen is frozen: restarting"
             self.game_over(); return self.start_try()
-        told = self.heed(self.not_decor(self.watcher.message(), t), t)                               # the page says that the game is over, or which key goes on
-        if told and t - self.last_restart > .7: self.signs[told[0]] = (self.signs.get(told[0], (0, None))[0] + 1, None); self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
+        told = self.proof.words(self.heed(self.not_decor(self.watcher.message(), t), t), t, OVER_FOR_SURE)                               # the page says that the game is over, or which key goes on
+        if told and t - self.last_restart > .7: self.proof.began("says", t, told[0] in OVER_FOR_SURE); self.signs[told[0]] = (self.signs.get(told[0], (0, None))[0] + 1, None); self.mode, self.tries, self.frozen, self.hunting, self.told = "start", 0, True, False, True; self.last_restart = t; self.note = f"it says {told[0]}"; self.game_over(); return self.start_try()
         kind = self.judge.page(t)
         if kind:
             self.mode, self.tries, self.frozen, self.hunting = "start", 0, kind != "menu", False; self.last_restart = t; self.note = f"the model sees a page: {kind}"
             if kind == "over": self.game_over()
             return self.start_try()
-        if self.new_panel(t): self.mode, self.tries, self.frozen, self.hunting, self.told, self.panel = "start", 0, True, False, False, True; self.last_restart = t; self.note = "a panel has appeared"; self.game_over(); return self.start_try()
+        if self.new_panel(t): self.proof.began("panel", t, self.proof.strange or bool(self.proof.inside(self.panels.now))); self.mode, self.tries, self.frozen, self.hunting, self.told, self.panel = "start", 0, True, False, False, True; self.last_restart = t; self.note = "a panel has appeared"; self.game_over(); return self.start_try()
         if self.menu_again(t): self.mode, self.tries, self.frozen, self.hunting = "start", 0, False, False; self.last_restart = t; self.note = "back at the menu"; self.game_over(); return self.start_try()
-        way = None if getattr(self.skill, "in_game", False) or not (self.adrift(t) or t - self.play_since > 10) else self.watcher.menu(self.play_since)
+        led = self.proof.silent(); way = None if led or getattr(self.skill, "in_game", False) or not (self.adrift(t) or t - self.play_since > 10) else self.watcher.menu(self.play_since)
         if way: self.note = f"still in a menu: {way[0]}"; p = self.prog().click(*way[1]).hold((), 500); p.commit = True; return p
-        spot = self.menu_button(t)
+        spot = None if led else self.menu_button(t)
         if spot: self.note = "a button is still waiting: click it"; p = self.prog().click(*spot).hold((), 400); p.commit = True; return p
         self.coach.watch(t); extra = self.neglected(t)
         if extra: return extra
