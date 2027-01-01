@@ -1,0 +1,2850 @@
+[
+ {
+  "id": "radius",
+  "title": "Radius Raid",
+  "way": "aim",
+  "genre": "shooter_free",
+  "view": "scrolls_all",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "kill"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 4,
+  "score_on_screen": true,
+  "score_words": "SCORE (beside it BEST)",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 75,
+  "menu_steps": 1,
+  "control_detail": "Holding a direction speeds the ship up and it slides a little after release; the mouse gives the direction and holding the button fires without pause.",
+  "wins_most_points": "Hold fire all the time, point at the nearest enemy and back away from it, so that one life lasts three minutes or more: later enemies are worth up to thirteen times the first ones.",
+  "our_general_player_fails_by": "It fires all the time but the shots fly into empty space (it sways instead of aiming at what is near), and its health runs down because it does not back away.",
+  "advice_any_game_like_this": [
+   "Hold the fire button from the first second to the last and point at the nearest thing that comes toward us, a little ahead of it.",
+   "Move away from the nearest enemy while firing, in a curve along the open space, never into a corner.",
+   "Staying alive is worth more than quick kills, because later enemies give more points each."
+  ]
+ },
+ {
+  "id": "glory",
+  "title": "Path to Glory",
+  "way": "aim",
+  "genre": "other",
+  "view": "scrolls_all",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "kill",
+   "combo"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 67,
+  "score_on_screen": true,
+  "score_words": "SCORE:",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "time_lost",
+  "restart_by": "auto",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": 60,
+  "menu_steps": 1,
+  "control_detail": "A tap strikes, holding the button for about a second and letting go strikes hard, holding the right button or Shift blocks for as long as it is held, Space rolls in the direction we walk.",
+  "wins_most_points": "Get through the lessons quickly, then walk right, strike the nearest enemy and block in between; after a defeat the game goes on at the same wave.",
+  "our_general_player_fails_by": "It never gets out of the lessons in a minute: the picture stands at 'Hold LEFT CLICK to charge a heavy attack (0/3)' while it only taps.",
+  "advice_any_game_like_this": [
+   "If a line of text asks for a key or a hold, do exactly that, as often as its counter says (for example 4/10), and do nothing else until the line changes.",
+   "If a tap does not move such a counter, hold the same button for one to two seconds close to the target and let go.",
+   "When no enemy is in sight, walk on in the direction the text or the arrow at the edge shows."
+  ]
+ },
+ {
+  "id": "catsurvivors",
+  "title": "Cat Survivors",
+  "way": "aim",
+  "genre": "survivor",
+  "view": "scrolls_all",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "kill",
+   "collect"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 7,
+  "score_on_screen": true,
+  "score_words": "a small picture sign, no word (on the end page KILLS:)",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 45,
+  "menu_steps": 1,
+  "control_detail": "We move only while a direction is held, without sliding; the weapons fire by themselves, some of them toward the way we look.",
+  "wins_most_points": "Walk in wide circles around the crowd, collect the bubbles at its edge and take a damage upgrade at every level, so that one life lasts several minutes.",
+  "our_general_player_fails_by": "It lives about 20 to 40 seconds: it walks at the green bubbles straight through the enemies, and then starts over with no upgrades.",
+  "advice_any_game_like_this": [
+   "When the weapon fires by itself, only walk: keep a ring of free space around us and circle the crowd instead of crossing it.",
+   "Fetch the small things that drop only when no enemy is nearer to them than we are.",
+   "When the game stops and shows a few cards, click one at once, new weapons and damage first."
+  ]
+ },
+ {
+  "id": "novafall",
+  "title": "Novafall",
+  "way": "aim",
+  "genre": "shooter_free",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "kill",
+   "combo"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 3,
+  "score_on_screen": true,
+  "score_words": "SCORE (below it BEST)",
+  "danger": [
+   "touch_enemy",
+   "shots"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 120,
+  "menu_steps": 1,
+  "control_detail": "The ship stops at once when the key is let go; holding Space or the button fires without pause toward the mouse; Shift jumps a short way and can be used again after 1.6 seconds.",
+  "wins_most_points": "Hold fire, aim at the nearest enemy and kill without pauses longer than 2.6 seconds, because every quick kill raises the multiplier up to 8.",
+  "our_general_player_fails_by": "Hardly at all: firing without pause and swaying brought 64 to 92 percent of the one-minute target; it only wastes time between kills, so the multiplier falls back.",
+  "advice_any_game_like_this": [
+   "Hold fire without pause and sweep the aim over the enemies, nearest first.",
+   "If a multiplier or combo is shown, take the next easy target at once rather than a better one later.",
+   "Pick up the signs that lie around when the way is free: they repair, protect or speed up the fire."
+  ]
+ },
+ {
+  "id": "slitherioclone",
+  "title": "Slither Clone",
+  "way": "aim",
+  "genre": "snake",
+  "view": "scrolls_all",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "collect",
+   "kill"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 2.4,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "none",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "The snake never stands still and turns slowly toward the mouse pointer; Space makes it faster only while it is held and costs nothing.",
+  "wins_most_points": "Point the mouse at the nearest dot all the time and keep the head away from the other snakes; when one of them dies, eat the row of dots it leaves.",
+  "our_general_player_fails_by": "It never finds itself ('where am I?'), moves the pointer about at random and was probably dead within the first seconds (the pictures show a standing view with a strange snake); nothing can be started again.",
+  "advice_any_game_like_this": [
+   "If the brief says that we turn toward the mouse, send a new mouse position with every answer, at the nearest dot and beyond it, and press nothing.",
+   "If the picture scrolls with us, we are the thing in its middle; and if a crash ends the game for good, keep double distance from everything that moves and never hurry.",
+   "Dots lying close together come before single ones, and a target inside our own turning circle is skipped."
+  ]
+ },
+ {
+  "id": "stardrift",
+  "title": "Star Drift",
+  "way": "aim",
+  "genre": "shooter_fixed",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "kill",
+   "collect"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 2.2,
+  "score_on_screen": true,
+  "score_words": "Score (on the right Best, Level)",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 35,
+  "menu_steps": 1,
+  "control_detail": "The ship fires by itself and only upward; arrow keys slide it quickly, and the mouse moves it to the pointer, so a stray mouse position drags it away.",
+  "wins_most_points": "Stay low in the picture, go under the lowest blob that can still be reached, and let the automatic shots hit it.",
+  "our_general_player_fails_by": "In the pictures the ship stands at the left edge far up, so the blobs pass below and beside it where its shots, which go only up, cannot hit them.",
+  "advice_any_game_like_this": [
+   "If the shots fly only one way, stand at the opposite edge of the picture and line up with the target across that direction.",
+   "Line up with the enemy that is nearest to us, and step sideways when it is too close to be shot.",
+   "After a hit we blink for a moment and cannot be hurt: use that time to get back to the middle."
+  ]
+ },
+ {
+  "id": "floppy",
+  "title": "Floppy Bird",
+  "way": "press",
+  "genre": "flappy",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 8.4,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "touch_wall",
+   "fall"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": 5,
+  "menu_steps": 1,
+  "control_detail": "Every press gives the same kick upward whatever the speed was, holding does not repeat it, and between presses gravity pulls us down ever faster.",
+  "wins_most_points": "Learn how high one press lifts us, then press whenever the bird would sink below a line a little above the lower edge of the next opening.",
+  "our_general_player_fails_by": "It clicks at things in the picture about once in 0.7 seconds and waits in between 'to settle': the bird lies on the ground or sticks to the ceiling, and no pipe was ever passed.",
+  "advice_any_game_like_this": [
+   "One press is one equal kick: press each time our height falls below a line in the lower third of the next opening, never by the clock.",
+   "Before the first wall comes, keep to the middle height; that takes about two presses a second and shows how strong kick and gravity are.",
+   "Falling below the opening and rising into its upper edge are equally deadly, so aim a bit below its middle."
+  ]
+ },
+ {
+  "id": "clumsybird",
+  "title": "Clumsy Bird",
+  "way": "press",
+  "genre": "flappy",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 6,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "touch_wall",
+   "fall"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": 4,
+  "menu_steps": 1,
+  "control_detail": "Every press lifts us by the same height within a twentieth of a second, then we fall ever faster; holding does not repeat.",
+  "wins_most_points": "Press whenever the bird would sink below the lower third of the next opening.",
+  "our_general_player_fails_by": "It presses or clicks without looking at the height: the bird lies on the ground in front of the first pipe and the score stays 0.",
+  "advice_any_game_like_this": [
+   "Press by height, not by the clock: each time we sink below the lower third of the next opening.",
+   "Start pressing as soon as the game begins to move, before any wall is in sight, for the ground is deadly too.",
+   "After a crash the same key goes on: press it once, wait until the page has changed, and press again if it has not."
+  ]
+ },
+ {
+  "id": "endlessrunnerhtml5",
+  "title": "Kandi Runner",
+  "way": "press",
+  "genre": "runner",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 0.4,
+  "score_on_screen": true,
+  "score_words": "Score: ... m",
+  "danger": [
+   "fall",
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 5,
+  "menu_steps": 1,
+  "control_detail": "Space jumps only from the ground; held for up to a fifth of a second it jumps higher, and the figure cannot be steered in the air.",
+  "wins_most_points": "Jump at the last moment before every gap and hold the key, so that most runs pass five or six gaps.",
+  "our_general_player_fails_by": "It clicks with the mouse 130 times and presses Space once, so the girl never jumps and falls into the first gap of every run.",
+  "advice_any_game_like_this": [
+   "If the brief names a key for jumping, use that key; the mouse is only for the buttons of the menu.",
+   "Jump when the front foot is about one step before the edge, and hold the key longer if the next ground is far away or higher.",
+   "Nothing is steered in the air, so look at the landing place before jumping, not after."
+  ]
+ },
+ {
+  "id": "flappyball",
+  "title": "Flappy Ball",
+  "way": "press",
+  "genre": "flappy",
+  "view": "scrolls_up",
+  "we_move_in_picture": "both",
+  "time": "waits_for_us",
+  "points_from": [
+   "reach_goal"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 4,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "touch_wall",
+   "wrong_action"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": 10,
+  "menu_steps": 1,
+  "control_detail": "The ball rises evenly as long as Space is held and sinks evenly, half as fast, when it is let go; clicks do nothing in the game itself.",
+  "wins_most_points": "Wait below the ring until the piece in the ball's own colour comes round to the crossing point, then hold Space until we are through, and do the same at the upper edge.",
+  "our_general_player_fails_by": "After two useless tries the game started, but then it clicked with the mouse, which does nothing here: the ball rests at the bottom and the score stays 0.",
+  "advice_any_game_like_this": [
+   "If something has several colours and we have one of them, pass only where the colours are the same.",
+   "If nothing bad happens while we wait, do not hurry: watch how the thing in our way turns and go when the free piece arrives.",
+   "Try both a tap and a hold of one second in the first seconds, and see whether we rise once or for as long as we hold."
+  ]
+ },
+ {
+  "id": "orbiter",
+  "title": "Orbiter",
+  "way": "press",
+  "genre": "dodge",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "survive",
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 0.2,
+  "score_on_screen": true,
+  "score_words": "Score: (also Survived ... shots, ... orbits)",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 15,
+  "menu_steps": 0,
+  "control_detail": "Holding a key makes the ship circle faster up to five times the speed, letting go makes it slower again within a second; its distance from the planet stays the same in the code.",
+  "wins_most_points": "Keep circling slowly, and speed up or wait only when a white ray would grow into our path at the moment we get there.",
+  "our_general_player_fails_by": "It spends the whole time with attempts at starting: it reads TAP TO RESTART, which stands there all the time, clicks it and so restarts a running game again and again.",
+  "advice_any_game_like_this": [
+   "Words like restart or play again that are there from the first second belong to the game's frame: do not click them while something on the screen moves.",
+   "If one button only changes our speed, avoid things by arriving earlier or later, not by leaving the path.",
+   "If points grow by time alone, do the least: change the speed only when a crash is coming."
+  ]
+ },
+ {
+  "id": "packetjumpr",
+  "title": "Packet Jumpr",
+  "way": "press",
+  "genre": "platformer",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "waits_for_us",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 3,
+  "score_on_screen": true,
+  "score_words": "Bricks: (also URLs:)",
+  "danger": [
+   "fall"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": 5,
+  "menu_steps": 1,
+  "control_detail": "The box bounces by itself all the time; the world moves, very fast, only while Space or the button is held, about a third of a second for one brick.",
+  "wins_most_points": "Let the box bounce in its place, hold just long enough to bring the next brick under it while it is in the air, let go, and repeat without any hurry.",
+  "our_general_player_fails_by": "It clicks as if the game were a page of buttons: each run ends after one or two bricks, before the box has landed on a new one.",
+  "advice_any_game_like_this": [
+   "If nothing moves forward while we let go, every step can be prepared: one short hold, look, and the next one.",
+   "Measure once how far one hold of 100 ms brings us, then choose the length of each hold from the distance to the next safe place.",
+   "Start the move at the beginning of a bounce upward and be still again before we come down."
+  ]
+ },
+ {
+  "id": "pixelcopter",
+  "title": "Pixel-copter",
+  "way": "press",
+  "genre": "flappy",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance",
+   "collect"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 0.2,
+  "score_on_screen": true,
+  "score_words": "Distance: ... kms",
+  "danger": [
+   "touch_wall",
+   "fall"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 8,
+  "menu_steps": 1,
+  "control_detail": "While Space is held the speed upward grows, when let go the speed downward grows, a little slower; both build up, so we go on rising for a while after release.",
+  "wins_most_points": "Keep the height in the middle of the free space a second ahead with many short holds, and let go before the middle is reached; pick up the fuel on the way.",
+  "our_general_player_fails_by": "It clicks with the mouse or taps a key now and then, but does not hold Space while flying, so the helicopter sinks into the floor after about a second and a half of every flight.",
+  "advice_any_game_like_this": [
+   "If holding lifts and letting go sinks, hold and let go in short pieces of 100 to 200 ms and look at our speed, not only at our height.",
+   "Turn round early: begin to let go while we are still below the middle of the free space.",
+   "Look at the walls as far ahead as we fly in one second, and steer for the middle between them there."
+  ]
+ },
+ {
+  "id": "reversegravity",
+  "title": "Reverse Gravity",
+  "way": "press",
+  "genre": "runner",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance",
+   "survive"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 1.4,
+  "score_on_screen": true,
+  "score_words": "Run ... m",
+  "danger": [
+   "touch_enemy",
+   "shots"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 10,
+  "menu_steps": 1,
+  "control_detail": "Space jumps and Enter turns gravity over, each of them only while we stand on the floor or the ceiling; holding does not repeat.",
+  "wins_most_points": "Change to the other side whenever a rock comes on ours and none on the other, and fetch the health that floats in the middle.",
+  "our_general_player_fails_by": "It clicks 89 times and presses each of the two keys once, so the figure runs through every rock; the 1,126 metres of its best run came by themselves.",
+  "advice_any_game_like_this": [
+   "With a key that turns gravity over, compare floor and ceiling one second ahead and stand on the side that is free for longer.",
+   "Do not change sides without need: in the air we cannot do anything until we land.",
+   "If there is a bar of health, small hits are allowed: avoid what costs most and take the things that fill the bar."
+  ]
+ },
+ {
+  "id": "rhythmgameone",
+  "title": "Rhythm Game One",
+  "way": "press",
+  "genre": "rhythm",
+  "view": "fixed",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "real_time",
+  "points_from": [
+   "hit_target",
+   "combo"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 7,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "miss"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "Every key counts once at the moment it goes down; up to 45 ms from the right moment gives full points and beyond 180 ms it is a miss.",
+  "wins_most_points": "Press the key of a lane when its note crosses the line; the notes fall at one even speed, so each crossing can be worked out a second ahead.",
+  "our_general_player_fails_by": "It tries each of the four keys once at the start, then clicks with the mouse and waits: nearly every note goes by with MISS.",
+  "advice_any_game_like_this": [
+   "Measure the even speed of the falling things and the line they cross, and plan each press ahead, because a picture every 200 ms is too slow to react to.",
+   "Every lane has its own key, in the order from left to right in which the brief names them.",
+   "If our presses are all early or all late, shift the whole plan by that amount."
+  ]
+ },
+ {
+  "id": "roboflip",
+  "title": "RoboFlip",
+  "way": "press",
+  "genre": "shooter_fixed",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "kill",
+   "reach_goal"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 14,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 10,
+  "menu_steps": 1,
+  "control_detail": "Space jumps, a second press in the air turns us over to the other side, and a third does nothing before we land; holding Shift fires without pause.",
+  "wins_most_points": "Hold Shift from start to end and use Space only to change to the free side when something comes at our height.",
+  "our_general_player_fails_by": "It tries one key at a time in plans of three seconds, Shift or Space by the clock, so the robot runs into the first crates; no point was made in 45 seconds.",
+  "advice_any_game_like_this": [
+   "If one key shoots and another moves us, keep the shooting key down all the time and think only about the other one.",
+   "Use every key that the brief names within the first ten seconds, and see what each of them does.",
+   "Things that our shots do not destroy are walls: go round them early."
+  ]
+ },
+ {
+  "id": "spacebarclicker",
+  "title": "Spacebar Clicker",
+  "way": "press",
+  "genre": "clicker",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "income",
+   "hit_target"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 0.8,
+  "score_on_screen": true,
+  "score_words": "per second: (below the number)",
+  "danger": [
+   "none"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "none",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "A press counts once when the key goes down and only again after it was let go; a click on the big bar counts as well.",
+  "wins_most_points": "Press ten times a second without pause, buy the first of every new helper as soon as it can be paid and then always the one that earns back its price soonest.",
+  "our_general_player_fails_by": "It is still looking for a way to start and makes about two presses a second: 23 after a minute, less than the first helper costs (30).",
+  "advice_any_game_like_this": [
+   "If every press is a point, press as fast as the answers allow, ten times a second, from the first second to the last.",
+   "Buy whatever earns back its price in the time that is left, and the first of every new kind early, because it brings the next kind into view.",
+   "If a number goes up with every press, the game has already begun: stop looking for a start button."
+  ]
+ },
+ {
+  "id": "unicornflip",
+  "title": "Unicorn Flip",
+  "way": "press",
+  "genre": "flappy",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "collect",
+   "survive",
+   "combo"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 0.2,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "touch_wall",
+   "fall"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 15,
+  "menu_steps": 1,
+  "control_detail": "Every press turns the pull over and at once gives a little speed the new way; between presses we fall ever faster up to a top speed, and holding does not repeat.",
+  "wins_most_points": "Zigzag in the middle height with short falls and turn so that we cross each gate inside its opening; the stars in the openings then come by themselves.",
+  "our_general_player_fails_by": "It clicks about once a second without looking at the opening: the unicorn swings between floor and ceiling and loses its five lives within seconds.",
+  "advice_any_game_like_this": [
+   "When one key turns the pull over, hovering means pressing twice in quick succession; two or three turns a second keep us at one height.",
+   "Turn while we are still moving toward the opening, for after the turn the old height is not regained at once.",
+   "The floor and the ceiling are walls unless the brief says that we can walk on them."
+  ]
+ },
+ {
+  "id": "tower",
+  "title": "Tower Building",
+  "way": "click",
+  "genre": "stacking",
+  "view": "scrolls_up",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "real_time",
+  "points_from": [
+   "hit_target",
+   "combo"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 5,
+  "score_on_screen": true,
+  "score_words": "SCORE (top right, above three hearts); 'floor' beside a second number",
+  "danger": [
+   "miss"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": 25,
+  "menu_steps": 1,
+  "control_detail": "One short click lets the swinging block go and it falls straight down; clicks while the hook goes up or comes down with the next block do nothing.",
+  "wins_most_points": "Click only when the swinging block hangs over the top block, and go for the exact middle, because a row of exact hits pays 25, 50, 75 and so on more per block.",
+  "our_general_player_fails_by": "It clicks at buttons and random places without looking at where the block swings, so most blocks miss and the three hearts are gone in seconds.",
+  "advice_any_game_like_this": [
+   "If one click releases something that swings or slides, the place of the click does not matter, only the moment: wait until the moving thing is over its target, allowing for the fall and for the delay of the pictures.",
+   "Hold back clicks that have no good moment; where misses are counted, a skipped swing costs nothing and a bad drop costs a life.",
+   "If the brief pays extra for exact hits, aim for the middle and not just for a hit, since rows of exact hits usually pay more and more."
+  ]
+ },
+ {
+  "id": "elematter",
+  "title": "Elematter",
+  "way": "click",
+  "genre": "tower_defence",
+  "view": "fixed",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "real_time",
+  "points_from": [
+   "kill"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 20,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "miss"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "auto",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 120,
+  "menu_steps": 0,
+  "control_detail": "Click an empty tile, a small row of coloured choices opens beside it, click one; Play starts the waves and a second click on it pauses; x1 x2 x3 set the speed.",
+  "wins_most_points": "Spend all the money on towers beside bends of the path near the entrance, press Play once, set the highest speed, and go on building or upgrading whenever the money is enough.",
+  "our_general_player_fails_by": "It opens the build menu and clicks elsewhere, put one tower down and sold it again, and toggles Play and the speed buttons; no wave was ever beaten.",
+  "advice_any_game_like_this": [
+   "Two-step building: click an empty place next to the path, then at once one of the choices that appeared beside the click; a greyed choice is too dear.",
+   "Build before starting the waves, beside corners of the path where one tower covers two stretches; afterwards never click the start button again, for it often pauses.",
+   "Every time the money is enough buy or upgrade; unspent money earns nothing. If there is a speed button, use it once the defence holds."
+  ]
+ },
+ {
+  "id": "minesweeper",
+  "title": "Minesweeper",
+  "way": "click",
+  "genre": "puzzle",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "clear"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 1,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "wrong_action"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "none",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": 10,
+  "menu_steps": 0,
+  "control_detail": "A short left click uncovers a square at once, a click on a zero opens the whole empty area, a right click sets or removes a flag; flags are not needed.",
+  "wins_most_points": "Uncover only squares that the numbers prove to be safe, and guess only when nothing can be proved, with the smallest chance of a mine.",
+  "our_general_player_fails_by": "It clicks squares at random until a mine ends the game (2 to 47 of 80 squares) and then spends the remaining time clicking a dead board that has no restart button.",
+  "advice_any_game_like_this": [
+   "When the picture waits for us and one wrong click ends everything, think before each click: use only moves the visible numbers prove, there is no hurry.",
+   "If no restart button or key is named in the brief, treat the game as having one life for all ten minutes and take no risk.",
+   "Do not do the optional action (flags) for its own sake: it earns nothing here and may even end the game."
+  ]
+ },
+ {
+  "id": "ballonpop",
+  "title": "Balloon Pop",
+  "way": "click",
+  "genre": "other",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "real_time",
+  "points_from": [
+   "hit_target"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 3,
+  "score_on_screen": true,
+  "score_words": "SCORE, beside TIME and BEST",
+  "danger": [
+   "time_out",
+   "miss"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": 30,
+  "menu_steps": 1,
+  "control_detail": "The balloon pops as soon as the button goes down; it floats up evenly, so the click must lead it by a little; a missed click costs nothing.",
+  "wins_most_points": "Click every balloon once, a little above where it was last seen, oldest (highest) first, and press the play-again button as soon as the round is over.",
+  "our_general_player_fails_by": "It spreads its clicks over the field, the page texts and the sound button instead of onto the newly appeared moving shapes, and reached 8 to 21 of about 41.",
+  "advice_any_game_like_this": [
+   "In a field where things appear and drift, click whatever is new or moving, and aim ahead by its speed times the delay.",
+   "Take first what will leave the field soonest; never click the same spot twice after it has been hit.",
+   "Rounds are short and the best one counts: start the next round at once."
+  ]
+ },
+ {
+  "id": "blackjackchips",
+  "title": "Blackjack",
+  "way": "click",
+  "genre": "cards",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "income"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 15,
+  "score_on_screen": true,
+  "score_words": "Chips:",
+  "danger": [
+   "wrong_action"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "Single clicks on named buttons; the buttons change with the phase: minus, plus and Deal, then Hit, Stand, Double (and Hint), then Next Round in a box over the table.",
+  "wins_most_points": "Raise the bet, then hit below 12, stand from 17, and between them stand only when the dealer shows 2 to 6; since the best number of chips counts and a broke player gets new chips, large bets pay.",
+  "our_general_player_fails_by": "It presses Level and New Game in the top bar, so it keeps going back to the choice of difficulty and plays only few hands, with the smallest bet.",
+  "advice_any_game_like_this": [
+   "In a game of phases look each time for the button that belongs to the current phase (deal, choose, go on) and leave the bar with level, new game and help alone.",
+   "If the brief gives a start amount for one of the levels, choose the level with that amount.",
+   "If the best amount ever reached counts and being broke only means a fresh start, play with high stakes."
+  ]
+ },
+ {
+  "id": "bubbleshooterhtml5",
+  "title": "Bubble Shooter",
+  "way": "aim",
+  "genre": "bubble",
+  "view": "fixed",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "turns",
+  "points_from": [
+   "clear",
+   "combo"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 3,
+  "score_on_screen": true,
+  "score_words": "Score: (lower right)",
+  "danger": [
+   "board_full",
+   "miss"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": 60,
+  "menu_steps": 0,
+  "control_detail": "The ball flies in a straight line from the bottom middle towards the mouse, bounces off the side walls, and sticks where it touches; the next click works only when it has landed.",
+  "wins_most_points": "Send each ball to a place where two or more of its colour touch, preferring groups high up with others hanging from them, because fallen ones pay as well.",
+  "our_general_player_fails_by": "It clicks at things on the screen without regard to the colour in the launcher, so balls pile up below the field and a new row comes after every five wasted shots.",
+  "advice_any_game_like_this": [
+   "Compare the colour of the piece to be shot with the field and aim only at groups of at least two of that colour; the next piece is shown too.",
+   "If no group fits, put the piece where it does least harm: beside one of its own colour, far from the losing line.",
+   "Prefer shots that cut off everything hanging below, since one shot then clears much more than three."
+  ]
+ },
+ {
+  "id": "canvastd",
+  "title": "Canvas Tower Defence",
+  "way": "click",
+  "genre": "tower_defence",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "real_time",
+  "points_from": [
+   "hit_target",
+   "kill"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 15,
+  "score_on_screen": true,
+  "score_words": "Score: (right panel, with Life, Buildings, Monsters)",
+  "danger": [
+   "miss"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": 180,
+  "menu_steps": 0,
+  "control_detail": "Click a weapon in the panel, then an empty square of the field; the weapon stays in hand for more squares and a second click on it in the panel puts it away; what is too dear is simply not built.",
+  "wins_most_points": "Put cheap guns at once around the place where the monsters come in, later spend all money on upgrades and better guns; damage done is what pays.",
+  "our_general_player_fails_by": "It picks a weapon that costs more than it owns, clicks the one coloured square with it again and again, and presses Pause between, so no gun was built and no wave came in 45 seconds.",
+  "advice_any_game_like_this": [
+   "Tool, then place: choose the cheapest weapon first and click a plain empty square of the field; if nothing stands there afterwards, change the tool and the square, never repeat the same pair.",
+   "If the brief says the waves begin once something is built, nothing happens and nothing scores before that: build in the first seconds.",
+   "Leave Pause alone; if Continue is on the screen the game is standing still, so click it once."
+  ]
+ },
+ {
+  "id": "clickme",
+  "title": "Click Me",
+  "way": "click",
+  "genre": "clicker",
+  "view": "fixed",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "real_time",
+  "points_from": [
+   "hit_target"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 4,
+  "score_on_screen": true,
+  "score_words": "Score: in the game, Highscore: in the menu; time left below",
+  "danger": [
+   "time_out"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": 10,
+  "menu_steps": 2,
+  "control_detail": "Each press and release on the big button counts once, so only the number of clicks per second matters; the button stays in the same place.",
+  "wins_most_points": "Put the mouse on the big button and click as often as the controls allow until the time is up, then restart and do it again.",
+  "our_general_player_fails_by": "It never leaves the title page: it clicks the title and other writing at four places again and again and never the big round button with the triangle.",
+  "advice_any_game_like_this": [
+   "A big round or coloured button with a triangle is the start button even without a word on it; try pictures, not only writing.",
+   "If the brief says where the button is (lower right), click there first.",
+   "If every click pays, send as many short clicks as fit into one reply, all at the same place, and do not wait for the picture to change."
+  ]
+ },
+ {
+  "id": "connect4minmax",
+  "title": "Connect 4",
+  "way": "click",
+  "genre": "board_game",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "turns",
+  "points_from": [
+   "reach_goal"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 30,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "wrong_action"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": 40,
+  "menu_steps": 0,
+  "control_detail": "The disc drops in the column under the mouse when the board itself is clicked; the mouse must have moved there first; wait about a second for the fall and the answer.",
+  "wins_most_points": "Look a few moves ahead: take a winning column, otherwise block the other's three, otherwise play near the middle, and restart at once after each game.",
+  "our_general_player_fails_by": "More than a quarter of its clicks went on Restart and only a sixth on the board, so it kept wiping its own game; the rest went on the size fields and Undo.",
+  "advice_any_game_like_this": [
+   "Against a computer play one legal move, then wait until its answer is on the board before the next click.",
+   "Press restart or new game only when a result is announced or the board has been dead for several seconds.",
+   "Search the moves with the rules from the brief (win now, else stop the other's win, else the middle); random moves do not win such games."
+  ]
+ },
+ {
+  "id": "jsame4k",
+  "title": "JSame4k",
+  "way": "click",
+  "genre": "match",
+  "view": "fixed",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "clear",
+   "combo"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 1,
+  "score_on_screen": true,
+  "score_words": "Score:",
+  "danger": [
+   "out_of_moves"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": 60,
+  "menu_steps": 0,
+  "control_detail": "Moving the mouse over a group marks it, a click removes it; the click works only on a group marked beforehand, so move first and then press.",
+  "wins_most_points": "Remove the other colours first and let one colour grow into one huge group, because the pay grows with the square of the group; then start a new game.",
+  "our_general_player_fails_by": "It clicks the same dead places again and again and takes small groups as they come (114 to 1113 in a minute), so no large groups form.",
+  "advice_any_game_like_this": [
+   "If the pay grows with the size of the group, sacrifice small groups of the other colours to let one colour join up, and take the big ones last.",
+   "Never click a single piece or an empty place: compute the groups from the picture first.",
+   "The game waits for us, so spend time on the choice; when no group is left, press new game at once."
+  ]
+ },
+ {
+  "id": "lightsout",
+  "title": "Lights Out",
+  "way": "click",
+  "genre": "puzzle",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "clear"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 5,
+  "score_on_screen": true,
+  "score_words": "SCORE, beside TIME, MOVES and BEST",
+  "danger": [
+   "time_out"
+  ],
+  "loss_is": "time_lost",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": 180,
+  "menu_steps": 1,
+  "control_detail": "One click switches a light and its four neighbours; the clock starts with the first click; after a solved level wait about a second for the next.",
+  "wins_most_points": "Work out the solution from the picture (each light is clicked at most once, the order does not matter) and click it through as fast as possible, level after level.",
+  "our_general_player_fails_by": "It clicks lights and the bar above them (size, colour theme, level list, tutorial) without a plan, solves the first level by luck and no other.",
+  "advice_any_game_like_this": [
+   "If a click changes a cell and its neighbours, the puzzle can be computed: try each pattern of clicks in the first row and let the rows below follow.",
+   "If the time left pays, do all the thinking before the first click when the clock has not started, and click the whole solution without pauses.",
+   "Stay inside the board: size, theme and level buttons are not moves."
+  ]
+ },
+ {
+  "id": "mahjongpairs",
+  "title": "Mahjong Solitaire",
+  "way": "click",
+  "genre": "match",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "clear",
+   "right_answer"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 6,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "out_of_moves"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "Click one free tile, it gets a frame, then click its equal; a blocked tile does not react; a hint button lights up a pair.",
+  "wins_most_points": "Choose the easiest level, click the pairs that are free, use hint when none is seen and reshuffle when none exists, and begin a new board when it is cleared.",
+  "our_general_player_fails_by": "In the few seconds of the recorded run it clicked through all three levels and the top buttons and never two equal tiles (the run is cut off after 6 seconds).",
+  "advice_any_game_like_this": [
+   "Pairs on a pile: only tiles that are open at one side and have nothing on top can be taken; compare the pictures of those only.",
+   "If there is a hint button in the brief, press it whenever there is no sure move, then click the two pieces that have changed.",
+   "If points add up over boards, take the easiest level and do as many boards as possible."
+  ]
+ },
+ {
+  "id": "memorymatch",
+  "title": "Memory Match",
+  "way": "click",
+  "genre": "match",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "right_answer"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 8,
+  "score_on_screen": true,
+  "score_words": "Pairs n / 8 (only the current board), MOVES, BEST",
+  "danger": [
+   "none"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "Each click turns one card; after two different cards the board is locked for about three quarters of a second and clicks are lost.",
+  "wins_most_points": "Turn cards in a fixed order, remember each picture with its place, click a known pair at once, and press New game when all are open.",
+  "our_general_player_fails_by": "It opens cards without remembering them, two other random ones each time, often clicks while the board is locked and sometimes presses New game: 0 or 1 pair a minute.",
+  "advice_any_game_like_this": [
+   "Keep a list of what was seen at which place; open an unknown card first, and if its twin is in the list take the twin.",
+   "Wait until an unequal pair has closed before the next click.",
+   "With no loss and no clock, points per minute count: go on to the next board immediately."
+  ]
+ },
+ {
+  "id": "othellofirst",
+  "title": "Reversi",
+  "way": "click",
+  "genre": "board_game",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "turns",
+  "points_from": [
+   "right_answer"
+  ],
+  "points_pace": "only_at_the_end",
+  "first_point_after_s": 70,
+  "score_on_screen": false,
+  "score_words": "disc counts of both sides (not the counted score, which comes only with a won game)",
+  "danger": [
+   "wrong_action"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": 70,
+  "menu_steps": 0,
+  "control_detail": "One click on a dotted square places a disc; the computer answers after about half a second; other squares do nothing.",
+  "wins_most_points": "Play only dotted squares, corners first and never the squares beside an empty corner, finish the game, and begin the next; only won games count.",
+  "our_general_player_fails_by": "It pressed the colour, difficulty and New game buttons in a third of its clicks, so the board was back at the start again and again and no game was finished.",
+  "advice_any_game_like_this": [
+   "If legal squares are marked, click only marked ones.",
+   "Where only a won game pays, finishing games matters more than anything: never touch new game, colour or level while a game runs.",
+   "If the page offers an easier opponent and the brief pays just for winning, choose it before the first move."
+  ]
+ },
+ {
+  "id": "quiztwenty",
+  "title": "Quiz",
+  "way": "click",
+  "genre": "quiz",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "right_answer"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 3,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "wrong_action"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "Click one of four answers, then Submit; Submit without an answer does nothing, and there is no way back.",
+  "wins_most_points": "Read the question, click the right answer, Submit, twenty times; after a round Show Answer tells which were wrong, and the same questions come again in the next round.",
+  "our_general_player_fails_by": "It picks answers by chance (3 right in 45 seconds) and for a long while clicked only Submit and the headline without choosing an answer, so the same question stayed.",
+  "advice_any_game_like_this": [
+   "Two clicks a question: the answer, then the button that sends it; check that the question has changed.",
+   "If the same questions come back after a retry, remember question and answer: the list of right answers shown at the end is worth more than another guess.",
+   "With the best round counted, use the remaining time for further rounds."
+  ]
+ },
+ {
+  "id": "shapeclick",
+  "title": "Shape Clicker",
+  "way": "click",
+  "genre": "other",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "hit_target"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 3,
+  "score_on_screen": false,
+  "score_words": "a line with the seconds the last click took, no count",
+  "danger": [
+   "none"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "none",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "One click on the shape makes it vanish; the next comes after 0 to 3 seconds at another place and stays until it is clicked.",
+  "wins_most_points": "Compare each picture with the empty page and click the middle of whatever has appeared, at once.",
+  "our_general_player_fails_by": "For the first 17 seconds it clicked the words 'Press To Start' instead of the only box on the page, and later every second click went to the empty middle; 10 shapes in 45 seconds.",
+  "advice_any_game_like_this": [
+   "If the page is empty and something appears, that is the target: click its middle in the next picture; the same holds for a lone box under words such as press to start.",
+   "While nothing is there, do not click; wait and look at every picture.",
+   "With no danger and no end, only the time between appearing and clicking can be saved."
+  ]
+ },
+ {
+  "id": "simonsays",
+  "title": "Simon Says",
+  "way": "click",
+  "genre": "other",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "turns",
+  "points_from": [
+   "right_answer"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 4,
+  "score_on_screen": true,
+  "score_words": "Level",
+  "danger": [
+   "wrong_action"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": 25,
+  "menu_steps": 1,
+  "control_detail": "Each button lights for 0.3 s every 0.6 s, the same one twice shows a short gap between; clicks count only after the last light; after a loss wait two seconds before Start, or the new row is wiped.",
+  "wins_most_points": "Write down the order of the lights from the pictures, wait until they stop, click them in that order, and wait about three seconds for the next round.",
+  "our_general_player_fails_by": "It clicks headline, writing and buttons while the lights are still being shown, lost three games in 45 seconds and never finished the first round.",
+  "advice_any_game_like_this": [
+   "During the showing only watch, at every picture; begin clicking when no light has come for about a second.",
+   "Keep the whole row from the rounds before: normally only the last one is new, which corrects a light that was missed.",
+   "One wrong click costs the whole row, so click slower than possible and check that each click lit the button meant."
+  ]
+ },
+ {
+  "id": "whackamole",
+  "title": "Whack-A-Mole",
+  "way": "click",
+  "genre": "other",
+  "view": "fixed",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "real_time",
+  "points_from": [
+   "hit_target",
+   "combo"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 8,
+  "score_on_screen": true,
+  "score_words": "SCORE, with COMBO, TIME and LIVES",
+  "danger": [
+   "miss",
+   "wrong_action",
+   "time_out"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": 20,
+  "menu_steps": 2,
+  "control_detail": "One click per mole; a mole stays up about 1.2 s at first and about half a second later; holes never move.",
+  "wins_most_points": "Watch the nine holes, click a mole as soon as it is up, leave bombs alone, and keep the hits close together, for the multiplier goes up to nine.",
+  "our_general_player_fails_by": "It wandered through the menu (achievements, difficulty, lesson) for more than half a minute and then hit 1 to 3 moles by chance before the lives ran out.",
+  "advice_any_game_like_this": [
+   "When targets come up at fixed places, learn the places and the empty look of each, and click where the look has changed.",
+   "If the brief names a thing that must not be hit, compare before clicking: what is rarer or has another colour or outline is checked first; a good target missed costs as much as a bad one hit.",
+   "In a menu with many buttons press Play (and Skip at a lesson) and nothing else."
+  ]
+ },
+ {
+  "id": "archerymaster",
+  "title": "Archery Master",
+  "way": "drag",
+  "genre": "shooter_fixed",
+  "view": "fixed",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "hit_target"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 6,
+  "score_on_screen": true,
+  "score_words": "no word: two numbers with a dash, ours in red and the rival's in blue, turned on their side at the left edge",
+  "danger": [
+   "none"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": 65,
+  "menu_steps": 1,
+  "control_detail": "Press in the strip around our bow (bottom 210 px), pull away from the targets, let go: the arrow flies straight the opposite way, always at the same speed, and a new press is ignored while it flies.",
+  "wins_most_points": "Turn the bow on the line through the most targets and shoot the three arrows of a round at once, because targets that are gone were taken by the rival.",
+  "our_general_player_fails_by": "It presses for long and in random places, so the rival led 10 to 0 before its first hit and 47 to 5 after 45 seconds.",
+  "advice_any_game_like_this": [
+   "If a rival shoots at the same targets, speed beats precision: shoot as soon as the aim crosses a target.",
+   "If one shot goes through everything on its line, aim where several targets stand behind each other.",
+   "Read the lasting direction of our thing after each small move of the pointer, and let go when it points at a target, instead of computing it beforehand."
+  ]
+ },
+ {
+  "id": "bejeweledgame",
+  "title": "Bejeweled",
+  "way": "drag",
+  "genre": "match",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "clear",
+   "combo"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 2,
+  "score_on_screen": true,
+  "score_words": "Score (with Moves left and Best cascade below it)",
+  "danger": [
+   "out_of_moves"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": 90,
+  "menu_steps": 0,
+  "control_detail": "Press on a gem and let go on its neighbour, or click one and then the other; the board ignores us until the falling has ended, and a swap without a line costs nothing.",
+  "wins_most_points": "Spend the 30 moves on real lines, longest first, and start again at once after the last one, because only the best game counts.",
+  "our_general_player_fails_by": "It keeps clicking the Shuffle button and drags over the text, so after a minute 29 of 30 moves are still unused.",
+  "advice_any_game_like_this": [
+   "A board of equal squares with a few repeating pictures plus the word 'swap' or 'line up': only drag inside the board and only from a square to its neighbour.",
+   "When moves are counted and time is not, choose the swap with the longest line; when time counts, take the first line found.",
+   "Buttons that say shuffle, new or hint earn nothing: touch them only when no move is left."
+  ]
+ },
+ {
+  "id": "candycrush",
+  "title": "Candy Crush",
+  "way": "drag",
+  "genre": "match",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "clear"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 2,
+  "score_on_screen": true,
+  "score_words": "SCORE",
+  "danger": [
+   "none"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "none",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "A real browser drag: press, move in several steps to the neighbour, let go there; any swap with a neighbour stays, even one that makes no line.",
+  "wins_most_points": "Make one line after another for ten minutes without waiting; every cleared piece is one point, so the number of swaps per minute decides.",
+  "our_general_player_fails_by": "It drags at places outside the board (marking the word SCORE) and between squares that make no line: 9 to 42 points in a minute where a swap player gets over 300.",
+  "advice_any_game_like_this": [
+   "Without a move limit or a loss, the rate of correct swaps is the whole score: one quick look, one swap, next.",
+   "Make every drag of small steps with the button down, as the page may ignore a jump.",
+   "Check after each swap that exactly two squares changed; if not, repeat it once more slowly."
+  ]
+ },
+ {
+  "id": "emojiswap",
+  "title": "Emoji Swap",
+  "way": "drag",
+  "genre": "match",
+  "view": "fixed",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "turns",
+  "points_from": [
+   "merge",
+   "survive"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 1,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "out_of_moves",
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 60,
+  "menu_steps": 0,
+  "control_detail": "Press on a tile, pull it more than half a tile towards the neighbour, stay there for a moment and let go; every swap costs one of the few swaps left, even one that makes no line.",
+  "wins_most_points": "Only make swaps that line up three or more; lines of four and the gems give swaps back, so a day can last longer than its four swaps.",
+  "our_general_player_fails_by": "It swaps without making lines, loses the castle on day 2, and in one of four runs pressed a button for the last 589 of 600 seconds because it thought no swap was left.",
+  "advice_any_game_like_this": [
+   "If a counter falls with every swap, never make a swap that lines up nothing.",
+   "If the board darkens and things move by themselves, it is not our turn: wait, don't press.",
+   "If the same swap has been made three times without the score or the board changing for good, forbid it."
+  ]
+ },
+ {
+  "id": "fruitninja",
+  "title": "Fruit Ninja",
+  "way": "drag",
+  "genre": "slice",
+  "view": "fixed",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "hit_target"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 8,
+  "score_on_screen": true,
+  "score_words": "no word: a small fruit picture beside the number, top left; the word BEST below it",
+  "danger": [
+   "miss",
+   "wrong_action"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 30,
+  "menu_steps": 1,
+  "control_detail": "Hold the button and move across the thing; what counts is the line between two pointer places, so a fast stroke works, and the menu is also operated by slicing.",
+  "wins_most_points": "Make one short stroke through every fruit near the top of its flight, where it is slowest, and never through a bomb.",
+  "our_general_player_fails_by": "It is mostly in the menu, where clicks do nothing, and in the game it strokes where no fruit is, so three misses end it with 0 or 1 point.",
+  "advice_any_game_like_this": [
+   "If clicks don't open the menu, use the gesture of the game itself on the things in the menu.",
+   "Aim the stroke at where the thing will be when our input lands, and start and end it clearly outside the thing.",
+   "Learn the dangerous kind from its look (different colour, sparks) and choose strokes whose line stays clear of it."
+  ]
+ },
+ {
+  "id": "golfrog",
+  "title": "Golfrog",
+  "way": "drag",
+  "genre": "physics_throw",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "waits_for_us",
+  "points_from": [
+   "reach_goal"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 8,
+  "score_on_screen": true,
+  "score_words": "HOLE n/13 (JUMPS and STARS below it)",
+  "danger": [
+   "fall"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "auto",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "Press anywhere and pull in the direction we want to jump (not back), full strength at .6 of the picture; dots show the coming path while the button is down; pressing in the air makes it dive.",
+  "wins_most_points": "Hold the button, move the pointer until the dotted path ends at the flag, let go, and click Continue after every hole.",
+  "our_general_player_fails_by": "It jumped 37 times in random directions on the first hole and never used the dotted path or the distance to the flag.",
+  "advice_any_game_like_this": [
+   "The first two throws are tests: see whether we fly with the pull or against it, and how far.",
+   "If a path is drawn while we hold the button, correct with the button down until it ends at the goal.",
+   "Keep the throw that came nearest to the goal and change it a little; don't try something new each time."
+  ]
+ },
+ {
+  "id": "gorillas",
+  "title": "Gorillas",
+  "way": "drag",
+  "genre": "physics_throw",
+  "view": "fixed",
+  "we_move_in_picture": "no_world_moves",
+  "time": "turns",
+  "points_from": [
+   "hit_target"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 20,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "shots"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": 40,
+  "menu_steps": 0,
+  "control_detail": "The press must begin on the small bomb in the raised hand; pull back, a line and the numbers Angle and Velocity follow, and it flies the opposite way; the rival throws after us.",
+  "wins_most_points": "Throw high over the tallest house and correct angle and strength by where the last bomb landed; the wind stays the same through a round.",
+  "our_general_player_fails_by": "It pulls at the houses, the rival and the menu but never at the small bomb: in all six pictures Angle and Velocity are still 0.",
+  "advice_any_game_like_this": [
+   "Begin the drag on the thing the brief names, even if it is tiny; an arrow in the picture often points at it.",
+   "If nothing has moved after a drag, the starting place was wrong: change the start, not the direction.",
+   "Same place, same wind: change one thing per throw (strength first) until it hits."
+  ]
+ },
+ {
+  "id": "hoop",
+  "title": "Hoop",
+  "way": "drag",
+  "genre": "physics_throw",
+  "view": "fixed",
+  "we_move_in_picture": "no_world_moves",
+  "time": "waits_for_us",
+  "points_from": [
+   "hit_target",
+   "clear"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 2,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "out_of_moves"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": 40,
+  "menu_steps": 0,
+  "control_detail": "The ball follows the pointer only if each step is shorter than its radius; it then flies the opposite way, harder the further it was pulled, and a bar at the left shows the strength.",
+  "wins_most_points": "Pull the ball straight away from the star so that it flies through it, one star per ball and two where they stand in one line, and click Play again at once.",
+  "our_general_player_fails_by": "It throws in random directions; the balls lie on the ground beside the stars, and it gets 1 star in a minute where aimed throws got 9.",
+  "advice_any_game_like_this": [
+   "Move in small steps with the button down; a jump can leave the thing behind.",
+   "Targets that are still and a throw we can repeat: measure one flight, then compute the next pull from it.",
+   "If balls are counted, aim first at what lies on the same path as another target."
+  ]
+ },
+ {
+  "id": "match3gamehtml5",
+  "title": "Match 3",
+  "way": "drag",
+  "genre": "match",
+  "view": "web_page",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "clear",
+   "combo"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 2,
+  "score_on_screen": true,
+  "score_words": "Score:",
+  "danger": [
+   "board_full"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "Press a tile and pull over its neighbour (the swap happens while the button is still down), or click both; a swap without a line goes back, and for about a second the board doesn't listen.",
+  "wins_most_points": "Make any line as soon as the board is still, all ten minutes, and never press New Game, as it sets the score to 0.",
+  "our_general_player_fails_by": "It presses the three buttons at the side again and again; New Game sets the score back to 0 (five of six pictures show 0).",
+  "advice_any_game_like_this": [
+   "Never press a button that says new or restart while the game still runs.",
+   "A button that shows possible moves is worth one press; draw the move it shows.",
+   "Wait until two pictures in a row are equal, then make the next swap."
+  ]
+ },
+ {
+  "id": "putttillyoudie",
+  "title": "Putt Till You Die",
+  "way": "drag",
+  "genre": "physics_throw",
+  "view": "fixed",
+  "we_move_in_picture": "no_world_moves",
+  "time": "waits_for_us",
+  "points_from": [
+   "reach_goal"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 8,
+  "score_on_screen": true,
+  "score_words": "HOLE (top left; PUTTS, TOTAL and AVERAGE in the other corners)",
+  "danger": [
+   "none"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "none",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 2,
+  "control_detail": "Press anywhere, pull away from the goal, let go: an arrow shows direction and strength; the press is ignored while the ball rolls; water puts the ball back.",
+  "wins_most_points": "Play short safe putts from corner to corner of the track, and the last one straight into the hole without much speed.",
+  "our_general_player_fails_by": "It putts in random directions: 13 putts on the first hole and the ball still bounces off the walls.",
+  "advice_any_game_like_this": [
+   "Where tries cost nothing, many quick tries beat one careful one: shoot again as soon as the ball lies still.",
+   "If the goal is not in a straight free line, play to the corner from which it is.",
+   "If the ball ran over the goal, use less strength and keep the direction."
+  ]
+ },
+ {
+  "id": "slingshotsiege",
+  "title": "Slingshot Siege",
+  "way": "drag",
+  "genre": "shooter_fixed",
+  "view": "fixed",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "kill",
+   "combo"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 10,
+  "score_on_screen": true,
+  "score_words": "Score",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 35,
+  "menu_steps": 1,
+  "control_detail": "The press must begin within about 65 px of the loaded horn in the fork; pull back, let go, and it flies the opposite way; the next one loads by itself after a moment.",
+  "wins_most_points": "Pull down and shoot up through the thickest group: each further ghost hit by the same horn doubles its points; the thing that crosses the sky now and then clears the whole screen.",
+  "our_general_player_fails_by": "It pulls at random places and waits for a still picture that never comes (84 of 225 decisions); the horn stays in the fork, 0 points, all babies lost after about 35 seconds.",
+  "advice_any_game_like_this": [
+   "In a real-time game never wait for the picture to stand still; shoot as soon as something is loaded.",
+   "A fork, bow or cannon near the bottom is where the drag begins; try its centre first.",
+   "Shoot first at the enemy nearest to what we must protect, and through groups if there is a choice."
+  ]
+ },
+ {
+  "id": "trampofelines",
+  "title": "Trampofelines",
+  "way": "drag",
+  "genre": "physics_throw",
+  "view": "fixed",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "reach_goal"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 25,
+  "score_on_screen": true,
+  "score_words": "BASKETS (behind the number; three balls of yarn above it are the lives)",
+  "danger": [
+   "miss"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": 25,
+  "menu_steps": 1,
+  "control_detail": "A drag draws one trampoline from press to release, at least 100 px long, at most three at a time and not across another; the line is red while it is not allowed; each one is used up by one bounce.",
+  "wins_most_points": "Put a slightly tilted line below each falling ball so that it bounces towards the basket that needs the fewest more balls; the number on a basket is how many it takes.",
+  "our_general_player_fails_by": "It draws lines where no ball falls, or red ones that don't count, loses three balls in a few seconds and fills 0 or 1 basket per game.",
+  "advice_any_game_like_this": [
+   "If we draw things for something that falls, look first at where it will come down, then draw there, a little ahead of time.",
+   "Catching everything comes before sending it to the best place: a lost ball costs a life, a bounce only time.",
+   "If the line we draw changes colour, one colour means 'not allowed': change it before letting go."
+  ]
+ },
+ {
+  "id": "triskaidekapool",
+  "title": "TriskaidekaPool",
+  "way": "drag",
+  "genre": "physics_throw",
+  "view": "fixed",
+  "we_move_in_picture": "no_world_moves",
+  "time": "waits_for_us",
+  "points_from": [
+   "hit_target",
+   "combo"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 30,
+  "score_on_screen": true,
+  "score_words": "no word: a small white number above the table",
+  "danger": [
+   "wrong_action"
+  ],
+  "loss_is": "time_lost",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "Press anywhere and let go at a place: the white ball rolls towards that place, harder the further away it is; presses are ignored until every ball lies still.",
+  "wins_most_points": "Play the ball with the white ring into the nearest pocket, gently, and avoid sinking others: once one falls at the wrong place in the order, that place is worth nothing for the rest of the game.",
+  "our_general_player_fails_by": "It shoots hard without looking at the order; balls fall in any order (score 6, then no more points) and it waits for rolling balls most of the time.",
+  "advice_any_game_like_this": [
+   "Where an order counts, a gentle shot at the right thing beats a hard shot at any.",
+   "A ring, glow or arrow on one of many equal things marks the next target.",
+   "If nothing can earn points any more, finish or restart the round at once instead of playing on."
+  ]
+ },
+ {
+  "id": "invaders",
+  "title": "Space Invaders",
+  "way": "side",
+  "genre": "shooter_fixed",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "kill",
+   "clear"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 5,
+  "score_on_screen": true,
+  "score_words": "Score:",
+  "danger": [
+   "shots",
+   "touch_enemy"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "Arrows and Space work while held; holding Space repeats the shot at a capped rate (about 2.4 a second in level 1), and the ship stops at once on release.",
+  "wins_most_points": "Hold fire all the time, stay below the block of enemies and step aside only for a bomb coming down on us; finishing a level adds a bonus of 50 times the level.",
+  "our_general_player_fails_by": "It fires all the time but drifts to one side and stays there beside the enemies, so most shots pass them (125 points from second 40 on).",
+  "advice_any_game_like_this": [
+   "Hold the fire key all the time if the brief names one and shots cost nothing.",
+   "Before anything else stand under (in line with) the enemies; a shot from beside them hits nothing.",
+   "Leave our column only for a shot that is coming down in it, and step back afterwards."
+  ]
+ },
+ {
+  "id": "breakout",
+  "title": "Breakout",
+  "way": "side",
+  "genre": "paddle",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "hit_target",
+   "clear"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 3,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "miss"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 10,
+  "menu_steps": 1,
+  "control_detail": "The paddle moves at a constant speed while an arrow is held and stops on release; where the ball meets the paddle sets the angle it leaves with.",
+  "wins_most_points": "Be under the spot where the ball will come down, every time; the ball speeds up with every brick, so later the landing place has to be predicted.",
+  "our_general_player_fails_by": "It sees '0 moving things', never tracks the small ball and sways to and fro: nine of ten seconds after the first balls bring nothing.",
+  "advice_any_game_like_this": [
+   "With a bar at the edge and one small moving dot, follow only the dot and keep the bar's middle under it.",
+   "When the dot is fast, go to where its line (with bounces) meets our edge, not to where it is now.",
+   "After a lost ball press the start key only when nothing moves any more."
+  ]
+ },
+ {
+  "id": "platformer",
+  "title": "Tiny Platformer",
+  "way": "side",
+  "genre": "platformer",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "collect",
+   "kill"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 3,
+  "score_on_screen": false,
+  "score_words": "small coloured squares at the top left, one for each find",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "time_lost",
+  "restart_by": "auto",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "Hold an arrow to run (half a second to full speed, slides a little); one Space press is one jump of fixed height, steerable in the air.",
+  "wins_most_points": "Visit every gold piece once, nearest reachable first, platform by platform, landing on monsters on the way; only 16 points exist, and they do not come back.",
+  "our_general_player_fails_by": "It presses left and right for equal times and jumps all the time, so it stays near the start: 2 of 16 points in 60 s.",
+  "advice_any_game_like_this": [
+   "Pick one reachable prize and keep going for it until it is taken or a few tries failed; do not change direction every moment.",
+   "Places already emptied give nothing more: go where prizes are still visible.",
+   "If touching an enemy only sends us back to the start, take the risk and go on quickly."
+  ]
+ },
+ {
+  "id": "trex",
+  "title": "T-Rex Runner",
+  "way": "press",
+  "genre": "runner",
+  "view": "scrolls_side",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 1,
+  "score_on_screen": true,
+  "score_words": "HI (beside the best; the running number has no word)",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 5,
+  "menu_steps": 1,
+  "control_detail": "A short press gives a low jump and a longer hold a higher one; a jump is refused while ducking; after a crash the key counts only after 0.75 s.",
+  "wins_most_points": "Press nothing until an obstacle is near, then one jump, earlier the faster the ground moves; duck only for something that flies at head height.",
+  "our_general_player_fails_by": "It holds Down together with Space most of the time (45 of 100 s both, 38 s Down alone); ducking blocks the jump, so it runs ducked into the first cactus.",
+  "advice_any_game_like_this": [
+   "Do nothing by default; one jump for each obstacle when it is close, with the distance growing with the speed.",
+   "Never hold down or duck together with the jump key: one cancels the other.",
+   "The best run counts, so restart at once after a crash."
+  ]
+ },
+ {
+  "id": "claw",
+  "title": "Rainbow Claw",
+  "way": "side",
+  "genre": "other",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "waits_for_us",
+  "points_from": [
+   "collect",
+   "combo"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 20,
+  "score_on_screen": true,
+  "score_words": "GOAL:",
+  "danger": [
+   "out_of_moves",
+   "miss"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "Hold an arrow to slide the claw, one press drops it; while it rises the same key must be pressed again to lock the catch, otherwise it may slip.",
+  "wins_most_points": "Aim at the thick part of the heap or at a circled (golden) toy, drop, press again when the button says LOCK; reach the daily goal and press on through the score and shop screens.",
+  "our_general_player_fails_by": "It drops over and over at the left end beside the wall without aiming, moves against itself (left and right for equal times), and uses up the grabs: one score of 130 in 60 s.",
+  "advice_any_game_like_this": [
+   "When tries are limited, first move over the best target, stand still, and only then press.",
+   "Read the button again after each press: if its text changes or flashes, press it again right then.",
+   "After a round several screens may follow; press the same key until we can move again."
+  ]
+ },
+ {
+  "id": "catchthefallingobj",
+  "title": "Catch the Falling Object",
+  "way": "side",
+  "genre": "catch",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "collect"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 3,
+  "score_on_screen": true,
+  "score_words": "SCORE",
+  "danger": [
+   "miss",
+   "touch_enemy"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 10,
+  "menu_steps": 1,
+  "control_detail": "One arrow press is one step of 32 px and holding does not help us; with the mouse button held the basket jumps straight to the pointer, much faster.",
+  "wins_most_points": "Drag with the mouse: always be under the lowest good thing, and dodge a bomb only when it is the lowest; a round lasts 45 s at most.",
+  "our_general_player_fails_by": "It steps left and right without following the falling things, so three are missed within about 10 s.",
+  "advice_any_game_like_this": [
+   "Go under the thing that lands next, not under the nearest or the most valuable one.",
+   "If both mouse and keys are offered, use the mouse: it goes to the place at once.",
+   "A thing of another kind that the brief calls bad must be let through: keep the basket's edges clear of it."
+  ]
+ },
+ {
+  "id": "clarity",
+  "title": "Clarity",
+  "way": "side",
+  "genre": "platformer",
+  "view": "scrolls_all",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance",
+   "reach_goal"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 0,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "time_lost",
+  "restart_by": "auto",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "Hold arrows to run (soft start and stop); holding Up jumps again at every landing and climbs in ladder strips and water, which look only slightly different.",
+  "wins_most_points": "Keep leaving rooms: run one way until blocked, try jump and climb there, then the other way, always towards parts of the map not seen yet.",
+  "our_general_player_fails_by": "It stays in the first chamber for the whole minute (in all 6 pictures): it runs about and climbs the steps, but never goes over their top and down the other side, which is the only way on (106 places at second 26, 110 at second 60).",
+  "advice_any_game_like_this": [
+   "If new places bring points, go where we have not been; standing where we were brings nothing.",
+   "Steps lead somewhere: go to their top and keep holding the same direction over the edge; at a dead end try jump or climb in strips of a slightly different shade.",
+   "If the picture has shown the same room for 10 s, leave it by the exit tried least."
+  ]
+ },
+ {
+  "id": "hextris",
+  "title": "Hextris",
+  "way": "side",
+  "genre": "falling_blocks",
+  "view": "fixed",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "real_time",
+  "points_from": [
+   "combo",
+   "clear"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 12,
+  "score_on_screen": true,
+  "score_words": "HIGH SCORE (beside the best; the running number stands in the middle)",
+  "danger": [
+   "board_full"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "One press is one turn by one side; holding does not repeat reliably, and Space pauses, while Enter starts a new game even in the middle of one.",
+  "wins_most_points": "For each incoming block turn so that it lands on or beside the same colour; points grow with the square of the group and with quick repeats.",
+  "our_general_player_fails_by": "It loses sight of 'itself' and presses Enter about every 6 s, which starts the running game anew, so three equal blocks never meet: 0 points in 60 s.",
+  "advice_any_game_like_this": [
+   "Never press the start key while the picture is still moving: it may wipe the running game.",
+   "Watch the next block that arrives and bring the matching colour under it with single presses.",
+   "Keep all stacks low: with no match possible, put the block on the lowest side."
+  ]
+ },
+ {
+  "id": "mariohtml5",
+  "title": "Infinite Mario",
+  "way": "side",
+  "genre": "platformer",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance",
+   "reach_goal"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 2,
+  "score_on_screen": false,
+  "score_words": "another number stands below MARIO and is not our score",
+  "danger": [
+   "fall",
+   "touch_enemy",
+   "time_out"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "key",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 3,
+  "control_detail": "Hold the direction; the jump is higher the longer S is held (up to about 7 ticks) and S has to be released before the next jump; A held runs faster.",
+  "wins_most_points": "Hold right and run without pause, hold the jump long at every step, gap and enemy; the way is worth points even when a life is lost.",
+  "our_general_player_fails_by": "It presses left as long as right (15 s each), so after 50 s it still stands before the first step, a few paces from the start.",
+  "advice_any_game_like_this": [
+   "If the brief says where the goal lies, hold that direction almost all the time; go back only to take a run-up.",
+   "If we stop moving forward for half a second, hold the jump longer while still holding forward.",
+   "Jump for everything in the way: a gap, a step and an enemy need the same long jump."
+  ]
+ },
+ {
+  "id": "mariojs",
+  "title": "Mario.js",
+  "way": "side",
+  "genre": "platformer",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance",
+   "reach_goal"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 1,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "fall",
+   "touch_enemy"
+  ],
+  "loss_is": "time_lost",
+  "restart_by": "auto",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "Hold the direction; X held jumps higher (up to about 20 frames) and has to be released before the next jump; Z held runs faster; the view never goes back.",
+  "wins_most_points": "Hold right (and run), jump long at every pipe, gap and enemy; each new start goes on counting the best distance.",
+  "our_general_player_fails_by": "Left and right get equal time (30 s against 28 s), so it hops on the spot near the start: 4 % of the level in 60 s.",
+  "advice_any_game_like_this": [
+   "Hold the direction of the goal and press jump on top of it; never share the time evenly between left and right.",
+   "Release the jump key between two jumps, otherwise the second does not happen.",
+   "If a death only starts the level again, hurry instead of waiting."
+  ]
+ },
+ {
+  "id": "rainbowdashrunner",
+  "title": "Rainbow Dash Runner",
+  "way": "side",
+  "genre": "runner",
+  "view": "first_person",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 1,
+  "score_on_screen": true,
+  "score_words": "m (an icon stands before it)",
+  "danger": [
+   "touch_wall"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 21,
+  "menu_steps": 0,
+  "control_detail": "One press is one lane, holding does not repeat; a jump is only possible from the ground; after the end it restarts by a click or by itself after 10 s.",
+  "wins_most_points": "Stay in a lane until a gate is close in it, then change once; jump over what spans the whole road; take stars only when safe (100 give a life and halve the speed).",
+  "our_general_player_fails_by": "It changes lanes and jumps without looking at the gates, so it runs into about one in five seconds: 42 m and 66 m.",
+  "advice_any_game_like_this": [
+   "Change lane only when the next obstacle stands in our lane, once per obstacle.",
+   "What covers every lane has to be jumped (or ducked); what covers one lane is passed beside.",
+   "Look at the lower half of the road: things grow as they come near, and only the big ones matter now."
+  ]
+ },
+ {
+  "id": "unicornlauncher",
+  "title": "Unicorn Launcher",
+  "way": "drag",
+  "genre": "physics_throw",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "waits_for_us",
+  "points_from": [
+   "hit_target"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 2,
+  "score_on_screen": true,
+  "score_words": "lvl (hits out of 3)",
+  "danger": [
+   "miss"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "Press, drag and release; direction and length of the drag set angle and force, full force already at 28 % of the picture's shorter side; clicks in flight push up 3 times.",
+  "wins_most_points": "Learn from the first throws how far each force carries, then aim afresh each time by where the target stands, because it moves with every new try; a hit is one point and there is no limit on tries.",
+  "our_general_player_fails_by": "It drags to random places, so most throws go far over the target or straight up: 1 hit, then about 25 tries without one.",
+  "advice_any_game_like_this": [
+   "Throw once at middle force, compare the landing place with the target, and correct one thing at a time.",
+   "Test in the first two throws whether we have to drag towards the target or away from it: the text on the screen can be wrong.",
+   "Aim at a middle angle: nearly flat or nearly upright throws waste the force."
+  ]
+ },
+ {
+  "id": "racer",
+  "title": "Outrun Racer",
+  "way": "drive",
+  "genre": "racing",
+  "view": "first_person",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 1,
+  "score_on_screen": false,
+  "score_words": "mph (speed) and Time stand there, not the distance",
+  "danger": [
+   "touch_wall",
+   "touch_enemy"
+  ],
+  "loss_is": "time_lost",
+  "restart_by": "none",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "Hold Up all the time; left and right shift the car as long as they are held and work weaker when slow; bends push us outwards.",
+  "wins_most_points": "Hold the accelerator for ten minutes and steer just enough to stay on the road; cars and grass cost only speed.",
+  "our_general_player_fails_by": "It hits a billboard beside the road and keeps accelerating against it for the whole minute: the picture stands still although the display says 25 mph, and it takes the white board for the road.",
+  "advice_any_game_like_this": [
+   "Hold the accelerator always; steer in short holds towards the middle of the road ahead.",
+   "If the picture does not change for 2 s although we accelerate, something blocks us: hold one side for 2 s, then the other, with the accelerator down.",
+   "In a bend steer into it before the edge is reached; braking is hardly ever needed."
+  ]
+ },
+ {
+  "id": "racer2",
+  "title": "racer (js13k)",
+  "way": "drive",
+  "genre": "racing",
+  "view": "first_person",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 6,
+  "score_on_screen": false,
+  "score_words": "km/h (speed), place and lap stand there, not the distance",
+  "danger": [
+   "touch_wall",
+   "touch_enemy"
+  ],
+  "loss_is": "time_lost",
+  "restart_by": "key",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "Hold Up; arrows shift the car while held; it starts after a countdown of some seconds, and the turbo is a small store that only helps at high speed.",
+  "wins_most_points": "Hold the accelerator, keep between the white edges, and press the restart key after the two laps.",
+  "our_general_player_fails_by": "It stands on the grass against a tree with the road clearly to the right, but steers left or straight on for 50 s; the display says 052 km/h all the time.",
+  "advice_any_game_like_this": [
+   "Beside the road, steer to the side where the grey road is seen, and hold it until both edges are left and right of us.",
+   "Trust the picture, not the speed display: the same picture for 2 s means stuck.",
+   "After a race look for the key that starts the next one; without it nothing counts any more."
+  ]
+ },
+ {
+  "id": "track404",
+  "title": "track 404",
+  "way": "drive",
+  "genre": "racing",
+  "view": "scrolls_all",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 3,
+  "score_on_screen": false,
+  "score_words": "coin value needed: (the game's own goal, not our score)",
+  "danger": [
+   "touch_wall",
+   "time_out"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": 4,
+  "menu_steps": 1,
+  "control_detail": "The car drives by itself; an arrow turns it about 2 degrees per frame while held, so 0.2 s is already about 24 degrees; Space drives three times as fast.",
+  "wins_most_points": "Follow the grey band round the circuit with very short presses and no boost; coins on the road keep the energy up.",
+  "our_general_player_fails_by": "It turns at random in full steps, leaves the road within seconds and hits a fence or runs dry in the grass (about 4 s there are deadly); then it needs several seconds of trying to start again.",
+  "advice_any_game_like_this": [
+   "When the car moves by itself, steer with short taps and look where the band goes one car length ahead.",
+   "First correction after a start: none, if the car already points along the road.",
+   "Leave any boost alone until the road is followed safely."
+  ]
+ },
+ {
+  "id": "worstcar",
+  "title": "Your Car Is the Worst",
+  "way": "drive",
+  "genre": "dodge",
+  "view": "scrolls_up",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 1,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 12,
+  "menu_steps": 1,
+  "control_detail": "One press is one lane; Up must be held, and its force is set at the moment of pressing, so it should not be released; the car gets slower with wear.",
+  "wins_most_points": "Hold Up and change lane only when a car comes from behind (from below) in ours; the strips beside the road have no traffic, only slower driving.",
+  "our_general_player_fails_by": "It looks ahead while the danger comes from behind, and crosses lanes one after another to get back to the middle of the road; crashes at 83 and 149 m.",
+  "advice_any_game_like_this": [
+   "Find out from which side the others come and watch that edge of the picture.",
+   "Move only to a lane that is empty both beside us and where the others come from.",
+   "If the safe edge costs only speed, wait there until the gap is clear."
+  ]
+ },
+ {
+  "id": "pacman",
+  "title": "HTML5 Pacman",
+  "way": "walk",
+  "genre": "maze",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "collect",
+   "kill",
+   "clear"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 5,
+  "score_on_screen": true,
+  "score_words": "Score:",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": 40,
+  "menu_steps": 1,
+  "control_detail": "One short press is enough: the turn is remembered and taken at the next opening, and the figure runs on until a wall stops it; after the start and after each death a countdown of about 4 s ignores everything.",
+  "wins_most_points": "Keep running along corridors that still hold dots, turn away at the nearest junction when a ghost is in the same corridor, and press the start key at once after the last life.",
+  "our_general_player_fails_by": "It counts 0 moving things in every decision although ghosts are plainly there, leaves dot-filled lanes unfinished, and presses the new-game key during the countdown or with lives left, which throws the game away.",
+  "advice_any_game_like_this": [
+   "Before restarting, check for lives left or a countdown on the screen: a still picture with a number counting down is a pause, not an end.",
+   "In corridors aim at the nearest uneaten item along the open path, not through walls, and give the next turn early.",
+   "Anything that moves without our key and looks unlike the items is an enemy until proven otherwise: never enter the corridor it is in."
+  ]
+ },
+ {
+  "id": "g2048",
+  "title": "2048",
+  "way": "press",
+  "genre": "match",
+  "view": "fixed",
+  "we_move_in_picture": "we_have_no_figure",
+  "time": "waits_for_us",
+  "points_from": [
+   "merge"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 2,
+  "score_on_screen": true,
+  "score_words": "SCORE (beside it BEST)",
+  "danger": [
+   "board_full"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": true,
+  "gets_harder": false,
+  "typical_life_s": 120,
+  "menu_steps": 0,
+  "control_detail": "One press slides every tile as far as it goes (about 0.1 to 0.2 s of movement); a press that changes nothing costs nothing; holding brings nothing.",
+  "wins_most_points": "Cycle two neighbouring directions, use a third only if the board did not change and the fourth almost never, so that the big tiles stay in one corner.",
+  "our_general_player_fails_by": "It looks for a figure of its own ('where am I?' in 458 of 558 steering decisions), slides in all four directions alike and so fills the board at 200 to 330 points.",
+  "advice_any_game_like_this": [
+   "If one arrow moves many things at once there is no figure: stop looking for it and treat the picture as a board.",
+   "On a board that waits for us, prefer two directions and change only when the picture stays the same.",
+   "After a loss look for the button that restarts; on a board that waits, a still picture alone is no loss."
+  ]
+ },
+ {
+  "id": "boulder",
+  "title": "Boulder Dash",
+  "way": "walk",
+  "genre": "maze",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "cell_steps",
+  "points_from": [
+   "collect",
+   "reach_goal"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 15,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "touch_enemy",
+   "time_out"
+  ],
+  "loss_is": "one_life",
+  "restart_by": "auto",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": 60,
+  "menu_steps": 0,
+  "control_detail": "Ten cells per second while the key is held, stops at once on release; digging costs no extra time; pushing a boulder sideways succeeds only now and then, so keep pressing.",
+  "wins_most_points": "Walk to the nearest jewel by a path that never passes directly under a loose boulder, until the needed number is reached, then go to the exit; the seconds left are added as points.",
+  "our_general_player_fails_by": "It digs back and forth in one corner for 50 s, with visible jewels within ten cells, and takes one jewel in a minute.",
+  "advice_any_game_like_this": [
+   "Read counters of the kind 'need N, have M' as the first goal; the exit counts only after that.",
+   "Head for the nearest thing that differs from the background pattern and repeats a few times; do not sweep the ground evenly.",
+   "Where things can fall, never stop below one; leave the cell sideways straight after digging under it."
+  ]
+ },
+ {
+  "id": "gauntlet",
+  "title": "Gauntlet",
+  "way": "walk",
+  "genre": "shooter_free",
+  "view": "scrolls_all",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "reach_goal",
+   "collect",
+   "kill"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 15,
+  "score_on_screen": true,
+  "score_words": "SCORE (beside it HEALTH)",
+  "danger": [
+   "touch_enemy",
+   "time_out",
+   "shots"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 100,
+  "menu_steps": 1,
+  "control_detail": "Hold an arrow to walk (several cells a second, stops on release); shots fly in the direction last walked; the figure stands still while firing is held, so shoot and walk in turn; health drains by 2 a second by itself.",
+  "wins_most_points": "Look for the exit of each level quickly: an exit pays 1000 points and more, a monster only 10 to 30 and a treasure 100.",
+  "our_general_player_fails_by": "It presses fire together with the arrow about half of the time, which nails this hero to the spot, goes left and right and hardly ever down, and never leaves the first corridor in 60 s.",
+  "advice_any_game_like_this": [
+   "If a number beside the figure falls by itself, time is the enemy: move on instead of fighting everything.",
+   "Fire only when an enemy is in line with us, and test once whether we can walk while the fire key is down.",
+   "Leave a room that brings nothing: go along the walls to openings never used before."
+  ]
+ },
+ {
+  "id": "pong",
+  "title": "Pong",
+  "way": "side",
+  "genre": "paddle",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "hit_target"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 15,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "miss"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 40,
+  "menu_steps": 1,
+  "control_detail": "Hold to move: the paddle crosses the whole height in 2 s and stops at once on release; the ball crosses the width in 4 s and gets a little faster in each rally.",
+  "wins_most_points": "Keep the paddle's middle at the height where the ball will arrive, bounces included; the computer errs more the further it leads or the longer the rally lasts.",
+  "our_general_player_fails_by": "It lets the paddle wander up and down without regard to the ball (the ball is rarely counted as moving thing) and loses 0 to 9 within about 45 s.",
+  "advice_any_game_like_this": [
+   "One small thing flying between two bars: put our bar where it will arrive, and do nothing else.",
+   "When the ball flies away from us, go back to the middle.",
+   "Of two scores find out which is ours: the one on the side of the bar that obeys our keys."
+  ]
+ },
+ {
+  "id": "snakes",
+  "title": "Snakes",
+  "way": "walk",
+  "genre": "snake",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "cell_steps",
+  "points_from": [
+   "collect"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 8,
+  "score_on_screen": true,
+  "score_words": "Score: (beside it High:)",
+  "danger": [
+   "touch_wall"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 15,
+  "menu_steps": 1,
+  "control_detail": "One short press turns at the next cell, the snake never stops; about 14 cells a second, so a reply that lands 200 ms late is 3 cells late; pressing the opposite direction does nothing.",
+  "wins_most_points": "Go to the fruit first along one axis, then the other, and turn before the wall; each fruit pays ten times the present length, so one long life is worth far more than many short ones.",
+  "our_general_player_fails_by": "It passes the fruit by and runs into the wall after some 15 s; after a first score the name page needs one key and the table another, and it clicks about instead.",
+  "advice_any_game_like_this": [
+   "If our figure never stops, plan the turn before a wall 3 or 4 cells ahead, because the reply lands late.",
+   "After a loss there may be two or three pages (name, table, menu): press the confirm key again and again with half a second between, and do not click about.",
+   "If points per item grow with length, survival comes before the next item."
+  ]
+ },
+ {
+  "id": "tetris",
+  "title": "Tetris",
+  "way": "side",
+  "genre": "falling_blocks",
+  "view": "fixed",
+  "we_move_in_picture": "both",
+  "time": "cell_steps",
+  "points_from": [
+   "clear",
+   "survive"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 8,
+  "score_on_screen": true,
+  "score_words": "score (below it rows)",
+  "danger": [
+   "board_full"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 90,
+  "menu_steps": 1,
+  "control_detail": "Each press moves one column, a short press each time; up turns clockwise; each press of down drops one row; the piece falls one row every 0.6 s, later faster.",
+  "wins_most_points": "Turn and place each piece where it leaves no hole and the lowest heap, then drop it; rows pay 100 for one and double for each further row at once, a laid piece only 10.",
+  "our_general_player_fails_by": "It drops pieces anywhere and mostly lets them fall at their own speed: 8 pieces and no row in a minute, with holes from the third piece on.",
+  "advice_any_game_like_this": [
+   "If a shape falls into a field with a floor, each shape is one decision: choose turn and column at the top, send all presses at once, then drop it.",
+   "Choose the place with no holes below and the lowest heap; full rows come by themselves.",
+   "Do not wait for the slow fall when the place is chosen: speed-up keys win time."
+  ]
+ },
+ {
+  "id": "astray",
+  "title": "Astray",
+  "way": "walk",
+  "genre": "maze",
+  "view": "scrolls_all",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "reach_goal"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 60,
+  "score_on_screen": true,
+  "score_words": "Level",
+  "danger": [
+   "none"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "none",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "By the code each press is one push and holding adds nothing unless the keyboard repeats the key (our lab does not); the ball rolls on and comes to rest within a second or so; walls only stop it.",
+  "wins_most_points": "Explore each passage once, mark dead ends and prefer openings towards the far corner named in the brief; each level finished is one point and the next maze is larger.",
+  "our_general_player_fails_by": "It pushes against a wall in a corridor that runs the other way and stays at one corner for more than half of the minute; it takes the sliding walls for moving things.",
+  "advice_any_game_like_this": [
+   "If the picture slides when we press and we stay in the middle, keep a map of where we have been; without it we walk in circles.",
+   "Test whether several short presses move us further than one long one. If a push changes nothing for half a second there is a wall: take the direction across, never the same one again.",
+   "At each junction take the way that has been used least; turn back only in a dead end."
+  ]
+ },
+ {
+  "id": "bigfish",
+  "title": "Big Fish",
+  "way": "walk",
+  "genre": "survivor",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "collect",
+   "survive"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 10,
+  "score_on_screen": true,
+  "score_words": "SCORE",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 15,
+  "menu_steps": 1,
+  "control_detail": "Every moment a key is held adds speed and nothing brakes: the fish glides on after release, so tap 100 ms and tap the opposite key to stop; left and right edge lead to the other side.",
+  "wins_most_points": "Stay small-stepped in the middle, eat only fish clearly smaller than us, let big ones pass; each meal makes the next ones edible and bigger fish pay more.",
+  "our_general_player_fails_by": "It holds one arrow for seconds, so the fish shoots across the field into a bigger one: 0 points, several losses a minute, and clicks for a restart while playing.",
+  "advice_any_game_like_this": [
+   "Test at the start whether we keep gliding after a short press; if so, use short presses and brake with the opposite key.",
+   "Where size decides, compare the height of each thing with our own and leave a margin: aim only at things under about 80 percent of our size, keep away from the rest.",
+   "Things enter at the edges: wait in the middle and go to the edge only for prey."
+  ]
+ },
+ {
+  "id": "blackcatsurvivor",
+  "title": "Black Cat Survivor",
+  "way": "walk",
+  "genre": "survivor",
+  "view": "scrolls_all",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "kill",
+   "collect",
+   "survive"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 10,
+  "score_on_screen": true,
+  "score_words": "score:",
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 20,
+  "menu_steps": 0,
+  "control_detail": "Hold to walk, stops almost at once on release; eight directions; we are a little faster than most enemies; we shoot by ourselves at whatever is near.",
+  "wins_most_points": "Walk in wide circles so that the pack follows behind and is shot, and cross the places where enemies dropped something: the score comes only when it is picked up, not from the kill.",
+  "our_general_player_fails_by": "It stands or sways in a small area until three or four enemies surround it, and leaves the dropped pieces lying: dead after about 17 s with 3 points.",
+  "advice_any_game_like_this": [
+   "If we shoot by ourselves, our only work is walking: never stand still, keep the nearest enemy at some distance, turn in wide circles.",
+   "Small things left where an enemy vanished are the points: fetch them when no enemy is nearer to them than we are.",
+   "If enemies close in from two sides, break out through the widest gap at once, not away from the nearest one only."
+  ]
+ },
+ {
+  "id": "cableinforest",
+  "title": "Cable in forest",
+  "way": "drive",
+  "genre": "dodge",
+  "view": "scrolls_up",
+  "we_move_in_picture": "no_world_moves",
+  "time": "real_time",
+  "points_from": [
+   "survive",
+   "distance"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 0.2,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "touch_wall"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "auto",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": 6,
+  "menu_steps": 0,
+  "control_detail": "We run on by ourselves (one step every 30 ms); hold an arrow to slant left or right, nothing slides; holding down turns back at once; running faster covers three times the way but brings no more points.",
+  "wins_most_points": "Never press the speed key; look half a screen ahead and slant early to the widest gap; by the code every step counts the same, even back and forth on a free stretch.",
+  "our_general_player_fails_by": "It does not take the trunks for things to avoid and runs into the first ones: 40 to 240 points per try, with 2 to 4 s of waiting after each.",
+  "advice_any_game_like_this": [
+   "If we run on by ourselves, do not use the speed-up key until a run without it lasts longer than 20 s.",
+   "Steer for the middle of the widest gap about one second ahead, not away from the nearest obstacle.",
+   "If the score rises by itself and a key turns us back, try whether it rises on the way back too: then a safe stretch is enough."
+  ]
+ },
+ {
+  "id": "canvasgamebootstra",
+  "title": "canvas-game-bootstrap",
+  "way": "walk",
+  "genre": "shooter_fixed",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "kill"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 8,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "touch_enemy"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 40,
+  "menu_steps": 0,
+  "control_detail": "Hold to move, stops at once; the fire key can be held all the time: ten volleys a second forwards, up and down; enemies come straight across and do not aim.",
+  "wins_most_points": "Hold fire from the first second to the last, stay at the side away from where enemies enter, and line up with the nearest one; click the button at once after a loss.",
+  "our_general_player_fails_by": "It reaches 4400, then often flies towards the side where enemies enter and stands among them; needs two or three tries to hit the restart button.",
+  "advice_any_game_like_this": [
+   "Hold the fire key always unless the ammunition is shown or runs out; then only move.",
+   "Stay near the edge opposite to where enemies enter and line up with the one that is nearest to us.",
+   "Enemies that only fly straight past need not be hit: give way first, shoot second."
+  ]
+ },
+ {
+  "id": "castlerunmaze",
+  "title": "CastleRun Maze",
+  "way": "walk",
+  "genre": "maze",
+  "view": "scrolls_up",
+  "we_move_in_picture": "both",
+  "time": "cell_steps",
+  "points_from": [
+   "collect"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 6,
+  "score_on_screen": true,
+  "score_words": "Score: (beside it Level:)",
+  "danger": [
+   "time_out"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "none",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 35,
+  "menu_steps": 0,
+  "control_detail": "One press is one square; holding does not repeat by itself; a press against a block does nothing; the field sinks all the time and faster with each level. A question of the browser about sound comes first.",
+  "wins_most_points": "Press up again and again, go sideways at a block until the way up is open, and take coins at most a few squares off the way.",
+  "our_general_player_fails_by": "It makes hardly any steps upwards in 30 s (the lit figure sinks with the field), treats sliding blocks as moving things and is carried off the lower edge with 0 coins.",
+  "advice_any_game_like_this": [
+   "If the picture drifts and leaving it is the end, first get to the far side of the drift, then collect.",
+   "If a press is one step, send many short presses in a row, not one long one.",
+   "Blocks that all move together are the ground, not enemies."
+  ]
+ },
+ {
+  "id": "cattlost",
+  "title": "Cattlost",
+  "way": "walk",
+  "genre": "other",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "cell_steps",
+  "points_from": [
+   "collect",
+   "clear"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 15,
+  "score_on_screen": true,
+  "score_words": null,
+  "danger": [
+   "none"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": false,
+  "typical_life_s": null,
+  "menu_steps": 1,
+  "control_detail": "One press is one step of one square (30 by 20 squares), holding does not repeat by itself; only the 3 by 3 squares around us are lit.",
+  "wins_most_points": "Walk the field in lanes three squares apart with many quick presses, and step aside onto everything that appears in the light; by the code all animals jump to new places every 5 s, so pace counts, not memory.",
+  "our_general_player_fails_by": "It makes a few slow steps in one corner (one press per decision), has an animal in the light in three of six pictures and scores nothing, and presses the start key in the running game.",
+  "advice_any_game_like_this": [
+   "If one press is one step, the number of steps decides: send four or five short presses per reply.",
+   "If only a small area is visible, sweep in lanes as wide as the light and go at once to anything new in it.",
+   "Where nothing can hurt us, never wait and never be careful."
+  ]
+ },
+ {
+  "id": "dodger",
+  "title": "Dodger",
+  "way": "walk",
+  "genre": "dodge",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "real_time",
+  "points_from": [
+   "survive",
+   "kill"
+  ],
+  "points_pace": "bursts",
+  "first_point_after_s": 8,
+  "score_on_screen": true,
+  "score_words": "Time: and Kills:",
+  "danger": [
+   "touch_enemy",
+   "touch_wall"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 15,
+  "menu_steps": 1,
+  "control_detail": "Hold to move, stops at once on release; fast: half a second from the start to the nearest edge, and the edge kills; eight directions.",
+  "wins_most_points": "Stay within the middle third, circle in short moves and let the chasers run into the standing balls; the score is seconds times destroyed, so a life of 60 s is worth far more than four of 15 s.",
+  "our_general_player_fails_by": "It holds an arrow until it hits the edge, mostly within 1 to 4 s, before the first enemy is even there: 0 points.",
+  "advice_any_game_like_this": [
+   "If the brief says the edge ends the game, turn back at a quarter of the width before it, and never hold a key longer than half the way to the edge.",
+   "With nothing near, stand still in the middle; move only when something approaches.",
+   "If time multiplies the points, one long life beats everything: no risks for single kills."
+  ]
+ },
+ {
+  "id": "floorthirteen",
+  "title": "Floor Thirteen",
+  "way": "walk",
+  "genre": "shooter_free",
+  "view": "scrolls_all",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "reach_goal",
+   "kill"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 15,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "shots"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "key",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 60,
+  "menu_steps": 1,
+  "control_detail": "Hold to walk, stops at once; one press fires one shot in the direction last walked; the magazine holds 8 and has to be refilled with its own key, which takes a moment; a further key must be pressed when standing at the lift.",
+  "wins_most_points": "Go through every door, look into each room for the lift and press its key there: a floor pays 100, a guard 10 and takes several hits.",
+  "our_general_player_fails_by": "It empties the magazine into the wall and seldom refills (0 of 8 in four of six pictures), and stays in the first room because the door is not recognised as a way out.",
+  "advice_any_game_like_this": [
+   "Watch a small 'n of m' number: if it stands at 0, press the refill key named in the brief before anything else.",
+   "Shoot only when somebody stands in line with us; otherwise use the time to get through the next door.",
+   "If a brief names a key for a certain place, press it each time we touch something new that does not move."
+  ]
+ },
+ {
+  "id": "genericspaceshoote",
+  "title": "Generic Space Shooter",
+  "way": "side",
+  "genre": "shooter_fixed",
+  "view": "scrolls_side",
+  "we_move_in_picture": "both",
+  "time": "real_time",
+  "points_from": [
+   "survive",
+   "kill"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 3,
+  "score_on_screen": true,
+  "score_words": "Score: (at the left Health:)",
+  "danger": [
+   "touch_enemy",
+   "shots"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 45,
+  "menu_steps": 1,
+  "control_detail": "Hold up or down, stops on release; the fire key can be held all the time; the ship stays at the left edge.",
+  "wins_most_points": "Hold fire, keep out of the line of ships and shots, and line up with the nearest harmless one; by the code 200 points a second come from the time alone, a kill brings 100 to 400.",
+  "our_general_player_fails_by": "It is good here (5100 to 8000 in a minute) because holding fire and staying alive are enough; it still clicks for a restart in the running game and lets ships hit it.",
+  "advice_any_game_like_this": [
+   "Hold fire from the start and use the movement only to keep out of lines of flight.",
+   "If the score climbs while we do nothing, staying alive is the main source: dodge first.",
+   "Fetch dropped things only if the way is free."
+  ]
+ },
+ {
+  "id": "sokoban",
+  "title": "Sokoban",
+  "way": "walk",
+  "genre": "puzzle",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "waits_for_us",
+  "points_from": [
+   "reach_goal"
+  ],
+  "points_pace": "rare",
+  "first_point_after_s": 5,
+  "score_on_screen": false,
+  "score_words": null,
+  "danger": [
+   "wrong_action"
+  ],
+  "loss_is": "nothing",
+  "restart_by": "key",
+  "restart_keeps_score": true,
+  "gets_harder": true,
+  "typical_life_s": null,
+  "menu_steps": 0,
+  "control_detail": "One press is one square; holding is of no use; boxes can only be pushed; one key undoes a step, another restarts the level; a page with a button or Enter follows each solved level.",
+  "wins_most_points": "Read the field as cells and search the shortest pushes by computer, then send them all; the first levels need 2 to 32 moves.",
+  "our_general_player_fails_by": "It walks at random and pushes the only box into a corner within 15 s, then walks on for 45 s in a level that can no longer be solved.",
+  "advice_any_game_like_this": [
+   "If nothing moves without us, take time: read the field as cells, think the whole way through, then press.",
+   "If a thing can only be pushed, never push it into a corner that is not its goal; after a mistake use undo or restart at once.",
+   "If nothing new happens after some 20 moves, restart the level instead of walking on."
+  ]
+ },
+ {
+  "id": "wandermaze",
+  "title": "Wandermaze",
+  "way": "walk",
+  "genre": "maze",
+  "view": "fixed",
+  "we_move_in_picture": "yes",
+  "time": "waits_for_us",
+  "points_from": [
+   "collect",
+   "clear"
+  ],
+  "points_pace": "steady",
+  "first_point_after_s": 3,
+  "score_on_screen": true,
+  "score_words": "Score:",
+  "danger": [
+   "wrong_action"
+  ],
+  "loss_is": "whole_game",
+  "restart_by": "click",
+  "restart_keeps_score": false,
+  "gets_harder": true,
+  "typical_life_s": 20,
+  "menu_steps": 0,
+  "control_detail": "One press is one square, holding does not repeat by itself; each square we leave becomes deadly, so going straight back is the end; nothing moves without us.",
+  "wins_most_points": "Read the board as cells, search the shortest path over free squares to the nearest good square that leaves a way out, and send the presses; no hurry is needed.",
+  "our_general_player_fails_by": null,
+  "advice_any_game_like_this": [
+   "If the brief gives colours for good, bad and blocked, read the picture as cells of these colours and search a path; never walk at random.",
+   "If nothing moves without us, think first: there is no gain in speed.",
+   "If squares we leave become deadly, never go back, and choose paths that leave open space behind the goal."
+  ]
+ }
+]
