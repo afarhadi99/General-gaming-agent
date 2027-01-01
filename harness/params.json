@@ -10,7 +10,7 @@
  "says_proof": 1,
  "still_proof": 1,
  "restart_trust": 1,
- "qwen_pages": 1,
+ "qwen_pages": 0,
  "qwen_lead": "unknown",
  "qwen_think": 1,
  "qwen_talk": 0,

@@ -195,6 +195,6 @@ class T(unittest.TestCase):
     def test_a_running_game_is_not_restarted(self):
         """Not finding ourselves is no proof that play has ended. A page that comes suddenly is, and the vision model sees pages itself."""
         old = self.restarts(lost_proof=0, panel_proof=0, restart_trust=0); new = self.restarts(); self.assertGreater(len(old), 3); self.assertLess(len(new), 3)
-        page = self.restarts("wombat xylo"); self.assertTrue(any(30 < t < 45 for t, _ in page), page); self.assertFalse(self.restarts("wombat xylo", led=True))
+        page = self.restarts("wombat xylo"); self.assertTrue(any(30 < t < 45 for t, _ in page), page); self.assertFalse(self.restarts("wombat xylo", led=True, qwen_pages=1))
 
 if __name__ == "__main__": unittest.main()
