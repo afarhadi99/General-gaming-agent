@@ -30,7 +30,7 @@ TRIAL = {"race", "platform", "launch", "lanes", "dungeon", "fight", "shooter"}
 ACT_OLD, TURN_OLD = 1.6, 40.0                      # an answer about a picture older than this many game seconds is thrown away
 COACH_EVERY, COACH_GAP, SETTLE, COACH_FLY, RENEW, BROKEN = 15.0, 6.0, .8, 8.0, 75.0, 3     # seconds between two visits of the coach, at least, and how long to let a move play out
 TALK, KEPT = 22000, 3                              # the coach's conversation: about so many tokens at most, and how many exchanges are left after a cut. The server holds 32,768 with the answer
-IDLE, BLIND, WAKE = 4.0, 15, .6                     # a program: seconds it may find nothing before the player helps out, mistakes in a row before it is dropped, and seconds of movement that end a pause
+IDLE, BLIND, WAKE = 2.5, 15, .6                     # a program: seconds it may find nothing before the player helps out, mistakes in a row before it is dropped, and seconds of movement that end a pause
 LONGEST, TAIL = 1500, 1600                         # ms: the longest program that is played to its end, and how long an open hold lasts
 
 def address():
@@ -302,6 +302,7 @@ class Pilot:
         if not m: return
         rest = text[m.end():].strip(); word = re.sub(r"[^a-z]", "", rest[:12].lower())
         if self.auto and (word.startswith("keep") or rest.strip("` \n") == self.auto.text): self.auto_on, self.auto_t, self.resting = True, t, None; return
+        if word.startswith("keep"): return                                          # there is none to keep
         self.resting = None
         if not rest or word.startswith("none") or self.broken >= BROKEN: self.auto_on = False; return
         fence = re.search(r"(?s)```[a-z]*\n(.*?)(?:```|$)", rest); code = (fence[1] if fence else rest).strip("\n"); odd = ""
@@ -337,14 +338,14 @@ class Pilot:
             elif self.blind >= BLIND: self.crash(err); return None
         except autopilot.Wrong as err: self.crash(err); return None
         if line.strip().lower() == "done": self.auto_on = False; self.said = "your program said done"; return None
-        if not line.strip() and t - when > IDLE and (not any(self.auto.found.values()) or t - when > 3 * IDLE): self.said = f"running, but it has returned nothing to play for {t - when:.0f} s, so the player plays instead"; return None
+        if not line.strip() and t - when > IDLE and (not any(self.auto.found.values()) or t - when > 10): self.said = f"running, but it has returned nothing to play for {t - when:.0f} s, so the player plays instead"; return None
         self.alive = t if t - self.moved < 1 else self.alive; self.until = self.must = t; self.why = f"program: {line[:50] or 'as before'}"
         if not line.strip() or line == old and line.startswith("hold") and ";" not in line and t - when < 1.0: return (None,)      # the same hold is still running
         ops = allowed(understand(line), self.rule); p = self.a.prog(); box = self.view()
         if not ops: self.crash(autopilot.Wrong(f"not a line of commands: {line[:40]}")); return None
         must = compile(ops, p, lambda x, y: (box[0] + min(999, max(0, x)) * box[2] / 1000, box[1] + min(999, max(0, y)) * box[3] / 1000), self.a.brief.avoid)
         if not p.steps: return (None,)
-        if len(ops) > 1 or ops[0][0] in ("drag", "type") or ops[0][0] in ("click", "tap") and p.ms > 200: self.busy = t + must / 1000
+        if len(ops) > 1 or ops[0][0] in ("drag", "type") or ops[0][0] in ("click", "tap") and p.ms > 200: self.busy = t + (must - (200 if ops[-1][0] == "hold" and p.steps[-1]["duration_ms"] == TAIL else 0)) / 1000
         self.auto_sent = (line, t); p.free = True; self.note(ops, t); return (p,)
 
     # ---- questions ------------------------------------------------------------------------------------------------------------------------

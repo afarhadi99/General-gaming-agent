@@ -1,0 +1,6 @@
+# picture: 4
+basket = me(like(500, 800, 65, 90))
+falling = [o for o in moving() if o.y > 290 and o.y < 780 and o.left > 230 and o.right < 770 and o != basket]
+if not falling: return ""
+o = max(falling, key=lambda o: o.y)
+return f"hold mouse {o.x} 800"

@@ -1,0 +1,7 @@
+# picture: 2
+ship = me(moving())
+room = gap_down((102, 102, 102), 300)
+if not room: return "tap Space"
+if not ship: return "hold Space 150; wait 50"
+if soon(ship).y > room.y: return hold("Space")
+return hold()

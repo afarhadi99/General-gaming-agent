@@ -1,0 +1,12 @@
+# picture: 5
+bat = me(like(660, 560, 95, 20))
+balls = [b for b in like(378, 580, 12, 14) if b.y > 100]
+if not bat: return ""
+if not balls: return "tap Space"
+b = balls[0]
+aim = soon(b).x
+if b.vy > 50:
+    aim = b.x + b.vx * (bat.y - b.y) / b.vy
+    if aim > 735: aim = 1470 - aim
+    if aim < 265: aim = 530 - aim
+return hold(toward(bat, (aim, bat.y), 15))

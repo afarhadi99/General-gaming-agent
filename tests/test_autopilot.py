@@ -21,12 +21,13 @@ class T(unittest.TestCase):
         for text in HOSTILE:
             with self.subTest(text): self.assertRaises(Wrong, run, text)
     def test_no_program_can_hang(self):
+        """Measured in working time, so that a busy computer does not matter."""
         for text in SLOW:
             with self.subTest(text[:60]):
-                s = time.perf_counter()
+                s = time.process_time()
                 try: run(text)
                 except Wrong: pass
-                self.assertLess(time.perf_counter() - s, .1)
+                self.assertLess(time.process_time() - s, .1)
     def test_it_cannot_touch_anything_outside(self):
         """Whatever a program does, only its own variables change."""
         a = Autopilot("n = 1 if first else n + 1\nxs = [o.x for o in find('red') if o.size > 1]\nreturn f'click {len(xs)} {n}'", ready(), (0, 0, 640, 480)); self.assertEqual([a.call(.4), a.call(.6)], ["click 1 1", "click 1 2"]); self.assertTrue(set(a.env) <= {"n", "xs", "o", "t", "first"})

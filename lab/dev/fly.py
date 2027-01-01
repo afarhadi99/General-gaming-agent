@@ -6,6 +6,7 @@ A program that uses like(x, y, w, h) names the picture its boxes were drawn on i
 seed 10 in which nobody plays. It is made once and kept in runs/fly/ (the small .jpg there shows what the coach sees, with its grid).
     python lab/dev/fly.py lab/dev/programs/new --look trex 6.5          makes that picture, to draw the boxes on
 The coach's first answer comes after --first seconds, each later one ("keep") after --think seconds, and nobody else plays: no actor, no skill.
+Only the key that starts the game is pressed every other second while the program does not play, as the actor would.
 For each run: points, their share of the one-minute target, the share of the time in which the program played, games lost, and how it ended.
 --harness plays another copy of harness/, for comparing. --pics saves a picture every two seconds, --say prints what the program saw and sent."""
 import argparse, base64, json, os, re, sys, time
@@ -29,8 +30,12 @@ class Coach:
         tag, s.asked = s.asked[0], None; text = f"SCREEN: the game\nMODE: live\nACT: wait 100\nCODE: " + ("keep" if s.sent else f"\n```\n{s.program}\n```"); s.sent = True; return tag, text
 
 class Nobody(skills.Skill):
-    name = "nobody"
-    def step(self): self.why = "the program is not running"; return None
+    """In place of the actor, who would read the page: while the program does not play, press what starts the game, every other second."""
+    name = "nobody"; last = -9.0
+    def step(self):
+        b = self.a.brief; t = self.eye.t; self.why = "the program is not running"; key = next((k for k in [*b.start, *(k for g, k in b.again if g == "key")]), None)
+        if key is None or t - self.last < 2: return None
+        self.last = t; p = self.a.prog().tap(key, 100, 100); p.free = True; return p
 
 def picture(browser, game, at):
     """(the picture, the part of it that the coach sees) after `at` seconds of seed 10 without a player."""
@@ -47,14 +52,14 @@ def fly(browser, game, program, seed, seconds=o.seconds, watch=None, seen=None):
         if o.pics and obs.elapsed_s >= shots[0] * o.every: Path(o.pics).mkdir(parents=True, exist_ok=True); (Path(o.pics) / f"{game}-{seed}-{shots[0]:03}.jpg").write_bytes(obs.image); shots[0] += 1
         fresh = a.last_t is None
         if fresh: a.new_game(obs.info); a.last_t = obs.elapsed_s; a.skill = a.skill if a.skill.name == "model" else model_player.Model(a); a.skill.filler = Nobody(a); a.coach.watch = lambda t: None; ended = a.game_over; seen and setattr(a.pilot, 'shown', lambda: (cv2.resize(cv2.imdecode(np.frombuffer(seen[0], np.uint8), cv2.IMREAD_COLOR), (a.eye.img.shape[1], a.eye.img.shape[0]), interpolation=cv2.INTER_AREA), seen[1])); a.game_over = lambda: (n.update(lost=n["lost"] + 1), ended())
-        s = time.perf_counter(); r = step(obs, tools); ms = 1000 * (time.perf_counter() - s); on = "program:" in a.note and a.pilot.auto_on; n["all"] += 1; n["flown"] += on
+        s = time.process_time(); r = step(obs, tools); ms = 1000 * (time.process_time() - s); on = "program:" in a.note and a.pilot.auto_on; n["all"] += 1; n["flown"] += on
         if on: n["slow"] = max(n["slow"], ms)
         p = a.pilot
         if watch: watch(obs.elapsed_s, obs.image, [float(v) for v in p.view()])
         if p.said and (not said or said[-1][1] != p.said): said.append((round(obs.elapsed_s, 1), p.said))
         if o.say:
-            seen = " ".join(f"{k if isinstance(k, str) else 'c'}:{len(v[1])}" + (f"[{v[1][0].x:.0f},{v[1][0].y:.0f} {v[1][0].w:.0f}x{v[1][0].h:.0f} v{v[1][0].vx:.0f},{v[1][0].vy:.0f}]" if v[1] else "") for k, v in p.auto.past.items()) if p.auto else ""
-            me = getattr(p.auto, "told", None) and p.auto.told() or ""; print(f"{obs.elapsed_s:5.1f} {a.note[:70]:70} {seen} {me}")
+            found = " ".join(f"{k if isinstance(k, str) else 'c'}:{len(v[1])}" + (f"[{v[1][0].x:.0f},{v[1][0].y:.0f} {v[1][0].w:.0f}x{v[1][0].h:.0f} v{v[1][0].vx:.0f},{v[1][0].vy:.0f}]" if v[1] else "") for k, v in p.auto.past.items()) if p.auto else ""
+            me = f"me {p.auto.mine[1].x:.0f},{p.auto.mine[1].y:.0f}" if p.auto and getattr(p.auto, "mine", None) else ""; print(f"{obs.elapsed_s:5.1f} {a.note[:70]:70} {found} {me}")
         return r
     a.step = one; r = arena.play(browser, game, a, seconds, seed); return r, n, said
 
