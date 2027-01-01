@@ -60,6 +60,15 @@ def read_ahead(folders, piece=32 * 2 ** 20, ahead=float(os.environ.get("AHEAD_GB
         while on[0]:
             time.sleep(60)
             if on[0]: say(f"read ahead {done[0] / 1e9:.0f} GB so far, the server has {loaded(len(big), log)} of {len(big)} files{memory()}")
+    def tidy():
+        """The server means to throw a file out of memory once it is loaded, but still holds on to it at that moment, so all of them stay and push out what comes next. We do it again when it is two files on."""
+        gone, end = 0, time.time() + 1800
+        while gone < len(big) and time.time() < end:
+            now = loaded(len(big), log)
+            for f in big[gone:now if now == len(big) else max(gone, now - 1)]:
+                fd = os.open(f, os.O_RDONLY); os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED); os.close(fd); gone += 1
+            time.sleep(1)
+    threading.Thread(target=tidy, daemon=True).start()
     threading.Thread(target=tell, daemon=True).start()
     try:
         with ThreadPoolExecutor(8) as pool:
