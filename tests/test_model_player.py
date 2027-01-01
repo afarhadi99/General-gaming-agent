@@ -72,6 +72,20 @@ class T(unittest.TestCase):
             t = .2 * i; a.eye.see(pic(i), t); a.jpeg = pic(i); on and on(a, t); a.pilot.step(a.jpeg, t)
         return [q for q in asked], a.pilot
     words = staticmethod(lambda body: body["messages"][-1]["content"][-1]["text"]); shots = staticmethod(lambda m: sum(p["type"] == "image_url" for p in m["content"]) if isinstance(m["content"], list) else 0)
+    def test_a_skill_has_to_prove_itself(self):
+        """qwen_lead "prove": our skill starts. Without points the model takes its place soon; where points come steadily, nobody interrupts."""
+        def play(points, sees=True, last=200, controls="Left and right arrows move the basket.", goal="Catch the falling apples in the basket. Score is points.", timed=False, restarts=()):
+            a = Agent(); a.params["qwen_lead"] = "prove"; a.new_game({"description": goal, "controls": controls}); a.pilot.link = type("L", (), {"up": True, "where": None})(); a.coach = Coach(a); w = a.watcher; w.timed = timed; c = a.coach; first = c.kind; who = []
+            class Mine: seen = 1e9 if sees else -99.0; label, starts, v, ups, downs, flips, total = 3, 0, 1, 5, 0, [], 9
+            w.mine = Mine(); a.last_restart = -99.0
+            for i in range(last * 5):
+                if i / 5 in restarts: a.last_restart = i / 5
+                w.points += points(i * .2, c.now == first); a.eye.t = i * .2; c.watch(i * .2); who.append(c.now)
+            return first, who
+        when = lambda who: who.index("model") / 5 if "model" in who else None; first, who = play(lambda t, own: 0); self.assertNotIn(first, ("model", "unknown", "wander")); self.assertTrue(24 < when(who) < 28, when(who))
+        self.assertTrue(44 < when(play(lambda t, own: 0, sees=False)[1]) < 48); self.assertIsNone(when(play(lambda t, own: 10 * (int(t * 5) % 15 == 0))[1]))
+        once = play(lambda t, own: 10 * own * (int(t * 5) == 50))[1]; self.assertTrue(85 < when(once) < 100, when(once))                                # one point early on: both get their turn
+        self.assertIsNone(when(play(lambda t, own: 0, sees=False, timed=True, last=90)[1])); self.assertIsNotNone(when(play(lambda t, own: 0, sees=False, timed=True, last=90, restarts=(20, 40, 60, 80))[1]))      # staying alive is the proof
     def test_the_coach_keeps_one_conversation(self):
         n = [0]
         def answer(k, body): n[0] += k == "coach"; return f"SCREEN: visit {n[0]}\nPLAN: go on\nMODE: live" if k == "coach" else "hold ArrowLeft"
