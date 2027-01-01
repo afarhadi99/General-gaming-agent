@@ -159,12 +159,13 @@ def play(browser, gid, agent, seconds=60, seed=0, out=None, live=None, record=Fa
     program, pending, lands, last, history = [], None, 0, {}, []
     also = None; best, curve, refused, waits, crashes, tools_used = 0.0, [], [], [], [], {}
 
+    placed = False
     def inputs(new):
-        nonlocal held
+        nonlocal held, placed
         k0, b0, x0, y0 = held; k1, b1, x1, y1 = new
         for b in b0 - b1: page.mouse.up(button=b)
         for k in k0 - k1: page.keyboard.up(k)
-        if (x0, y0) != (x1, y1): page.mouse.move(x1, y1)
+        if (x0, y0) != (x1, y1) or b1 - b0 and not placed: page.mouse.move(x1, y1); placed = True      # the browser doesn't know that we start in the middle: a first click there went nowhere. In the competition the first move always goes out
         for k in k1 - k0: page.keyboard.down(k)
         for b in b1 - b0: page.mouse.down(button=b)
         if new != held:
