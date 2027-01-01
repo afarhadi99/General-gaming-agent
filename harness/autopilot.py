@@ -66,7 +66,7 @@ def same(a, b):
     if not (isinstance(a, Thing) and isinstance(b, Thing)): return a is b
     return a is b or abs(a.x - b.x) <= max(4, .5 * max(a.w, b.w)) and abs(a.y - b.y) <= max(4, .5 * max(a.h, b.h)) and .2 < (a.size + 1) / (b.size + 1) < 5
 
-STATEMENTS = (ast.Assign, ast.AugAssign, ast.If, ast.For, ast.Return, ast.Pass, ast.Break, ast.Continue)
+STATEMENTS = (ast.Assign, ast.AugAssign, ast.If, ast.For, ast.Return, ast.Pass, ast.Break, ast.Continue, ast.Expr)
 MATHS = {"abs": abs, "round": lambda v: round(v), "int": lambda v: int(v), "sqrt": lambda v: math.sqrt(max(0, v)), "sign": lambda v: (v > 0) - (v < 0), "min": min, "max": max, "len": len,
          "floor": lambda v: math.floor(v), "ceil": lambda v: math.ceil(v), "hypot": lambda a, b: math.hypot(a, b), "sum": lambda *v: sum(v), "any": lambda v: any(v), "all": lambda v: all(v)}
 KEPT = ("find", "len", "min", "max", "abs")     # names that cannot be given to a variable. The others can: "me = me()" is fine, for a name before ( is always the function
@@ -201,8 +201,18 @@ class Autopilot:
                     except Next: continue
                     except Break: break
             elif isinstance(q, ast.Return): raise Done(s.value(q.value) if q.value else "")
+            elif isinstance(q, ast.Expr): s.alone(q.value, q is body[-1])
             elif isinstance(q, ast.Break): raise Break()
             elif isinstance(q, ast.Continue): raise Next()
+    def alone(s, v, last):
+        """A line that is only a value. names.append(thing) fills a list, a text in the last line is what it wants to return, anything else does nothing."""
+        if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and v.func.attr == "append" and isinstance(v.func.value, ast.Name) and len(v.args) == 1:
+            old = s.env.get(v.func.value.id)
+            if not isinstance(old, (list, tuple)): raise Wrong(f"{v.func.value.id} is not a list")
+            if len(old) >= 200: raise Wrong("the list is too long")
+            s.env[v.func.value.id] = [*old, s.value(v.args[0])]
+        elif last and isinstance(v, ast.Constant) and isinstance(v.value, str) and v.value.strip(): raise Done(v.value)
+        elif not isinstance(v, ast.Constant): s.value(v)
     def put(s, to, v):
         if isinstance(to, ast.Name):
             if to.id in KEPT or len(s.env) > 80: raise Wrong(f"cannot set {to.id}")
@@ -347,7 +357,7 @@ class Autopilot:
     def paint(s, colour, img):
         """Which pixels have this colour: a name, or three numbers."""
         if isinstance(colour, str):
-            if colour.lower() not in follow.HUES: raise Wrong(f"colour {colour[:20]} is not known: use three numbers")
+            if colour.lower() not in follow.HUES: raise Missing(f"colour {colour[:20]} is not known: use three numbers. find() looks for colours, not for words")
             return follow.paint(cv2.cvtColor(img, cv2.COLOR_BGR2HSV), [colour.lower()])
         c = np.array([max(0, min(255, s.number(v))) for v in s.many(colour)])
         if len(c) != 3: raise Wrong("a colour has three numbers")

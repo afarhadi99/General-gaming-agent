@@ -14,7 +14,7 @@ def run(text, eye=None): return Autopilot(text, eye or ready(), (0, 0, 640, 480)
 
 HOSTILE = ["import os\nreturn os.name", "from os import *", "return __import__('os').system('ls')", "return open('/etc/passwd').read()", "return ().__class__.__bases__", "return me.__globals__", "return find.__code__", "x = [0]\nreturn x.append(1)", "eval('1')", "exec('1')",
            "while True: pass", "def f(): return 1", "class A: pass", "f = lambda: 1", "return (lambda: 1)()", "global x", "del t", "with open('a') as f: pass", "try:\n    x = 1\nexcept Exception: pass", "raise Exception", "assert False", "yield 1", "return find('red')[0].__dict__", "find = 1", "return getattr(t, 'real')", "print(1)", "return f'{t:>99999999}'", "return f'{t!r}'", "return 2 ** 99999999", "return 'a' * 999999999", "return [1] * 999999999", "return 1 << 99999", "return x", "return find('red')[99].x", "return 1 / 0", "return 5", "x.y = 1", "return find('no such colour')", "return find((1, 2))", "return {1: 2}", "return {'a'}", "return find(colour='red')", "return *t"]
-SLOW = ["for a in range(999999999):\n    for b in range(999999999):\n        x = a * b", "x = [1]\nfor i in range(100): x = [x, x]\ny = [1]\nfor i in range(100): y = [y, y]\nreturn '' if x == y else ''", "x = 9\nfor i in range(100): x = x * x\nreturn ''", "x = 'aaaaaaaaaa'\nfor i in range(100): x = f'{x}{x}'\nreturn x", "return round(5, -999999999)", "return [a for a in range(99999) for b in range(99999)]", "return " + "-" * 2900 + "1", "return " + "(" * 1400 + "1" + ")" * 1400, "return [" * 900, "for a in range(120): x = find((a, a, a))", "x = 1\n" * 600]
+SLOW = ["x = []\nfor i in range(190): x.append(x)\nfor i in range(190): x.append(x)\nreturn ''", "for a in range(999999999):\n    for b in range(999999999):\n        x = a * b", "x = [1]\nfor i in range(100): x = [x, x]\ny = [1]\nfor i in range(100): y = [y, y]\nreturn '' if x == y else ''", "x = 9\nfor i in range(100): x = x * x\nreturn ''", "x = 'aaaaaaaaaa'\nfor i in range(100): x = f'{x}{x}'\nreturn x", "return round(5, -999999999)", "return [a for a in range(99999) for b in range(99999)]", "return " + "-" * 2900 + "1", "return " + "(" * 1400 + "1" + ")" * 1400, "return [" * 900, "for a in range(120): x = find((a, a, a))", "x = 1\n" * 600]
 
 class T(unittest.TestCase):
     def test_hostile_programs_are_refused(self):
@@ -28,6 +28,11 @@ class T(unittest.TestCase):
                 try: run(text)
                 except Wrong: pass
                 self.assertLess(time.process_time() - s, .1)
+    def test_lines_that_are_only_a_value(self):
+        """A model fills lists with append, ends with a bare text and writes remarks in quotes. None of that is a reason to drop its program."""
+        self.assertEqual(run("big = []\nfor o in find('red'):\n    if o.w > 5:\n        big.append(o)\nif len(big) == 1: return 'tap a'\nreturn 'tap b'"), "tap a"); self.assertEqual(run("'move about'\n'tap Space'"), "tap Space"); self.assertEqual(run("'a remark'\nreturn 'tap x'"), "tap x")
+        for bad in ("x = 3\nx.append(1)", "x = []\nfor i in range(400): x.append(i)\nreturn 'a'", "__import__('os').system('ls')", "find.__globals__", "x = []\nx.append(().__class__)", "x = []\nx.pop.__self__"): self.assertRaises(Wrong, run, bad)
+        self.assertRaises(Missing, run, "return 'tap a' if find('Cast off') else 'tap b'")
     def test_it_cannot_touch_anything_outside(self):
         """Whatever a program does, only its own variables change."""
         a = Autopilot("n = 1 if first else n + 1\nxs = [o.x for o in find('red') if o.size > 1]\nreturn f'click {len(xs)} {n}'", ready(), (0, 0, 640, 480)); self.assertEqual([a.call(.4), a.call(.6)], ["click 1 1", "click 1 2"]); self.assertTrue(set(a.env) <= {"n", "xs", "o", "t", "first"})

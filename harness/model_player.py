@@ -88,7 +88,7 @@ class Link:
                 body = {"model": self.where["name"], **make()}; text, thought = self.post(body, 60 if kind == "coach" else 8)
                 if kind == "coach" and not text:                                    # it thought until its answer was cut off: let it finish from there, without thinking
                     self.stats["cut"] = self.stats.get("cut", 0) + 1; last = body["messages"][-1]["content"]; last[-1] = {"type": "text", "text": last[-1]["text"] + (f"\n\nWhat you have worked out so far (not finished):\n{thought[-3000:]}" if thought else "") + "\n\nAnswer now, in exactly the lines asked for."}
-                    text = self.post({**body, "temperature": 0, "max_tokens": 700, "chat_template_kwargs": {"enable_thinking": False}}, 30)[0]
+                    text = self.post({**body, "temperature": 0, "max_tokens": 1200, "chat_template_kwargs": {"enable_thinking": False}}, 30)[0]
                 self.fails = 0; self.stats["answered"] += 1; self.stats["seconds"] += time.time() - t; self.times[kind] = self.times[kind][-499:] + [round(time.time() - t, 2)]
             except Exception as e:
                 self.fails += 1; self.stats["failed"] += 1; self.stats["error"] = f"{type(e).__name__}: {e}"[:120]
