@@ -16,21 +16,26 @@ LIMIT, LOOKS, LONG = 3000, 8, 120           # steps and different searches allow
 FIELDS = ("x", "y", "w", "h", "vx", "vy", "size", "still", "left", "right", "top", "bottom")
 LOST = .5                                   # when a search misses things on the move, they are taken to go on as they did, for so many seconds at most
 DELAY = .3                                  # seconds until what a program returns can be seen in the picture
-GUIDE = """CODE is for every game that moves by itself (dodging, shooting, catching, steering, jumping, flying, clicking what pops up): the player needs half a second for a
-move, a program plays five times a second. In such a game write one in your very first answer, and improve it in the next ones. Write "none", "keep", or a program
-between ``` lines. It looks like Python, but only this exists: assignments, if / elif / else, for ... in, return, + - * / // %, comparisons, and, or, not, lists,
+GUIDE = """CODE is for every game that moves by itself (dodge, shoot, catch, steer, jump, fly, click what pops up). The player needs half a second for a move, a program plays
+five times a second. In such a game write one in your very first answer, and mend it in the next ones. Write "none", "keep", or a program between ``` lines. It looks
+like Python, but only this exists: assignments, if / elif / else, for ... in, return, + - * / // %, comparisons, and, or, not, lists, [x for x in list if ...],
 f-strings. No import, def, while or methods. Variables keep their values from call to call; `first` is True in the very first one, `t` counts seconds.
-See (all in the 0 to 999 units of the picture; every thing has x y (its middle) w h left right top bottom, vx vy (speed a second), still (seconds without moving)):
-  like(x, y, w, h)    everything that looks like what is in this box (middle, size) on the newest picture you were given. The surest way: use it for us, enemies, goods
-  find("red")  find((250, 40, 40))   things of a colour, biggest first          moving()   what moves          things()   everything
-  me(like(...))       which of these we are          me()   the thing that obeys our keys. Both are None if unknown
-  gap_down(colour or list, x)   the biggest free stretch in the column x (its y is the middle)       gap_across(colour or list, y)   the same in the row y
-  down(colour, x)  across(colour, y)   the stretches of that colour there, biggest first: across("grey", 800)[0].x is the middle of a grey road
-Judge:  nearest(list, a)  furthest(list, a)  dist(a, b)  soon(a, 0.3) = a where it will be then  eta(a, b) = seconds until they touch, 99 if never
-  min(list, key=lambda o: o.y)  max  sorted  len abs round sqrt random(a, b)  every(2) = True once in 2 seconds  since = seconds since our last tap or click
-Act:    toward(a, b)  away(a, b)  dodge(us, dangers, goal)   the direction keys for that, as text       hold(keys, "Space", ...)   holds them all and lets go of others
-Return hold(...) or one line of commands as above, "" to go on as before, or "done" to hand back. What you return shows .3 seconds later: aim at soon(a), and after a
-tap wait for since > .3. Searches may find nothing: test before you use .x. Examples: a diver collects pearls and shuns jellyfish; a seal must be under the next ball.
+SEE. Numbers are the 0 to 999 of the picture. A thing has x y (its middle) w h left right top bottom, vx vy (speed a second) and still (seconds without moving).
+  like(x, y, w, h)   all that looks like what is in this box (middle, size) on the newest picture you were given. The surest way to find us, enemies, goods: draw the
+                     box closely. If you send a changed program later, keep the numbers of boxes that worked
+  find("red")  find((250, 40, 40))   things of a colour, biggest first         moving()  what moves now         things()  everything
+  me(like(...))      which of these we are        me()   the thing that obeys our keys. None while unknown
+  gap_down(what, x)  the biggest free stretch in the column x, what being a colour or a list (.y is its middle)      gap_across(what, y)   the same in the row y
+  down(colour, x)  across(colour, y)   the stretches of a colour there, biggest first: across("grey", 800)[0].x is the middle of a grey road
+JUDGE. nearest(list, a)  furthest(list, a)  dist(a, b)  soon(a, 0.3) = a as it will be then  eta(a, b) = seconds until they touch, 99 if never
+  min(list, key=lambda o: o.y)  max  sorted  len  abs  round  sqrt  random(a, b)  every(2) = True once in 2 seconds  since = seconds since our last tap or click
+ACT. toward(a, b)  away(a, b)  dodge(us, dangers, goal) give direction keys as text. hold(keys, "Space") holds them and lets go of all others. hold() lets go of all
+Return hold(...) or a line of commands as above, "" to go on as before, "done" to hand back. Good to know:
+- What you return shows .3 seconds later. Aim at soon(a), jump when eta(us, a) < 0.6, start to turn or brake early, and after a tap wait for since > 0.3.
+- Flying by taps: if us.bottom + max(us.vy, 0) * 0.2 > gap.y + 30 and since > 0.3: return "tap Space" (we sink fast, so tap early).
+- A search may find nothing: test before you use .x. Signs and counters look like things: leave them out by place (o.y > 100) or by o.still < 3.
+- The program rests by itself on a game over page and goes on after it. If it finds nothing, the player plays. So write only the playing, no menus.
+Two examples, a diver who collects pearls and shuns jellyfish, and a seal that must be under the ball which comes down next:
 ```
 us = me(like(480, 620, 60, 50))
 jelly = like(300, 210, 70, 90) + like(810, 400, 40, 40)
@@ -42,7 +47,7 @@ return hold(dodge(us, jelly, nearest(pearls, us)))
 seal = find("blue")
 if not seal: return ""
 balls = [b for b in moving() if b != seal[0]]
-if not balls: return "wait 100"
+if not balls: return hold()
 ball = max(balls, key=lambda b: b.y)
 return hold(toward(seal[0], soon(ball), 20))
 ```"""
@@ -105,7 +110,7 @@ class Look:
         """How much it is like ours, 0 to 1: the colours count most, the outline a little, for figures turn and wave their arms."""
         a, b = s.outline, s.form(mask, x, y, w, h); return float(np.minimum(s.hist, s.colours(codes, x, y, w, h)).sum()) * (.5 + .5 * float(np.minimum(a, b).sum() / (np.maximum(a, b).sum() + 1e-6)))
     def find(s, img, hints=()):
-        """Everything of about its size and colours, the most alike first. At the edge of the picture a part is enough, and near the hints, where one is expected, less likeness."""
+        """Everything of about its size and colours, the most alike first. At the edge of the picture a part is enough, and if there is none at all, something less alike near the hints, where one is expected."""
         H, W = img.shape[:2]; out = []; codes = s.code(img); mask = s.lut[codes]
         for x, y, w, h, a in s.boxes(img):
             edge = x - w / 2 < 2 or y - h / 2 < 2 or x + w / 2 > W - 2 or y + h / 2 > H - 2; low = .15 if edge else .45
@@ -118,10 +123,13 @@ class Look:
             y, x = int(ys[i] * s.zoom + s.zoom // 2), int(xs[i] * s.zoom + s.zoom // 2)
             if all(abs(x - q[0]) > .5 * s.w or abs(y - q[1]) > .5 * s.h for q in spots): spots.append((x, y))
             if len(spots) > 11: break
+        weak = []
         for x, y in spots:
             if any(abs(x - q[1]) < .5 * (s.w + q[3]) and abs(y - q[2]) < .5 * (s.h + q[4]) for q in out): continue
             fit = s.fit(codes, mask, x, y, s.w, s.h)
-            if fit > s.like + .1 and p[int(y / s.zoom), int(x / s.zoom)] > .6 * s.peak or fit > .6 * s.like and any(abs(x - u) < 1.2 * s.w and abs(y - v) < 1.2 * s.h for u, v in hints): out.append((-fit, float(x), float(y), s.w, s.h))
+            if fit > s.like + .1 and p[int(y / s.zoom), int(x / s.zoom)] > .6 * s.peak: out.append((-fit, float(x), float(y), s.w, s.h))
+            elif fit > .6 * s.like and any(abs(x - u) < 1.5 * s.w and abs(y - v) < 1.5 * s.h for u, v in hints): weak.append((-fit, float(x), float(y), s.w, s.h))
+        out = out or weak[:1]
         return [q[1:] for q in sorted(out)]
     def peaks(s, img):
         """How much more of its colours there is in a window of its size than in the ring around it, for every place. Big things are looked at in half the detail."""
@@ -356,7 +364,7 @@ class Autopilot:
             try: look = Look(img, view[0] / k + key[0] * q[0], view[1] / k + key[1] * q[1], max(3, key[2] * q[0]), max(3, key[3] * q[1]))
             except Wrong as e: raise Wrong(f"like{key}: {e}")
             s.looks[key] = look
-        hints = [((s.view[0] + q.x * s.view[2] / 1000) / k, (s.view[1] + q.y * s.view[3] / 1000) / k) for q in (s.ahead(p, s.eye.t - p.t) for p in s.past.get("like" + str(key), (0, []))[1] if p.n > 1 and s.eye.t - p.t < .7)][:6]
+        hints = [((s.view[0] + q.x * s.view[2] / 1000) / k, (s.view[1] + q.y * s.view[3] / 1000) / k) for p in s.past.get("like" + str(key), (0, []))[1][:6] if p.n > 1 and s.eye.t - p.t < .7 for q in (s.ahead(p, s.eye.t - p.t), p)]
         out = s.seen("like" + str(key), lambda: [tuple(v * k for v in q) for q in look.find(s.eye.img, hints)])
         for o in out: o.home = Thing(*key)
         return sorted(out, key=lambda o: o.still > 3)      # what never moves (a sign, a counter) comes last

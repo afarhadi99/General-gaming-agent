@@ -33,7 +33,7 @@ class Nobody(skills.Skill):
     """In place of the actor, who would read the page: while the program does not play, press what starts the game, every other second."""
     name = "nobody"; last, n = -9.0, 0
     def step(self):
-        b = self.a.brief; t = self.eye.t; self.why = "the program is not running"; keys = [*b.start, *(k for g, k in b.again if g == "key")][:2] or ["Enter", "Space"]
+        b = self.a.brief; t = self.eye.t; self.why = "the program is not running"; keys = [*b.start, *(k for g, k in b.again if g == "key")][:2] or ["Enter"]
         if t - self.last < 2: return None
         self.n += 1; key = keys[self.n % len(keys)]
         self.last = t; p = self.a.prog().tap(key, 100, 100); p.free = True; return p
