@@ -12,7 +12,14 @@ Switches in params.json, each off until it has been measured:
   qwen_mouse    the coach makes the moves itself only if its move is made with the mouse; with keys, many quick moves win
   qwen_eyes     the coach gets colours as numbers and what its program's searches found, and a broken program goes back to it at once
   qwen_lesson   after a loss it writes one line, cause and change; the last three stay in both prompts
-  qwen_tactics  short rules for this way of playing (tactics.py)             qwen_calm     no blind clicks of ours on a page that moves (agent.py)
+  qwen_tactics  1: short rules for this way of playing (tactics.py)          qwen_calm     no blind clicks of ours on a page that moves (agent.py)
+                2: rules for this kind of game instead, and one line for the time left
+  qwen_idle     a program of the coach that says nothing, or earns nothing, gives the game back to the actor, and the coach hears why
+  qwen_quick    the next question leaves together with a short move, not one reply later: an answer every .4 s instead of every .6 s
+  qwen_whole    where the picture can stand still, a list of commands is played to its end, waits included, and the next picture is taken after it
+  qwen_clear    clearer words: how long to hold, when the mouse is of use, what the last command was, how old the notes are. Where the brief
+                steers with keys only, commands that just move the pointer are left out
+Whatever is switched on, diary holds what the two said and why a program ended (tests/trace_whole.py writes it down).
 Without an address nothing here does anything, and the agent plays exactly as it does without this file.
 
 The idea of a fast actor beside a slow coach, the command line and the turns mode come from public Kaggle notebooks (see
@@ -20,7 +27,7 @@ THIRD_PARTY_NOTICES.md). The code is our own."""
 import base64, json, os, queue, re, threading, time, urllib.request
 from pathlib import Path
 import cv2, numpy as np
-import autopilot, skills, tactics
+import autopilot, finder, skills, tactics
 
 # Who plays is decided in coach.py. LEAD: kinds of game where the model starts. TRIAL: our own skill starts, and if we can read the score the
 # model gets an equal turn, after which points decide. In every other kind the model is a guest, asked in only when our skill earns nothing.
@@ -30,7 +37,10 @@ TRIAL = {"race", "platform", "launch", "lanes", "dungeon", "fight", "shooter"}
 ACT_OLD, TURN_OLD = 1.6, 40.0                      # an answer about a picture older than this many game seconds is thrown away
 COACH_EVERY, COACH_GAP, SETTLE, COACH_FLY, RENEW, BROKEN = 15.0, 6.0, .8, 8.0, 75.0, 3     # seconds between two visits of the coach, at least, and how long to let a move play out
 TALK, KEPT = 22000, 3                              # the coach's conversation: about so many tokens at most, and how many exchanges are left after a cut. The server holds 32,768 with the answer
+IDLE, BLIND, WAKE = 2.5, 15, .4                     # a program: seconds it may find nothing before the player helps out, mistakes in a row before it is dropped, and how long a pause lasts at least
 LONGEST, TAIL = 1500, 1600                         # ms: the longest program that is played to its end, and how long an open hold lasts
+WHOLE, CALM = 4000, 20.0                           # ms: the same where the picture can stand still, and for how many seconds we trust that it can
+SILENT, SPEECHLESS, BARREN = 1.6, 6.0, 20.0        # seconds a program may say nothing until the actor plays meanwhile, until it is paused, and that it may earn nothing where the score can be read
 
 def address():
     """Where the model is, or None."""
@@ -78,7 +88,7 @@ class Link:
                 body = {"model": self.where["name"], **make()}; text, thought = self.post(body, 60 if kind == "coach" else 8)
                 if kind == "coach" and not text:                                    # it thought until its answer was cut off: let it finish from there, without thinking
                     self.stats["cut"] = self.stats.get("cut", 0) + 1; last = body["messages"][-1]["content"]; last[-1] = {"type": "text", "text": last[-1]["text"] + (f"\n\nWhat you have worked out so far (not finished):\n{thought[-3000:]}" if thought else "") + "\n\nAnswer now, in exactly the lines asked for."}
-                    text = self.post({**body, "temperature": 0, "max_tokens": 700, "chat_template_kwargs": {"enable_thinking": False}}, 30)[0]
+                    text = self.post({**body, "temperature": 0, "max_tokens": 1200, "chat_template_kwargs": {"enable_thinking": False}}, 30)[0]
                 self.fails = 0; self.stats["answered"] += 1; self.stats["seconds"] += time.time() - t; self.times[kind] = self.times[kind][-499:] + [round(time.time() - t, 2)]
             except Exception as e:
                 self.fails += 1; self.stats["failed"] += 1; self.stats["error"] = f"{type(e).__name__}: {e}"[:120]
@@ -114,6 +124,10 @@ def understand(text):
         if name == "hold" and not words and nums and len(rest[0]) == 1: words, nums = [rest[0]], nums[1:]
         need = {"click": 2, "rclick": 2, "move": 2, "drag": 4, "wait": 1}.get(name, 0)
         if name in ("click", "rclick", "move", "drag", "wait", "tap", "hold") and len(nums) >= need and (need or words): out.append([name, words, nums])
+    if not out:                                                                       # only the name of a key, or "hold" without one
+        w = text.strip().strip("`'\".").split()
+        if len(w) == 1 and len(w[0]) > 1 and all(key(q) for q in w[0].split("+")): out.append(["hold", w, [300.0]])
+        elif re.match(r"(?i)\s*hold\b\W*$", text): out.append(["wait", [], [100.0]])
     return out
 
 NAMED = {"space": "Space", "spacebar": "Space", "space bar": "Space", "enter": "Enter"}
@@ -132,7 +146,11 @@ def allowed(ops, rule):
             if parts: out.append([name, parts, n if not (mouse and len(n) >= 2 and name == "hold") else n[2:]])
         elif not (mouse and name in ("click", "rclick", "move", "drag")): out.append([name, words, n])
     return out
-def compile(ops, prog, place, avoid=()):
+def keys_only(b):
+    """Does the brief steer with keys and give the mouse nothing to do but press buttons?"""
+    return bool(b.dirs) and not any(str(k).startswith("@") for k in b.dirs.values()) and not b.point and not re.search(r"\b(?:mouse|pointer|cursor|aim|drag|swipe|touch|finger)", b.text.lower())
+def open_hold(ops): return bool(ops) and ops[-1][0] == "hold" and len(ops[-1][2]) in (0, 2)      # it goes on until the next answer
+def compile(ops, prog, place, avoid=(), longest=LONGEST):
     """Commands to a Program. place turns model coordinates into screen pixels. Returns the milliseconds that must not be cut short."""
     lim = lambda v, a, b: int(max(a, min(b, v)))
     for i, (name, words, n) in enumerate(ops):
@@ -154,8 +172,8 @@ def compile(ops, prog, place, avoid=()):
             if len(n) >= 2: at, n = place(n[0], n[1]), n[2:]
             if keys or button:
                 if n or not last: prog.hold(keys, lim(n[0], 50, 3000) if n else 300, at, button)
-                else: must = prog.ms; prog.hold(keys, TAIL, at, button); return min(must + 200, LONGEST)      # goes on until the next answer
-    return min(prog.ms, LONGEST)
+                else: must = prog.ms; prog.hold(keys, TAIL, at, button); return min(must + 200, longest)      # goes on until the next answer
+    return min(prog.ms, longest)
 
 # ---- what the model is shown -------------------------------------------------------------------------------------------------------------
 def playfield(img):
@@ -195,6 +213,11 @@ ACTOR = f"""You play a browser game you have never seen, from pictures of the sc
 
 Follow the brief and your coach's notes. On a title, menu, pause or game over page, get back into play: click its button or press the key it names. Aim at the middle of things. If your last commands changed nothing, do something else. In fast games send short programs of 300 to 800 ms and end with a hold without MS: it lasts until your next answer. In games of single steps use tap.
 Answer with one line of commands and nothing else."""
+OLD_WAY = "In fast games send short programs of 300 to 800 ms and end with a hold without MS: it lasts until your next answer. In games of single steps use tap."
+CLEAR = """In fast games send one or two commands, 600 ms at most: the rest of a long list is played blind. A hold without MS at the end goes on until your next answer, up to 1.6 s: that is for walking, driving or firing on. Where the length of a press decides, as with thrust, flapping, jumping or anything that runs on while a key is down, always give MS, 100 to 300, look at what came of it, and let go in between. In games of single steps use tap; tap KEY N presses it N times, five times a second.
+move only moves the mouse pointer. Use mouse commands only if the brief gives the mouse something to do, or to click a button of a page. Press the key that starts the game once, then look before you go on. Words like "tap to restart" that still stand there after you did it, while things move, are decoration: each further click throws the running game away. Play on.
+The last line of the list of commands is the one you sent just now: it may still be running. Your coach's notes are some seconds old: where the picture says something else, trust the picture."""
+assert OLD_WAY in ACTOR
 COACH = f"""You coach a player of a browser game neither of you has seen before. You get pictures of the last seconds, the newest last, the brief, your earlier notes, and what the last commands changed. Work out the rules and how to earn more. The score is the best value reached in ten minutes, so after a loss start again at once.
 
 {HELP}
@@ -213,6 +236,13 @@ CODE: none, keep, or a program
 
 {autopilot.GUIDE}"""
 
+OLD_ACT = "ACT: one line of commands to play now"
+CLEAR_ACT = "ACT: one line of commands to play now. It is played only in turns. In live write none: the player acts by itself"
+CLEAR_COACH = """The player answers every half second, sees one picture, thinks about nothing, and reads only your LEARNED and PLAN. Write orders it can follow: which key, for how many ms, at which sight, and when to let go. "Be careful" helps nobody. If it did the same thing again and again without earning anything, name that thing and say what to do instead.
+"""
+assert OLD_ACT in COACH and "Answer in exactly these lines:" in COACH
+ACTOR_CLEAR, COACH_CLEAR = ACTOR.replace(OLD_WAY, CLEAR), COACH.replace(OLD_ACT, CLEAR_ACT).replace("Answer in exactly these lines:", CLEAR_COACH + "\nAnswer in exactly these lines:")
+
 class Pilot:
     """Plays from the model's answers."""
     LINKS = {}                                                     # one connection for all games: threads must not pile up
@@ -222,9 +252,14 @@ class Pilot:
         self.link = self.LINKS[w["url"]] if w else None
         self.notes, self.mode, self.log, self.old, self.scores = {}, "live", [], [], []; self.coached = self.until = self.must = self.moved = -99.0; self.move = None; self.box, self.boxed = None, 0; self.ran = None; self.alive = -9.0; self.big = 0.0; self.why = ""; self.mistakes = 0
         self.auto, self.auto_on, self.auto_t, self.auto_sent, self.broken, self.said = None, False, -99.0, ("", -9.0), 0, ""
+        self.who, self.looks, self.resting, self.blind, self.busy, self.began = finder.Finder(a.eye), {}, None, 0, -99.0, -99.0      # which thing we are, what the coach pointed at, and a program that is paused
         self.waiting = 0.0; on = lambda k: bool(a.params.get(k)); self.talks, self.befores, self.dudding = on("qwen_talk"), on("qwen_before"), on("qwen_duds"); self.changing, self.mousing, self.eyes, self.lessoned = on("qwen_changes"), on("qwen_mouse"), on("qwen_eyes"), on("qwen_lesson"); self.rule = limits(a.brief)
-        self.seen, self.fell, self.lessons, self.mend, self.mends = None, None, [], False, 0; self.hints = {k: "How such games are played, as a rule:\n" + "\n".join("- " + q for q in tactics.lines(a.brief, k == "act")) if on("qwen_tactics") else "" for k in ("act", "coach")}
+        self.seen, self.fell, self.lessons, self.mend, self.mends = None, None, [], False, 0; self.tactics = int(a.params.get("qwen_tactics") or 0); self.hints = {k: tactics.hint(a.brief, k == "act") if self.tactics == 2 else "How such games are played, as a rule:\n" + "\n".join("- " + q for q in tactics.lines(a.brief, k == "act")) if self.tactics else "" for k in ("act", "coach")}
         self.talk, self.saying, self.last, self.before, self.earlier, self.dead, self.at = [], None, None, None, None, [], (None, None)
+        self.idling, self.quick, self.wholes, self.clear = on("qwen_idle"), on("qwen_quick"), on("qwen_whole"), on("qwen_clear"); self.keyed = self.clear and keys_only(a.brief); self.diary, self.stood, self.look, self.spoke, self.began = [], -99.0, .5, -9.0, -9.0
+    def write(self, who, text):
+        """For people who want to know what happened. Nothing here reads it."""
+        if len(self.diary) < 5000: self.diary.append((round(self.a.eye.t, 1), who, str(text)[:3000]))
 
     # ---- every reply --------------------------------------------------------------------------------------------------------------------
     def step(self, jpeg, t):
@@ -237,25 +272,39 @@ class Pilot:
         self.last = (t, jpeg)
         if not self.old or t - self.old[-1][0] > .9: self.old = [q for q in self.old if q[0] > t - 9] + [(t, jpeg)]
         if self.boxed < 40 and t * 5 % 5 < 1: self.boxed += 1; b = playfield(e.full); self.box = b if self.boxed == 1 else None if b is None or self.box is None else (min(b[0], self.box[0]), min(b[1], self.box[1]), max(b[0] + b[2], self.box[0] + self.box[2]) - min(b[0], self.box[0]), max(b[1] + b[3], self.box[1] + self.box[3]) - min(b[1], self.box[1]))
+        if e.change > .3: self.stood = -99.0                               # another page
+        elif e.news <= .00004 and t > .5: self.stood = t                   # the picture can stand still: nothing runs away while we act
         self.moved = t if e.news > .0004 else self.moved; self.listen(t); self.call_coach(jpeg, t); wait = self.mode == "turns" and t - self.coached < TURN_OLD + 10
+        if self.a.brief.dirs: self.who.look(finder.pushed(self.a))
+        if self.resting is not None: self.wake(t)
         if self.auto_on and not self.move:
             got = self.fly(t)
             if got is not None: return True, got[0]
         if self.move:                                                      # a new program: play it from its start
-            ops, self.move = self.move, None; p = self.a.prog(); box = self.view(); must = compile(ops, p, lambda x, y: (box[0] + min(999, max(0, x)) * box[2] / 1000, box[1] + min(999, max(0, y)) * box[3] / 1000), self.a.brief.avoid)
-            if p.steps: self.until, self.must = t + .2 + p.ms / 1000, t + .2 + must / 1000; p.free = True; self.note(ops, t); self.waiting = 0.0; self.alive = t; return True, p
+            ops, self.move = self.move, None; p = self.a.prog(); box = self.view(); calm = t - self.stood < CALM; whole = self.wholes and calm; must = compile(ops, p, lambda x, y: (box[0] + min(999, max(0, x)) * box[2] / 1000, box[1] + min(999, max(0, y)) * box[3] / 1000), self.a.brief.avoid, WHOLE if whole else LONGEST); self.look = .05 if whole and must > 400 else .5
+            if p.steps:
+                self.until, self.must = t + .2 + p.ms / 1000, t + .2 + must / 1000; p.free = True; self.note(ops, t); self.waiting = 0.0; self.alive = t
+                if self.quick and not calm and not wait and must <= 300 and e.change < .5 and self.in_play(ops) and self.link.free("act"): self.link.ask("act", (self.game, "act", t), self.actor_question(jpeg, t))
+                return True, p
         if wait: self.alive = t; self.why = "waiting for the coach's move"; return True, None        # nothing else may touch the game
-        if self.link.free("act") and t > self.must - .5: self.link.ask("act", (self.game, "act", t), self.actor_question(jpeg, t))
+        if self.link.free("act") and t > self.must - self.look: self.link.ask("act", (self.game, "act", t), self.actor_question(jpeg, t))
         if t < self.until - .2: self.why = "playing on"; return True, None
         self.waiting += e.dt; return self.waiting < .5, None                # no answer yet: the skill fills in
+    def in_play(self, ops):
+        """Only commands for playing: no click, and no key that starts a game. After those we look first."""
+        b = self.a.brief; start = {*b.start, *(k for g, k in b.again if g == "key")} - set(b.both); return all(o[0] in ("hold", "tap", "move", "wait") and not any(key(q) in start for w in o[1] for q in w.split("+")) for o in ops)
     def view(self): return self.box or (0, 0, self.a.eye.W, self.a.eye.H)
     def listen(self, t):
         got = self.link.answer("act")
         if got and got[0][0] is self.game and self.mode == "live":
-            ops = allowed(understand(got[1]), self.rule); self.mistakes += not ops
+            ops = allowed(understand(got[1]), self.rule); self.mistakes += not ops; self.write("actor", got[1][:200])
+            if self.keyed and any(o[0] == "move" for o in ops):
+                ops = [o for o in ops if o[0] != "move"]
+                if not ops: self.log = self.log[-7:] + [[t, "move", -1.0]]
             if ops and t - got[0][2] < ACT_OLD and t > self.must - .25: self.move = ops; self.why = got[1].splitlines()[0][:60]
         got = self.link.answer("coach")
         if got and got[0][0] is self.game and got[1]:
+            self.write("coach", f"(asked at {got[0][2]:.1f}) {got[1]}"); self.heard = got[0][2]
             f = {m[1].upper(): m[2].strip()[:500] for m in re.finditer(r"(?im)^\W*(SCREEN|SCORE|LEARNED|PLAN|MODE|ACT|LESSON)\W*:\s*(.*)$", got[1])}
             if not f: self.mistakes += 1; self.saying = None; return
             if self.talks and self.saying: self.talk.append({**self.saying, "answer": got[1][:3000]}); self.saying = None
@@ -267,10 +316,10 @@ class Pilot:
     def remember(self, t, pics):
         """Keep the last pictures before everything changed, until the coach has seen them."""
         if pics and (self.before is None or t - self.before[0] > 4): self.before = (t, pics)
-    coachings = 0
+    coachings = 0; heard = 0.0; same = 0                                      # same: how often the newest commands were sent in a row
     def lost(self):
         """The agent says that the game is over. It notices a second or two after the fact."""
-        t = self.a.eye.t
+        t = self.a.eye.t; self.who.forget()
         if self.befores: self.remember(t, [q for q in self.old if t - 4 < q[0] < t - 1][-2:])
         if self.lessoned and (self.fell is None or t - self.fell > 4): self.fell = t; self.big = 1.0                # the coach should hear of it soon
     def screen(self):
@@ -289,7 +338,7 @@ class Pilot:
         if self.dudding:
             self.settle(self.earlier, self.at[0]); self.earlier = self.ran; self.at = (self.at[1], self.screen())      # the lists of the screens on which the last two were sent
         if self.ran: self.log = self.log[-7:] + [self.ran]
-        self.ran = [t, "; ".join(" ".join([o[0], *([o[1]] if isinstance(o[1], str) else o[1]), *(f"{v:g}" for v in o[2])]) for o in ops)[:120], 0.0]
+        old = self.ran; self.ran = [t, "; ".join(" ".join([o[0], *([o[1]] if isinstance(o[1], str) else o[1]), *(f"{v:g}" for v in o[2])]) for o in ops)[:120], 0.0]; self.same = self.same + 1 if old and old[1] == self.ran[1] else 1
 
     # ---- the coach's small programs (autopilot.py) -----------------------------------------------------------------------------------------
     def take_code(self, text, t):
@@ -297,27 +346,64 @@ class Pilot:
         m = re.search(r"(?im)^\W*CODE\W*?:", text)
         if not m: return
         rest = text[m.end():].strip(); word = re.sub(r"[^a-z]", "", rest[:12].lower())
-        if self.auto and (word.startswith("keep") or rest.strip("` \n") == self.auto.text): self.auto_on, self.auto_t = True, t; return
+        if self.auto and (word.startswith("keep") or rest.strip("` \n") == self.auto.text): self.spoke, self.began = (self.spoke, self.began) if self.auto_on else (t, t); self.auto_on, self.auto_t, self.resting = True, t, None; return
+        if word.startswith("keep"): return                                          # there is none to keep
+        self.resting = None
         if not rest or word.startswith("none") or self.broken >= BROKEN: self.auto_on = False; return
-        fence = re.search(r"(?s)```[a-z]*\n(.*?)(?:```|$)", rest); code = (fence[1] if fence else rest).strip("\n")
-        try: new = autopilot.Autopilot(code, self.a.eye, self.view()); new.call(t); new.calls, new.env, new.start = 0, {}, None; new.text = code.strip("` \n"); self.mends = 0; self.auto, self.auto_on, self.auto_t, self.auto_sent, self.said = new, True, t, ("", -9.0), "accepted"
+        fence = re.search(r"(?s)```[a-z]*\n(.*?)(?:```|$)", rest); code = (fence[1] if fence else rest).strip("\n"); odd = ""
+        try:
+            new = autopilot.Autopilot(code, self.a.eye, self.canvas(), self)
+            try: new.call(t)
+            except autopilot.Missing as e: odd = str(e)                            # it may be fine as soon as there is something to see
+            new.calls, new.env, new.start, new.sent = 0, {}, None, []; new.text = code.strip("` \n"); self.mends = 0 if not new.warning else self.mends; self.auto, self.auto_on, self.auto_t, self.auto_sent, self.blind, self.busy, self.began = new, True, t, ("", t), 0, -99.0, t; self.said = "accepted" + (f", but {new.warning or odd}" if new.warning or odd else ""); self.spoke = t; self.write("program", self.said + ":\n" + new.text)
+            if new.warning and self.eyes and self.mends < 2: self.mend, self.mends = True, self.mends + 1
         except autopilot.Wrong as e: self.crash(e)
+    def canvas(self): return self.seen[2] if self.seen else self.view()                     # a program's numbers belong to the picture it was written for, also if we cut out another part later
+    def shown(self):
+        """The picture the coach drew its boxes on, as small as the eye's, and the part of it that it saw."""
+        if not self.seen: return None
+        e = self.a.eye; img = cv2.imdecode(np.frombuffer(self.seen[1], np.uint8), cv2.IMREAD_COLOR); return cv2.resize(img, (e.img.shape[1], e.img.shape[0]), interpolation=cv2.INTER_AREA), self.seen[2]
+    def drop(self, why, t):
+        """A program that runs but brings nothing. It is gone, so that "keep" cannot bring it back, and the coach sees it once more with the reason."""
+        self.write("program", why); self.said = f"your program was stopped: {why}. The player plays. Write another one, or none. This was it:\n{self.auto.text}"; self.auto, self.auto_on, self.resting = None, False, None
+        if self.mends < 2: self.mend, self.mends = True, self.mends + 1
     def crash(self, e):
+        self.write("program", f"dropped: {e}")
         if self.eyes and self.mends < 2: self.mend, self.mends = True, self.mends + 1          # it may repair it at once, but not for ever
-        self.broken += 1; self.said = f"your program was dropped: {e}"; self.auto, self.auto_on = None, False
+        self.broken += 1; self.said = f"your program was dropped: {e}"; self.auto, self.auto_on, self.resting = None, False, None
+    def wake(self, t):
+        """A program that was paused goes on by itself as soon as the game moves again."""
+        e = self.a.eye                                                         # at the first movement: in some games the first second decides
+        if self.auto and self.mode == "live" and e.news > .0004 and e.change < .5 and t - self.resting > WAKE: self.auto_on, self.resting, self.auto_sent, self.said, self.began = True, None, ("", t), "accepted", t
     def fly(self, t):
         """One call of the program. (what to play,) or None when it hands back to the actor."""
         e = self.a.eye
-        if t - self.auto_t > RENEW or e.change > .5 or t - self.moved > 2.5: self.auto_on = False; self.said = "your program was paused: " + ("you did not renew it" if t - self.auto_t > RENEW else "the picture changed completely" if e.change > .5 else "nothing moved any more"); return None
-        try: line = self.auto.call(t)
+        if t - self.auto_t > RENEW: self.auto_on = False; self.said = "your program was paused: you did not renew it"; self.write("program", self.said); return None
+        if e.change > .5 or t - max(self.moved, self.began) > 2.5: self.auto_on, self.resting = False, t; self.said = "your program is paused until the game moves again: " + ("the picture changed completely" if e.change > .5 else "nothing moved any more"); self.write("program", self.said); return None
+        if t < self.busy - .05: self.alive = t; return (None,)                       # several commands in one line are played to their end
+        old, when = self.auto_sent
+        try: line = self.auto.call(t); self.blind = 0; self.said = self.said if not self.said.startswith("running, but") else "accepted"
+        except autopilot.Missing as err:
+            self.blind += 1; self.said = f"running, but {err}"; line = ""
+            if self.blind >= BLIND and not any(v[1] for v in self.auto.past.values()): self.blind = 0
+            elif self.blind >= BLIND: self.crash(err); return None
         except autopilot.Wrong as err: self.crash(err); return None
-        if line.strip().lower() == "done": self.auto_on = False; self.said = "your program said done"; return None
-        self.alive = t; self.until = self.must = t; self.why = f"program: {line[:50] or 'as before'}"; old, when = self.auto_sent
+        if line.strip().lower() == "done": self.auto_on = False; self.said = "your program said done"; self.write("program", self.said); return None
+        if self.idling:
+            w = self.a.watcher
+            if not line.strip() and open_hold(allowed(understand(old), self.rule)): line = old                                   # "go on as before" means that the key stays down
+            self.spoke = t if line.strip() else self.spoke
+            if t - self.spoke > SPEECHLESS: self.drop(f"it returned nothing for {SPEECHLESS:.0f} seconds, so nobody played. Perhaps its searches find nothing", t); return None
+            if w.sure and not w.doubtful and w.mine and t - w.mine.seen < 4 and t - max(self.began, w.changed) > BARREN: self.drop(f"it earned nothing for {BARREN:.0f} seconds", t); return None
+            if t - self.spoke > SILENT: return None                                # it is waiting for something: the actor plays until it speaks again
+        if not line.strip() and t - when > IDLE and (not any(self.auto.found.values()) or t - when > 10): self.said = f"running, but it has returned nothing to play for {t - when:.0f} s, so the player plays instead"; return None
+        self.alive = t if t - self.moved < 1 else self.alive; self.until = self.must = t; self.why = f"program: {line[:50] or 'as before'}"
         if not line.strip() or line == old and line.startswith("hold") and ";" not in line and t - when < 1.0: return (None,)      # the same hold is still running
-        ops = allowed(understand(line), self.rule); p = self.a.prog(); box = self.view()
+        ops = allowed(understand(line), self.rule); p = self.a.prog(); box = self.auto.view
         if not ops: self.crash(autopilot.Wrong(f"not a line of commands: {line[:40]}")); return None
-        compile(ops, p, lambda x, y: (box[0] + min(999, max(0, x)) * box[2] / 1000, box[1] + min(999, max(0, y)) * box[3] / 1000), self.a.brief.avoid)
+        must = compile(ops, p, lambda x, y: (box[0] + min(999, max(0, x)) * box[2] / 1000, box[1] + min(999, max(0, y)) * box[3] / 1000), self.a.brief.avoid)
         if not p.steps: return (None,)
+        if len(ops) > 1 or ops[0][0] in ("drag", "type") or ops[0][0] in ("click", "tap") and p.ms > 200: self.busy = t + (must - (200 if ops[-1][0] == "hold" and p.steps[-1]["duration_ms"] == TAIL else 0)) / 1000
         self.auto_sent = (line, t); p.free = True; self.note(ops, t); return (p,)
 
     # ---- questions ------------------------------------------------------------------------------------------------------------------------
@@ -329,11 +415,15 @@ class Pilot:
         ways = [f"press {v}" if k == "key" else f"click {(v[0] - box[0]) * 1000 / box[2]:.0f} {(v[1] - box[1]) * 1000 / box[3]:.0f}" for k, v in w.ways()[:4]] if said else []
         return out + (f"\nThe page seems to say: {', '.join(said)[:80].lower()}" if said else "") + (f". It offers: {'; '.join(ways)}" if ways else "")
     def past(self):
+        if self.clear:
+            say = lambda q: "left out: this game is played with keys" if q[2] < 0 else "nothing changed" if q[2] < .0005 else f"{100 * q[2]:.1f}% of the picture changed"; now = self.a.eye.t; rows = [f"  {q[0]:.1f}s: {q[1]} -> {say(q)}" for q in self.log[-6:]]
+            if self.ran: rows.append(f"  {self.ran[0]:.1f}s: {self.ran[1]} -> " + ("sent just now, not in the picture yet" if now - self.ran[0] < .3 else ("still running, " if now < self.until else "") + say(self.ran) + " so far"))
+            return f"Commands so far, the newest last. Now it is {now:.1f}s.\n" + "\n".join(rows) + (f"\nYou have sent the last one {self.same} times in a row. If that earned nothing, do something else now." if self.same > 5 else "") if rows else "No commands yet."
         rows = [f"  {q[0]:.0f}s: {q[1]} -> {'nothing changed' if q[2] < .0005 else f'{100 * q[2]:.1f}% of the picture changed'}" for q in self.log[-6:]]; return "Last commands:\n" + "\n".join(rows) if rows else "No commands yet."
     def actor_question(self, jpeg, t):
-        notes = "\n".join(f"{k}: {self.notes[k]}" for k in ("SCREEN", "LEARNED", "PLAN") if k in self.notes)
-        text = "\n".join(q for q in (self.brief(t), "Notes from your coach:\n" + notes if notes else "", self.past(), self.duds(), self.learnt(), self.hints["act"], "The picture is now. Your commands:") if q)
-        box = self.box; return lambda: dict(messages=[{"role": "system", "content": ACTOR}, {"role": "user", "content": [show(jpeg, box), {"type": "text", "text": text}]}], temperature=0, max_tokens=60, stop=["\n"], chat_template_kwargs={"enable_thinking": False})
+        notes = "\n".join(f"{k}: {self.notes[k]}" for k in ("SCREEN", "LEARNED", "PLAN")[self.clear:] if k in self.notes); head = f"Notes from your coach, about the game {t - self.heard:.0f} s ago:\n" if self.clear else "Notes from your coach:\n"
+        text = "\n".join(q for q in (self.brief(t), head + notes if notes else "", self.past(), self.duds(), self.learnt(), self.hints["act"], self.clock(t, True), "The picture is now. Your commands:") if q)
+        box = self.box; return lambda: dict(messages=[{"role": "system", "content": ACTOR_CLEAR if self.clear else ACTOR}, {"role": "user", "content": [show(jpeg, box), {"type": "text", "text": text}]}], temperature=0, max_tokens=60, stop=["\n"], chat_template_kwargs={"enable_thinking": False})
     def call_coach(self, jpeg, t):
         """Regularly, soon after the picture changed completely, and in turns as soon as the last move has played out."""
         since = t - self.coached; self.big = max(self.big, self.a.eye.change)
@@ -343,21 +433,20 @@ class Pilot:
         hue = lambda o: f" colour ({', '.join(str(int(v)) for v in o.color[::-1])})" if self.eyes else ""; things = [f"{o.w * k / box[2]:.0f}x{o.h * k / box[3]:.0f} at {(o.x - box[0]) * k / box[2]:.0f},{(o.y - box[1]) * k / box[3]:.0f}" + (f" moving {o.vx * k / box[2]:.0f},{o.vy * k / box[3]:.0f} a second" if o.age and abs(o.vx) + abs(o.vy) > 9 else "") + hue(o) for o in e.track()[:9]]
         talk = self.talked() if self.talks else []; seen = seen[-2:] if talk else seen      # what it saw earlier is in the conversation already
         story = f"The whole picture changed, or the game was lost, {t - self.before[0]:.0f} s ago. The first {len(self.before[1])} pictures are from just before that. Look at them: what went wrong, or what was completed? Put the cause, and how to avoid it, in LEARNED." if self.before and t - self.before[0] < 20 else ""
-        text = "\n".join(q for q in (self.brief(t) if not talk else f"Played {t:.0f} s, {max(0, self.a.length - t):.0f} s left." + self.page(), "Your last notes:\n" + "\n".join(f"{k}: {v}" for k, v in self.notes.items()) if self.notes and not talk else "", story, "Scores you read: " + ", ".join(self.scores) if self.scores else "", self.past(), self.duds(), self.learnt(), self.hints["coach"] if not talk else "", f"We lost the game {t - self.fell:.0f} s ago. Add one more line after LEARNED:\nLESSON: the cause; what to do differently" if self.fell is not None else "", self.looked(), "Your program: " + (("running" if self.auto_on else self.said) + "\n" + self.auto.text if self.auto else self.said or "none"), "Things found by a simple program (width x height at x,y): " + "; ".join(things) if things else "", ("Then pictures" if story else "Pictures") + f" from {', '.join(f'{t - q[0]:.0f} s ago' for q in seen[:-1]) + ' and ' if len(seen) > 1 else ''}now."))
+        text = "\n".join(q for q in (self.brief(t) if not talk else f"Played {t:.0f} s, {max(0, self.a.length - t):.0f} s left." + self.page(), "Your last notes:\n" + "\n".join(f"{k}: {v}" for k, v in self.notes.items()) if self.notes and not talk else "", story, "Scores you read: " + ", ".join(self.scores) if self.scores else "", self.past(), self.duds(), self.learnt(), self.hints["coach"] if not talk else "", self.clock(t), f"We lost the game {t - self.fell:.0f} s ago. Add one more line after LEARNED:\nLESSON: the cause; what to do differently" if self.fell is not None else "", self.looked(), "Your program: " + ((self.said.replace("accepted", "running") if self.auto_on else self.said) + "\n" + self.auto.text if self.auto else self.said or "none"), "Things found by a simple program (width x height at x,y): " + "; ".join(things) if things else "", ("Then pictures" if story else "Pictures") + f" from {', '.join(f'{t - q[0]:.0f} s ago' for q in seen[:-1]) + ' and ' if len(seen) > 1 else ''}now."))
         pics = (self.before[1] if story else []) + seen; self.before = self.fell = None
         if self.changing and self.seen and self.seen[0] > t - 60: pics = pics + [(self.seen[0], self.seen[1], jpeg)]; text += f" The last picture is made by a program: in colour what changed since {t - self.seen[0]:.0f} s ago, the rest dark."
-        self.seen = (t, jpeg); crop = self.box; now = {"pics": pics, "crop": crop, "text": text, "each": int(min(box[2], box[3]) / max(box[2], box[3]) * 1024) + 20};      # each: about the tokens one picture takes, a 32nd of 1024 pixels squared
+        self.seen = (t, jpeg, box); crop = self.box; now = {"pics": pics, "crop": crop, "text": text, "each": int(min(box[2], box[3]) / max(box[2], box[3]) * 1024) + 20};      # each: about the tokens one picture takes, a 32nd of 1024 pixels squared
         self.saying = now if self.talks else None
         # It thinks until it is cut off and then has to answer, at some 140 tokens a second. With 3200 every answer took half a minute, and a game was over before it had a plan.
         think = 3200 if not self.a.params.get("qwen_think") else 600 if not self.coachings else 1800 if story or "We lost the game" in text or self.stuck() else 1200; self.coachings += 1
-        make = lambda: dict(messages=[{"role": "system", "content": COACH}, *(m for q in talk for m in ({"role": "user", "content": told(q)}, {"role": "assistant", "content": q["answer"]})), {"role": "user", "content": told(now)}], temperature=.6, top_p=.95, max_tokens=think, chat_template_kwargs={"enable_thinking": True})
+        make = lambda: dict(messages=[{"role": "system", "content": COACH_CLEAR if self.clear else COACH}, *(m for q in talk for m in ({"role": "user", "content": told(q)}, {"role": "assistant", "content": q["answer"]})), {"role": "user", "content": told(now)}], temperature=.6, top_p=.95, max_tokens=think, chat_template_kwargs={"enable_thinking": True})
         self.link.ask("coach", (self.game, "coach", t), make)
+    def clock(self, t, few=False): return tactics.clock(self.a.brief, t, self.a.length - t, few) if self.tactics == 2 else ""
     def learnt(self): return "What earlier losses taught us:\n" + "\n".join("- " + q for q in self.lessons) if self.lessons else ""
     def looked(self):
         """What the searches of its program found in the last picture: a search that finds nothing, or the whole background, is a mistake it cannot see by itself."""
-        if not (self.eyes and self.auto and self.auto.past): return ""
-        name = lambda q: q if isinstance(q, str) else f"({', '.join(str(int(v)) for v in q[::-1])})"; row = lambda q, v: f"  {name(q)}: {len(v)} found" + (", biggest " + "; ".join(f"{o.w:.0f}x{o.h:.0f} at {o.x:.0f},{o.y:.0f}" for o in sorted(v, key=lambda o: -o.size)[:3]) if v else "")
-        return "What your program's searches found last:\n" + "\n".join(row(q, v) for q, (_, v) in list(self.auto.past.items())[-6:])
+        return "What your program's searches found last:\n" + self.auto.report() if self.eyes and self.auto and self.auto.past else ""
     def talked(self):
         """The conversation so far. Too long: only the last exchanges stay, without their pictures, and the brief and the newest notes are told again."""
         size = sum(q["each"] * len(q["pics"]) + (len(q["text"]) + len(q["answer"])) // 3 for q in self.talk)

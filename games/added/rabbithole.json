@@ -1,0 +1,19 @@
+{
+ "human": 50,
+ "human10": 200,
+ "repo": "alexdantas/ludum-dare-29",
+ "commit": "d46dea9575fbccc9083f48a7b6d1d5e6e4c44296",
+ "entry": "index.html",
+ "title": "Rabbit Hole",
+ "genre": "Platformer",
+ "link": "https://github.com/alexdantas/ludum-dare-29/blob/d46dea9575fbccc9083f48a7b6d1d5e6e4c44296/index.html",
+ "description": "Walk right, fall down the rabbit hole and search the cave below for stars. Spikes, falling too far out of sight and losing all health end the game; fires hurt unless you land on them from above. Score is 5 points per star in the current game, shown at the bottom right.",
+ "controls": "Enter starts from the menu. Left and Right arrows or A and D walk, Up or W jumps and holding it jumps higher, Shift held while walking runs. Space does nothing. Clicking the upper half of the picture jumps, holding the mouse in the lower half runs to that side. After Game Over press Enter or click, then Enter on the menu.",
+ "read": "typeof game==='object'&&game.data?Number(game.data.score)||0:0",
+ "viewport": [
+  640,
+  700
+ ],
+ "patch": [],
+ "group": "added"
+}

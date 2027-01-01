@@ -1,0 +1,19 @@
+{
+ "human": 12000,
+ "human10": 1000000,
+ "repo": "BeatAPI/awesome-ai-games",
+ "commit": "45f779be5b1fc6bfa5e305bff86ceef6ca29eb54",
+ "entry": "games/aegis-tower-defense/index.html",
+ "title": "Aegis Grid TD",
+ "genre": "Strategy",
+ "link": "https://github.com/BeatAPI/awesome-ai-games/tree/45f779be5b1fc6bfa5e305bff86ceef6ca29eb54/games/aegis-tower-defense",
+ "description": "Enemies come in waves along a path from the left to the right edge. Build towers beside the path to destroy them. Every kill brings gold. Every enemy that gets through costs one of 15 core points; at 0 the game is over. Score is 100 points times the wave number for every enemy destroyed in the current game.",
+ "controls": "The game starts at once and the waves come by themselves. Click a free square beside the path to build the chosen tower; nothing happens without enough gold. Click Laser (50), Frost (70, slows enemies) or Nova (90, hits all around it) at the top right to choose the tower. After a loss, click the field to start again.",
+ "read": "Number(score)||0",
+ "viewport": [
+  960,
+  660
+ ],
+ "patch": [],
+ "group": "added"
+}

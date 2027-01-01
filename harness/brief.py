@@ -25,14 +25,14 @@ class Brief:
         self.first, self.again, self.avoid, self.confirm, self.uses, self.point, self.ways, self.both = [], [], [], [], [], set(), {}, set()      # first and again: moves that start a game, and start one after a loss
         self.said = self.tidy(self.controls); self._read()
         for clause in re.split(r"[.;]|, (?=[a-z]+ (?:key|arrow|button|to\b))", self.said): self._clause(clause)
-        if re.search(r"\barrow keys?\b|\barrows\b", (self.goal + " " + self.said).lower()) and not self.dirs and not self.fire_dirs: self.dirs = dict(ARROWS)
+        if (re.search(r"\barrow keys?\b", (self.goal + " " + self.said).lower()) or re.search(r"(?<!shoot )(?<!fire )(?<!three )(?<!two )(?<!your )\barrows\b(?! (?:fly|hit|left|you have|per|a round|in the quiver))", self.said.lower())) and not self.dirs and not self.fire_dirs: self.dirs = dict(ARROWS)      # a bow has arrows, too
         if not self.dirs and re.search(r"\bWASD\b", self.said): self.dirs = dict(WASD)
         self._finish(low)
         self.mouse = bool(re.search(r"\bclicks?\b|\bmouse\b|\bdrag\b|\btap\b", low))
         self.click_start = any(u[0] == "click" and u[2] & {"start"} for u in self.uses); self.clicks_act = bool(re.search(r"(?:left[- ])?click(?:s|ing)? (?!play|start|replay|try|new)|\bto drop\b|button to fire|hold (?:the )?left", low)) and bool(self.point - {"move", "scroll"})
         self.start = list(dict.fromkeys(self.start)); spare = [k for k in self.other if k not in self.start + ["Escape", "Tab", "p", "m"]]
         self.act = self.fire or self.jump or ("Space" if "Space" in self.other else spare[0] if spare else None)      # the key to use when nobody says what it does
-        self.mash = self.has(r"as fast as|\bmash|\brapid|\bin turn\b|\balternat|\brepeatedly|\bquickly\b"); self.types = self.has(r"\btype\b|\bletter keys\b") and not self.dirs
+        self.mash = self.has(r"as fast as|\bmash|\brapid|\bin turn\b|\balternat|\brepeatedly|\bquickly\b"); self.types = (self.has(r"\btype\b") or self.has(r"\bletter keys\b") and not (self.act or self.fire or self.jump)) and not self.dirs
         self.likes = self._colors(r"\b(?:collect|eat|grab|catch|gather|pick up|take|touch|get|reach|follow|on)\b"); self.shuns = [c for c in self._colors(r"\b(?:avoid|dodge|not touch|don't touch|never touch|away from|beware of|escape)\b")]
         self.kind, self.others = kinds.choose(self)      # kinds.py weighs every sign in the text and the controls; `others` are worth trying when the first gets nowhere
         if self.kind == "flap" and not self.jump: self.jump = self.act if self.act and self.act[0] != "@" and "hold" not in self.point else "@click"

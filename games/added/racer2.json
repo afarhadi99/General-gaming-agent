@@ -6,8 +6,8 @@
  "title": "racer (js13k)",
  "genre": "Racing",
  "link": "https://github.com/js13kGames/games/tree/main/games/racer",
- "description": "Race against other cars on a winding road, seen from behind the car. Leaving the road or hitting another car slows you down. A race is two laps, then the next one can be started. Score is the distance driven.",
- "controls": "Arrow keys drive: up accelerates, down brakes, left and right steer. X is turbo, Z is the handbrake. Press X to start. When the race is over, press Z to restart.",
+ "description": "Race against other cars on a winding road, seen from behind the car. Leaving the road or hitting another car slows you down. A race is two laps, then the next one can be started. Score is the distance driven, added up over all races.",
+ "controls": "Press X to start; a countdown follows. Arrow keys drive: up accelerates, down brakes, left and right steer. X is turbo, Z is the handbrake. When the race is over, press Z to drive it again, or X for the next one if you came first.",
  "read": "Math.round((globalThis.__s||0)/1000)",
  "patch": [
   [

@@ -5,10 +5,10 @@
  "title": "Cable in forest",
  "genre": "run",
  "link": "https://github.com/js13kGames/games/tree/main/games/cable-in-forest",
- "description": "Run through a forest seen from above while pulling a cable behind you. You move on by yourself, and trees stand in the way. Score is the distance covered.",
- "controls": "Left and right arrow keys steer, up runs faster, down turns back.",
+ "description": "Run through a forest seen from above while pulling a cable behind you. You move on by yourself, and touching a tree ends the run. Score counts the steps of the best run: about 33 points a second straight on and 47 at a slant, no matter how fast or which way you run.",
+ "controls": "The run starts by itself, and starts again by itself a few seconds after a crash. Hold the left or right arrow to run at a slant. Hold the up arrow to run three times as fast, hold the down arrow to run back.",
  "read": "Number(app.score)||0",
- "human": 1864,
+ "human": 1000,
  "patch": [],
  "viewport": [
   960,
@@ -26,5 +26,6 @@
    184,
    466
   ]
- }
+ },
+ "human10": 3000
 }

@@ -1,0 +1,19 @@
+{
+ "human": 500,
+ "human10": 1800,
+ "repo": "KilledByAPixel/LittleJSArcade",
+ "commit": "d9d874adc8e898d31b7d6689c9c25974e191d983",
+ "entry": "games/drPill.html",
+ "title": "Dr. Pill",
+ "genre": "Puzzle",
+ "link": "https://github.com/KilledByAPixel/LittleJSArcade/tree/d9d874adc8e898d31b7d6689c9c25974e191d983/games",
+ "description": "Two-coloured pills fall into a jar with viruses in three colours. Line up four or more of one colour, across or down, to clear them. Score is 100 for each virus cleared, 10 for each pill half, more in a chain, and 2 for each row of a hard drop. The game is over when the pills reach the top.",
+ "controls": "Click Play to start. Left and right arrows move the pill, Up or X turns it, Z turns it back, holding Down drops it faster, Space drops it at once. After a game over click Retry. After a cleared level press R for the next one. R also restarts during a game, and sets the score to 0.",
+ "read": "Number(score)||0",
+ "viewport": [
+  960,
+  760
+ ],
+ "patch": [],
+ "group": "added"
+}

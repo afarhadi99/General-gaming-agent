@@ -31,4 +31,5 @@ elif __name__ == "__main__":
     if os.environ.get("NO_JUDGE"): a.judging = False                                # the decision model may choose moves, but not say what page this is
     with sync_playwright() as pw: b = arena.launch(pw); r = arena.play(b, name, a, float(seconds), int(seed), out, record=bool(os.environ.get("RECORD")), pace=bool(os.environ.get("PACE"))); b.close()
     if hasattr(a, "trace"): Path(out, f"{name}-s{seed}.trace.json").write_text(json.dumps(a.trace))
+    if getattr(a, "talk", None): Path(out, f"{name}-s{seed}.talk.jsonl").write_text("".join(json.dumps(dict(t=t, who=who, text=text)) + "\n" for t, who, text in a.talk))      # what the vision model said
     print(json.dumps({**r, "model": a.deciders.stats, "vision": {**a.pilot.link.stats, "times": a.pilot.link.times} if a.pilot.link else None, "choices": a.skill.count if hasattr(a.skill, "how") and hasattr(a.skill, "guided") else None}))

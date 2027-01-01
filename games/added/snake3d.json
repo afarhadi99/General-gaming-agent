@@ -1,0 +1,19 @@
+{
+ "human": 10,
+ "human10": 25,
+ "repo": "Milchreis/Snake3D",
+ "commit": "8b73f98aef89d00600c93064f0af9beaf0856405",
+ "entry": "index.html",
+ "title": "Snake 3D",
+ "genre": "Snake",
+ "link": "https://github.com/Milchreis/Snake3D/blob/8b73f98aef89d00600c93064f0af9beaf0856405/index.html",
+ "description": "Steer a snake of grey blocks over a flat board seen in 3D and eat the red blocks. Every block eaten makes the snake longer and a little faster. Running into the edge of the board or your own body ends the game. Score is the number of red blocks eaten in the current game, one less than the points shown at Game Over.",
+ "controls": "There is no menu: the snake stands still until the first arrow key. The arrow keys turn it, one tap per turn, and it keeps going. Turning straight back into yourself is fatal once you are long. Moving the mouse up and down tilts the view. After Game Over, click to start again.",
+ "read": "typeof snake==='object'&&snake?Math.max(0,snake.length()-1):0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

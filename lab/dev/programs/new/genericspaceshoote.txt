@@ -1,0 +1,6 @@
+# picture: 5
+us = me(like(88, 407, 95, 155))
+foes = like(477, 652, 90, 150)
+if not us or not foes: return hold("Space")
+f = min(foes, key=lambda f: abs(f.y - us.y))
+return hold(toward(us, (us.x, soon(f).y), 25), "Space")

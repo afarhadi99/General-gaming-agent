@@ -1,0 +1,19 @@
+{
+ "human": 200,
+ "human10": 2500,
+ "repo": "1560-Games/1560-games.github.io",
+ "commit": "f4930a79f9b3e40c97f359097496895fffe0b2fc",
+ "entry": "games/waffles/index.html",
+ "title": "Waffle Watch",
+ "genre": "Strategy",
+ "link": "https://github.com/1560-Games/1560-games.github.io/tree/f4930a79f9b3e40c97f359097496895fffe0b2fc/games/waffles",
+ "description": "Hungry animals walk along a road to your waffle stall. Towers scare them off. An animal that reaches the stall takes waffles, and when all 20 are gone the game is over. Scared animals and finished waves bring coins. Score is the points of the current game: for animals scared, waves finished and waves called early.",
+ "controls": "Click the play button next to Classic, then a level. Click a tower in the bar, then a free spot. Click a built tower to upgrade or sell it. Click the wave button or press N for each wave; none comes by itself. Arrow keys choose a spot, 1 to 5 build, U upgrades, F changes the speed. Click Play again after a loss.",
+ "read": "(game&&game.world&&game.world.score)||0",
+ "viewport": [
+  1100,
+  900
+ ],
+ "patch": [],
+ "group": "added"
+}

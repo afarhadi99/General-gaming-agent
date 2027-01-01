@@ -1,0 +1,19 @@
+{
+ "human": 1,
+ "human10": 5,
+ "repo": "1560-Games/1560-games.github.io",
+ "commit": "f4930a79f9b3e40c97f359097496895fffe0b2fc",
+ "entry": "games/will-it-hold/index.html",
+ "title": "Will It Hold?",
+ "genre": "Building",
+ "link": "https://github.com/1560-Games/1560-games.github.io/tree/f4930a79f9b3e40c97f359097496895fffe0b2fc/games/will-it-hold",
+ "description": "Build bridges that hold when a vehicle drives over them. The road is there; add bars in triangles. Each bar costs money. If a bar breaks or a joint is loose, the bridge falls. Score is the number of bridges that hold within the budget. A place where you opened the solution does not count.",
+ "controls": "Click the round green button right of Building tour (the text itself does nothing), then Easy. Pick Timber, Steel or Cable, then drag from one dot to another to add a bar. Erase removes a bar, Undo takes back a step. Click Test to send the vehicle. When it holds, click Next place to bank it. A tour has six places; then click Play again.",
+ "read": "(typeof game!=='undefined'&&game&&game.world&&Number(game.world.goals))||0",
+ "viewport": [
+  1000,
+  760
+ ],
+ "patch": [],
+ "group": "added"
+}

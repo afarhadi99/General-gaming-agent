@@ -6,11 +6,11 @@
  "title": "Emoji Swap",
  "genre": "Match",
  "link": "https://play.js13kgames.com/emoji-swap/",
- "description": "Swap two neighbouring tiles to line up three or more equal ones. They merge into a stronger building. When the swaps are used up monsters attack, and the buildings fight them off. Then the next day begins. Score is the number of merges in the best game.",
- "controls": "Drag a tile onto its neighbour with the mouse to swap them. Click to start again after a game over.",
+ "description": "Swap two neighbouring tiles to line up three or more equal ones; they merge into a stronger building. You have 4 swaps a day, and a swap that makes no line uses one too. Longer lines and gems give swaps back. Then monsters attack and the buildings shoot at them. Four monsters that get through end the game. Score is the number of merges in the best game.",
+ "controls": "The game starts by itself. Drag a tile more than half a square onto its neighbour with the mouse and release to swap them. Click to start again after a game over.",
  "read": "globalThis.__s||0",
- "human": 60,
- "human10": 600,
+ "human": 15,
+ "human10": 50,
  "patch": [
   [
    "games/emoji-swap/index.html",

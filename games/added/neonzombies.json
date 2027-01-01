@@ -1,0 +1,19 @@
+{
+ "human": 5,
+ "human10": 40,
+ "repo": "iamGNU/giggaboo",
+ "commit": "c40c0e9c5d5e2359cf8b22d859031e4d2949af79",
+ "entry": "neon-zombies/index.html",
+ "title": "Neon Zombies",
+ "genre": "shooter",
+ "link": "https://iamgnu.github.io/giggaboo/neon-zombies/",
+ "description": "First-person game in a dark town. Your blaster cures zombies back into townsfolk; most need several hits. Each area has goals shown on screen, then an exit gate opens. Hugs and goo drain the Glow Shield; at zero you wake up at the last lantern and keep everything. Score is the total number of zombies cured.",
+ "controls": "Press Enter for Play, then Enter again for Go at base camp. W/S or Up/Down walk, A/D step sideways, Left/Right or Q turn. Hold Space or J to fire. E or Enter uses things and wakes survivors, R reloads, Shift runs, Tab opens the map, P pauses. The first mouse click only captures the mouse for looking. Enter goes on after an area.",
+ "read": "prog?prog.cured:0",
+ "viewport": [
+  960,
+  540
+ ],
+ "patch": [],
+ "group": "added"
+}

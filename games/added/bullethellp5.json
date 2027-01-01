@@ -1,0 +1,25 @@
+{
+ "human": 4500,
+ "human10": 30000,
+ "repo": "selenebun/bullethell",
+ "commit": "75173f8c37868ac7f30b886da6d28560e8e4418b",
+ "entry": "index.html",
+ "title": "Bullet Hell",
+ "genre": "shooter",
+ "link": "https://github.com/selenebun/bullethell",
+ "description": "Shoot the ships that come from above and avoid their bullets; you have 8 hearts. Score is 50 points for a red ship, 150 to 300 for other kinds, 1000 or more for a boss, 100 or 200 for blue and pink items. Losing all hearts puts you back at the start of the level, with the score you had there.",
+ "controls": "The game starts at once and goes on by itself after a loss. Arrow keys or WASD move. Hold Z or B to fire; Space does nothing. X or N slows time for a moment, then recharges. C or M uses a bomb that clears all bullets. P pauses.",
+ "read": "score",
+ "viewport": [
+  1100,
+  800
+ ],
+ "patch": [
+  [
+   "scripts/lib/p5.min.js",
+   "window.performance.now=function(){var a=Date.now()",
+   "window.performance.__now=function(){var a=Date.now()"
+  ]
+ ],
+ "group": "added"
+}

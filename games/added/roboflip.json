@@ -1,14 +1,14 @@
 {
- "human": 1000,
- "human10": 5000,
+ "human": 300,
+ "human10": 1500,
  "repo": "js13kGames/games",
  "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
  "entry": "games/roboflip/index.html",
  "title": "RoboFlip",
  "genre": "Shooter",
  "link": "https://github.com/js13kGames/games/tree/main/games/roboflip",
- "description": "A robot runs to the right by itself and shoots. Jump, and press again in the air to flip to the other side of the track, past enemies and their shots. Destroying enemies gives points. Losing all health ends the game. Score is points in the best game.",
- "controls": "Press Space to start and to jump. Shift shoots.",
+ "description": "A robot runs to the right by itself. Jump, and press again in the air to flip to the other side of the track, past enemies, crates and sparks. Touching any of them ends the game at once. Enemies shot give 20 to 50 points, a whole group shot gives more, and the door at the end of a level 100. Score is points in the best game.",
+ "controls": "Press Space to start, and again on the help page. Space jumps. Hold Shift to shoot. After a game over, press Space until the game runs again.",
  "read": "globalThis.__s||0",
  "viewport": [
   960,

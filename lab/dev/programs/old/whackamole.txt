@@ -1,0 +1,3 @@
+moles = [m for m in find("brown") if m.w > 50 and m.w < 130 and m.y > 100]
+if not moles: return ""
+return f"click {moles[0].x} {moles[0].y}"

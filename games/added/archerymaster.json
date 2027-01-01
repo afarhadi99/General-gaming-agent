@@ -6,11 +6,11 @@
  "title": "Archery Master",
  "genre": "Sports",
  "link": "https://play.js13kgames.com/archery-master/",
- "description": "An archery duel. Two bows face each other with targets in between. Hit more targets than the blue bow at the top. You have the bow at the bottom. Score is the number of targets you hit.",
- "controls": "Choose a difficulty to start. Hold the left mouse button and drag to turn the bow, release to shoot the arrow. Click Exit to go back to the menu.",
+ "description": "An archery duel against the computer. You have the red bow at the bottom, it has the blue bow at the top, and both shoot at the same targets in between. Each round gives both sides three arrows. The first to hit 70 targets wins the game. Score is the number of targets you hit, added up over all games.",
+ "controls": "Click EASY, MEDIUM or HARD to start; a short countdown follows. Hold the left mouse button near your bow and drag to turn it, release to shoot the arrow. When a game is won, click EXIT to go back to the menu and choose a difficulty again.",
  "read": "globalThis.__s||0",
  "human": 20,
- "human10": 70,
+ "human10": 200,
  "patch": [
   [
    "games/archery-master/index.html",

@@ -6,8 +6,8 @@
  "title": "Generic Space Shooter",
  "genre": "Shooter",
  "link": "https://github.com/Jafnee/Generic-Space-Shooter",
- "description": "Fly a ship at the left side in a side-scrolling shooter. Shoot the enemy ships that come from the right, avoid their fire and pick up what transports drop. Later levels bring more enemies. Score is points from kills.",
- "controls": "Click Start Game in the menu. Up and down arrows move the ship, hold Space to shoot. The mouse also moves it, and holding the left button shoots. P pauses. After a game over, click Restart.",
+ "description": "Fly a ship at the left side in a side-scrolling shooter. Shoot the enemy ships that come from the right, avoid them and their fire, and pick up what transports drop. Later levels bring more enemies. Every second in a level is worth 200 points, every ship shot 100 to 400. The game is over when your health is gone. Score is points in the best game.",
+ "controls": "Click Start Game in the menu. Hold the up or down arrow to move the ship, hold Space to shoot. The mouse also moves it, and holding the left button shoots. P pauses. After a game over, click Restart.",
  "read": "(()=>{try{return Number(require(\"model/character\").ship.player.score)||0}catch(e){return 0}})()",
  "patch": [],
  "viewport": [

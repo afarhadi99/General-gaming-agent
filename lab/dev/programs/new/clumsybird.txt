@@ -1,0 +1,10 @@
+# picture: 4
+bird = me(like(72, 775, 65, 130))
+if not bird: return ""
+pipes = [p for p in like(805, 170, 165, 340) + like(805, 740, 165, 200) if p.right > bird.left]
+aim = 450
+if pipes:
+    p = min(pipes, key=lambda p: p.x)
+    aim = gap_down("green", p.x).y
+if bird.bottom + max(bird.vy, 0) * 0.2 > aim + 30 and since > .3: return "tap Space"
+return ""

@@ -8,7 +8,7 @@
  "genre": "Puzzle",
  "link": "https://github.com/mamad-dehghan/game-center/tree/main/memory-match",
  "description": "Sixteen cards lie face down and hide eight pairs of pictures. Turn over two cards at a time: two equal ones stay open, others close again. Score is the number of pairs found, counted over all finished boards and the current one.",
- "controls": "Click a card to turn it over. Click New game to play again when all pairs are found.",
+ "controls": "Click a card to turn it over; while two different cards close again, clicks do nothing. Click New game to play again when all pairs are found.",
  "read": "globalThis.__s||0",
  "patch": [
   [

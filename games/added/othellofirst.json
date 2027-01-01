@@ -8,7 +8,7 @@
  "genre": "Puzzle",
  "link": "https://github.com/potofo/othello-first",
  "description": "Play Reversi against the computer on 8 by 8 squares. You are Black and move first. A disc must trap a line of the computer's discs, which then flip to your colour. Whoever has more discs when nobody can move wins. Score is the sum of your discs in all games you won.",
- "controls": "Click a square marked with a dot to place a disc. Click New game to play again.",
+ "controls": "Click a square marked with a dot to place a disc. Click New game to play again. Other buttons set the strength of the computer and your colour; choosing a colour starts a new game at once.",
  "read": "globalThis.__s||0",
  "patch": [
   [

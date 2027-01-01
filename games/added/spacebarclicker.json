@@ -6,7 +6,7 @@
  "genre": "Clicker",
  "link": "https://github.com/js13kGames/games/tree/main/games/spacebar-clicker",
  "description": "Press the space bar as often as you can. The presses you have collected buy helpers that press it for you, and upgrades that make your own presses count double. Score is the number of presses collected in all, including the ones you have spent.",
- "controls": "Press Space, or click the big space bar, to collect a press. Click an item in the list to buy it when you have enough presses. Scroll down the list to see more items.",
+ "controls": "Press Space, or click the big space bar, to collect a press; holding it counts once. Click an item in the list to buy it when you have enough presses. Scroll down the list to see more items. The words reset game at the bottom delete everything.",
  "read": "globalThis.__s||0",
  "patch": [
   [

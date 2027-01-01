@@ -1,0 +1,19 @@
+{
+ "human": 350,
+ "human10": 1200,
+ "repo": "openzot/arcade",
+ "commit": "98a187d0733acb4d18779b417216d943006df226",
+ "entry": "site/games/ballast/index.html",
+ "title": "Ballast",
+ "genre": "Flying",
+ "link": "https://github.com/openzot/arcade/blob/98a187d0733acb4d18779b417216d943006df226/site/games/ballast/index.html",
+ "description": "Fly a hot-air balloon over a mountain pass in five legs. The wind carries it, at a different speed at every height. Hitting rock, or landing hard or outside the flagged meadow, ends the try. Score is the metres flown in this leg plus the full length of every leg already landed.",
+ "controls": "Press Enter or click Cast off to start, to go on after a landing and to try a leg again after a crash. Hold Space to burn and rise; it uses fuel, and the balloon reacts slowly. Hold X to let hot air out and sink. B drops one of two sandbags for a sudden lift. R restarts the leg, P pauses.",
+ "read": "(()=>{const b=window.__ballast&&__ballast.state();if(!b||b.mode==='title')return 0;const n=[520,640,750,880,1020],i=b.legIndex-1,d=b.mode==='landed'||b.mode==='victory';let s=0;for(let k=0;k<i;k++)s+=n[k];return s+(d?n[i]:Math.max(0,Math.min(n[i],Math.round((b.x-260)/10))))})()",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

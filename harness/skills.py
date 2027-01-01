@@ -49,6 +49,7 @@ class Wander(Skill):
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
         self.did_before, self.idle = None, 0.0; self.picks = b.has(r"\b(?:select|choose|pick|place|plant|put|drop|assign|equip|build|use|buy)s?\b|\bthen (?:click|an?|the)\b"); self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads, self.stayed = {}, [], [], [], {}, {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch|visit|deliver)\w*\b")
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
+        import hands; self.aiming = hands.way(b) == "aim"                                     # steering and aiming at once: with the thorough eye the player did worse there, on two seeds
         if self.pointing and self.p.get("keys_first"):                                        # a click that only starts the game is no reason to play with the mouse
             import hands
             if hands.way(b) == "press": self.keys = self.keys or [k for k in dict.fromkeys([b.act, b.fire, b.jump, *b.other, *b.start]) if k and not str(k).startswith("@") and k not in a.hands_off - set(b.both)]; self.pointing = not self.keys
@@ -74,7 +75,7 @@ class Wander(Skill):
         elif self.avatar.id is not None and self.eye.t - self.avatar.seen < 1: self.me.pos = self.avatar.pos            # hidden for a moment
         elif self.avatar.ever or self.eye.t - self.a.play_since < 4 and len(self.eye.tracks) > 2: self.me.pos = None           # better not to know than to be wrong
         e = self.eye
-        if self.p.get("finder") and (self.finder or e.t - max(self.avatar.seen, self.a.play_since) > 2.5):        # the quick eye does not find us: the thorough one, which also knows worlds that move past us
+        if self.p.get("finder") and not self.aiming and (self.finder or e.t - max(self.avatar.seen, self.a.play_since) > 2.5):        # the quick eye does not find us: the thorough one, which also knows worlds that move past us
             f = self.finder = self.finder or finder.Finder(e); at = f.look(finder.pushed(self.a))
             if at and f.sure and not mine: self.me.pos = at[:2]; self.me.size = max(at[2:]); self.me.moved = e.t
             if at and (f.sure or f.camera): self.held = max(self.held, e.t)                                     # something obeys us: this is the game and no last page

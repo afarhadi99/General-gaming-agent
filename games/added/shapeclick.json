@@ -5,8 +5,8 @@
  "title": "Shape Clicker",
  "genre": "Reaction",
  "link": "https://github.com/he-is-talha/html-css-javascript-games/tree/aafbeac2119b9442790aee50cd143cdc4aeb1f88/29-Shape-Clicker-Game",
- "description": "A shape of a random size, colour and place appears after a random wait. Click it, and the next one comes. Score is the number of shapes clicked.",
- "controls": "Click the first box to start. Click every shape that appears.",
+ "description": "A shape of a random size, colour and place appears after a random wait of up to three seconds and stays until you click it. Then the next one comes. Clicks beside it cost nothing, and there is no end. Score is the number of shapes clicked.",
+ "controls": "Click the first box, under the words Press To Start, to start. Then click every shape that appears. Nothing has to be started again.",
  "read": "globalThis.__s||0",
  "human": 28,
  "patch": [

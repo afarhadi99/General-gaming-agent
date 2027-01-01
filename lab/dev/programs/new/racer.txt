@@ -1,0 +1,7 @@
+# picture: 3
+road = across("grey", 660)
+if not road: return hold("ArrowUp")
+cars = [c for c in moving() if c.y > 500 and c.y < 700 and abs(c.x - 660) < 60 and c.w < 150]
+mid = road[0].x
+if cars: mid = mid + 80 if cars[0].x < 660 else mid - 80
+return hold("ArrowUp", toward((660, 0), (mid, 0), 30))

@@ -1,0 +1,19 @@
+{
+ "human": 1800,
+ "human10": 3060,
+ "repo": "bytenimble/free-html5-games",
+ "commit": "bb2ec9a77439617f7162c92339c93ead057e8405",
+ "entry": "games/racing-game/index.html",
+ "title": "Sunset Sprint",
+ "genre": "Racing",
+ "link": "https://github.com/bytenimble/free-html5-games/blob/bb2ec9a77439617f7162c92339c93ead057e8405/games/racing-game/index.html",
+ "description": "Drive a red car around a winding road, three laps against the clock. Curves push the car outwards, grass slows it to a quarter of top speed, and hitting a slower car from behind costs most of the speed. Score is the distance driven in the current race, in road segments: one lap is 1020, the whole race 3060.",
+ "controls": "Press Enter or click to start; a countdown of three seconds follows. The car accelerates by itself. Hold Left or Right (or A and D) to steer. Down, S or Space brakes; Up does nothing. Holding the mouse button on the left or right half of the window steers too. After the finish, press Enter or click to race again.",
+ "read": "Math.floor(distance/SEG)||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

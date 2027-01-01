@@ -1,0 +1,25 @@
+{
+ "human": 2,
+ "human10": 10,
+ "repo": "FishRaposo/double-shift",
+ "commit": "022476d4a04178c2dcce937036222374c0bbc151",
+ "entry": "index.html",
+ "title": "Double Shift",
+ "genre": "Puzzle platformer",
+ "link": "https://github.com/FishRaposo/double-shift/blob/022476d4a04178c2dcce937036222374c0bbc151/index.html",
+ "description": "A worker lives in two versions of the same room, day and night. Floors, walls and dangers differ between them, and dashed outlines show the other one. Fetch the tool, repair what is broken, then reach the exit door. Touching a hazard or a creature sends you back. Score is the number of levels finished.",
+ "controls": "Space or a click starts. Left and Right arrows or A and D walk; Space, W or Up jumps, and holding it jumps higher. Shift or K switches between day and night, also in mid-air, once per press. R restarts the level if you are stuck. After a finished level, Space goes on to the next. Escape pauses and resumes.",
+ "read": "globalThis.__g?__g.results.filter(Boolean).length:0",
+ "viewport": [
+  960,
+  540
+ ],
+ "patch": [
+  [
+   "src/main.js",
+   "function level() { return levels[game.index]; }",
+   "globalThis.__g = game; function level() { return levels[game.index]; }"
+  ]
+ ],
+ "group": "added"
+}

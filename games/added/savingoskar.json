@@ -1,0 +1,19 @@
+{
+ "human": 3,
+ "human10": 7,
+ "repo": "markusfisch/SavingOskar",
+ "commit": "3e569841bb8bacc6eb1490591b1a7642e104cddc",
+ "entry": "htdocs/index.html",
+ "title": "Saving Oskar",
+ "genre": "Action",
+ "link": "https://github.com/markusfisch/SavingOskar/tree/3e569841bb8bacc6eb1490591b1a7642e104cddc/htdocs",
+ "description": "You are the herder in green, and the black lamb Oskar follows you. The gods demand lambs: one, then two, three and four. Kill the other herders' white lambs with three sword strikes each. Their herders hunt Oskar, and the game is lost when he dies. Your own sword can hit him too. Score is the number of white lambs killed in this game; ten wins it.",
+ "controls": "The game starts by itself with messages; the sword works only after them, or press Escape to skip them. Arrow keys walk. Hold Space to strike the nearest lamb or herder in reach. The mouse does nothing. After a win or loss wait a second, then press any key to play again.",
+ "read": "(lambsToKill-1)*lambsToKill/2+lambsKilledInRound||0",
+ "viewport": [
+  960,
+  640
+ ],
+ "patch": [],
+ "group": "added"
+}

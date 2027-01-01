@@ -1,0 +1,19 @@
+{
+ "human": 60,
+ "human10": 85,
+ "repo": "ronikaufman/fillabyrinth",
+ "commit": "e3fcc72c4c80cc773b533183194ceacaaa53a0fe",
+ "entry": "index.html",
+ "title": "Fillabyrinth",
+ "genre": "Puzzle",
+ "link": "https://github.com/ronikaufman/fillabyrinth/tree/e3fcc72c4c80cc773b533183194ceacaaa53a0fe",
+ "description": "You start in the top left corner of a grid and leave a coloured path behind you. Fill as many free squares as you can. Black squares are obstacles, and a filled square can't be entered again. When no free square is next to you, the game is over. Score is the percentage of the squares filled in the current game; 100 is perfect.",
+ "controls": "Click easy, medium or hard, then click the big start button. Each press of an arrow key moves one square. Z takes back the last move, but only one. After the end, click menu, then start, for a new grid. The quit button ends the game.",
+ "read": "typeof score==='number'&&gameLength?Math.round(score/gameLength*10000)/100:0",
+ "viewport": [
+  960,
+  680
+ ],
+ "patch": [],
+ "group": "added"
+}

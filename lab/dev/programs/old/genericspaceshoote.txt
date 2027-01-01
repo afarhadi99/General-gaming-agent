@@ -1,0 +1,9 @@
+ships = [s for s in find("blue") if s.x < 200 and s.y > 160]
+foes = [f for f in things() if f.x > 250 and f.y > 180 and f.w > 30]
+if not ships: return "hold Space"
+me_ = ships[0]
+if not foes: return "hold Space"
+f = nearest(foes, me_)
+if f.y < me_.y - 25: return "hold ArrowUp+Space"
+if f.y > me_.y + 25: return "hold ArrowDown+Space"
+return "hold Space"

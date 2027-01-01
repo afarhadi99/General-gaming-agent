@@ -1,0 +1,7 @@
+fruit = [f for f in find("red") if f.w > 20 and f.w < 50 and f.x > 210 and f.x < 790 and f.y > 60]
+head = [h for h in find("black") if h.w < 30 and h.x > 210 and h.x < 790 and h.y > 60 and h.y < 590]
+if not fruit or not head: return ""
+f = fruit[0]
+h = head[0]
+if abs(f.x - h.x) > 15: return "tap ArrowLeft" if f.x < h.x else "tap ArrowRight"
+return "tap ArrowUp" if f.y < h.y else "tap ArrowDown"

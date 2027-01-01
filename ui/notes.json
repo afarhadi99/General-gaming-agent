@@ -19,6 +19,12 @@
     "what": "Version 20",
     "score": "0.286",
     "note": "Rank 2,342 of 4,097. The median team has 0.334. Our first submission with a graphics card and with Drex Max. That is about 4.6 of 16 points: the 4 published games should bring about 3.9 of them, so the 12 secret games brought about 0.7 together. Those are what we need to improve"
+   },
+   {
+    "when": "1 Jan 2027",
+    "what": "Version 21",
+    "score": "waiting",
+    "note": "Waiting for the score. The first version with a vision model (Qwen3.8-Flash-Next): our skill starts where it knows the kind of game, and if it earns nothing soon, the model plays. In our tests it beat the version without the model in 6 of 8 real games no skill was built for"
    }
   ],
   "games": [

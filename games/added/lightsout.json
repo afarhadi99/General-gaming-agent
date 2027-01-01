@@ -1,14 +1,14 @@
 {
- "human": 2500,
- "human10": 6000,
+ "human": 900,
+ "human10": 2000,
  "repo": "aadityaxsec/lights-out",
  "commit": "58154781d4f55af10dc14a2c4a2c75434c9899a1",
  "entry": "index.html",
  "title": "Lights Out",
  "genre": "Puzzle",
  "link": "https://github.com/aadityaxsec/lights-out",
- "description": "Switch every light off. Clicking a light switches it and its neighbours above, below, left and right. Each solved level earns the seconds left times 2, minus the moves, plus 5 times the level. A run has 20 levels and 3 minutes. Score is points in the best run.",
- "controls": "Click Let's Play to begin. Click a light to switch it. R resets the level. Click Play Again when a run ends.",
+ "description": "Switch every light off. Clicking a light switches it and its neighbours above, below, left and right. Each solved level earns the seconds left times 2, minus the moves, plus 5 times the level. A run has 20 levels and 3 minutes, counted from the first click. Score is points in the best run.",
+ "controls": "Click Let's Play to close the rules. Click a light to switch it. R resets the level. Click Play Again when a run ends. Ctrl, Restart or another board size begins a new run and loses the points.",
  "read": "Number((document.querySelector('#scoreCount')||{}).textContent)||0",
  "patch": [],
  "viewport": [
