@@ -7,6 +7,11 @@ Made-up briefs of browser games, in the style of the competition, with what a go
 - `exam.txt` (124): written without a look at the reader, and kept apart unseen. **Only score it, don't read the mistakes**, or it stops being an exam.
 - `games.json`: the kind that every game in `games/` must keep. Change it when a better skill exists.
 
+- `genres.json`: the kind of game (for `harness/tactics.py`) of every brief in every set, in their order. "a/b": both would do.
+- `long.txt` (68), `long_exam.txt` (20): briefs of 78 to 118 words that mention much in passing, as the competition's do. The second is used up: its one mistake was mended.
+  `python tests/score_genres.py` says how surely the kind is found, with `--fold` for words the reader has not learned from that brief.
+
+After a change to these, run `python tests/learn_genres.py` (it writes `harness/genre_words.json`).
 After adding to `work.txt`, run `python tests/learn_words.py`: it counts which words go with which kind (`harness/words.json`).
 When an exam is used up, check its labels, move it to `work.txt` and have a new one written by somebody who has not seen the reader.
 

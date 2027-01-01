@@ -58,7 +58,7 @@ class T(unittest.TestCase):
             if got: break
             time.sleep(.05)
         self.assertEqual(got, ("x", "SCREEN: a game")); self.assertEqual(len(asked), 2); self.assertIn("the red one hurts", asked[1]["messages"][1]["content"][-1]["text"]); self.assertEqual((l.stats["cut"], l.stats["failed"]), (1, 0))
-    def coached(self, switch, seconds, answer, pic=picture, on=None):
+    def coached(self, switch, seconds, answer, pic=picture, on=None, **more):
         """Plays against a link that answers at once, without a server. answer(kind, body) gives the text. Returns the questions, as (kind, body)."""
         asked = []
         class Now:
@@ -67,7 +67,7 @@ class T(unittest.TestCase):
             def free(s, k): return k not in s.out
             def ask(s, k, tag, make): body = make(); asked.append((k, body)); s.out[k] = (tag, answer(k, body)); return True
             def answer(s, k): return s.out.pop(k, None)
-        a = Agent(); a.params.update({k: 1 for k in switch}); a.new_game(VAGUE); a.pilot.link = Now(); a.coach.invite(); a.adviser.link = None; a.mode = "play"
+        a = Agent(); a.params.update({**{k: 1 for k in switch}, **more}); a.new_game(VAGUE); a.pilot.link = Now(); a.coach.invite(); a.adviser.link = None; a.mode = "play"
         for i in range(int(seconds * 5)):
             t = .2 * i; a.eye.see(pic(i), t); a.jpeg = pic(i); on and on(a, t); a.pilot.step(a.jpeg, t)
         return [q for q in asked], a.pilot
@@ -138,6 +138,20 @@ class T(unittest.TestCase):
         for want, d, c in (("walk", "Walk the maze and eat the dots.", "Arrow keys steer."), ("drive", "Race your car around the track.", "Arrow keys: up accelerates, left and right steer."), ("side", "Jump over the gaps and reach the flag.", "A and D walk, Space jumps."), ("click", "Clear groups of blocks of the same colour.", "Click a group."), ("press", "Fly through the gaps between the pipes.", "Press Space to flap."), ("drag", "Get the ball into the hole.", "Drag back from the ball and release.")): self.assertEqual(tactics.ways(Brief(d, c))[:1], [want], d)
         for q in json.loads((ROOT / "tests/made_up/games.json").read_text()).values(): b = Brief(*q); self.assertTrue(5 <= len(tactics.lines(b)) <= 12 and len(tactics.lines(b, True)) <= 6)
         say = lambda k, b: "SCREEN: x\nMODE: live" if k == "coach" else "tap a"; asked, _ = self.coached(["qwen_tactics"], 10, say); self.assertTrue(all("Never press New game" in self.words(b) for _, b in asked)); self.assertFalse(any("Never press New game" in self.words(b) for _, b in self.coached([], 10, say)[0]))
+    def test_tactics_for_the_kind_of_game(self):
+        """qwen_tactics 2: rules by kind, a line for the time left, 12 lines at most for the coach and 6 for the player."""
+        import tactics
+        from brief import Brief
+        for g, (name, coach, few, late) in tactics.GENRES.items():
+            self.assertTrue(name and 3 <= len(coach) <= 5 and 2 <= len(few) <= 3, g)
+            for q in (*coach, *few, late): self.assertLess(len(q), 231, q); self.assertNotIn("\n", q)
+        self.assertLessEqual(set(tactics.OF.values()) | set(tactics.EXTRA) | {b for _, b, _ in tactics.SPLIT} | set(tactics.LEARNED["briefs"]), set(tactics.GENRES)); self.assertLessEqual({*tactics.kinds.KINDS, *tactics.kinds.NO_SKILL}, set(tactics.OF))
+        for want, d, c in (("platform", "Run and jump to the flag at the end of the level, avoid enemies and collect coins.", "Arrow keys run, Space jumps."), ("horde", "Survive the waves of monsters. Your weapons fire by themselves. Collect gems to level up.", "WASD moves."), ("dodge", "Bullets fly at you and your ship cannot shoot. Avoid them. Score is seconds survived.", "Arrow keys move.")): self.assertEqual(tactics.genres(Brief(d, c))[:1], [want], d)
+        self.assertEqual(tactics.genres(Brief("Have fun.", "")), []); self.assertIn("Stay alive first", tactics.hint(Brief("Have fun.", "")))
+        for q in json.loads((ROOT / "tests/made_up/games.json").read_text()).values(): b = Brief(*q); self.assertTrue(len(tactics.genres(b)) <= 2 and 6 <= len(tactics.lines2(b)) <= 11 and len(tactics.lines2(b, True)) <= 5)
+        b = Brief("Click the cookie.", "Click upgrades to buy them."); self.assertIn("First minute", tactics.clock(b, 5, 595)); self.assertIn("improve", tactics.clock(b, 300, 300)); self.assertIn("earns back", tactics.clock(b, 500, 100)); self.assertEqual(tactics.clock(b, 300, 300, True), "")
+        say = lambda k, b: "SCREEN: x\nMODE: live" if k == "coach" else "tap a"
+        for talk in ([], ["qwen_talk"]): asked, _ = self.coached(talk, 20, say, qwen_tactics=2); self.assertTrue(all("First minute" in self.words(b) for k, b in asked if k == "coach")); self.assertTrue(all("Never press New game" in str(b["messages"]) for _, b in asked))
     def test_no_blind_clicks_on_a_moving_page(self):
         a = Agent(); a.params["qwen_calm"] = 1; a.new_game(VAGUE); a.coach.now = "model"; a.pilot.link = type("L", (), {"up": True})(); a.queue, a.lively = [("click", (5, 5))], 6; a.watcher.ways = lambda *w: []; self.assertTrue(a.calm(5)); self.assertFalse(a.calm(20))
         a.queue = [("key", "Enter")]; self.assertFalse(a.calm(5)); a.queue = [("click", (5, 5))]; a.lively = 2; self.assertFalse(a.calm(5)); a.lively = 6; a.watcher.ways = lambda *w: [("click", (5, 5))]; self.assertFalse(a.calm(5)); a.params["qwen_calm"] = 0; a.watcher.ways = lambda *w: []; self.assertFalse(a.calm(5))
