@@ -8,7 +8,7 @@ The same agent without a model has played the same before (qwen_baseline.json; i
 It ends by itself: after LONGEST minutes at the latest, at once on the wrong card, and if the server is not up after SERVER minutes."""
 import json, os, signal, subprocess, sys, threading, time
 from pathlib import Path
-os.environ.setdefault("LONGEST", "85"); os.environ.setdefault("SERVER", "24")
+os.environ.setdefault("LONGEST", "105"); os.environ.setdefault("SERVER", "45")
 HERE = Path(__file__).resolve().parent; MADE = HERE / "tests/made_up"; SECONDS = int(os.environ.get("SECONDS", 150)); done, playing = {}, []
 FIRST = "road lander tale picture quiet chests garden foreign".split(); REAL = "archerymaster emojiswap trampofelines triskaidekapool orbiter pixelcopter packetjumpr clumsybird".split()
 

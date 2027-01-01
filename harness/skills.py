@@ -1,5 +1,5 @@
 """One small controller per kind of play. A skill sees the agent's eye and brief, and returns a Program (or None to wait)."""
-import whoami
+import finder, whoami
 class Skill:
     name = "skill"
     def __init__(self, a): self.a, self.eye, self.b, self.rng, self.p = a, a.eye, a.brief, a.rng, a.params
@@ -43,12 +43,15 @@ class Wander(Skill):
     liked = None                                    # a kind of thing that somebody else wants us to go to (chooser.py)
     name = "wander"; WORDS = "arise count moldy pound crane light bumpy fresh tower blink ghost shape".split()
     def __init__(self, a):
-        super().__init__(a); b = self.b; self.me, self.counters = Self(a.eye), Counters(); self.avatar = whoami.Avatar(a.eye); self.plans, self.deeds, self.spots = Luck(self.rng), Luck(self.rng, .8), Luck(self.rng, .35)
+        super().__init__(a); b = self.b; self.me, self.counters = Self(a.eye), Counters(); self.avatar = whoami.Avatar(a.eye); self.finder = None; self.plans, self.deeds, self.spots = Luck(self.rng), Luck(self.rng, .8), Luck(self.rng, .35)
         self.plan, self.until, self.gain, self.push, self.n, self.seen = None, 0.0, 0.0, (0, 0), 0, {}
         self.steps = b.has(r"\b(?:each|every|per|one|single) (?:key ?)?press|\bhops?\b|\bone (?:step|square|tile|cell|space|lane)\b|\bat a time\b"); self.uphill = b.has(r"\bacross\b|\bclimb|\bto the top\b|\bupwards?\b|\bcross(?:es|ing)?\b"); self.pace = .3 * a.eye.W if hasattr(a.eye, "W") else 300.0; self.obeyed, self.ran, self.held, self.patience = {}, ((0, 0), 0), -9.0, 7.0; self.flow = [0.0, 0.0]; self.usual = 0.0; self.roomy = b.has(r"\brooms?\b|\bexplor|\bfind\b|\bexit\b|\bdungeon|\bsearch"); self.last, self.did, self.dud, self.flat, self.pages, self.turns = None, 0.0, {}, 0, {}, 0
         self.keys = [k for k in b.other if k not in a.hands_off and k not in b.start and k not in ("Escape", "Tab", b.fire, b.jump)]; self.keys = ([b.act] if b.act and b.act not in self.keys else []) + self.keys
         self.did_before, self.idle = None, 0.0; self.picks = b.has(r"\b(?:select|choose|pick|place|plant|put|drop|assign|equip|build|use|buy)s?\b|\bthen (?:click|an?|the)\b"); self.shop, self.spent = b.has(r"\bbuy|\bupgrade|\bshop\b"), 0; self.taste, self.close, self.sorts, self.near, self.leads, self.stayed = {}, [], [], [], {}, {}; self.hungry = b.has(r"\b(?:collect|eat|grab|catch|gather|pick up|fetch|visit|deliver)\w*\b")
         self.pointing = not b.dirs and (bool(b.point) or b.mouse or not self.keys)
+        if self.pointing and self.p.get("keys_first"):                                        # a click that only starts the game is no reason to play with the mouse
+            import hands
+            if hands.way(b) == "press": self.keys = self.keys or [k for k in dict.fromkeys([b.act, b.fire, b.jump, *b.other, *b.start]) if k and not str(k).startswith("@") and k not in a.hands_off - set(b.both)]; self.pointing = not self.keys
     def marks(self): return [(*self.me.pos, (0, 0, 255))] if self.me.pos and self.b.dirs else []
     def game_over(self):
         """The agent says the game just ended: what we were doing did not help."""
@@ -56,7 +59,7 @@ class Wander(Skill):
         self.plan = None
         for k in self.close: self.taste[k] = max(-3, self.taste.get(k, 0) - .6)                                         # what we touched when it ended
         known = max(self.a.luck.values(), default=0) > 2; self.patience = (5.0 if known else 7.0) if self.held > self.a.play_since or known and self.a.hunt < 6 else min(14.0 if self.held > 0 else 120.0, 2 * self.patience); self.obeyed = {}      # if starting again gives us nothing to steer, ask less often
-        self.gain = 0.0; self.last = None; self.avatar.forget()
+        self.gain = 0.0; self.last = None; self.avatar.forget(); self.finder and self.finder.forget()
     @property
     def lost_long(self):
         """We steer and nothing on the screen obeys: the game is probably over, even if its last page still moves."""
@@ -70,6 +73,11 @@ class Wander(Skill):
         if mine: self.me.pos = (mine.x, mine.y); self.me.size = max(mine.w, mine.h); self.me.moved = self.eye.t
         elif self.avatar.id is not None and self.eye.t - self.avatar.seen < 1: self.me.pos = self.avatar.pos            # hidden for a moment
         elif self.avatar.ever or self.eye.t - self.a.play_since < 4 and len(self.eye.tracks) > 2: self.me.pos = None           # better not to know than to be wrong
+        e = self.eye
+        if self.p.get("finder") and (self.finder or e.t - max(self.avatar.seen, self.a.play_since) > 2.5):        # the quick eye does not find us: the thorough one, which also knows worlds that move past us
+            f = self.finder = self.finder or finder.Finder(e); at = f.look(finder.pushed(self.a))
+            if at and f.sure and not mine: self.me.pos = at[:2]; self.me.size = max(at[2:]); self.me.moved = e.t
+            if at and (f.sure or f.camera): self.held = max(self.held, e.t)                                     # something obeys us: this is the game and no last page
         me = self.me.pos; self.known = mine is not None
         if me and old and any(used):
             dx, dy = me[0] - old[0], me[1] - old[1]; n = (dx * dx + dy * dy) ** .5
@@ -284,6 +292,17 @@ class Wander(Skill):
         elif deed[0] == "pair": a = deed[1] * math.pi / 2; q = (x + 1.15 * r * round(math.cos(a)), y + 1.15 * r * round(math.sin(a))); p.click(x, y).hold((), 100).click(*q) if "click" in have else p.drag((x, y), q, 200)
         else: p.stroke(self.shape(deed[1], x, y, r), 600)
         return p.hold((), 150)
+    OFF = ("restart", "reset", "newgame", "startover", "playagain", "undo", "redo", "pause", "menu", "settings", "options", "sound", "music", "mute", "quit", "exit", "gridsize", "boardsize", "size", "level", "difficulty", "easy", "medium", "hard", "home", "github", "sourcecode", "about", "help", "instructions", "howtoplay", "back", "share", "credits", "fullscreen")
+    def furniture(self):
+        """Buttons that are there all the time and are no part of the game: new game, undo, size, sound ... Pressing them while we play wipes out what we have. Starting again is the agent's job, when the game is over."""
+        page = self.a.watcher.page
+        if page is None or not self.p.get("hands_off"): return []
+        if page is not self.page_was: self.page_was = page; self.off = [(min(w.x - w.w / 2 for w in ws), max(w.x + w.w / 2 for w in ws), ws[0].y, max(w.h for w in ws)) for q in self.OFF if q in self.OFF[:5] or not self.b.has(r"\b" + q) for ws, _ in page.find(q.upper())]
+        return self.off
+    page_was, off = None, ()
+    def spare(self, spots):
+        """Without the places on such buttons, and the small fields that stand in one row with them."""
+        off = self.furniture(); return [q for q in spots if not any(abs(q[1] - y) < 1.4 * h and l - 4 * h < q[0] < r + 4 * h for l, r, y, h in off)] or spots
     def couple(self):
         """Choose something, then use it somewhere else: a seed and a plot, a card and a place. Which kinds go together is learned like
         everything else, so that one good pair is repeated on all others like it."""
@@ -292,7 +311,7 @@ class Wander(Skill):
         for X, Y, A, B in puzzles.rects(e.gray, .05, .3)[:30]:
             q = ((X + A / 2) * e.k, (Y + B / 2) * e.k, max(A, B) * e.k)
             if len(things) < 26 and all(abs(q[0] - o[0]) + abs(q[1] - o[1]) > .03 * W for o in things): things.append(q)
-        text = self.a.watcher.boxes(); things = [q for q in things if 0 <= q[0] < W and 0 <= q[1] < H and not any(abs(q[0] - x) < w and abs(q[1] - y) < h and q[2] < 3 * h for x, y, w, h in text)] or [(W / 2, H / 2, .05 * W)]; looks = [self.look(*q[:2]) for q in things]; best = None
+        text = self.a.watcher.boxes(); things = [q for q in things if 0 <= q[0] < W and 0 <= q[1] < H and not any(abs(q[0] - x) < w and abs(q[1] - y) < h and q[2] < 3 * h for x, y, w, h in text)] or [(W / 2, H / 2, .05 * W)]; things = self.spare(things); looks = [self.look(*q[:2]) for q in things]; best = None
         for i, a in enumerate(things):
             for j, b in enumerate(things):
                 if i == j or abs(a[0] - b[0]) + abs(a[1] - b[1]) < .06 * W: continue
@@ -303,7 +322,7 @@ class Wander(Skill):
         """A place to act on: things and buttons on the screen first, and now and then anywhere at all."""
         e, W, H = self.eye, self.eye.W, self.eye.H; spots = [(o.x + o.vx * .3, o.y + o.vy * .3, max(o.w, o.h)) for o in e.track(e.things()) if o.area > .0002 * W * H and max(o.w / W, o.h / H) < .4][:40]
         spots += [(x, y, .05 * W) for x, y in e.buttons()] + [(self.rng.uniform(.04, .96) * W, self.rng.uniform(.05, .95) * H, .06 * W) for _ in range(12)]; n = len(spots) - 12
-        spots = [q for q in spots if 0 <= q[0] < W and 0 <= q[1] < H]; keys = {i: (deed, self.look(*q[:2])) for i, q in enumerate(spots)}; best = self.spots.pick(list(set(keys.values())), lambda k: 0) if deed != "drop" and self.rng.random() < .5 else None
+        spots = self.spare([q for q in spots if 0 <= q[0] < W and 0 <= q[1] < H]); n = min(n, len(spots)); keys = {i: (deed, self.look(*q[:2])) for i, q in enumerate(spots)}; best = self.spots.pick(list(set(keys.values())), lambda k: 0) if deed != "drop" and self.rng.random() < .5 else None
         known = [self.spots.value(k) - .5 * self.dud.get((round(spots[i][0] / 24), round(spots[i][1] / 24)), 0) for i, k in keys.items()]
         if self.a.watcher.sure and max(known) > .12 and self.rng.random() < .75: return spots[known.index(max(known))]              # we know what brings points: mostly do that
         def worth(i):
