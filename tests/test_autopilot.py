@@ -31,7 +31,7 @@ class T(unittest.TestCase):
     def test_lines_that_are_only_a_value(self):
         """A model fills lists with append, ends with a bare text and writes remarks in quotes. None of that is a reason to drop its program."""
         self.assertEqual(run("big = []\nfor o in find('red'):\n    if o.w > 5:\n        big.append(o)\nif len(big) == 1: return 'tap a'\nreturn 'tap b'"), "tap a"); self.assertEqual(run("'move about'\n'tap Space'"), "tap Space"); self.assertEqual(run("'a remark'\nreturn 'tap x'"), "tap x")
-        for bad in ("x = 3\nx.append(1)", "x = []\nfor i in range(400): x.append(i)\nreturn 'a'", "__import__('os').system('ls')", "find.__globals__", "x = []\nx.append(().__class__)", "x = []\nx.pop.__self__"): self.assertRaises(Wrong, run, bad)
+        for bad in ("x = 3\nx.append(1)", "x = []\nfor a in range(20):\n    for b in range(20): x.append(a)\nreturn 'a'", "__import__('os').system('ls')", "find.__globals__", "x = []\nx.append(().__class__)", "x = []\nx.pop.__self__"): self.assertRaises(Wrong, run, bad)
         self.assertRaises(Missing, run, "return 'tap a' if find('Cast off') else 'tap b'")
     def test_it_cannot_touch_anything_outside(self):
         """Whatever a program does, only its own variables change."""
