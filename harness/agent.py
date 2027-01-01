@@ -29,7 +29,7 @@ class Agent:
 
     def new_game(self, info):
         self.rng = random.Random(0); self.eye = Eye(); self.deciders.new_game(); self.judge = Judge(self, self.deciders); self.judge.on = self.judging; self.brief = b = Brief(info.get("description", ""), info.get("controls", "")); self.length = float(info.get("remaining_s") or 600)
-        self.mode, self.tries, self.busy, self.still_since, self.last_restart, self.frozen = "start", 0, 0.0, None, -99.0, False
+        self.mode, self.tries, self.busy, self.still_since, self.last_restart, self.frozen = "start", 0, 0.0, None, -99.0, False; self.lively = 0
         self.cursor, self.sent = None, None; self.hunting, self.hunt, self.asked = False, -1, None; self.luck, self.fails, self.menus, self.back, self.log = {}, 0, [], 0, []; self.hands_off = {k for k in b.avoid} | {k for g, k in b.again if g == "key" and k not in b.both}
         self.vague = b.kind == "unknown" and not b.start and not b.first
         if not b.start and not b.first and not self.vague: self.mode = "play"      # the brief mentions no menu
@@ -66,7 +66,7 @@ class Agent:
         t = obs.elapsed_s
         if self.last_t is None or t < self.last_t: self.new_game(obs.info)      # one instance plays every game
         self.last_t = t; self.jpeg = obs.image; self.eye.see(obs.image, t)
-        self.still_since = t if self.still_since is None or self.eye.news > .00004 else self.still_since
+        self.still_since = t if self.still_since is None or self.eye.news > .00004 else self.still_since; self.lively = self.lively + 1 if self.eye.news > .0004 else 0
         if (obs.last_action or {}).get("ok") is False: self.busy = 0
         ready = t >= self.busy - .2001; self.panels.look(self.eye, t)
         if ready or self.mode == "play": self.watcher.look(t, self.mode == "play", self.mode == "play" and t - self.play_since > 1.5)
@@ -140,7 +140,7 @@ class Agent:
             if p.page == "end": self.game_over()
             self.mode, self.note = "play", p.why; self.still_since = self.play_since = t; return p
         if self.mode == "start":
-            p = self.through(True) if self.tries and self.judge.playing(t) else self.start_try()
+            p = self.through(True) if self.tries and (self.judge.playing(t) or self.calm(t)) else self.start_try()
             if p: self.note = f"start: try {self.tries}"; return p
             self.mode = "play"; self.still_since = self.play_since = t
         self.still_since = max(self.still_since, getattr(self.skill, "alive", -9), min(t, self.adviser.alive), min(t, self.judge.alive)); wait = self.params["stuck_s"] * min(3, 1 + self.fails)      # restarts that change nothing are tried less and less often
@@ -204,6 +204,9 @@ class Agent:
         self.back = self.back + 1 if any(q[2] and q[2] > .25 and self.alike(now, q[0]) < min(.04, .2 * q[2]) for q in self.menus) else 0
         return self.back >= 3 and t - self.last_restart > 3
 
+    def calm(self, t):
+        """The page moves and only a click at a guess is left to try: in the first seconds the vision model, which sees what this is, decides instead."""
+        return bool(self.params.get("qwen_calm")) and t < 15 and self.lively >= 5 and self.coach.now == "model" and self.pilot.link.up and bool(self.queue) and self.queue[0][0] == "click" and self.queue[0] not in self.watcher.ways()
     def start_try(self):
         """Ways past a menu: what the brief says starts the game, then things that look like buttons, then the usual keys, then
         a drag. A click that leaves the same menu on screen did not work, so look again (it may still have been loading)."""

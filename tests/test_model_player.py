@@ -1,5 +1,5 @@
 """Checks of the model player with a pretend server: python tests/test_model_player.py (about 70 seconds, or name one test: T.test_commands)"""
-import importlib, os, sys, time, unittest
+import importlib, json, os, sys, time, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "harness"), str(ROOT / "lab")]
 import cv2, numpy as np
@@ -95,6 +95,52 @@ class T(unittest.TestCase):
         first = next(b for k, b in asked if k == "act" and "Played 31 s" in self.words(b)); self.assertNotIn("nothing: tap Space", self.words(first))
         asked, _ = self.coached(["qwen_duds"], 40, answer); self.assertFalse(any("did nothing:" in self.words(b) for _, b in asked))                    # here every picture moves
         asked, _ = self.coached([], 40, answer, pic=still); self.assertFalse(any("did nothing:" in self.words(b) or "WARNING" in self.words(b) for _, b in asked))
+    def test_commands_as_models_write_them(self):
+        u = mp.understand
+        for text, want in (("hold ArrowRight 400ms", [["hold", ["ArrowRight"], [400]]]), ("hold ArrowRight 400 ms; tap a", [["hold", ["ArrowRight"], [400]], ["tap", ["a"], []]]), ("tap ArrowUp x3", [["tap", ["ArrowUp"], [3]]]), ("tap ArrowUp 3x", [["tap", ["ArrowUp"], [3]]]), ("tap Space 3 times", [["tap", ["Space"], [3]]]),
+                           ("press 1", [["tap", ["1"], []]]), ("press Enter", [["tap", ["Enter"], []]]), ("clicks 480 520 15", [["click", [], [480, 520, 15]]]), ("dblclick 10 20", [["click", [], [10, 20, 2]]]), ("tap x", [["tap", ["x"], []]]), ("hold x+ArrowUp 300", [["hold", ["x+ArrowUp"], [300]]]), ("tap x 3", [["tap", ["x"], [3]]]), ("ACT: press Space; wait 200ms", [["tap", ["Space"], []], ["wait", [], [200]]])): self.assertEqual(u(text), want, text)
+    def test_the_brief_rules_out(self):
+        from brief import Brief
+        rule = lambda d, c: mp.limits(Brief(d, c)); ok = lambda line, r: mp.allowed(mp.understand(line), r); line = "click 5 5; hold ArrowUp+mouse 1 2 300; tap Space; tap k"
+        self.assertEqual(rule("Walk the maze.", "Arrow keys move, click to start."), (False, None)); self.assertEqual(ok(line, (False, None)), mp.understand(line))
+        r = rule("Walk the maze.", "Arrow keys move. No mouse."); self.assertEqual(ok(line, r), [["hold", ["ArrowUp"], [300]], ["tap", ["Space"], []], ["tap", ["k"], []]])
+        r = rule("Jump over things.", "Only the space bar is used. Press Enter to start."); self.assertEqual(r[1], {"Space", "Enter"}); self.assertEqual([o[1] for o in ok("tap Space; tap k; tap Enter", r)], [["Space"], ["Enter"]])
+    def test_who_leads(self):
+        self.start(PORT + 9, bad=0)
+        def first(brief, lead): a = Agent(); a.params["qwen_lead"] = lead; a.new_game(brief); return a.coach.now, a.coach.others[0], a.coach.trial
+        snake = {"description": "Steer the snake, eat the apples and do not bite yourself.", "controls": "Arrow keys steer, Enter starts."}; kind = first(snake, "unknown")[0]; self.assertNotEqual(kind, "model"); self.assertEqual(first(snake, "all"), ("model", kind, True))
+        self.assertEqual(first(VAGUE, "unknown")[0], "model")
+        for k in mp.OURS: self.assertIn(k, __import__("skills").route())
+        a = Agent(); a.params["qwen_lead"] = "all"; a.new_game(snake); a.brief.kind = "crawl"; self.assertEqual(Coach(a).now, "crawl")
+    def test_changes_and_colours_and_searches(self):
+        say = lambda k, b: "SCREEN: x\nMODE: live\nCODE:\n```\na = find((0, 0, 0))\nreturn 'tap Space'\n```" if k == "coach" else "hold ArrowLeft"
+        asked, _ = self.coached(["qwen_changes", "qwen_eyes"], 60, say); c = [b for k, b in asked if k == "coach"]; self.assertNotIn("made by a program", self.words(c[0])); self.assertIn("made by a program", self.words(c[1])); self.assertEqual(self.shots(c[1]["messages"][-1]), 4)
+        self.assertRegex(self.words(c[1]), r"colour \(\d+, \d+, \d+\)"); self.assertRegex(self.words(c[1]), r"searches found last:\n  \(0, 0, 0\): \d+ found")
+        import base64
+        pic = mp.changes(picture(0), picture(20), None); im = cv2.imdecode(np.frombuffer(base64.b64decode(pic["image_url"]["url"].split(",")[1]), np.uint8), 1); self.assertGreater(im[215, 195].max(), 180); self.assertLess(im[400, 600].max(), 40)
+        asked, _ = self.coached([], 60, say); self.assertFalse(any(w in self.words(b) for _, b in asked for w in ("made by a program", "colour (", "searches found")))
+    def test_a_broken_program_goes_back_at_once(self):
+        """Twice at most, until one works."""
+        when = lambda switch, say: [float(__import__("re").search(r"Played (\d+)", self.words(b))[1]) for k, b in self.coached(switch, 30, say)[0] if k == "coach"]; bad = lambda k, b: "SCREEN: x\nMODE: live\nCODE:\n```\nimport os\n```" if k == "coach" else "hold ArrowLeft"
+        t = when(["qwen_eyes"], bad); self.assertLess(t[1] - t[0], 3.1); self.assertLess(t[2] - t[1], 3.1); self.assertGreater(t[3] - t[2], 5); self.assertGreater(when([], bad)[1], 5)
+    def test_lessons(self):
+        n = [0]
+        def say(k, b):
+            if k != "coach": return "hold ArrowLeft"
+            n[0] += "Add one more line" in self.words(b); return f"SCREEN: x\nMODE: live" + (f"\nLESSON: hit wall {n[0]}; turn earlier" if "Add one more line" in self.words(b) else "")
+        on = lambda a, t: round(t * 5) % 75 == 50 and a.skill.game_over(); asked, p = self.coached(["qwen_lesson"], 90, say, on=on); self.assertGreater(n[0], 3); self.assertEqual(len(p.lessons), 3); self.assertIn("hit wall 1; turn earlier", "".join(self.words(b) for k, b in asked if k == "act")); self.assertIn("earlier losses", self.words([b for k, b in asked if k == "coach"][-1])); self.assertNotIn("LESSON", p.notes)
+        self.coached([], 60, say, on=on); n[0] = 0; asked, p = self.coached([], 60, say, on=on); self.assertEqual((n[0], p.lessons), (0, []))
+    def test_turns_need_the_mouse(self):
+        for act, switch, mode in (("tap ArrowUp", ["qwen_mouse"], "live"), ("click 5 5", ["qwen_mouse"], "turns"), ("tap ArrowUp", [], "turns")): self.assertEqual(self.coached(switch, 5, lambda k, b: f"SCREEN: x\nMODE: turns\nACT: {act}" if k == "coach" else "tap a")[1].mode, mode, act)
+    def test_tactics_fit_the_brief(self):
+        import tactics
+        from brief import Brief
+        for want, d, c in (("walk", "Walk the maze and eat the dots.", "Arrow keys steer."), ("drive", "Race your car around the track.", "Arrow keys: up accelerates, left and right steer."), ("side", "Jump over the gaps and reach the flag.", "A and D walk, Space jumps."), ("click", "Clear groups of blocks of the same colour.", "Click a group."), ("press", "Fly through the gaps between the pipes.", "Press Space to flap."), ("drag", "Get the ball into the hole.", "Drag back from the ball and release.")): self.assertEqual(tactics.ways(Brief(d, c))[:1], [want], d)
+        for q in json.loads((ROOT / "tests/made_up/games.json").read_text()).values(): b = Brief(*q); self.assertTrue(5 <= len(tactics.lines(b)) <= 12 and len(tactics.lines(b, True)) <= 6)
+        say = lambda k, b: "SCREEN: x\nMODE: live" if k == "coach" else "tap a"; asked, _ = self.coached(["qwen_tactics"], 10, say); self.assertTrue(all("Never press New game" in self.words(b) for _, b in asked)); self.assertFalse(any("Never press New game" in self.words(b) for _, b in self.coached([], 10, say)[0]))
+    def test_no_blind_clicks_on_a_moving_page(self):
+        a = Agent(); a.params["qwen_calm"] = 1; a.new_game(VAGUE); a.coach.now = "model"; a.pilot.link = type("L", (), {"up": True})(); a.queue, a.lively = [("click", (5, 5))], 6; a.watcher.ways = lambda *w: []; self.assertTrue(a.calm(5)); self.assertFalse(a.calm(20))
+        a.queue = [("key", "Enter")]; self.assertFalse(a.calm(5)); a.queue = [("click", (5, 5))]; a.lively = 2; self.assertFalse(a.calm(5)); a.lively = 6; a.watcher.ways = lambda *w: [("click", (5, 5))]; self.assertFalse(a.calm(5)); a.params["qwen_calm"] = 0; a.watcher.ways = lambda *w: []; self.assertFalse(a.calm(5))
     def test_a_server_that_comes_late_and_dies(self):
         self.start(PORT + 1, bad=0, ready=2.0, coach=1, actor=(.05, .1), turns=0); a = Agent(); out, _ = play(a, 12); self.assertFalse(any(led(n) for _, _, n in out[:20])); out, _ = play(a, 60); self.assertTrue(any(led(n) for _, _, n in out))
         self.server.shutdown(); self.server.server_close(); self.server = None; out, ms = play(a, 40); self.assertFalse(any(led(n) for _, _, n in out[-40:])); self.assertLess(sorted(ms)[int(len(ms) * .98)], 110)
