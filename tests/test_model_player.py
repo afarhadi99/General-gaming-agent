@@ -9,7 +9,7 @@ from coach import Coach
 from program import Program
 from protocol import Observation
 from stand_in_model import Pretend, serve
-PORT = 18431
+PORT = 20000 + os.getpid() % 20000
 VAGUE = dict(description="Help the gardener finish the day. Score is flowers watered.", controls="Arrow keys walk, Space waters.", width=640, height=480, remaining_s=600)
 
 def picture(i, w=640, h=480):
@@ -74,17 +74,21 @@ class T(unittest.TestCase):
     words = staticmethod(lambda body: body["messages"][-1]["content"][-1]["text"]); shots = staticmethod(lambda m: sum(p["type"] == "image_url" for p in m["content"]) if isinstance(m["content"], list) else 0)
     def test_a_skill_has_to_prove_itself(self):
         """qwen_lead "prove": our skill starts. Without points the model takes its place soon; where points come steadily, nobody interrupts."""
-        def play(points, sees=True, last=200, controls="Left and right arrows move the basket.", goal="Catch the falling apples in the basket. Score is points.", timed=False, restarts=()):
+        def play(points, sees=True, last=200, controls="Left and right arrows move the basket.", goal="Catch the falling apples in the basket. Score is points.", timed=False, restarts=(), on=None):
             a = Agent(); a.params["qwen_lead"] = "prove"; a.new_game({"description": goal, "controls": controls}); a.pilot.link = type("L", (), {"up": True, "where": None})(); a.coach = Coach(a); w = a.watcher; w.timed = timed; c = a.coach; first = c.kind; who = []
             class Mine: seen = 1e9 if sees else -99.0; label, starts, v, ups, downs, flips, total = 3, 0, 1, 5, 0, [], 9
             w.mine = Mine(); a.last_restart = -99.0
             for i in range(last * 5):
                 if i / 5 in restarts: a.last_restart = i / 5
+                if on: on(a, i / 5)
                 w.points += points(i * .2, c.now == first); a.eye.t = i * .2; c.watch(i * .2); who.append(c.now)
             return first, who
         when = lambda who: who.index("model") / 5 if "model" in who else None; first, who = play(lambda t, own: 0); self.assertNotIn(first, ("model", "unknown", "wander")); self.assertTrue(24 < when(who) < 28, when(who))
         self.assertTrue(44 < when(play(lambda t, own: 0, sees=False)[1]) < 48); self.assertIsNone(when(play(lambda t, own: 10 * (int(t * 5) % 15 == 0))[1]))
         once = play(lambda t, own: 10 * own * (int(t * 5) == 50))[1]; self.assertTrue(85 < when(once) < 100, when(once))                                # one point early on: both get their turn
+        def gives_up(a, t):
+            if abs(t - 10) < .01: a.skill = a.make("wander")
+        self.assertTrue(10 <= when(play(lambda t, own: 0, sees=False, on=gives_up)[1]) < 11)                                                               # the agent gave up on the skill: the model is next, not our general player
         self.assertIsNone(when(play(lambda t, own: 0, sees=False, timed=True, last=90)[1])); self.assertIsNotNone(when(play(lambda t, own: 0, sees=False, timed=True, last=90, restarts=(20, 40, 60, 80))[1]))      # staying alive is the proof
     def test_the_coach_keeps_one_conversation(self):
         n = [0]

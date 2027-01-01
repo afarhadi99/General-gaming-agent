@@ -37,8 +37,11 @@ class Coach:
         if s.watched > 0 or not s.a.pilot.link.up or s.now != s.kind or "model" in s.time: return False
         w = s.a.watcher; seen = s.known(); alive = w.timed and t - s.a.last_restart > s.UNSEEN                  # where time is the score, living on is the proof
         if s.turn < (s.SILENT if seen else s.UNSEEN) or alive or not seen and getattr(s.a.skill, "in_game", False): return False
+        s.hand_over(t); return True
+    def hand_over(s, t):
+        """The model takes the place of our skill, which comes back only as its guest."""
         ours = s.kind; s.games.setdefault(ours, []).append(s.peak); s.peak = 0; s.others = [k for k in s.others if k not in ("model", ours)] + [ours]; s.kind = s.now = "model"; s.prove = s.trial = False
-        s.turn = s.dry = s.stale = s.long = 0.0; s.until = t + 60; s.a.skill = s.make("model"); return True
+        s.turn = s.dry = s.stale = s.long = 0.0; s.until = t + 60; s.a.skill = s.make("model");
     def steady(s): return s.prove and len(s.beats) >= .5 * s.turn / 5
     def untried(s):
         """Who could come next, our own guess first. While nobody has earned anything, also the skills our reader liked but left out."""
@@ -117,6 +120,7 @@ class Coach:
         board = s.a.watcher; dt = 0 if s.last is None else min(.6, t - s.last); s.last = t; got = board.points - s.seen; s.seen = board.points
         if s.now == "model" and not s.a.pilot.link.up: return                                                          # the model is not there yet: what its filler earns says nothing about it
         if isinstance(s.a.skill, skills.Wander) and s.now not in ("wander", "plain"): s.now = "wander"; s.dry = 0.0                       # the agent gave up on the skill by itself
+        if s.prove and s.now == "wander" and "model" not in s.time and s.a.pilot.link.up and not s.watched: s.hand_over(t); return        # then the model is next, not our general player
         if board.mine and board.mine.starts != s.starts: s.starts = board.mine.starts; s.ended()
         s.turn += dt; s.time[s.now] = s.time.get(s.now, 0) + dt; s.long += dt; s.dry = 0.0 if got else s.dry + dt; s.peak += got; s.watched += got * (s.now == s.kind); s.stale = 0.0 if s.peak > s.top else s.stale + dt
         if s.a.deciders.url and (s.adrift > 5 or s.dry > .5 * s.patience(s.FIRST) or s.stale > .5 * s.patience(s.STALE) or s.now != s.kind): s.consult()
