@@ -123,15 +123,16 @@ All**, then **Submit to Competition**. Each team gets one submission a day, and 
 |---|---|---|
 | 29 December 2026 | Version 8 | 0.065 (rank 3,432 of 4,005) |
 | 30 December 2026 | Version 14 | 0.170 (rank 2,643 of 4,032) |
-| 31 December 2026 | Version 20, the first with a graphics card and Drex Max | **0.286** (rank 2,342 of 4,097) |
+| 31 December 2026 | Version 20, the first with a graphics card and Drex Max | 0.286 (rank 2,342 of 4,097) |
+| 1 January 2027 | Version 21, the first with a vision model (Qwen3.8-Flash-Next) | **0.353** (rank 1,793 of 4,185) |
 
 For comparison: the median team has 0.334 and the best has 0.598. Kaggle's public score covers the 4 published games and 12 secret ones. Version 8 played the
 published games badly and had almost nothing for the secret ones. Version 14 did better, but not as well as our own tests of the published games promised: they
 alone should have given about 0.23. We found the likely reason: we had submitted
 without an accelerator.
 
-Version 20's 0.286 is about 4.6 of 16 points. The four published games should bring about 3.9 of them, so the twelve secret ones brought about 0.7 together,
-or 0.06 each. The final ranking uses only secret games, so that is where the work is.
+Version 21's 0.353 is about 5.6 of 16 points. The four published games should bring about 3.9 of them, so each of the twelve secret ones brings about 0.15 now, against 0.06 with
+version 20. That is an estimate: Kaggle doesn't tell the points of single games. The same version scores up to about 0.035 more or less from one submission to the next.
 
 **Always submit with the accelerator on.** Without a graphics card, Kaggle's computers draw three of the four published games at only 0.3 of real speed,
 and the competition's own program stops every game after 14 real minutes. An agent then plays about 4 of its 10 minutes. We measured this by running that
