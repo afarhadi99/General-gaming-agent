@@ -1,9 +1,9 @@
 # picture: 6
 fruit = like(747, 208, 30, 75)
-head = [h for h in find((10, 5, 5)) if h.w < 30 and h.h < 45 and h.x > 200 and h.x < 800 and h.y > 80 and h.y < 930]
+head = [h for h in find((10, 5, 5)) if h.w < 30 and h.h < 45 and h.x > 215 and h.x < 785 and h.y > 90 and h.y < 905]
 if not fruit or not head: return ""
 f = fruit[0]
-h = me(head)
+h = soon(me(head), 0.2)
 if h.still > .4: return "tap ArrowUp"
 dx = f.x - h.x
 dy = f.y - h.y

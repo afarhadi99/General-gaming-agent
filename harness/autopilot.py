@@ -320,7 +320,7 @@ class Autopilot:
         if key in s.found: return list(s.found[key])
         if len(s.found) >= LOOKS: raise Wrong("too many different searches")
         x0, y0, w, h = s.view; now = s.eye.t; out = [Thing((b[0] - x0) * 1000 / w, (b[1] - y0) * 1000 / h, b[2] * 1000 / w, b[3] * 1000 / h) for b in blobs() if x0 <= b[0] <= x0 + w and y0 <= b[1] <= y0 + h][:40]; old = [p for p in s.past.get(key, (None, []))[1] if .05 < now - p.t < .75]; a, b = set(), set()
-        for d, i, j in sorted((abs(p.x + p.vx * (now - p.t) - o.x) + abs(p.y + p.vy * (now - p.t) - o.y), i, j) for i, o in enumerate(out) for j, p in enumerate(old) if .4 < (p.size + 9) / (o.size + 9) < 2.5 or o.right > 990 or o.left < 10):
+        for d, i, j in sorted((min(abs(p.x + p.vx * (now - p.t) - o.x) + abs(p.y + p.vy * (now - p.t) - o.y), 20 + abs(p.x - o.x) + abs(p.y - o.y)), i, j) for i, o in enumerate(out) for j, p in enumerate(old) if .4 < (p.size + 9) / (o.size + 9) < 2.5 or o.right > 990 or o.left < 10):
             if d > 200 or i in a or j in b: continue
             a.add(i); b.add(j); s.went(out[i], old[j], now - old[j].t); out[i].n = old[j].n + 1
         for o in out: o.t = now
