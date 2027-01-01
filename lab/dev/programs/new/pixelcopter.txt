@@ -1,7 +1,7 @@
-# picture: 2
-ship = me(moving())
-room = gap_down((102, 102, 102), 300)
-if not room: return "tap Space"
-if not ship: return "hold Space 150; wait 50"
-if soon(ship).y > room.y: return hold("Space")
+# picture: 1
+ship = me(like(280, 360, 80, 50))
+if not ship: return ""
+room = gap_down((102, 102, 102), 430)
+aim = room.y if room else 430
+if soon(ship, .8).y > aim: return hold("Space")
 return hold()

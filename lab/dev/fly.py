@@ -31,10 +31,11 @@ class Coach:
 
 class Nobody(skills.Skill):
     """In place of the actor, who would read the page: while the program does not play, press what starts the game, every other second."""
-    name = "nobody"; last = -9.0
+    name = "nobody"; last, n = -9.0, 0
     def step(self):
-        b = self.a.brief; t = self.eye.t; self.why = "the program is not running"; key = next((k for k in [*b.start, *(k for g, k in b.again if g == "key")]), None)
-        if key is None or t - self.last < 2: return None
+        b = self.a.brief; t = self.eye.t; self.why = "the program is not running"; keys = [*b.start, *(k for g, k in b.again if g == "key")][:2] or ["Enter", "Space"]
+        if t - self.last < 2: return None
+        self.n += 1; key = keys[self.n % len(keys)]
         self.last = t; p = self.a.prog().tap(key, 100, 100); p.free = True; return p
 
 def picture(browser, game, at):
@@ -51,14 +52,14 @@ def fly(browser, game, program, seed, seconds=o.seconds, watch=None, seen=None):
         link.now = obs.elapsed_s
         if o.pics and obs.elapsed_s >= shots[0] * o.every: Path(o.pics).mkdir(parents=True, exist_ok=True); (Path(o.pics) / f"{game}-{seed}-{shots[0]:03}.jpg").write_bytes(obs.image); shots[0] += 1
         fresh = a.last_t is None
-        if fresh: a.new_game(obs.info); a.last_t = obs.elapsed_s; a.skill = a.skill if a.skill.name == "model" else model_player.Model(a); a.skill.filler = Nobody(a); a.coach.watch = lambda t: None; ended = a.game_over; seen and setattr(a.pilot, 'shown', lambda: (cv2.resize(cv2.imdecode(np.frombuffer(seen[0], np.uint8), cv2.IMREAD_COLOR), (a.eye.img.shape[1], a.eye.img.shape[0]), interpolation=cv2.INTER_AREA), seen[1])); a.game_over = lambda: (n.update(lost=n["lost"] + 1), ended())
+        if fresh: a.new_game(obs.info); a.last_t = obs.elapsed_s; a.skill = a.skill if a.skill.name == "model" else model_player.Model(a); a.skill.filler = Nobody(a); a.coach.watch = lambda t: None; ended = a.game_over; seen and setattr(a.pilot, 'shown', lambda: (cv2.resize(cv2.imdecode(np.frombuffer(seen[0], np.uint8), cv2.IMREAD_COLOR), (a.eye.img.shape[1], a.eye.img.shape[0]), interpolation=cv2.INTER_AREA), seen[1])); seen and setattr(a.pilot, 'canvas', lambda: seen[1]); a.game_over = lambda: (n.update(lost=n["lost"] + 1), ended())
         s = time.process_time(); r = step(obs, tools); ms = 1000 * (time.process_time() - s); on = "program:" in a.note and a.pilot.auto_on; n["all"] += 1; n["flown"] += on
         if on: n["slow"] = max(n["slow"], ms)
         p = a.pilot
         if watch: watch(obs.elapsed_s, obs.image, [float(v) for v in p.view()])
         if p.said and (not said or said[-1][1] != p.said): said.append((round(obs.elapsed_s, 1), p.said))
         if o.say:
-            found = " ".join(f"{k if isinstance(k, str) else 'c'}:{len(v[1])}" + (f"[{v[1][0].x:.0f},{v[1][0].y:.0f} {v[1][0].w:.0f}x{v[1][0].h:.0f} v{v[1][0].vx:.0f},{v[1][0].vy:.0f}]" if v[1] else "") for k, v in p.auto.past.items()) if p.auto else ""
+            found = " ".join(f"{k if isinstance(k, str) else 'c'}:{len(v[1])}" + "".join(f"[{q.x:.0f},{q.y:.0f} {q.w:.0f}x{q.h:.0f} v{q.vx:.0f},{q.vy:.0f}]" for q in v[1][:4]) for k, v in p.auto.past.items()) if p.auto else ""
             me = f"me {p.auto.mine[1].x:.0f},{p.auto.mine[1].y:.0f}" if p.auto and getattr(p.auto, "mine", None) else ""; print(f"{obs.elapsed_s:5.1f} {a.note[:70]:70} {found} {me}")
         return r
     a.step = one; r = arena.play(browser, game, a, seconds, seed); return r, n, said

@@ -30,7 +30,7 @@ TRIAL = {"race", "platform", "launch", "lanes", "dungeon", "fight", "shooter"}
 ACT_OLD, TURN_OLD = 1.6, 40.0                      # an answer about a picture older than this many game seconds is thrown away
 COACH_EVERY, COACH_GAP, SETTLE, COACH_FLY, RENEW, BROKEN = 15.0, 6.0, .8, 8.0, 75.0, 3     # seconds between two visits of the coach, at least, and how long to let a move play out
 TALK, KEPT = 22000, 3                              # the coach's conversation: about so many tokens at most, and how many exchanges are left after a cut. The server holds 32,768 with the answer
-IDLE, BLIND, WAKE = 2.5, 15, .6                     # a program: seconds it may find nothing before the player helps out, mistakes in a row before it is dropped, and seconds of movement that end a pause
+IDLE, BLIND, WAKE = 2.5, 15, .3                     # a program: seconds it may find nothing before the player helps out, mistakes in a row before it is dropped, and seconds of movement that end a pause
 LONGEST, TAIL = 1500, 1600                         # ms: the longest program that is played to its end, and how long an open hold lasts
 
 def address():
@@ -307,12 +307,13 @@ class Pilot:
         if not rest or word.startswith("none") or self.broken >= BROKEN: self.auto_on = False; return
         fence = re.search(r"(?s)```[a-z]*\n(.*?)(?:```|$)", rest); code = (fence[1] if fence else rest).strip("\n"); odd = ""
         try:
-            new = autopilot.Autopilot(code, self.a.eye, self.view(), self)
+            new = autopilot.Autopilot(code, self.a.eye, self.canvas(), self)
             try: new.call(t)
             except autopilot.Missing as e: odd = str(e)                            # it may be fine as soon as there is something to see
             new.calls, new.env, new.start, new.sent = 0, {}, None, []; new.text = code.strip("` \n"); self.mends = 0 if not new.warning else self.mends; self.auto, self.auto_on, self.auto_t, self.auto_sent, self.blind, self.busy = new, True, t, ("", t), 0, -99.0; self.said = "accepted" + (f", but {new.warning or odd}" if new.warning or odd else "")
             if new.warning and self.eyes and self.mends < 2: self.mend, self.mends = True, self.mends + 1
         except autopilot.Wrong as e: self.crash(e)
+    def canvas(self): return self.seen[2] if self.seen else self.view()                     # a program's numbers belong to the picture it was written for, also if we cut out another part later
     def shown(self):
         """The picture the coach drew its boxes on, as small as the eye's, and the part of it that it saw."""
         if not self.seen: return None
@@ -323,14 +324,14 @@ class Pilot:
     def wake(self, t):
         """A program that was paused goes on by itself as soon as the game moves again."""
         e = self.a.eye; self.stirs = self.stirs + e.dt if e.news > .0004 and e.change < .5 else 0.0
-        if self.auto and self.mode == "live" and self.stirs > WAKE and t - self.resting > 1: self.auto_on, self.resting, self.auto_sent, self.said = True, None, ("", t), "accepted"
+        if self.auto and self.mode == "live" and self.stirs > WAKE and t - self.resting > .6: self.auto_on, self.resting, self.auto_sent, self.said = True, None, ("", t), "accepted"
     def fly(self, t):
         """One call of the program. (what to play,) or None when it hands back to the actor."""
         e = self.a.eye
         if t - self.auto_t > RENEW: self.auto_on = False; self.said = "your program was paused: you did not renew it"; return None
         if e.change > .5 or t - self.moved > 2.5: self.auto_on, self.resting, self.stirs = False, t, 0.0; self.said = "your program is paused until the game moves again: " + ("the picture changed completely" if e.change > .5 else "nothing moved any more"); return None
         if t < self.busy - .05: self.alive = t; return (None,)                       # several commands in one line are played to their end
-        self.auto.view = self.view(); old, when = self.auto_sent
+        old, when = self.auto_sent
         try: line = self.auto.call(t); self.blind = 0; self.said = self.said if not self.said.startswith("running, but") else "accepted"
         except autopilot.Missing as err:
             self.blind += 1; self.said = f"running, but {err}"; line = ""
@@ -341,7 +342,7 @@ class Pilot:
         if not line.strip() and t - when > IDLE and (not any(self.auto.found.values()) or t - when > 10): self.said = f"running, but it has returned nothing to play for {t - when:.0f} s, so the player plays instead"; return None
         self.alive = t if t - self.moved < 1 else self.alive; self.until = self.must = t; self.why = f"program: {line[:50] or 'as before'}"
         if not line.strip() or line == old and line.startswith("hold") and ";" not in line and t - when < 1.0: return (None,)      # the same hold is still running
-        ops = allowed(understand(line), self.rule); p = self.a.prog(); box = self.view()
+        ops = allowed(understand(line), self.rule); p = self.a.prog(); box = self.auto.view
         if not ops: self.crash(autopilot.Wrong(f"not a line of commands: {line[:40]}")); return None
         must = compile(ops, p, lambda x, y: (box[0] + min(999, max(0, x)) * box[2] / 1000, box[1] + min(999, max(0, y)) * box[3] / 1000), self.a.brief.avoid)
         if not p.steps: return (None,)

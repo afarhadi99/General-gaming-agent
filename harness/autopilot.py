@@ -14,7 +14,7 @@ import finder, follow
 
 LIMIT, LOOKS, LONG = 3000, 8, 120           # steps and different searches allowed in one call, and the longest list or text
 FIELDS = ("x", "y", "w", "h", "vx", "vy", "size", "still", "left", "right", "top", "bottom")
-LOST = .5                                   # when a search finds nothing, things on the move are taken to go on as they did for so many seconds
+LOST = .5                                   # when a search misses things on the move, they are taken to go on as they did, for so many seconds at most
 DELAY = .3                                  # seconds until what a program returns can be seen in the picture
 GUIDE = """CODE is for every game that moves by itself (dodging, shooting, catching, steering, jumping, flying, clicking what pops up): the player needs half a second for a
 move, a program plays five times a second. In such a game write one in your very first answer, and improve it in the next ones. Write "none", "keep", or a program
@@ -53,8 +53,8 @@ class Done(Exception):
     def __init__(s, v): s.v = v
 
 class Thing:
-    __slots__ = ("x", "y", "w", "h", "vx", "vy", "size", "still", "t", "n")          # t, n: when it was last seen, and in how many pictures
-    def __init__(s, x, y, w, h, vx=0.0, vy=0.0): s.x, s.y, s.w, s.h, s.vx, s.vy, s.size, s.still, s.t, s.n = x, y, w, h, vx, vy, w * h, 0.0, None, 1
+    __slots__ = ("x", "y", "w", "h", "vx", "vy", "size", "still", "t", "n", "home")          # t, n: when it was last seen, and in how many pictures; home: where the coach drew its box
+    def __init__(s, x, y, w, h, vx=0.0, vy=0.0): s.x, s.y, s.w, s.h, s.vx, s.vy, s.size, s.still, s.t, s.n, s.home = x, y, w, h, vx, vy, w * h, 0.0, None, 1, None
     left, right, top, bottom = (property(lambda s: s.x - s.w / 2), property(lambda s: s.x + s.w / 2), property(lambda s: s.y - s.h / 2), property(lambda s: s.y + s.h / 2))
 def same(a, b):
     """Two searches can find the same thing: it is the same if the middle of the smaller one lies inside the other."""
@@ -76,10 +76,12 @@ class Look:
         if len(inner) < 4: raise Wrong("nothing of the picture is in that box")
         code = lambda p: s.code(p[None])[0]; a, b, whole = (np.bincount(code(p), minlength=4096) for p in (inner, outer, img[::3, ::3].reshape(-1, 3))); ring = (b - a).clip(0); inside = a / len(inner); around = ring / max(1, ring.sum()); common = whole / whole.sum()
         own = [int(c) for c in np.argsort(-inside)[:60] if inside[c] > .006 and inside[c] > 3 * around[c] and common[c] < (.2 if inside[c] > .4 else .06)]
+        s.alone = not own                                                                     # the walls have its colour too: then only what stands free counts
+        if s.alone: own = [int(c) for c in np.argsort(-inside)[:12] if inside[c] > .02 and inside[c] > 3 * around[c]]
         if sum(inside[c] for c in own) < (.05 if small else .12): raise Wrong("nothing in that box stands out from what is around it")
         codes = np.arange(4096); mid = np.stack([codes >> 8 & 15, codes >> 4 & 15, codes & 15], 1); lut = np.zeros(4096, np.uint8)
         for c in own: lut[np.abs(mid - mid[c]).max(1) <= 1] = 1
-        lut[(around > .03) & (around > inside) | (common > .06) & (inside < .4)] = 0; s.lut = lut; s.like = .35 if small else s.LIKE; s.w, s.h = float(w), float(h); s.hist = None; near = [q for q in s.boxes(img) if abs(q[0] - x) < .6 * w and abs(q[1] - y) < .6 * h and .3 * w < q[2] < 2 * w and .3 * h < q[3] < 2 * h]
+        lut[(around > .03) & (around > inside) | (common > .06) & (inside < .4) & (not s.alone)] = 0; s.lut = lut; s.like = .35 if small else s.LIKE; s.w, s.h = float(w), float(h); s.hist = None; near = [q for q in s.boxes(img) if abs(q[0] - x) < .6 * w and abs(q[1] - y) < .6 * h and .3 * w < q[2] < 2 * w and .3 * h < q[3] < 2 * h]
         if near: x, y, s.w, s.h = max(near, key=lambda q: q[2] * q[3])[:4]                     # a box drawn by eye is never exact
         codes = s.code(img); s.hist = s.colours(codes, x, y, s.w, s.h); s.outline = s.form(s.lut[codes], x, y, s.w, s.h); p = s.peaks(img); H, W = p.shape; s.zoom = z = 2 if min(s.w, s.h) >= 14 else 1; s.peak = max(.1, float(p[max(0, min(H - 1, int(y / z))), max(0, min(W - 1, int(x / z)))]))
     last = (None, None)
@@ -102,15 +104,16 @@ class Look:
     def fit(s, codes, mask, x, y, w, h):
         """How much it is like ours, 0 to 1: the colours count most, the outline a little, for figures turn and wave their arms."""
         a, b = s.outline, s.form(mask, x, y, w, h); return float(np.minimum(s.hist, s.colours(codes, x, y, w, h)).sum()) * (.5 + .5 * float(np.minimum(a, b).sum() / (np.maximum(a, b).sum() + 1e-6)))
-    def find(s, img):
-        """Everything of about its size and colours, the most alike first. At the edge of the picture a part is enough."""
+    def find(s, img, hints=()):
+        """Everything of about its size and colours, the most alike first. At the edge of the picture a part is enough, and near the hints, where one is expected, less likeness."""
         H, W = img.shape[:2]; out = []; codes = s.code(img); mask = s.lut[codes]
         for x, y, w, h, a in s.boxes(img):
             edge = x - w / 2 < 2 or y - h / 2 < 2 or x + w / 2 > W - 2 or y + h / 2 > H - 2; low = .15 if edge else .45
             if low * s.w <= w <= 1.9 * s.w and low * s.h <= h <= 1.9 * s.h:
                 fit = s.fit(codes, mask, x, y, w, h)
                 if fit > s.like: out.append((-fit, x, y, w, h))
-        p = s.peaks(img); top = cv2.dilate(p, np.ones((int(s.h / s.zoom) | 1, int(s.w / s.zoom) | 1), np.uint8)); ys, xs = np.nonzero((p >= top) & (p > .6 * s.peak)); spots = []      # some touch things of their own colours: also the densest places of its size
+        if s.alone: return [q[1:] for q in sorted(out)]
+        p = s.peaks(img); top = cv2.dilate(p, np.ones((int(s.h / s.zoom) | 1, int(s.w / s.zoom) | 1), np.uint8)); ys, xs = np.nonzero((p >= top) & (p > (.3 if hints else .6) * s.peak)); spots = []      # some touch things of their own colours: also the densest places of its size
         for i in np.argsort(-p[ys, xs], kind="stable")[:400]:
             y, x = int(ys[i] * s.zoom + s.zoom // 2), int(xs[i] * s.zoom + s.zoom // 2)
             if all(abs(x - q[0]) > .5 * s.w or abs(y - q[1]) > .5 * s.h for q in spots): spots.append((x, y))
@@ -118,7 +121,7 @@ class Look:
         for x, y in spots:
             if any(abs(x - q[1]) < .5 * (s.w + q[3]) and abs(y - q[2]) < .5 * (s.h + q[4]) for q in out): continue
             fit = s.fit(codes, mask, x, y, s.w, s.h)
-            if fit > s.like + .1: out.append((-fit, float(x), float(y), s.w, s.h))
+            if fit > s.like + .1 and p[int(y / s.zoom), int(x / s.zoom)] > .6 * s.peak or fit > .6 * s.like and any(abs(x - u) < 1.2 * s.w and abs(y - v) < 1.2 * s.h for u, v in hints): out.append((-fit, float(x), float(y), s.w, s.h))
         return [q[1:] for q in sorted(out)]
     def peaks(s, img):
         """How much more of its colours there is in a window of its size than in the ring around it, for every place. Big things are looked at in half the detail."""
@@ -322,7 +325,8 @@ class Autopilot:
             a.add(i); b.add(j); s.went(out[i], old[j], now - old[j].t); out[i].n = old[j].n + 1
         for o in out: o.t = now
         lost = [p for j, p in enumerate(old) if j not in b and p.n > 1 and now - p.t < LOST and key != "moving"]; s.past[key] = (now, out + lost); s.past = dict(list(s.past.items())[-20:])
-        s.found[key] = out or [q for q in (s.ahead(p, now - p.t) for p in lost if abs(p.vx) + abs(p.vy) > 20) if 0 < q.x < 1000 and 0 < q.y < 1000]; return list(s.found[key])
+        new = any(o.n == 1 for o in out); ghosts = [s.ahead(p, now - p.t) for p in lost if abs(p.vx) + abs(p.vy) > 20 and (not out or not new and now - p.t < .3)]      # one vanishes and a new one appears: the old one is really gone
+        s.found[key] = out + [q for q in ghosts if 0 < q.x < 1000 and 0 < q.y < 1000 and not any(same(q, o) for o in out)]; return list(s.found[key])
     @staticmethod
     def went(o, p, dt):
         """How fast o moves, if it was p before. A thing that comes in over an edge grows: there its other side tells."""
@@ -352,7 +356,10 @@ class Autopilot:
             try: look = Look(img, view[0] / k + key[0] * q[0], view[1] / k + key[1] * q[1], max(3, key[2] * q[0]), max(3, key[3] * q[1]))
             except Wrong as e: raise Wrong(f"like{key}: {e}")
             s.looks[key] = look
-        return sorted(s.seen("like" + str(key), lambda: [tuple(v * k for v in q) for q in look.find(s.eye.img)]), key=lambda o: o.still > 3)      # what never moves (a sign, a counter) comes last
+        hints = [((s.view[0] + q.x * s.view[2] / 1000) / k, (s.view[1] + q.y * s.view[3] / 1000) / k) for q in (s.ahead(p, s.eye.t - p.t) for p in s.past.get("like" + str(key), (0, []))[1] if p.n > 1 and s.eye.t - p.t < .7)][:6]
+        out = s.seen("like" + str(key), lambda: [tuple(v * k for v in q) for q in look.find(s.eye.img, hints)])
+        for o in out: o.home = Thing(*key)
+        return sorted(out, key=lambda o: o.still > 3)      # what never moves (a sign, a counter) comes last
     def myself(s, what=None):
         """Ourselves: the thing that obeys our keys. With `what` (a colour or a list) the one of those that is us: near where we were, or near what obeys."""
         x0, y0, w, h = s.view; f = s.who.tell() if s.who.e.img is not None and not s.who.guess else None; at = Thing((f[0] - x0) * 1000 / w, (f[1] - y0) * 1000 / h, f[2] * 1000 / w, f[3] * 1000 / h) if f else None
@@ -361,7 +368,7 @@ class Autopilot:
         if what is None: return at
         group = s.find(what) if isinstance(what, str) or len(s.many(what)) == 3 and not any(isinstance(v, Thing) for v in what) else list(s.many(what)); was = s.mine if s.mine and s.now - s.mine[0] < 2 else None
         if not group: return s.ahead(was[1], s.now - was[0]) if was and s.now - was[0] < .7 else at
-        far = lambda o, p: abs(o.x - p.x) + abs(o.y - p.y); pick = group[0]
+        far = lambda o, p: abs(o.x - p.x) + abs(o.y - p.y); pick = min(enumerate(group), key=lambda q: 150 * q[0] + (.5 * far(q[1], q[1].home) if q[1].home else 0))[1]
         if was: p = s.ahead(was[1], s.now - was[0]); pick = min(group, key=lambda o: far(o, p))
         if at and s.who.sure or at and not was: q = min(group, key=lambda o: far(o, at)); pick = q if far(q, at) < 90 else pick
         s.mine = (s.now, pick); return pick

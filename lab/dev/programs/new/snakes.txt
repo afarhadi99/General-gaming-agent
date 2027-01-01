@@ -1,12 +1,13 @@
 # picture: 6
 fruit = like(747, 208, 30, 75)
-head = like(268, 707, 15, 25)
-if not fruit: return ""
-if not head: return "tap ArrowUp"
+head = [h for h in find((10, 5, 5)) if h.w < 30 and h.h < 45 and h.x > 200 and h.x < 800 and h.y > 80 and h.y < 930]
+if not fruit or not head: return ""
 f = fruit[0]
 h = me(head)
+if h.still > .4: return "tap ArrowUp"
 dx = f.x - h.x
 dy = f.y - h.y
-if abs(dx) > 15 and h.vx * dx >= 0: return "tap ArrowLeft" if dx < 0 else "tap ArrowRight"
-if abs(dy) > 15 and h.vy * dy >= 0: return "tap ArrowUp" if dy < 0 else "tap ArrowDown"
-return "tap ArrowUp" if h.vx else "tap ArrowLeft"
+if abs(dx) > 12 and h.vx * dx >= 0: return "tap ArrowLeft" if dx < 0 else "tap ArrowRight"
+if abs(dy) > 25 and h.vy * dy >= 0: return "tap ArrowUp" if dy < 0 else "tap ArrowDown"
+if abs(dx) > 12 and h.vx: return "tap ArrowUp"
+return "tap ArrowLeft"
