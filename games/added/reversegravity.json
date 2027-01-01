@@ -7,8 +7,8 @@
  "title": "Reverse Gravity",
  "genre": "Runner",
  "link": "https://github.com/js13kGames/games/tree/main/games/reverse-gravity",
- "description": "A figure runs to the right by itself. Turn gravity over to walk on the ceiling or on the floor and stay clear of the holes and spikes. Falling out of the picture or hitting things ends the run. Score is the distance in metres in the best run.",
- "controls": "Click to start. Space jumps, Enter turns gravity over. Click Play Again after a game over.",
+ "description": "A figure runs to the right by itself, on the floor or on the ceiling. Rocks, whirlwinds and bullets wear down the health bar, and touching the helicopter empties it at once. Crosses floating in the middle give some health back. The run ends when the bar is empty. Score is the distance in metres in the best run.",
+ "controls": "Click to start and wait a second. Space jumps, Enter turns gravity over; both work only while you stand on the floor or the ceiling. Click Play Again after a game over.",
  "read": "Number(g.s)||0",
  "viewport": [
   960,

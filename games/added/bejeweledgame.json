@@ -8,7 +8,7 @@
  "genre": "Puzzle",
  "link": "https://github.com/38AI61/bejeweled-game",
  "description": "Swap two neighbouring gems to line up three or more of the same kind. A line of 3 scores 30 points, 4 scores 60, 5 scores 100 and longer ones 150. Gems fall down, new ones drop in, and chain reactions score again. A game lasts 30 moves. Score is points in the best game.",
- "controls": "Click a gem and then the one next to it, or drag it there, to swap them. A swap that makes no line does not count. Click New Game to start again, or Play again after a game ends.",
+ "controls": "Click a gem and then the one next to it, or drag it there, to swap them. A swap that makes no line does not count. The Shuffle button mixes the gems for free. Click New Game to start again, or Play again after a game ends.",
  "read": "Number((document.querySelector('#score')||{}).textContent)||0",
  "patch": [],
  "viewport": [

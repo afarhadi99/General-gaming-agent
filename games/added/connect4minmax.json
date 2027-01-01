@@ -7,8 +7,8 @@
  "title": "Connect 4",
  "genre": "Board",
  "link": "https://github.com/Abhishekvaish/connect-4-min-max",
- "description": "Play against the computer. Take turns dropping a disc into a column; it falls to the lowest free place. The first with four discs in a row, across, down or diagonally, wins. Score is games won.",
- "controls": "Click a column to drop your disc. Click Restart to begin a new game.",
+ "description": "Play against the computer. Take turns dropping a disc into a column; it falls to the lowest free place. The first with four discs in a row, across, down or diagonally, wins. Your discs are blue, the computer's are red, and chance decides who begins. Score is games won.",
+ "controls": "Click a column to drop your disc. When a game ends, click Ok and then Restart to begin a new one. Undo takes back the last move.",
  "read": "globalThis.__w||0",
  "patch": [
   [

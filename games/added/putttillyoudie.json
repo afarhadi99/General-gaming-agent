@@ -7,10 +7,10 @@
  "genre": "Sports",
  "link": "https://play.js13kgames.com/putt-till-you-die/",
  "description": "Mini golf seen from above. Putt the white ball into the round hole, past walls, blocks and windmills. Sand slows the ball and water puts it back. A new hole follows. Score is the number of holes finished.",
- "controls": "Click the OK button on the title and instruction screens. Hold the left mouse button and pull back to aim: a longer line means a harder putt. Release to putt. Space cancels the aim.",
+ "controls": "Click the OK button on the title and instruction screens. Hold the left mouse button and pull back to aim: a longer line means a harder putt. Release to putt. Space cancels the aim. Backspace opens a page that resets the whole game.",
  "read": "Math.max(0,(Q?Q.hole:1)-1)",
- "human": 6,
- "human10": 60,
+ "human": 4,
+ "human10": 40,
  "patch": [],
  "viewport": [
   1240,

@@ -1,13 +1,13 @@
 {
- "human": 60,
+ "human": 20,
  "repo": "js13kGames/games",
  "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
  "entry": "games/black-cat-survivor/index.html",
  "title": "Black Cat Survivor",
  "genre": "Survival",
  "link": "https://github.com/js13kGames/games/tree/main/games/black-cat-survivor",
- "description": "Survive as long as you can while enemies come at you from all sides. You attack by yourself. Defeated enemies leave things to pick up, which give score and experience. Losing all health ends the game.",
- "controls": "Arrow keys or WASD move. Space restarts after a game.",
+ "description": "Survive while other cats come at you from all sides. You attack by yourself. Every cat you defeat drops a gem, and only picking it up gives points (1 to 3) and experience. Touching a cat costs health. The game ends when your health is gone, or when you have beaten the boss. Score is points in the best game.",
+ "controls": "The game starts by itself. Hold the arrow keys or WASD to walk. Press Space to start again after a game. M switches the music off and on.",
  "read": "Number(H&&H.score)||0",
  "patch": [],
  "viewport": [
@@ -15,7 +15,7 @@
   640
  ],
  "group": "added",
- "human10": 1000,
+ "human10": 200,
  "first": {
   "v00": [
    4,

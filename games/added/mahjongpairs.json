@@ -6,7 +6,7 @@
  "genre": "Puzzle",
  "link": "https://github.com/he-is-talha/html-css-javascript-games/tree/aafbeac2119b9442790aee50cd143cdc4aeb1f88/45-Mahjong-Solitaire-Game",
  "description": "Clear the board by removing pairs of tiles with the same picture. A tile is free if nothing lies on it and its left or right side is open; only free tiles can be removed. Score is the number of pairs removed over all boards.",
- "controls": "Click a difficulty to begin. Click a free tile, then a second one with the same picture. Buttons above the board give a hint, undo, reshuffle or start a new game. Click Play Again after a board.",
+ "controls": "Click Easy (72 tiles), Medium or Hard (144 tiles) to begin. Click a free tile, then a second one with the same picture. Buttons above the board give a hint, undo, reshuffle or start a new game. Click Play Again after a board.",
  "read": "globalThis.__s||0",
  "human": 18,
  "patch": [
@@ -14,6 +14,11 @@
    "45-Mahjong-Solitaire-Game/script.js",
    "    a.removed = true;",
    "    a.removed = true; globalThis.__s = (globalThis.__s||0) + 1;"
+  ],
+  [
+   "45-Mahjong-Solitaire-Game/script.js",
+   "      a.removed = false;",
+   "      a.removed = false; globalThis.__s = (globalThis.__s||0) - 1;"
   ]
  ],
  "viewport": [

@@ -7,7 +7,7 @@
  "title": "Bubble Shooter",
  "genre": "Puzzle",
  "link": "https://github.com/rembound/Bubble-Shooter-HTML5",
- "description": "Shoot coloured bubbles at the bubbles above. Three or more touching bubbles of the same colour pop, and bubbles left hanging from nothing fall. After every five shots that pop nothing, a new row pushes everything down. The game is over when the bubbles reach the bottom or are all gone. Score is points in the best game.",
+ "description": "Shoot coloured bubbles at the bubbles above. Three or more touching bubbles of the same colour pop, and bubbles left hanging from nothing fall: 100 points for each. After every five shots that pop nothing, a new row pushes everything down. The game is over when the bubbles reach the bottom or are all gone. Score is points in the best game.",
  "controls": "The mouse aims. Click to shoot. Bubbles bounce off the side walls. After a game, click to start again.",
  "read": "globalThis.__s||0",
  "patch": [

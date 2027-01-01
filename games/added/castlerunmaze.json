@@ -5,8 +5,8 @@
  "title": "CastleRun Maze",
  "genre": "maze",
  "link": "https://github.com/js13kGames/games/tree/main/games/castlerun-maze",
- "description": "Walk through a maze that keeps scrolling by, and collect the coins on the way. If you fall behind and the picture leaves you, the game is over. Score is coins collected.",
- "controls": "Arrow keys move one square per press.",
+ "description": "Walk up through a maze that sinks all the time, faster with each level, and collect the yellow coins on the way. Grey blocks are in the way. If you sink out of the picture at the bottom, the game is over for good. Score is the number of coins collected.",
+ "controls": "The game starts by itself after a question about sound. Arrow keys move one square per press; holding a key is no faster. There is no key or button to start again.",
  "read": "Number(t.score)||0",
  "human": 10,
  "patch": [],
@@ -26,5 +26,6 @@
    0.0,
    0.0
   ]
- }
+ },
+ "human10": 40
 }

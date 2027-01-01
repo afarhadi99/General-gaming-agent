@@ -1,13 +1,13 @@
 {
- "human": 180,
+ "human": 100,
  "repo": "js13kGames/games",
  "commit": "b83a9e26601a5b4c03105f7e047465d01d7216b7",
  "entry": "games/track-404/index.html",
  "title": "track 404",
  "genre": "Racing",
  "link": "https://github.com/js13kGames/games/tree/main/games/track-404",
- "description": "Drive round a road circuit seen from above. The car always moves forwards. Energy runs down slowly on the road and fast beside it; hitting a coin gives some back. Running out of energy, or hitting a fence, house or tree, ends the game. Score is the length of road driven.",
- "controls": "Left and right arrow keys steer the car, Space boosts its speed. Click the page to start, and to play again after a game.",
+ "description": "Drive round a road circuit seen from above. The car always moves forwards. Energy runs down slowly on the road and fast beside it; hitting a coin gives some back. Running out of energy, or hitting a fence, house or tree, ends the game. Score is the length of road driven over all games, not the number on the screen.",
+ "controls": "Hold the left or right arrow key to steer the car, hold Space to boost its speed. Click the page to start, and to play again a few seconds after a game over. P pauses.",
  "read": "globalThis.__s||0",
  "patch": [
   [
@@ -33,5 +33,5 @@
    7
   ]
  },
- "human10": 1800
+ "human10": 1000
 }

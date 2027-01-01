@@ -7,8 +7,8 @@
  "title": "Flappy Ball",
  "genre": "Arcade",
  "link": "https://github.com/js13kGames/games/tree/main/games/flappy-ball",
- "description": "A ball falls down and every press makes it jump. Bring it through the rings from below. Missing a ring or falling out of the picture ends the game. Score is the number of rings passed in the best game.",
- "controls": "Press Space to start, to jump and to play again after a game over. Clicking does the same.",
+ "description": "A ball sinks by itself and rises while you hold the key. Bring it up through the rings. Each ring has four colours and turns. Where the ball crosses it, at the bottom and at the top, the ring must have the ball's own colour, or the game is over. After each ring the ball changes its colour. Score is the number of rings passed in the best game.",
+ "controls": "Click PLAY to start and RESTART after a game over; clicks do nothing else. Hold Space to rise and release it to sink.",
  "read": "Number(objectFactory.score)||0",
  "viewport": [
   480,

@@ -5,10 +5,10 @@
  "title": "canvas-game-bootstrap",
  "genre": "shooter",
  "link": "https://github.com/jlongster/canvas-game-bootstrap",
- "description": "Fly around the field and shoot the enemies that come in from the right. Touching an enemy ends the game. Each enemy shot gives 100 points.",
- "controls": "Move with the arrow keys or WASD. Shoot with Space. The Play Again button starts a new game.",
+ "description": "Fly around the field and shoot the enemies that come in from the right, more and more of them as time goes on. Your gun fires forwards, up and down at once. Touching an enemy ends the game. Each enemy shot gives 100 points. Score is points in the best game.",
+ "controls": "The game starts by itself. Hold the arrow keys or WASD to move, hold Space to shoot. The Play Again button starts a new game after a game over.",
  "read": "Number(score)||0",
- "human": 124800,
+ "human": 10000,
  "patch": [],
  "viewport": [
   960,
@@ -26,5 +26,6 @@
    9000,
    31200
   ]
- }
+ },
+ "human10": 30000
 }

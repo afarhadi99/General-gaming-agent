@@ -1,14 +1,14 @@
 {
- "human": 120,
- "human10": 1200,
+ "human": 250,
+ "human10": 2500,
  "repo": "kubowania/Candy-Crush",
  "commit": "61c052ed4dffd156c2853b35f53d6377028de15d",
  "entry": "index.html",
  "title": "Candy Crush",
  "genre": "Puzzle",
  "link": "https://github.com/kubowania/Candy-Crush",
- "description": "Swap candies with a neighbour to line up three or four of the same colour. Matched candies disappear, the ones above drop down and new ones come in at the top. Each candy cleared is worth one point.",
- "controls": "Drag a candy with the mouse and drop it on the candy next to it.",
+ "description": "Swap candies with a neighbour to line up three or four of the same colour. Matched candies disappear, the ones above drop down and new ones come in at the top. Every swap stays, also one that makes no line. There is no time limit and no game over. Each candy cleared is worth one point.",
+ "controls": "The game starts by itself. Drag a candy with the mouse and drop it on the candy next to it, above, below, left or right, to swap the two.",
  "read": "Number((document.querySelector('#score')||{}).textContent)||0",
  "patch": [],
  "viewport": [

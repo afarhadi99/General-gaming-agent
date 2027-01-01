@@ -5,8 +5,8 @@
  "title": "Canvas Tower Defence",
  "genre": "Strategy",
  "link": "https://github.com/oldj/html5-tower-defense/tree/e3e009c7673121e98d6ff02c85fb442c774b6391/build",
- "description": "Monsters walk from the entrance to the exit of a field. Build weapons to shoot them before they get out. Building costs money, and killing monsters earns money. Score is points for the damage done.",
- "controls": "Click a weapon in the panel on the right, then click an empty square to build it. Click a building to upgrade or sell it. The waves come by themselves once something is built. Click Restart after a loss.",
+ "description": "Monsters walk from the entrance to the exit of a field. Build weapons to shoot them before they get out; every monster that gets out costs life, and at 0 the game is over. Building costs money, and killing monsters earns money. Score is points for the damage done.",
+ "controls": "Click a weapon in the panel on the right, then click an empty square to build it; one that is too dear is not built. Click a building, then Upgrade or Sell. The waves come by themselves once a weapon is built. Pause stops the game, Continue goes on. Click Restart after a loss.",
  "read": "globalThis.__s||0",
  "human": 300,
  "patch": [

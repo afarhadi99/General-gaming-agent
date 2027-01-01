@@ -7,7 +7,7 @@
  "genre": "Survival",
  "link": "https://github.com/js13kGames/games/tree/main/games/cat-survivors",
  "description": "Survive the waves of enemies that chase you. Your weapons attack by themselves. Collect the green bubbles that enemies leave to level up, and choose an upgrade each time. Touching enemies costs health. Score is enemies defeated.",
- "controls": "Arrow keys or WASD move. Click an upgrade to choose it. Click to start and to continue after a game.",
+ "controls": "Click to start, and to continue after a game. Hold the arrow keys or WASD to move. When you reach a new level, click one of the three upgrades or press 1, 2 or 3 to choose it.",
  "read": "Number(T)||0",
  "human10": 1500,
  "patch": [],
