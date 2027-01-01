@@ -217,7 +217,7 @@ GENRES = {
         "Scroll or open tabs of the shop to see more. Never press reset or a new start.",
         "If a round is short, start the next one at once."], [
         "click X Y 15 on the main thing, in every answer.", "Something affordable lights up: one click on it, then go on.", "A rare thing flies past: click it at once."], "Buy only what earns back its price before the end. Otherwise just click."),
-    "tower": ("tower defence", [                                             # two clicks 2 of 2, near entrance or bends 2 of 2, spend 2 of 2, start and pause 2 of 2; next wave early general
+    "defence": ("tower defence", [                                             # two clicks 2 of 2, near entrance or bends 2 of 2, spend 2 of 2, start and pause 2 of 2; next wave early general
         "Building takes two clicks: the tool, then a free place beside the path (or the place, then the choice that opens).",
         "First spend all the money on cheap towers beside a bend near the entrance, where they reach two stretches of the path. Then start the waves.",
         "Never save: after each wave add a tower or improve the best one. Nothing appeared? Too dear or a bad place: change both.",
@@ -413,7 +413,7 @@ def clock(b, t, left, few=False):
 
 # ---- the kind of game ---------------------------------------------------------------------------------------------------------------------
 # kinds.py already weighs the signs of some 75 kinds of game for choosing a skill. Here only the tactics count, so several of its kinds share one set of rules ...
-OF = dict(board="puzzle", match="match", slide="slide", falling="fall", mines="puzzle", towers="tower", command="base", clicker="click", rhythm="rhythm", targets="pop", catch="catch", drop="stack", launch="throw", paddle="paddle", roll="roll", maze="maze", roam="gather",
+OF = dict(board="puzzle", match="match", slide="slide", falling="fall", mines="puzzle", towers="defence", command="base", clicker="click", rhythm="rhythm", targets="pop", catch="catch", drop="stack", launch="throw", paddle="paddle", roll="roll", maze="maze", roam="gather",
           snake="snake", dig="dig", crawl="crawl", dungeon="dungeon", fight="fight", platform="platform", runner="run", lanes="run", flap="flap", follow="follow", race="behind", shooter="fixed", gunner="fixed", dogfight="free", aim="free", crossing="cross", balance="balance", lander="balance",
           pinball="paddle", patience="cards", typing="word", words="word", bombs="maze", parking="puzzle", city="farm", drawing="puzzle", bridge="puzzle", quiz="quiz", simon="memory", pipes="puzzle", connect="puzzle", chess="board", ships="board", sudoku="puzzle", mahjong="puzzle",
           puddle="puzzle", fit="puzzle", territory="snake", bouncer="platform", stunt="balance", ski="dodge", fishing="fish", sprint="sport", helpers="puzzle", herding="farm", puck="paddle", kitchen="farm", delivery="gather", helix="platform") | {
@@ -438,7 +438,7 @@ MORE = {"horde": {r"\b(?:weapons?|attacks?|whip|magic|shoots?|fights?|strikes?|d
         "route": {r"\b(?:planes?|trains?|boats?|ships|trucks)\b[^.]*\b(?:runways?|station|pier|dock\w*|land\w*|own colou?r|its colou?r)\b": 2.5, r"\b(?:path|course|way|route)\b[^.]*\b(?:plane|boat|train|it follows|follows it)\b|\bfrom an? (?:plane|boat)\b": 1.5, r"\b(?:never let two|collision|collide|touch)\b": .5},
         "farm": {r"\b(?:customers?|ingredients?|orders?|restaurant)\b": 1, r"\b(?:sell\w*|customers?|guests?|plant\w*|seeds?|crops?|harvest\w*|serv(?:e|es|ing)|shop|money|tips?|railway|company|invest\w*|stock market|feed|pet)\b": 1, r"\b(?:farm|restaurant|kitchen|city|village|hotel|lift|elevator|bakery)\b": .8, r"\bstep\b|\b{FOE}\b": -1.5, "{SHOOT}": -2},
         "base": {r"\b(?:send\w*|command\w*|one|single|lone|only)\b[^.]*\b(?:worker|robot|settler|dwarf|unit|drone|king|core|builder)\b": 1.5, r"\b(?:night|raiders?|attack\w*|bugs come|trolls|waves)\b": .8, r"\b(?:min(?:e|es|ing)|chop\w*|dig\w*|ore|wood|crystals?|gold|stone)\b": .5, r"\b(?:walls?|turrets?|towers?|traps|guns)\b": .5},
-        "tower": {r"\b(?:build|weapons?|towers?|turrets?)\b[^.]*\bbefore they\b|\b(?:entrance|exit)\b[^.]*\bfield\b": 1.5, r"\bupgrade or sell\b|\bclick an empty\b": 1},
+        "defence": {r"\b(?:build|weapons?|towers?|turrets?)\b[^.]*\bbefore they\b|\b(?:entrance|exit)\b[^.]*\bfield\b": 1.5, r"\bupgrade or sell\b|\bclick an empty\b": 1},
         "puzzle": {r"\b(?:matching|right|own|correct) (?:hole|place|spot|outline)\b": 1, r"\b(?:laser|mirrors?|tubes?|jigsaw|sokoban|logic|locked|riddles?|pour\w*|peg|pegs|hanoi|bridge|discs? from|solv\w*|puzzles?)\b": 1.2, r"\bown shape\b|\bfit\w*\b": .8, r"\bpairs? of tiles\b|\btiles? is free\b": 3},
         "board": {r"\bin turn\b|\btake turns\b|\btakes turns\b|\byour (?:discs|stones|pieces|men)\b|\bboard game\b": 1, r"\b(?:fleet|reversi|othello|draughts|checkers|chess|gomoku|checkmate)\b": 1.5}, "quiz": {r"\bsums?\b|\barithmetic\b": 2},
         "pop": {r"\b(?:appears?|pops? up|rise|rises|float\w*|fly up)\b[^.]*": .8, r"\bclick (?:a|the|every|each|on)\b": .5, r"\b(?:find|hidden|list|objects)\b[^.]*\b(?:picture|room|list|scene|attic|things)\b": 1.2, r"\bducks?\b": .7},
