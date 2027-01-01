@@ -49,9 +49,10 @@ def memory():
     try: return " | memory free for files: %.0f of %.0f GB" % tuple(int(re.search(k + r":\s+(\d+)", Path("/proc/meminfo").read_text())[1]) / 1e6 for k in ("MemAvailable", "MemTotal"))
     except (OSError, TypeError): return ""
 
-def read_ahead(folders, piece=32 * 2 ** 20, ahead=float(os.environ.get("AHEAD_GB", 45)) * 1e9, log=None, patience=150):
+def read_ahead(folders, piece=32 * 2 ** 20, ahead=float(os.environ.get("AHEAD_GB", 45)) * 1e9, log=None, patience=150, readers=32):
     """Reads the weights with several threads, in the background: Kaggle's input folder is slow for one reader, and what was read stays in memory, where the server finds it.
-    But the weights are bigger than the memory that is left, so never more than `ahead` bytes before the file the server is at: what is read too early is thrown out again before it is used."""
+    But the weights are bigger than the memory that is left, so never more than `ahead` bytes before the file the server is at: what is read too early is thrown out again before it is used.
+    Many readers, because on some of Kaggle's computers one reader gets ten times less than on others."""
     log = log or HOME / "server.log"; t = time.time(); big = shards(folders[0]); size = [f.stat().st_size for f in big]; files = big + [f for d in folders[1:] if d for f in shards(d)]; done = [0]; on = [True]
     def one(part):
         with open(part[0], "rb", buffering=0) as f: f.seek(part[1]); n = f.readinto(bytearray(piece))
@@ -71,14 +72,14 @@ def read_ahead(folders, piece=32 * 2 ** 20, ahead=float(os.environ.get("AHEAD_GB
     threading.Thread(target=tidy, daemon=True).start()
     threading.Thread(target=tell, daemon=True).start()
     try:
-        with ThreadPoolExecutor(8) as pool:
+        with ThreadPoolExecutor(readers) as pool:
             at, k, moved, free, waiting = 0, 0, time.time(), False, []
             for f in files:
                 for o in range(0, f.stat().st_size, piece):
                     while True:
                         waiting = [w for w in waiting if not w.done()]
-                        if len(waiting) < 16 and (free or at - sum(size[:k]) < ahead): break
-                        time.sleep(.05 if len(waiting) >= 16 else .5); now = loaded(len(big), log)
+                        if len(waiting) < 2 * readers and (free or at - sum(size[:k]) < ahead): break
+                        time.sleep(.05 if len(waiting) >= 2 * readers else .5); now = loaded(len(big), log)
                         if now != k: k, moved = now, time.time()
                         elif at - sum(size[:k]) >= ahead and time.time() - moved > patience and not waiting: free = True; say("the server says nothing about its files: reading on without waiting for it")
                     waiting.append(pool.submit(one, (f, o))); at += piece if o + piece < f.stat().st_size else f.stat().st_size - o

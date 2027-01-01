@@ -131,6 +131,7 @@ def pack(src):
     return UNPACK.replace("@DATA@", lines).replace("@FROM@", str(src.relative_to(ROOT)))
 
 def build(src, gpu=False, wait=8, drex=False):
+    wait = 11 if gpu else wait                                                          # the vision model needs six or seven minutes
     cells = [("markdown", f"# Generalist Gaming Agent\n\nOne agent for browser games it has never seen. It reads the brief, picks a skill for that kind of game, and plays from the picture alone. "
               f"{'The skills come first.' if gpu or drex else 'No model.'} Built from `{src.relative_to(ROOT)}` of https://github.com/afarhadi99/General-gaming-agent" + CARD + (INPUTS if gpu else DREX_INPUTS if drex else "")), ("code", SETUP)]
     cells.append(("code", pack(src)))

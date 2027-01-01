@@ -1,10 +1,11 @@
-"""A private notebook that scores us the way the competition does, with the four sample games: python submit/build_gateway_check.py v14 out.ipynb [minutes] [games] [--drex]
+"""A private notebook that scores us the way the competition does, with the four sample games: python submit/build_gateway_check.py v14 out.ipynb [minutes] [games] [--drex | --gpu]
 
 Kaggle's own gateway runs in one program and our submitted agent in another, all games one after the other with one agent. That is as close to the scored run
 as we can get: only the readers of the scores are not public, so the pictures show them. No accelerator, no internet, submits nothing.
-With --drex the decision model runs beside it, started by the same cells as in the submission: then it needs the accelerator RTX Pro 6000 and nace-ai/drex-max."""
+With --drex the decision model runs beside it, started by the same cells as in the submission: then it needs the accelerator RTX Pro 6000 and nace-ai/drex-max.
+With --gpu it is the vision model: the same accelerator, and the inputs of submission_gpu.ipynb."""
 import json, sys
-from build_notebook import AGENT, DREX, ROOT, SETUP, pack
+from build_notebook import AGENT, DREX, MODEL, ROOT, SETUP, pack
 
 LOG = '''
 
@@ -48,7 +49,7 @@ for f in sorted(W.glob("gate_*.jsonl")):
     print(f"{f.stem[5:]:20} {len(L)} replies up to {L[-1]['t']} s | we took {q(ms, .5)} ms, 95% under {q(ms, .95)} | the game saw {q(seen, .5):.0f} ms, 95% under {q(seen, .95):.0f} | replies one step late or more: {sum(d > .25 for d in step) / max(1, len(step)):.1%} | errors {sum(bool(x['err']) for x in L)} | refused {sum(bool(x['refused']) for x in L)} | {L[-1]['pics']}", flush=True)
 '''
 if __name__ == "__main__":
-    drex = "--drex" in sys.argv; sys.argv = [a for a in sys.argv if a != "--drex"]; v, out = sys.argv[1:3]; minutes = sys.argv[3] if len(sys.argv) > 3 else "10"; games = sys.argv[4] if len(sys.argv) > 4 else "all"
-    code = [SETUP, pack(ROOT / ("harness" if v == "work" else f"versions/{v}")), *(["%%writefile /kaggle/working/decision_server.py\n" + (ROOT / "submit/decision_server.py").read_text(), DREX.replace("@WAIT@", "10")] if drex else []), "AGENT = " + repr(AGENT + LOG) + "\n" + RUN.replace("@MINUTES@", minutes).replace("@GAMES@", games)]
+    drex, gpu = "--drex" in sys.argv, "--gpu" in sys.argv; sys.argv = [a for a in sys.argv if a not in ("--drex", "--gpu")]; v, out = sys.argv[1:3]; minutes = sys.argv[3] if len(sys.argv) > 3 else "10"; games = sys.argv[4] if len(sys.argv) > 4 else "all"
+    code = [SETUP, pack(ROOT / ("harness" if v == "work" else f"versions/{v}")), *(["%%writefile /kaggle/working/decision_server.py\n" + (ROOT / "submit/decision_server.py").read_text(), DREX.replace("@WAIT@", "10")] if drex else ["%%writefile /kaggle/working/model_server.py\n" + (ROOT / "submit/model_server.py").read_text(), MODEL.replace("@WAIT@", "12")] if gpu else []), "AGENT = " + repr(AGENT + LOG) + "\n" + RUN.replace("@MINUTES@", minutes).replace("@GAMES@", games)]
     cells = [{"cell_type": "markdown", "id": "m", "metadata": {}, "source": [f"# Our agent in the competition's own scoring program (private)\n\n`versions/{v}`, the sample games only. Submits nothing."]}] + [{"cell_type": "code", "id": f"c{i}", "metadata": {}, "source": c.splitlines(True), "outputs": [], "execution_count": None} for i, c in enumerate(code)]
     open(out, "w").write(json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}, "language_info": {"name": "python"}}, "cells": cells})); print("wrote", out)
