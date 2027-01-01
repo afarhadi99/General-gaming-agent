@@ -209,7 +209,7 @@ Follow the brief and your coach's notes. On a title, menu, pause or game over pa
 Answer with one line of commands and nothing else."""
 OLD_WAY = "In fast games send short programs of 300 to 800 ms and end with a hold without MS: it lasts until your next answer. In games of single steps use tap."
 CLEAR = """In fast games send one or two commands, 600 ms at most: the rest of a long list is played blind. A hold without MS at the end goes on until your next answer, up to 1.6 s: that is for walking, driving or firing on. Where the length of a press decides, as with thrust, flapping, jumping or anything that runs on while a key is down, always give MS, 100 to 300, look at what came of it, and let go in between. In games of single steps use tap; tap KEY N presses it N times, five times a second.
-move only moves the mouse pointer. Use mouse commands only if the brief gives the mouse something to do, or to click a button of a page. Press the key that starts the game once, then look before you go on.
+move only moves the mouse pointer. Use mouse commands only if the brief gives the mouse something to do, or to click a button of a page. Press the key that starts the game once, then look before you go on. Words like "tap to restart" that still stand there after you did it, while things move, are decoration: each further click throws the running game away. Play on.
 The last line of the list of commands is the one you sent just now: it may still be running. Your coach's notes are some seconds old: where the picture says something else, trust the picture."""
 assert OLD_WAY in ACTOR
 COACH = f"""You coach a player of a browser game neither of you has seen before. You get pictures of the last seconds, the newest last, the brief, your earlier notes, and what the last commands changed. Work out the rules and how to earn more. The score is the best value reached in ten minutes, so after a loss start again at once.
@@ -307,7 +307,7 @@ class Pilot:
     def remember(self, t, pics):
         """Keep the last pictures before everything changed, until the coach has seen them."""
         if pics and (self.before is None or t - self.before[0] > 4): self.before = (t, pics)
-    coachings = 0; heard = 0.0
+    coachings = 0; heard = 0.0; same = 0                                      # same: how often the newest commands were sent in a row
     def lost(self):
         """The agent says that the game is over. It notices a second or two after the fact."""
         t = self.a.eye.t
@@ -329,7 +329,7 @@ class Pilot:
         if self.dudding:
             self.settle(self.earlier, self.at[0]); self.earlier = self.ran; self.at = (self.at[1], self.screen())      # the lists of the screens on which the last two were sent
         if self.ran: self.log = self.log[-7:] + [self.ran]
-        self.ran = [t, "; ".join(" ".join([o[0], *([o[1]] if isinstance(o[1], str) else o[1]), *(f"{v:g}" for v in o[2])]) for o in ops)[:120], 0.0]
+        old = self.ran; self.ran = [t, "; ".join(" ".join([o[0], *([o[1]] if isinstance(o[1], str) else o[1]), *(f"{v:g}" for v in o[2])]) for o in ops)[:120], 0.0]; self.same = self.same + 1 if old and old[1] == self.ran[1] else 1
 
     # ---- the coach's small programs (autopilot.py) -----------------------------------------------------------------------------------------
     def take_code(self, text, t):
@@ -384,7 +384,7 @@ class Pilot:
         if self.clear:
             say = lambda q: "left out: this game is played with keys" if q[2] < 0 else "nothing changed" if q[2] < .0005 else f"{100 * q[2]:.1f}% of the picture changed"; now = self.a.eye.t; rows = [f"  {q[0]:.1f}s: {q[1]} -> {say(q)}" for q in self.log[-6:]]
             if self.ran: rows.append(f"  {self.ran[0]:.1f}s: {self.ran[1]} -> " + ("sent just now, not in the picture yet" if now - self.ran[0] < .3 else ("still running, " if now < self.until else "") + say(self.ran) + " so far"))
-            return f"Commands so far, the newest last. Now it is {now:.1f}s.\n" + "\n".join(rows) if rows else "No commands yet."
+            return f"Commands so far, the newest last. Now it is {now:.1f}s.\n" + "\n".join(rows) + (f"\nYou have sent the last one {self.same} times in a row. If that earned nothing, do something else now." if self.same > 5 else "") if rows else "No commands yet."
         rows = [f"  {q[0]:.0f}s: {q[1]} -> {'nothing changed' if q[2] < .0005 else f'{100 * q[2]:.1f}% of the picture changed'}" for q in self.log[-6:]]; return "Last commands:\n" + "\n".join(rows) if rows else "No commands yet."
     def actor_question(self, jpeg, t):
         notes = "\n".join(f"{k}: {self.notes[k]}" for k in ("SCREEN", "LEARNED", "PLAN")[self.clear:] if k in self.notes); head = f"Notes from your coach, about the game {t - self.heard:.0f} s ago:\n" if self.clear else "Notes from your coach:\n"
